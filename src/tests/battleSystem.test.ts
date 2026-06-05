@@ -3,7 +3,8 @@ import { ecs } from '../core/ecs';
 import { battleSystem } from '../core/battleSystem';
 import {
   StatsComponent, HealthComponent, CooldownComponent,
-  TargetComponent, NameComponent, FactionComponent, SkillComponent
+  TargetComponent, NameComponent, FactionComponent, SkillComponent,
+  ActiveSkillsComponent
 } from '../core/components';
 
 // Вспомогательная функция: создать бойца с базовым набором компонентов
@@ -144,6 +145,75 @@ describe('BattleSystem — смерть врага и авто-цель', () => 
 
     expect(ecs.getComponent<TargetComponent>(hero1, 'target')!.targetId).toBe(enemy2.id);
     expect(ecs.getComponent<TargetComponent>(hero2, 'target')!.targetId).toBe(enemy2.id);
+  });
+});
+
+describe('BattleSystem — activateSkill', () => {
+  function makePlayer(atk = 20) {
+    const e = makeUnit({ name: 'Стрелок', side: 'player', hp: 200, atk, def: 0 });
+    ecs.addComponent<ActiveSkillsComponent>(e, 'activeSkills', {
+      skills: [
+        { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },
+        { id: 'volley', name: 'Залп', cooldown: 12, currentCd: 0 },
+      ]
+    });
+    return e;
+  }
+
+  it('Точный выстрел наносит 250% ATK урона цели', () => {
+    const player = makePlayer(20);
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 500, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    battleSystem.activateSkill(player.id, 0);
+
+    const expectedDmg = Math.floor(2.5 * 20 * 100 / (100 + 0)); // 50
+    const enemyHp = ecs.getComponent<HealthComponent>(enemy, 'health')!.current;
+    expect(enemyHp).toBe(500 - expectedDmg);
+  });
+
+  it('Точный выстрел ставит кулдаун 8с', () => {
+    const player = makePlayer();
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 500, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    battleSystem.activateSkill(player.id, 0);
+
+    const skills = ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills;
+    expect(skills[0].currentCd).toBe(8);
+  });
+
+  it('Точный выстрел не активируется на кулдауне', () => {
+    const player = makePlayer();
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 500, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+    ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills[0].currentCd = 5;
+
+    const result = battleSystem.activateSkill(player.id, 0);
+    expect(result).toBe(false);
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(500);
+  });
+
+  it('Залп наносит урон всем врагам', () => {
+    const player = makePlayer(20);
+    const enemy1 = makeUnit({ name: 'Враг1', side: 'enemy', hp: 500, atk: 0, def: 0 });
+    const enemy2 = makeUnit({ name: 'Враг2', side: 'enemy', hp: 500, atk: 0, def: 0 });
+
+    battleSystem.activateSkill(player.id, 1);
+
+    const expectedDmg = Math.floor(0.8 * 20 * 100 / (100 + 0)); // 16
+    expect(ecs.getComponent<HealthComponent>(enemy1, 'health')!.current).toBe(500 - expectedDmg);
+    expect(ecs.getComponent<HealthComponent>(enemy2, 'health')!.current).toBe(500 - expectedDmg);
+  });
+
+  it('Залп ставит кулдаун 12с', () => {
+    const player = makePlayer();
+    makeUnit({ name: 'Враг', side: 'enemy', hp: 500, atk: 0, def: 0 });
+
+    battleSystem.activateSkill(player.id, 1);
+
+    const skills = ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills;
+    expect(skills[1].currentCd).toBe(12);
   });
 });
 

@@ -48,3 +48,14 @@ export interface FactionComponent {
 export interface HitFlashComponent {
   timeLeft: number; // секунды до конца белой вспышки
 }
+
+export interface ActiveSkillEntry {
+  id: string;
+  name: string;
+  cooldown: number;
+  currentCd: number;
+}
+
+export interface ActiveSkillsComponent {
+  skills: ActiveSkillEntry[];
+}

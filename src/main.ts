@@ -8,7 +8,8 @@ import {
   TargetComponent,
   NameComponent,
   SkillComponent,
-  FactionComponent
+  FactionComponent,
+  ActiveSkillsComponent
 } from './core/components';
 import { battleSystem } from './core/battleSystem';
 import { RenderSystem } from './render/renderSystem';
@@ -20,6 +21,7 @@ const app = new Application();
 
 let renderSystem: RenderSystem;
 let lastTime = 0;
+let heroId: string | null = null;
 
 async function init() {
   await app.init({
@@ -47,6 +49,13 @@ async function init() {
   ecs.addComponent<CooldownComponent>(hero, 'cooldown', { current: 0, max: 1.2 });
   ecs.addComponent<NameComponent>(hero, 'name', { name: 'Стрелок' });
   ecs.addComponent<FactionComponent>(hero, 'faction', { side: 'player' });
+  ecs.addComponent<ActiveSkillsComponent>(hero, 'activeSkills', {
+    skills: [
+      { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },
+      { id: 'volley', name: 'Залп', cooldown: 12, currentCd: 0 },
+    ]
+  });
+  heroId = hero.id;
 
   // Враг 1: Громила (HP 120, ATK 14, DEF 6, КД 1.5с)
   const enemy1 = ecs.createEntity();
@@ -93,7 +102,7 @@ async function init() {
   inputSystem.init(app.canvas, hero.id);
 
   console.log('Уровень 2 загружен: Стрелок vs 2 Громилы + Лекарь');
-  console.log('💡 Совет: убейте Лекаря первым! Нажмите 1/2/3 или кликните мышью для переключения цели.');
+  console.log('💡 Tab / клик мышью — переключить цель | 1 — Точный выстрел (250% ATK, КД 8с) | 2 — Залп (80% по всем, КД 12с)');
 
   // Запуск игрового цикла
   app.ticker.add((ticker) => {
@@ -119,17 +128,15 @@ async function init() {
 
 // Синхронизация кулдаунов ECS с UI
 function updateSkillUI() {
-  const entities = ecs.getEntities();
-  entities.forEach((entity, index) => {
-    const cd = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
-    const name = ecs.getComponent<NameComponent>(entity, 'name')?.name;
-    if (!cd) return;
+  if (!heroId) return;
+  const heroEntity = ecs.getEntity(heroId);
+  if (!heroEntity) return;
 
-    // Привязываем кулдауны к слотам: первый герой -> skill_1, второй -> skill_4 (условно)
-    const skillId = index === 0 ? 'skill_1' : index === 1 ? 'skill_4' : null;
-    if (skillId) {
-      uiManager.updateSkillCooldown(skillId, cd.current, cd.max);
-    }
+  const activeSkills = ecs.getComponent<ActiveSkillsComponent>(heroEntity, 'activeSkills');
+  if (!activeSkills) return;
+
+  activeSkills.skills.forEach((skill, i) => {
+    uiManager.updateSkillCooldown(`active_skill_${i + 1}`, skill.currentCd, skill.cooldown);
   });
 }
 

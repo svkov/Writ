@@ -10,7 +10,8 @@ import {
   SkillComponent,
   FactionComponent,
   HitFlashComponent,
-  TransformComponent
+  TransformComponent,
+  ActiveSkillsComponent
 } from './components';
 
 export interface DamageEvent {
@@ -36,10 +37,20 @@ export class BattleSystem {
         cd.current = Math.max(0, cd.current - deltaTime);
       }
 
-      // Кулдауны навыков
+      // Кулдауны навыков врагов
       const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
       if (skill && skill.currentCd > 0) {
         skill.currentCd = Math.max(0, skill.currentCd - deltaTime);
+      }
+
+      // Кулдауны активных скиллов игрока
+      const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+      if (activeSkills) {
+        for (const s of activeSkills.skills) {
+          if (s.currentCd > 0) {
+            s.currentCd = Math.max(0, s.currentCd - deltaTime);
+          }
+        }
       }
     }
 
@@ -227,6 +238,79 @@ export class BattleSystem {
 
     ecs.removeEntity(entity.id);
     this.checkBattleEnd();
+  }
+
+  activateSkill(playerId: string, skillIndex: number): boolean {
+    const player = ecs.getEntity(playerId);
+    if (!player) return false;
+
+    const activeSkills = ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills');
+    if (!activeSkills || !activeSkills.skills[skillIndex]) return false;
+
+    const skill = activeSkills.skills[skillIndex];
+    if (skill.currentCd > 0) {
+      console.log(`⏳ [${skill.name}] ещё на кулдауне: ${skill.currentCd.toFixed(1)}с`);
+      return false;
+    }
+
+    const stats = ecs.getComponent<StatsComponent>(player, 'stats');
+    if (!stats) return false;
+
+    const playerName = ecs.getComponent<NameComponent>(player, 'name')?.name || 'Игрок';
+
+    if (skill.id === 'precise_shot') {
+      const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
+      if (!targetComp?.targetId) {
+        console.log(`⚠️ [${skill.name}]: нет цели`);
+        return false;
+      }
+      const target = ecs.getEntity(targetComp.targetId);
+      if (!target) return false;
+
+      const targetHealth = ecs.getComponent<HealthComponent>(target, 'health');
+      const targetStats = ecs.getComponent<StatsComponent>(target, 'stats');
+      if (!targetHealth || !targetStats) return false;
+
+      const targetName = ecs.getComponent<NameComponent>(target, 'name')?.name || 'Unknown';
+      const damage = Math.floor(2.5 * stats.atk * 100 / (100 + targetStats.def));
+      targetHealth.current = Math.max(0, targetHealth.current - damage);
+      console.log(`🎯 [${playerName}] Точный выстрел → [${targetName}]: ${damage} урона`);
+      this.emitDamage(target, damage, 'damage');
+      skill.currentCd = skill.cooldown;
+      if (targetHealth.current <= 0) this.onEntityDefeated(target);
+      return true;
+
+    } else if (skill.id === 'volley') {
+      const enemies = ecs.getEntities().filter(e => {
+        const f = ecs.getComponent<FactionComponent>(e, 'faction');
+        const h = ecs.getComponent<HealthComponent>(e, 'health');
+        return f?.side === 'enemy' && h && h.current > 0;
+      });
+
+      if (enemies.length === 0) {
+        console.log(`⚠️ [${skill.name}]: нет врагов`);
+        return false;
+      }
+
+      const toDefeat: Entity[] = [];
+      for (const enemy of enemies) {
+        const targetHealth = ecs.getComponent<HealthComponent>(enemy, 'health');
+        const targetStats = ecs.getComponent<StatsComponent>(enemy, 'stats');
+        const targetName = ecs.getComponent<NameComponent>(enemy, 'name')?.name || 'Unknown';
+        if (!targetHealth || !targetStats) continue;
+
+        const damage = Math.floor(0.8 * stats.atk * 100 / (100 + targetStats.def));
+        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        console.log(`💥 [${playerName}] Залп → [${targetName}]: ${damage} урона`);
+        this.emitDamage(enemy, damage, 'damage');
+        if (targetHealth.current <= 0) toDefeat.push(enemy);
+      }
+      for (const dead of toDefeat) this.onEntityDefeated(dead);
+      skill.currentCd = skill.cooldown;
+      return true;
+    }
+
+    return false;
   }
 
   private checkBattleEnd() {
