@@ -8,6 +8,7 @@ export class InputSystem {
   private canvas: HTMLCanvasElement | null = null;
   private playerEntityId: string | null = null;
   private listenersAttached: boolean = false;
+  public onAllySelected: ((entityId: string) => void) | null = null;
 
   setPlayer(playerEntityId: string) {
     this.playerEntityId = playerEntityId;
@@ -67,15 +68,35 @@ export class InputSystem {
   }
 
   private handleClickAt(x: number, y: number) {
-    if (!this.playerEntityId) return;
+    const entities = ecs.getEntities();
 
+    // Союзники: клик выбирает персонажа (переключает UI), не меняет цель
+    for (const entity of entities) {
+      const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
+      if (faction?.side !== 'player') continue;
+
+      const transform = ecs.getComponent<TransformComponent>(entity, 'transform');
+      if (!transform) continue;
+
+      if (
+        x >= transform.x &&
+        x <= transform.x + transform.width &&
+        y >= transform.y &&
+        y <= transform.y + transform.height
+      ) {
+        this.onAllySelected?.(entity.id);
+        return;
+      }
+    }
+
+    // Враги: клик устанавливает их как цель основного героя
+    if (!this.playerEntityId) return;
     const player = ecs.getEntity(this.playerEntityId);
     if (!player) return;
 
     const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
     if (!targetComp) return;
 
-    const entities = ecs.getEntities();
     for (const entity of entities) {
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
       if (faction?.side !== 'enemy') continue;

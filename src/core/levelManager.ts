@@ -101,9 +101,16 @@ const LEVELS: LevelDef[] = [
   },
 ];
 
+export interface PartyInfo {
+  entityId: string;
+  charId: string;
+  name: string;
+}
+
 interface LevelManagerCallbacks {
   onBeforeLoad: () => void;
   onHeroCreated: (heroId: string) => void;
+  onPartyCreated?: (party: PartyInfo[]) => void;
 }
 
 class LevelManager {
@@ -116,6 +123,10 @@ class LevelManager {
   private callbacks: LevelManagerCallbacks | null = null;
 
   get battleEnded(): boolean { return this._battleEnded; }
+
+  getCharIdForEntity(entityId: string): string | null {
+    return this.heroCharMap.get(entityId) ?? null;
+  }
 
   init(callbacks: LevelManagerCallbacks) {
     this.callbacks = callbacks;
@@ -197,6 +208,13 @@ class LevelManager {
       this.callbacks?.onHeroCreated(this.primaryHeroId);
       inputSystem.setPlayer(this.primaryHeroId);
     }
+
+    const partyInfo: PartyInfo[] = this.heroIds.map(id => ({
+      entityId: id,
+      charId: this.heroCharMap.get(id) ?? 'unknown',
+      name: roster.getDef(this.heroCharMap.get(id) ?? '')?.name ?? 'Unknown',
+    }));
+    this.callbacks?.onPartyCreated?.(partyInfo);
 
     console.log(`Уровень ${levelId} загружен. Пачка: ${unlockedChars.map(c => c.id).join(', ')} vs ${def.enemies.map(e => e.name).join(', ')}`);
   }

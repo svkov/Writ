@@ -2,16 +2,37 @@
 
 export type TimeScale = 0 | 1 | 2;
 
+interface SkillDef {
+  id: string;
+  key?: string;
+  icon: string;
+  name: string;
+  desc: string;
+}
+
+const ARCHER_SKILLS: SkillDef[] = [
+  { id: 'active_skill_1', key: '1', icon: '🎯', name: 'Точный выстрел', desc: '250% ATK · КД 8с' },
+  { id: 'active_skill_2', key: '2', icon: '💥', name: 'Залп', desc: '80% ATK по всем · КД 12с' },
+];
+
+const PASSIVE_SKILLS: Record<string, SkillDef> = {
+  healer: { id: 'passive_healer', icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
+  paladin: { id: 'passive_paladin', icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
+};
+
 export class UIManager {
   public timeScale: TimeScale = 1;
   private skillSlots: Map<string, HTMLElement> = new Map();
   private tooltipEl: HTMLElement | null = null;
 
+  public currentCharId: string | null = null;
+  public currentEntityId: string | null = null;
+  public passiveSlotKey: string | null = null;
+
   constructor() {
     this.createTooltip();
     this.initSpeedControls();
     this.initTabs();
-    this.initSkillBar();
   }
 
   private createTooltip() {
@@ -90,16 +111,37 @@ export class UIManager {
     });
   }
 
-  private initSkillBar() {
+  // ── Скилл-бар: переключение по персонажу ────────────────────────────
+
+  public switchToCharacter(charId: string, entityId: string) {
+    this.currentCharId = charId;
+    this.currentEntityId = entityId;
+    this.passiveSlotKey = null;
+    this.clearSkillBar();
+
+    if (charId === 'archer') {
+      this.initArcherSkills();
+    } else {
+      const passive = PASSIVE_SKILLS[charId];
+      if (passive) {
+        this.initPassiveSkill(passive, entityId);
+        this.passiveSlotKey = passive.id;
+      }
+    }
+  }
+
+  private clearSkillBar() {
+    const skillBar = document.getElementById('skill-bar');
+    if (!skillBar) return;
+    skillBar.innerHTML = '';
+    this.skillSlots.clear();
+  }
+
+  private initArcherSkills() {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
 
-    const skills = [
-      { id: 'active_skill_1', key: '1', icon: '🎯', name: 'Точный выстрел', desc: '250% ATK · КД 8с' },
-      { id: 'active_skill_2', key: '2', icon: '💥', name: 'Залп', desc: '80% ATK по всем · КД 12с' },
-    ];
-
-    skills.forEach(skill => {
+    ARCHER_SKILLS.forEach(skill => {
       const slot = document.createElement('div');
       slot.className = 'skill-slot';
       slot.id = `slot-${skill.id}`;
@@ -114,6 +156,26 @@ export class UIManager {
       this.skillSlots.set(skill.id, slot);
     });
   }
+
+  private initPassiveSkill(skill: SkillDef, _entityId: string) {
+    const skillBar = document.getElementById('skill-bar');
+    if (!skillBar) return;
+
+    const slot = document.createElement('div');
+    slot.className = 'skill-slot';
+    slot.id = `slot-${skill.id}`;
+    slot.innerHTML = `
+      <span style="position:absolute;top:2px;left:4px;font-size:9px;color:#aaa;line-height:1;">авто</span>
+      <span>${skill.icon}</span>
+      <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
+    `;
+    slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
+    slot.addEventListener('mouseleave', () => this.hideTooltip());
+    skillBar.appendChild(slot);
+    this.skillSlots.set(skill.id, slot);
+  }
+
+  // ── Обновление кулдаунов ─────────────────────────────────────────────
 
   public updateSkillCooldown(skillId: string, currentCd: number, maxCd: number) {
     const slot = this.skillSlots.get(skillId);

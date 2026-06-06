@@ -19,6 +19,7 @@ export class RenderSystem {
   private damageNumbers: DamageNumbers;
   private highlightTimer: number = 0;
   private highlightVisible: boolean = true;
+  public selectedAllyId: string | null = null;
 
   constructor(app: Application) {
     this.app = app;
@@ -101,6 +102,7 @@ export class RenderSystem {
       }
       const isFlashing = hitFlash && hitFlash.timeLeft > 0;
       const isTarget = entity.id === playerTargetId;
+      const isSelectedAlly = entity.id === this.selectedAllyId && faction?.side === 'player';
 
       // Создаём или обновляем графику сущности
       let gfx = this.entityGraphics.get(entity.id);
@@ -111,6 +113,12 @@ export class RenderSystem {
       }
 
       gfx.clear();
+
+      // Подсветка выбранного союзника: голубой контур
+      if (isSelectedAlly) {
+        gfx.rect(transform.x - 4, transform.y - 4, transform.width + 8, transform.height + 8);
+        gfx.stroke({ color: 0x00bfff, width: 2 });
+      }
 
       // Подсветка цели: жёлтый мигающий контур
       if (isTarget && this.highlightVisible) {

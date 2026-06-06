@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
-import { ActiveSkillsComponent } from './core/components';
+import { ActiveSkillsComponent, SkillComponent } from './core/components';
 import { battleSystem } from './core/battleSystem';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager } from './ui/uiManager';
@@ -11,7 +11,6 @@ import { nodeEditor } from './ui/nodeEditor';
 const app = new Application();
 
 let renderSystem: RenderSystem;
-let heroId: string | null = null;
 
 async function init() {
   await app.init({
@@ -30,6 +29,15 @@ async function init() {
   // Настраиваем ввод (один раз — слушатели не пересоздаются между уровнями)
   inputSystem.init(app.canvas, '');
 
+  // Когда кликают по союзнику — переключаем UI на его скрипт и навыки
+  inputSystem.onAllySelected = (entityId) => {
+    const charId = levelManager.getCharIdForEntity(entityId);
+    if (!charId) return;
+    renderSystem.selectedAllyId = entityId;
+    nodeEditor.selectCharacterByEntityId(entityId);
+    uiManager.switchToCharacter(charId, entityId);
+  };
+
   // Инициализируем нодовый редактор
   nodeEditor.init();
 
@@ -40,8 +48,18 @@ async function init() {
       uiManager.resetAllCooldowns();
       battleSystem.reset();
     },
-    onHeroCreated: (id) => {
-      heroId = id;
+    onHeroCreated: (_id) => {
+      // heroId теперь не нужен отдельно — используем onPartyCreated
+    },
+    onPartyCreated: (party) => {
+      nodeEditor.setParty(party);
+
+      // По умолчанию выбираем Стрелка (или первого в пачке)
+      const primary = party.find(p => p.charId === 'archer') ?? party[0];
+      if (primary) {
+        renderSystem.selectedAllyId = primary.entityId;
+        uiManager.switchToCharacter(primary.charId, primary.entityId);
+      }
     },
   });
 
@@ -61,20 +79,30 @@ async function init() {
   // Стартуем с уровня 1
   levelManager.loadLevel(1);
 
-  console.log('💡 Tab / клик — цель | 1 — Точный выстрел | 2 — Залп');
+  console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
 }
 
 function updateSkillUI() {
-  if (!heroId) return;
-  const heroEntity = ecs.getEntity(heroId);
-  if (!heroEntity) return;
+  const charId = uiManager.currentCharId;
+  const entityId = uiManager.currentEntityId;
+  if (!charId || !entityId) return;
 
-  const activeSkills = ecs.getComponent<ActiveSkillsComponent>(heroEntity, 'activeSkills');
-  if (!activeSkills) return;
+  const entity = ecs.getEntity(entityId);
+  if (!entity) return;
 
-  activeSkills.skills.forEach((skill, i) => {
-    uiManager.updateSkillCooldown(`active_skill_${i + 1}`, skill.currentCd, skill.cooldown);
-  });
+  if (charId === 'archer') {
+    const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+    if (!activeSkills) return;
+    activeSkills.skills.forEach((skill, i) => {
+      uiManager.updateSkillCooldown(`active_skill_${i + 1}`, skill.currentCd, skill.cooldown);
+    });
+  } else {
+    const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+    const slotKey = uiManager.passiveSlotKey;
+    if (skill && slotKey) {
+      uiManager.updateSkillCooldown(slotKey, skill.currentCd, skill.cooldown);
+    }
+  }
 }
 
 init().catch(console.error);

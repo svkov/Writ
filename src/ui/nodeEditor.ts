@@ -11,17 +11,29 @@ function makeRuleId(): string { return `rule_${++ruleCounter}`; }
 const BTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:5px;font-weight:bold;font-size:12px;padding:6px 13px;${extra}`;
 
+export interface PartyMember {
+  entityId: string;
+  charId: string;
+  name: string;
+}
+
 class NodeEditor {
   private panel: HTMLElement | null = null;
   private runBtn: HTMLElement | null = null;
   private rulesList: HTMLElement | null = null;
+  private charTabsEl: HTMLElement | null = null;
+
   private rules: ScriptRuleConfig[] = [];
   private dragSourceId: string | null = null;
+
+  // Скрипты хранятся по charId (сохраняются между уровнями)
+  private charScripts: Map<string, ScriptRuleConfig[]> = new Map();
+  private party: PartyMember[] = [];
+  private selectedCharId: string | null = null;
 
   init() {
     this.createPanel();
     this.hookTabs();
-    this.setDefaultRules();
   }
 
   // ── Создание боковой панели ──────────────────────────────────────────
@@ -31,9 +43,13 @@ class NodeEditor {
     panel.id = 'node-editor-panel';
 
     panel.innerHTML = `
+      <div id="char-tabs" style="margin-bottom:10px;gap:4px;flex-wrap:wrap;display:none;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;">
         <span style="font-weight:bold;font-size:14px;color:#3498db;white-space:nowrap;">⚡ АВТО</span>
         <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
+      </div>
+      <div id="auto-note" style="display:none;font-size:11px;color:#888;margin-bottom:8px;font-style:italic;">
+        Персонаж действует автономно
       </div>
       <div id="rules-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;"></div>
       <button id="add-rule-btn" style="${BTN('background:#252525;color:#aaa;border:1px dashed #555;width:100%;')}">
@@ -42,9 +58,10 @@ class NodeEditor {
     `;
 
     document.body.appendChild(panel);
-    this.panel    = panel;
-    this.runBtn   = panel.querySelector('#script-run-btn');
+    this.panel     = panel;
+    this.runBtn    = panel.querySelector('#script-run-btn');
     this.rulesList = panel.querySelector('#rules-list');
+    this.charTabsEl = panel.querySelector('#char-tabs');
 
     this.runBtn?.addEventListener('click', () => this.toggleScript());
     panel.querySelector('#add-rule-btn')?.addEventListener('click', () => this.addRule());
@@ -63,17 +80,105 @@ class NodeEditor {
   showPanel()  { if (this.panel) this.panel.style.display = 'flex'; }
   hidePanel()  { if (this.panel) this.panel.style.display = 'none'; }
 
-  // ── Правила ──────────────────────────────────────────────────────────
+  // ── Управление пачкой персонажей ─────────────────────────────────────
 
-  private setDefaultRules() {
-    this.rules = [
+  setParty(party: PartyMember[]) {
+    this.party = party;
+
+    // Инициализируем скрипты для новых персонажей (не затираем существующие)
+    for (const member of party) {
+      if (!this.charScripts.has(member.charId)) {
+        this.charScripts.set(
+          member.charId,
+          member.charId === 'archer' ? this.makeDefaultRules() : []
+        );
+      }
+    }
+
+    this.renderCharTabs();
+
+    // По умолчанию выбираем Стрелка, иначе первого
+    const archer = party.find(p => p.charId === 'archer') ?? party[0];
+    if (archer) this.selectCharacter(archer.charId);
+  }
+
+  selectCharacterByEntityId(entityId: string) {
+    const member = this.party.find(p => p.entityId === entityId);
+    if (member) this.selectCharacter(member.charId);
+  }
+
+  private selectCharacter(charId: string) {
+    // Сохраняем текущие правила
+    if (this.selectedCharId) {
+      this.charScripts.set(this.selectedCharId, [...this.rules]);
+    }
+
+    this.selectedCharId = charId;
+    this.rules = [...(this.charScripts.get(charId) ?? [])];
+
+    const isArcher = charId === 'archer';
+
+    // Скрипт работает только для Стрелка
+    if (isArcher) {
+      scriptEngine.setRules(this.rules);
+    }
+
+    this.renderCharTabs();
+    this.renderRules();
+    this.showHideControls(isArcher);
+  }
+
+  private showHideControls(isArcher: boolean) {
+    if (!this.runBtn) return;
+    const addBtn = this.panel?.querySelector<HTMLElement>('#add-rule-btn');
+    const autoNote = this.panel?.querySelector<HTMLElement>('#auto-note');
+
+    if (isArcher) {
+      this.runBtn.style.display = 'block';
+      if (addBtn) addBtn.style.display = 'block';
+      if (autoNote) autoNote.style.display = 'none';
+    } else {
+      this.runBtn.style.display = 'none';
+      if (addBtn) addBtn.style.display = 'none';
+      if (autoNote) autoNote.style.display = 'block';
+    }
+  }
+
+  private makeDefaultRules(): ScriptRuleConfig[] {
+    return [
       { id: makeRuleId(), condition: { type: 'enemy_type_present', value: 'Лекарь' }, action: { type: 'switch_target_by_name', value: 'Лекарь' } },
       { id: makeRuleId(), condition: { type: 'target_dead' },                          action: { type: 'switch_target_lowest_hp' } },
       { id: makeRuleId(), condition: { type: 'cooldown_ready' },                       action: { type: 'attack_target' } },
     ];
-    scriptEngine.setRules(this.rules);
-    this.renderRules();
   }
+
+  private renderCharTabs() {
+    if (!this.charTabsEl) return;
+    this.charTabsEl.innerHTML = '';
+
+    if (this.party.length <= 1) {
+      this.charTabsEl.style.display = 'none';
+      return;
+    }
+
+    this.charTabsEl.style.display = 'flex';
+
+    for (const member of this.party) {
+      const isSelected = member.charId === this.selectedCharId;
+      const btn = document.createElement('button');
+      btn.textContent = member.name;
+      btn.style.cssText =
+        `border:none;cursor:pointer;border-radius:4px;font-size:11px;font-weight:bold;` +
+        `padding:4px 10px;transition:background .15s,color .15s;` +
+        (isSelected
+          ? 'background:#3498db;color:#fff;'
+          : 'background:#252525;color:#888;border:1px solid #444;');
+      btn.addEventListener('click', () => this.selectCharacter(member.charId));
+      this.charTabsEl!.appendChild(btn);
+    }
+  }
+
+  // ── Правила ──────────────────────────────────────────────────────────
 
   private addRule() {
     this.rules.push({
@@ -81,13 +186,13 @@ class NodeEditor {
       condition: { ...CONDITION_OPTIONS[0].condition },
       action:    { ...ACTION_OPTIONS[0].action },
     });
-    scriptEngine.setRules(this.rules);
+    this.syncRules();
     this.renderRules();
   }
 
   private deleteRule(ruleId: string) {
     this.rules = this.rules.filter(r => r.id !== ruleId);
-    scriptEngine.setRules(this.rules);
+    this.syncRules();
     this.renderRules();
   }
 
@@ -97,18 +202,28 @@ class NodeEditor {
     if (fi === -1 || ti === -1 || fi === ti) return;
     const [moved] = this.rules.splice(fi, 1);
     this.rules.splice(ti, 0, moved);
-    scriptEngine.setRules(this.rules);
+    this.syncRules();
     this.renderRules();
   }
 
   private updateRuleCondition(ruleId: string, optIdx: number) {
     const rule = this.rules.find(r => r.id === ruleId);
-    if (rule) { rule.condition = { ...CONDITION_OPTIONS[optIdx].condition }; scriptEngine.setRules(this.rules); }
+    if (rule) { rule.condition = { ...CONDITION_OPTIONS[optIdx].condition }; this.syncRules(); }
   }
 
   private updateRuleAction(ruleId: string, optIdx: number) {
     const rule = this.rules.find(r => r.id === ruleId);
-    if (rule) { rule.action = { ...ACTION_OPTIONS[optIdx].action }; scriptEngine.setRules(this.rules); }
+    if (rule) { rule.action = { ...ACTION_OPTIONS[optIdx].action }; this.syncRules(); }
+  }
+
+  // Синхронизирует rules → charScripts и scriptEngine (только для Стрелка)
+  private syncRules() {
+    if (this.selectedCharId) {
+      this.charScripts.set(this.selectedCharId, this.rules);
+    }
+    if (this.selectedCharId === 'archer') {
+      scriptEngine.setRules(this.rules);
+    }
   }
 
   // ── Рендер строк ─────────────────────────────────────────────────────
@@ -177,7 +292,6 @@ class NodeEditor {
     row.addEventListener('dragstart', e => {
       this.dragSourceId = ruleId;
       e.dataTransfer!.effectAllowed = 'move';
-      // небольшая задержка чтобы браузер успел сделать drag-ghost
       setTimeout(() => row.classList.add('dragging'), 0);
     });
 
