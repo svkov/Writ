@@ -8,6 +8,9 @@ import { inputSystem } from './core/inputSystem';
 import { levelManager } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
+import { worldMap } from './core/worldMap';
+import { showWorldMap } from './ui/worldMapScreen';
+import { roster } from './core/roster';
 
 const app = new Application();
 
@@ -46,12 +49,30 @@ async function init() {
   // Инициализируем нодовый редактор
   nodeEditor.init();
 
-  // Показывает экран подготовки и запускает уровень с выбранной пачкой
-  async function startLevelWithPrep(levelId: number) {
+  let currentNodeId: string | null = null;
+
+  async function startNodeWithPrep(nodeId: string) {
+    currentNodeId = nodeId;
+    const node = worldMap.getNodeById(nodeId)!;
     const scripts = nodeEditor.getCharScripts();
-    const result = await showPreparationScreen({ levelId, scripts });
+    const result = await showPreparationScreen({
+      levelId: node.levelId,
+      scripts,
+      missionName: node.name,
+      missionEnemies: node.enemies,
+    });
     nodeEditor.setCharScripts(result.scripts);
-    levelManager.loadLevel(levelId, result.selectedCharIds);
+    levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name);
+  }
+
+  async function goToWorldMap() {
+    const nodeId = await showWorldMap();
+    await startNodeWithPrep(nodeId);
+  }
+
+  async function retryCurrentNode() {
+    if (!currentNodeId) { goToWorldMap(); return; }
+    await startNodeWithPrep(currentNodeId);
   }
 
   // Инициализируем менеджер уровней
@@ -75,8 +96,20 @@ async function init() {
         uiManager.switchToCharacter(primary.charId, primary.entityId);
       }
     },
-    onNextLevel: (levelId) => { startLevelWithPrep(levelId); },
-    onRetry:     (levelId) => { startLevelWithPrep(levelId); },
+    onNextLevel: (_levelId) => {
+      if (currentNodeId) {
+        worldMap.markCompleted(currentNodeId);
+        if (worldMap.isLastNode(currentNodeId)) {
+          worldMap.reset();
+          roster.reset();
+        }
+      }
+      goToWorldMap().catch(console.error);
+    },
+    onRetry: (_levelId) => {
+      if (currentNodeId) worldMap.markFailed(currentNodeId);
+      retryCurrentNode().catch(console.error);
+    },
   });
 
   // Игровой цикл
@@ -92,8 +125,8 @@ async function init() {
     nodeEditor.update();
   });
 
-  // Стартуем с уровня 1 — через экран подготовки
-  await startLevelWithPrep(1);
+  // Стартуем с карты мира
+  await goToWorldMap();
 
   console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
 }

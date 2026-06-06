@@ -32,10 +32,16 @@ const SEL_STYLE = [
 export function showPreparationScreen(options: {
   levelId: number;
   scripts: Map<string, ScriptRuleConfig[]>;
+  missionName?: string;
+  missionEnemies?: string;
 }): Promise<PrepResult> {
   return new Promise<PrepResult>((resolve) => {
-    const { levelId, scripts } = options;
-    const levelInfo = LEVEL_INFO[levelId] ?? { name: `Уровень ${levelId}`, enemies: '?' };
+    const { levelId, scripts, missionName, missionEnemies } = options;
+    const base = LEVEL_INFO[levelId] ?? { name: `Уровень ${levelId}`, enemies: '?' };
+    const levelInfo = {
+      name: missionName ?? base.name,
+      enemies: missionEnemies ?? base.enemies,
+    };
 
     // Deep-copy scripts so edits don't mutate the caller's map
     const localScripts = new Map<string, ScriptRuleConfig[]>();
@@ -185,7 +191,7 @@ export function showPreparationScreen(options: {
       header.style.cssText = 'margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #333;';
       const title = document.createElement('div');
       title.style.cssText = 'font-size:20px;font-weight:bold;color:#3498db;margin-bottom:4px;';
-      title.textContent = `Уровень ${levelId} — ${levelInfo.name}`;
+      title.textContent = missionName ? levelInfo.name : `Уровень ${levelId} — ${levelInfo.name}`;
       header.appendChild(title);
       const enemyDesc = document.createElement('div');
       enemyDesc.style.cssText = 'font-size:13px;color:#888;';

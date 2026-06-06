@@ -1,0 +1,268 @@
+import { worldMap, WorldNode, NodeState, NodeType, NODE_ICONS, NODE_TYPE_LABELS } from '../core/worldMap';
+
+const TYPE_COLORS: Record<NodeType, string> = {
+  story: '#3498db',
+  side:  '#e67e22',
+  boss:  '#e74c3c',
+  farm:  '#27ae60',
+};
+
+const STATE_TEXT: Record<NodeState, string> = {
+  locked:    '🔒 Заблокировано',
+  available: '● Доступно',
+  completed: '✓ Пройдено',
+  failed:    '✗ Провалено',
+};
+
+const STATE_COLOR: Record<NodeState, string> = {
+  locked:    '#555',
+  available: '#2ecc71',
+  completed: '#2ecc71',
+  failed:    '#e74c3c',
+};
+
+export function showWorldMap(): Promise<string> {
+  return new Promise<string>((resolve) => {
+    let selectedNodeId: string | null = null;
+
+    const overlay = document.createElement('div');
+    overlay.style.cssText = [
+      'position:fixed', 'inset:0', 'background:#0d0d1a', 'z-index:500',
+      'display:flex', 'flex-direction:column',
+      'font-family:system-ui,-apple-system,sans-serif', 'color:#fff',
+    ].join(';');
+
+    // ── Header ────────────────────────────────────────────────────────────
+    const header = document.createElement('div');
+    header.style.cssText = 'padding:18px 24px 14px;border-bottom:1px solid #222;flex-shrink:0;';
+    const h1 = document.createElement('div');
+    h1.style.cssText = 'font-size:20px;font-weight:bold;color:#f1c40f;';
+    h1.textContent = 'ГЛАВА 1 — Разрушенный тракт';
+    header.appendChild(h1);
+    const h2 = document.createElement('div');
+    h2.style.cssText = 'font-size:13px;color:#555;margin-top:3px;';
+    h2.textContent = 'Выбери миссию';
+    header.appendChild(h2);
+    overlay.appendChild(header);
+
+    // ── Body: map + detail panel ──────────────────────────────────────────
+    const body = document.createElement('div');
+    body.style.cssText = 'display:flex;flex:1;overflow:hidden;';
+    overlay.appendChild(body);
+
+    const mapArea = document.createElement('div');
+    mapArea.style.cssText = 'flex:1;overflow-y:auto;padding:28px 24px;display:flex;justify-content:center;align-items:flex-start;';
+    body.appendChild(mapArea);
+
+    const detailPanel = document.createElement('div');
+    detailPanel.style.cssText = [
+      'width:260px;flex-shrink:0', 'background:#12121e',
+      'border-left:1px solid #222', 'padding:20px',
+      'display:flex', 'flex-direction:column',
+    ].join(';');
+    body.appendChild(detailPanel);
+
+    function startNode(nodeId: string) {
+      overlay.remove();
+      resolve(nodeId);
+    }
+
+    // ── Detail panel ──────────────────────────────────────────────────────
+    function renderDetail() {
+      detailPanel.innerHTML = '';
+
+      if (!selectedNodeId) {
+        const hint = document.createElement('div');
+        hint.style.cssText = 'color:#333;font-size:13px;text-align:center;margin-top:48px;line-height:1.6;';
+        hint.textContent = 'Нажми на миссию\nчтобы увидеть детали';
+        detailPanel.appendChild(hint);
+        return;
+      }
+
+      const node = worldMap.getNodeById(selectedNodeId);
+      if (!node) return;
+      const state = worldMap.getState(selectedNodeId);
+      const typeColor = TYPE_COLORS[node.type];
+
+      // Icon + name
+      const iconEl = document.createElement('div');
+      iconEl.style.cssText = 'font-size:32px;margin-bottom:8px;';
+      iconEl.textContent = NODE_ICONS[node.type];
+      detailPanel.appendChild(iconEl);
+
+      const nameEl = document.createElement('div');
+      nameEl.style.cssText = 'font-size:17px;font-weight:bold;margin-bottom:4px;';
+      nameEl.textContent = node.name;
+      detailPanel.appendChild(nameEl);
+
+      const typeEl = document.createElement('div');
+      typeEl.style.cssText = `color:${typeColor};font-size:11px;font-weight:bold;letter-spacing:.08em;margin-bottom:14px;`;
+      typeEl.textContent = NODE_TYPE_LABELS[node.type].toUpperCase();
+      detailPanel.appendChild(typeEl);
+
+      // State
+      const stateEl = document.createElement('div');
+      let stateText = STATE_TEXT[state];
+      if (node.repeatable && state === 'available') stateText += ' (повторяемое)';
+      stateEl.style.cssText = `color:${STATE_COLOR[state]};font-size:13px;margin-bottom:14px;`;
+      stateEl.textContent = stateText;
+      detailPanel.appendChild(stateEl);
+
+      // Enemies
+      const eLabel = document.createElement('div');
+      eLabel.style.cssText = 'color:#555;font-size:10px;font-weight:bold;letter-spacing:.08em;margin-bottom:4px;';
+      eLabel.textContent = 'ПРОТИВНИКИ';
+      detailPanel.appendChild(eLabel);
+      const eEl = document.createElement('div');
+      eEl.style.cssText = 'color:#ccc;font-size:13px;margin-bottom:20px;';
+      eEl.textContent = node.enemies;
+      detailPanel.appendChild(eEl);
+
+      // Action
+      if (state === 'locked') {
+        const uc = node.unlockCondition;
+        const hint = document.createElement('div');
+        hint.style.cssText = 'color:#444;font-size:12px;font-style:italic;line-height:1.5;';
+        if (uc.type === 'complete') {
+          const parent = worldMap.getNodeById(uc.nodeId);
+          hint.textContent = `Для разблокировки пройди «${parent?.name ?? uc.nodeId}»`;
+        }
+        detailPanel.appendChild(hint);
+      } else {
+        const startBtn = document.createElement('button');
+        startBtn.textContent = 'НАЧАТЬ';
+        startBtn.style.cssText = [
+          'background:#27ae60', 'color:#fff', 'border:none',
+          'padding:13px 20px', 'border-radius:8px', 'font-size:15px',
+          'font-weight:bold', 'cursor:pointer', 'width:100%', 'transition:background .15s',
+        ].join(';');
+        startBtn.addEventListener('mouseover', () => { startBtn.style.background = '#229954'; });
+        startBtn.addEventListener('mouseout',  () => { startBtn.style.background = '#27ae60'; });
+        startBtn.addEventListener('click', () => startNode(selectedNodeId!));
+        detailPanel.appendChild(startBtn);
+      }
+    }
+
+    // ── Node element ──────────────────────────────────────────────────────
+    function makeNodeEl(node: WorldNode): HTMLElement {
+      const state = worldMap.getState(node.id);
+      const typeColor = TYPE_COLORS[node.type];
+      const isSelected = node.id === selectedNodeId;
+
+      let borderColor: string;
+      let bgColor: string;
+      const opacity = state === 'locked' ? '0.45' : '1';
+
+      if (isSelected) {
+        borderColor = '#f1c40f';
+        bgColor = '#1e1c08';
+      } else if (state === 'completed') {
+        borderColor = '#27ae60';
+        bgColor = '#111e14';
+      } else if (state === 'failed') {
+        borderColor = '#c0392b';
+        bgColor = '#1e1111';
+      } else if (state === 'available') {
+        borderColor = typeColor;
+        bgColor = '#14141e';
+      } else {
+        borderColor = '#2a2a2a';
+        bgColor = '#111118';
+      }
+
+      const el = document.createElement('div');
+      el.style.cssText = [
+        'width:115px', 'padding:10px 12px', 'border-radius:10px', 'box-sizing:border-box',
+        `border:2px solid ${borderColor}`, `background:${bgColor}`, `opacity:${opacity}`,
+        state !== 'locked' ? 'cursor:pointer' : 'cursor:default',
+        'transition:border-color .15s,background .15s', 'user-select:none', 'flex-shrink:0',
+      ].join(';');
+
+      const iconRow = document.createElement('div');
+      iconRow.style.cssText = 'display:flex;align-items:center;gap:5px;margin-bottom:5px;';
+
+      const icon = document.createElement('span');
+      icon.style.cssText = 'font-size:15px;';
+      icon.textContent = NODE_ICONS[node.type];
+      iconRow.appendChild(icon);
+
+      if (state === 'completed') {
+        const badge = document.createElement('span');
+        badge.style.cssText = 'color:#27ae60;font-size:13px;margin-left:auto;';
+        badge.textContent = '✓';
+        iconRow.appendChild(badge);
+      } else if (state === 'failed') {
+        const badge = document.createElement('span');
+        badge.style.cssText = 'color:#e74c3c;font-size:13px;margin-left:auto;';
+        badge.textContent = '✗';
+        iconRow.appendChild(badge);
+      }
+      el.appendChild(iconRow);
+
+      const nameEl = document.createElement('div');
+      nameEl.style.cssText = 'font-size:11px;font-weight:bold;color:#ddd;line-height:1.3;margin-bottom:3px;';
+      nameEl.textContent = node.name;
+      el.appendChild(nameEl);
+
+      const typeEl = document.createElement('div');
+      typeEl.style.cssText = `font-size:10px;color:${state === 'locked' ? '#3a3a3a' : typeColor};`;
+      typeEl.textContent = NODE_TYPE_LABELS[node.type];
+      el.appendChild(typeEl);
+
+      if (state !== 'locked') {
+        el.addEventListener('click', () => {
+          selectedNodeId = node.id;
+          renderMap();
+          renderDetail();
+        });
+      }
+
+      return el;
+    }
+
+    // ── Map rendering ─────────────────────────────────────────────────────
+    function renderMap() {
+      mapArea.innerHTML = '';
+      const nodes = worldMap.getNodes();
+      const maxRow = Math.max(...nodes.map(n => n.row));
+
+      const col = document.createElement('div');
+      col.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;gap:0;';
+
+      for (let row = 0; row <= maxRow; row++) {
+        const rowNodes = nodes.filter(n => n.row === row);
+        const main   = rowNodes.find(n => n.col === 0);
+        const branch = rowNodes.find(n => n.col === 1);
+        if (!main) continue;
+
+        // Vertical connector above (except first)
+        if (row > 0) {
+          const vConn = document.createElement('div');
+          vConn.style.cssText = 'width:2px;height:26px;background:#252535;margin:0 0 0 56px;';
+          col.appendChild(vConn);
+        }
+
+        // Row: main + optional branch
+        const rowEl = document.createElement('div');
+        rowEl.style.cssText = 'display:flex;align-items:center;gap:0;';
+        rowEl.appendChild(makeNodeEl(main));
+
+        if (branch) {
+          const hConn = document.createElement('div');
+          hConn.style.cssText = 'width:28px;height:2px;background:#252535;flex-shrink:0;';
+          rowEl.appendChild(hConn);
+          rowEl.appendChild(makeNodeEl(branch));
+        }
+
+        col.appendChild(rowEl);
+      }
+
+      mapArea.appendChild(col);
+    }
+
+    // Initial render
+    renderMap();
+    renderDetail();
+    document.body.appendChild(overlay);
+  });
+}

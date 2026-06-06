@@ -64,7 +64,7 @@ const LEVELS: LevelDef[] = [
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
     defeatHint: 'Убей Лекаря первым!',
-    victoryHint: 'Отличная работа! К тебе присоединился новый союзник.',
+    victoryHint: 'Попробуй поставить Фрее скрипт — пусть она лечит автоматически!',
   },
   {
     id: 3,
@@ -125,6 +125,7 @@ class LevelManager {
   private heroIds: string[] = [];
   private heroCharMap: Map<string, string> = new Map(); // entityId → charId
   private callbacks: LevelManagerCallbacks | null = null;
+  private currentNodeName: string = '';
 
   get battleEnded(): boolean { return this._battleEnded; }
 
@@ -136,7 +137,7 @@ class LevelManager {
     this.callbacks = callbacks;
   }
 
-  loadLevel(levelId: number, selectedCharIds?: string[]) {
+  loadLevel(levelId: number, selectedCharIds?: string[], displayName?: string) {
     const def = LEVELS.find(l => l.id === levelId);
     if (!def) {
       console.error(`Уровень ${levelId} не найден`);
@@ -145,6 +146,7 @@ class LevelManager {
 
     this._battleEnded = false;
     this.currentLevel = levelId;
+    this.currentNodeName = displayName ?? `Уровень ${levelId}`;
     this.startTime = performance.now();
     this.heroIds = [];
     this.heroCharMap.clear();
@@ -214,7 +216,7 @@ class LevelManager {
     battleSystem.onVictory = () => this.handleVictory();
     battleSystem.onDefeat = () => this.handleDefeat();
 
-    this.updateLevelDisplay(levelId);
+    this.updateLevelDisplay(this.currentNodeName);
     if (this.primaryHeroId) {
       this.callbacks?.onHeroCreated(this.primaryHeroId);
       inputSystem.setPlayer(this.primaryHeroId);
@@ -303,8 +305,7 @@ class LevelManager {
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
     await this.processVictoryProgression(levelId, def.xpReward);
 
-    const isLastLevel = levelId >= LEVELS.length;
-    this.showVictoryOverlay(levelId, timeSec, heroStats, def.victoryHint, isLastLevel);
+    this.showVictoryOverlay(levelId, timeSec, heroStats, def.victoryHint);
   }
 
   private async processVictoryProgression(levelId: number, xpReward: number) {
@@ -360,9 +361,9 @@ class LevelManager {
     this.showDefeatOverlay(this.currentLevel, def?.defeatHint ?? '');
   }
 
-  private updateLevelDisplay(levelId: number) {
+  private updateLevelDisplay(name: string) {
     const el = document.getElementById('level-display');
-    if (el) el.textContent = `Уровень ${levelId} / ${LEVELS.length}`;
+    if (el) el.textContent = name;
   }
 
   private showVictoryOverlay(
@@ -370,7 +371,6 @@ class LevelManager {
     timeSec: number,
     partyHp: { current: number; max: number },
     victoryHint?: string,
-    isLastLevel?: boolean
   ) {
     const overlay = document.getElementById('result-overlay');
     const titleEl = document.getElementById('result-title');
@@ -381,17 +381,12 @@ class LevelManager {
 
     titleEl.textContent = 'ПОБЕДА';
     titleEl.className = 'result-title victory';
-    subtitleEl.textContent = `Уровень ${levelId}  ·  Время: ${timeSec}с  ·  HP: ${partyHp.current}/${partyHp.max}`;
+    subtitleEl.textContent = `${this.currentNodeName}  ·  Время: ${timeSec}с  ·  HP: ${partyHp.current}/${partyHp.max}`;
     hintEl.textContent = victoryHint ?? '';
     hintEl.style.display = victoryHint ? 'block' : 'none';
 
-    if (isLastLevel) {
-      btnEl.textContent = 'Начать заново';
-      btnEl.onclick = () => { this.hideOverlay(); roster.reset(); this.callbacks?.onNextLevel?.(1); };
-    } else {
-      btnEl.textContent = `Уровень ${levelId + 1} →`;
-      btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onNextLevel?.(levelId + 1); };
-    }
+    btnEl.textContent = 'На карту мира →';
+    btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onNextLevel?.(levelId); };
 
     overlay.style.display = 'flex';
   }
@@ -406,7 +401,7 @@ class LevelManager {
 
     titleEl.textContent = 'ПОРАЖЕНИЕ';
     titleEl.className = 'result-title defeat';
-    subtitleEl.textContent = `Уровень ${levelId}`;
+    subtitleEl.textContent = this.currentNodeName;
     hintEl.textContent = hint ? `Подсказка: ${hint}` : '';
     hintEl.style.display = hint ? 'block' : 'none';
 
