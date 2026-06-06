@@ -11,7 +11,9 @@ import {
   FactionComponent,
   HitFlashComponent,
   TransformComponent,
-  ActiveSkillsComponent
+  ActiveSkillsComponent,
+  CharIdComponent,
+  PassiveStateComponent
 } from './components';
 import { scriptEngine, ScriptAction } from './scriptEngine';
 
@@ -214,6 +216,8 @@ export class BattleSystem {
 
         if (targetHealth.current <= 0) {
           this.onEntityDefeated(target);
+        } else {
+          this.tryPaladinCounterAttack(target, caster);
         }
       }
     } else if (skill.type === 'heal') {
@@ -307,7 +311,24 @@ export class BattleSystem {
       const targetName = ecs.getComponent<NameComponent>(target, 'name')?.name || 'Unknown';
 
       if (targetHealth && targetStats) {
-        const damage = Math.floor((stats.atk * 100) / (100 + targetStats.def));
+        // Пассивка Лиры: Накопленный импульс — +5% урона за каждый удар по одной цели, макс. +25%
+        const attackerCharId = ecs.getComponent<CharIdComponent>(attacker, 'charId')?.charId;
+        const passiveState = ecs.getComponent<PassiveStateComponent>(attacker, 'passiveState');
+        let damageMultiplier = 1.0;
+        if (attackerCharId === 'archer' && passiveState) {
+          if (passiveState.lastTargetId === targetComp.targetId) {
+            passiveState.consecutiveHits = Math.min(5, passiveState.consecutiveHits + 1);
+          } else {
+            passiveState.consecutiveHits = 0;
+            passiveState.lastTargetId = targetComp.targetId;
+          }
+          damageMultiplier = 1 + passiveState.consecutiveHits * 0.05;
+          if (passiveState.consecutiveHits > 0) {
+            console.log(`✨ Импульс Лиры: x${damageMultiplier.toFixed(2)} (${passiveState.consecutiveHits} стак)`);
+          }
+        }
+
+        const damage = Math.floor(stats.atk * damageMultiplier * 100 / (100 + targetStats.def));
         targetHealth.current = Math.max(0, targetHealth.current - damage);
 
         console.log(`⚔️ [${attackerName}] атакует [${targetName}]: ${damage} урона. (HP: ${targetHealth.current}/${targetHealth.max})`);
@@ -317,9 +338,31 @@ export class BattleSystem {
 
         if (targetHealth.current <= 0) {
           this.onEntityDefeated(target);
+        } else {
+          this.tryPaladinCounterAttack(target, attacker);
         }
       }
     }
+  }
+
+  private tryPaladinCounterAttack(paladin: Entity, attacker: Entity) {
+    const charId = ecs.getComponent<CharIdComponent>(paladin, 'charId')?.charId;
+    const paladinFaction = ecs.getComponent<FactionComponent>(paladin, 'faction');
+    if (charId !== 'paladin' || paladinFaction?.side !== 'player') return;
+    if (Math.random() >= 0.15) return;
+
+    const paladinStats = ecs.getComponent<StatsComponent>(paladin, 'stats');
+    const attackerStats = ecs.getComponent<StatsComponent>(attacker, 'stats');
+    const attackerHealth = ecs.getComponent<HealthComponent>(attacker, 'health');
+    if (!paladinStats || !attackerStats || !attackerHealth || attackerHealth.current <= 0) return;
+
+    const counterDmg = Math.floor(paladinStats.atk * 100 / (100 + attackerStats.def));
+    attackerHealth.current = Math.max(0, attackerHealth.current - counterDmg);
+    const paladinName = ecs.getComponent<NameComponent>(paladin, 'name')?.name ?? 'Эйтан';
+    const attackerName = ecs.getComponent<NameComponent>(attacker, 'name')?.name ?? 'Враг';
+    console.log(`🛡️ [${paladinName}] Контрудар → [${attackerName}]: ${counterDmg} урона`);
+    this.emitDamage(attacker, counterDmg, 'damage');
+    if (attackerHealth.current <= 0) this.onEntityDefeated(attacker);
   }
 
   private onEntityDefeated(entity: Entity) {
@@ -347,6 +390,21 @@ export class BattleSystem {
 
     ecs.removeEntity(entity.id);
     this.checkBattleEnd();
+  }
+
+  activateEntitySkill(entityId: string): boolean {
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return false;
+    const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+    if (!skill) return false;
+    if (skill.currentCd > 0) {
+      console.log(`⏳ [${skill.id}] ещё на кулдауне: ${skill.currentCd.toFixed(1)}с`);
+      return false;
+    }
+    const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? 'Unknown';
+    const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
+    this.useSkill(entity, skill, name, faction);
+    return true;
   }
 
   activateSkill(playerId: string, skillIndex: number): boolean {

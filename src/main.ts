@@ -34,10 +34,14 @@ async function init() {
   inputSystem.onAllySelected = (entityId) => {
     const charId = levelManager.getCharIdForEntity(entityId);
     if (!charId) return;
+    inputSystem.setSelectedEntity(entityId);
     renderSystem.selectedAllyId = entityId;
     nodeEditor.selectCharacterByEntityId(entityId);
     uiManager.switchToCharacter(charId, entityId);
   };
+
+  // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
+  uiManager.onPassiveSkillActivate = (entityId) => battleSystem.activateEntitySkill(entityId);
 
   // Инициализируем нодовый редактор
   nodeEditor.init();
@@ -63,9 +67,10 @@ async function init() {
     onPartyCreated: (party) => {
       nodeEditor.setParty(party);
 
-      // По умолчанию выбираем Стрелка (или первого в пачке)
+      // По умолчанию выбираем Лиру (или первого в пачке)
       const primary = party.find(p => p.charId === 'archer') ?? party[0];
       if (primary) {
+        inputSystem.setSelectedEntity(primary.entityId);
         renderSystem.selectedAllyId = primary.entityId;
         uiManager.switchToCharacter(primary.charId, primary.entityId);
       }

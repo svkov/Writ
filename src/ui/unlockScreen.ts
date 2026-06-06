@@ -1,10 +1,5 @@
 import { CharacterDef } from '../core/roster';
 
-const DESCRIPTIONS: Record<string, string> = {
-  healer: 'Лечит союзников с наименьшим HP. Автоматически поддерживает команду.',
-  paladin: 'Принимает урон за союзников. Провокация переключает всех врагов на него.',
-};
-
 export function showUnlockScreen(def: CharacterDef): Promise<void> {
   return new Promise(resolve => {
     const overlay = document.getElementById('unlock-overlay')!;
@@ -13,7 +8,9 @@ export function showUnlockScreen(def: CharacterDef): Promise<void> {
     const btnEl = document.getElementById('unlock-btn')!;
 
     nameEl.textContent = `${def.name} присоединился!`;
-    descEl.textContent = DESCRIPTIONS[def.id] ?? '';
+
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    descEl.innerHTML = `<em>"${esc(def.quote)}"</em><br><br><strong>${esc(def.passiveName)}:</strong> ${esc(def.passiveDesc)}`;
 
     const handler = () => {
       overlay.style.display = 'none';

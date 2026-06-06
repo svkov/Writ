@@ -10,6 +10,9 @@ export interface CharacterDef {
   hpPerLevel: number;
   atkPerLevel: number;
   defPerLevel: number;
+  passiveName: string;
+  passiveDesc: string;
+  quote: string;
 }
 
 export interface CharacterState {
@@ -34,7 +37,7 @@ export interface LevelUpBonus {
 export const CHARACTER_DEFS: CharacterDef[] = [
   {
     id: 'archer',
-    name: 'Стрелок',
+    name: 'Лира',
     color: 0x3498db,
     baseHp: 200,
     baseAtk: 12,
@@ -44,10 +47,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 15,
     atkPerLevel: 1.5,
     defPerLevel: 0.5,
+    passiveName: 'Накопленный импульс',
+    passiveDesc: 'Каждый удар по одной цели +5% урона, макс. +25%',
+    quote: 'Цель выбрана. Стреляю.',
   },
   {
     id: 'healer',
-    name: 'Лекарь',
+    name: 'Фрея',
     color: 0x2ecc71,
     baseHp: 80,
     baseAtk: 5,
@@ -57,10 +63,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 8,
     atkPerLevel: 0.5,
     defPerLevel: 0.5,
+    passiveName: 'Благодать',
+    passiveDesc: '20% шанс снять дебафф с союзника при лечении',
+    quote: 'Опять влез под удар. Ладно.',
   },
   {
     id: 'paladin',
-    name: 'Паладин',
+    name: 'Эйтан',
     color: 0xf39c12,
     baseHp: 300,
     baseAtk: 8,
@@ -70,6 +79,9 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 25,
     atkPerLevel: 0.5,
     defPerLevel: 2.0,
+    passiveName: 'Контрудар',
+    passiveDesc: '15% шанс ответить на удар своей атакой',
+    quote: 'Я принимаю удар. Это честно.',
   },
 ];
 

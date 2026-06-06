@@ -1,7 +1,8 @@
 import { ecs } from './ecs';
 import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
-  TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent
+  TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
+  CharIdComponent, PassiveStateComponent
 } from './components';
 import { battleSystem } from './battleSystem';
 import { inputSystem } from './inputSystem';
@@ -76,7 +77,7 @@ const LEVELS: LevelDef[] = [
         hp: 80, atk: 5, def: 3, cdSec: 2.0,
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
-    defeatHint: 'Используй Лекаря — он лечит союзника с наименьшим HP',
+    defeatHint: 'Используй Фрею — она лечит союзника с наименьшим HP',
     victoryHint: 'Попробуй вкладку АВТО — автоматизируй выбор цели!',
   },
   {
@@ -96,7 +97,7 @@ const LEVELS: LevelDef[] = [
         hp: 90, atk: 5, def: 3, cdSec: 2.0,
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
-    defeatHint: 'Используй Паладина — он забирает весь урон на себя!',
+    defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
     victoryHint: 'Ты прошёл все уровни! Настоящий автоматизатор.',
   },
 ];
@@ -240,8 +241,13 @@ class LevelManager {
       name: roster.getDef(charState.id)?.name ?? charState.id
     });
     ecs.addComponent<FactionComponent>(entity, 'faction', { side: 'player' });
+    ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: charState.id });
 
     if (charState.id === 'archer') {
+      ecs.addComponent<PassiveStateComponent>(entity, 'passiveState', {
+        consecutiveHits: 0,
+        lastTargetId: null,
+      });
       ecs.addComponent<ActiveSkillsComponent>(entity, 'activeSkills', {
         skills: [
           { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },

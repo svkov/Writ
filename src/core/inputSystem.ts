@@ -1,17 +1,23 @@
 // Система ввода: обработка клавиатуры и кликов по сущностям
 
 import { ecs } from '../core/ecs';
-import { TransformComponent, TargetComponent, NameComponent, FactionComponent } from '../core/components';
+import { TransformComponent, TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 
 export class InputSystem {
   private canvas: HTMLCanvasElement | null = null;
   private playerEntityId: string | null = null;
+  private selectedEntityId: string | null = null;
   private listenersAttached: boolean = false;
   public onAllySelected: ((entityId: string) => void) | null = null;
 
   setPlayer(playerEntityId: string) {
     this.playerEntityId = playerEntityId;
+    this.selectedEntityId = playerEntityId;
+  }
+
+  setSelectedEntity(entityId: string) {
+    this.selectedEntityId = entityId;
   }
 
   init(canvas: HTMLCanvasElement, playerEntityId: string) {
@@ -26,9 +32,9 @@ export class InputSystem {
         e.preventDefault();
         this.cycleTarget();
       } else if (e.key === '1') {
-        if (this.playerEntityId) battleSystem.activateSkill(this.playerEntityId, 0);
+        this.activateSkillSlot(0);
       } else if (e.key === '2') {
-        if (this.playerEntityId) battleSystem.activateSkill(this.playerEntityId, 1);
+        this.activateSkillSlot(1);
       }
     });
 
@@ -40,6 +46,19 @@ export class InputSystem {
       const y = (e.clientY - rect.top) * (window.innerHeight / rect.height);
       this.handleClickAt(x, y);
     });
+  }
+
+  private activateSkillSlot(idx: number) {
+    const entityId = this.selectedEntityId ?? this.playerEntityId;
+    if (!entityId) return;
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return;
+    const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+    if (activeSkills) {
+      battleSystem.activateSkill(entityId, idx);
+    } else if (idx === 0) {
+      battleSystem.activateEntitySkill(entityId);
+    }
   }
 
   private cycleTarget() {

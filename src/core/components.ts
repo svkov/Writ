@@ -59,3 +59,12 @@ export interface ActiveSkillEntry {
 export interface ActiveSkillsComponent {
   skills: ActiveSkillEntry[];
 }
+
+export interface CharIdComponent {
+  charId: string; // 'archer' | 'healer' | 'paladin'
+}
+
+export interface PassiveStateComponent {
+  consecutiveHits: number;     // Лира: счётчик ударов по одной цели
+  lastTargetId: string | null; // Лира: последняя цель
+}

@@ -246,6 +246,14 @@ export function showPreparationScreen(options: {
             card.appendChild(el);
           }
 
+          const passiveLine = document.createElement('div');
+          passiveLine.style.cssText = [
+            'margin-top:8px', 'padding-top:6px', 'border-top:1px solid #333',
+            'font-size:10px', 'color:#f39c12', 'line-height:1.4',
+          ].join(';');
+          passiveLine.innerHTML = `<strong>${def.passiveName}</strong><br><span style="color:#999">${def.passiveDesc}</span>`;
+          card.appendChild(passiveLine);
+
           card.addEventListener('click', () => {
             if (isSelected) {
               if (selectedIds.size > 1) selectedIds.delete(def.id);

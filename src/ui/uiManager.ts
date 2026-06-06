@@ -28,6 +28,7 @@ export class UIManager {
   public currentCharId: string | null = null;
   public currentEntityId: string | null = null;
   public passiveSlotKey: string | null = null;
+  public onPassiveSkillActivate: ((entityId: string) => void) | null = null;
 
   constructor() {
     this.createTooltip();
@@ -157,20 +158,22 @@ export class UIManager {
     });
   }
 
-  private initPassiveSkill(skill: SkillDef, _entityId: string) {
+  private initPassiveSkill(skill: SkillDef, entityId: string) {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
 
     const slot = document.createElement('div');
     slot.className = 'skill-slot';
     slot.id = `slot-${skill.id}`;
+    slot.style.cursor = 'pointer';
     slot.innerHTML = `
-      <span style="position:absolute;top:2px;left:4px;font-size:9px;color:#aaa;line-height:1;">авто</span>
+      <span style="position:absolute;top:2px;left:4px;font-size:9px;color:#aaa;line-height:1;">1</span>
       <span>${skill.icon}</span>
       <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
     `;
     slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
     slot.addEventListener('mouseleave', () => this.hideTooltip());
+    slot.addEventListener('click', () => this.onPassiveSkillActivate?.(entityId));
     skillBar.appendChild(slot);
     this.skillSlots.set(skill.id, slot);
   }
