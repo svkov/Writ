@@ -103,6 +103,8 @@ export class BattleSystem {
       // Иначе используем базовую атаку
       this.processBasicAttack(entity, name, faction);
     }
+
+    scriptEngine.clearAttackedThisTick();
   }
 
   private executeScriptAction(
@@ -157,6 +159,18 @@ export class BattleSystem {
           const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
           if (skill) this.useSkill(entity, skill, entityName, faction);
         }
+        break;
+      }
+
+      case 'heal_ally': {
+        const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+        if (skill?.type === 'heal' && skill.currentCd <= 0) this.useSkill(entity, skill, entityName, faction);
+        break;
+      }
+
+      case 'taunt': {
+        const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+        if (skill?.type === 'taunt' && skill.currentCd <= 0) this.useSkill(entity, skill, entityName, faction);
         break;
       }
 
@@ -266,6 +280,7 @@ export class BattleSystem {
     }
     if (type === 'damage') {
       ecs.addComponent<HitFlashComponent>(target, 'hitFlash', { timeLeft: 0.15 });
+      scriptEngine.markAttacked(target.id);
     }
   }
 

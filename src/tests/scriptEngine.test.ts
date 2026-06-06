@@ -121,6 +121,59 @@ describe('ScriptEngine — условия', () => {
     makeEnemy('Громила');
     expect(scriptEngine.checkCondition(p.id, { type: 'enemy_type_present', value: 'Лекарь' })).toBe(false);
   });
+
+  it('ally_hp_below — союзник ниже порога = true', () => {
+    const p = makePlayer(); // 200/200
+    const ally = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(ally, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(ally, 'health', { current: 30, max: 80 }); // ~37%
+    expect(scriptEngine.checkCondition(p.id, { type: 'ally_hp_below', value: 50 })).toBe(true);
+  });
+
+  it('ally_hp_below — все союзники выше порога = false', () => {
+    const p = makePlayer(); // 200/200
+    const ally = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(ally, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(ally, 'health', { current: 70, max: 80 }); // ~87%
+    expect(scriptEngine.checkCondition(p.id, { type: 'ally_hp_below', value: 50 })).toBe(false);
+  });
+
+  it('ally_hp_below — враги с низким HP не влияют = false', () => {
+    const p = makePlayer();
+    makeEnemy('Громила', 1); // 1/120 HP — очень низко, но враг
+    expect(scriptEngine.checkCondition(p.id, { type: 'ally_hp_below', value: 50 })).toBe(false);
+  });
+
+  it('ally_under_attack — атакованный союзник помечен = true', () => {
+    const p = makePlayer();
+    const ally = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(ally, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(ally, 'health', { current: 70, max: 80 });
+    scriptEngine.markAttacked(ally.id);
+    expect(scriptEngine.checkCondition(p.id, { type: 'ally_under_attack' })).toBe(true);
+  });
+
+  it('ally_under_attack — никто не атакован = false', () => {
+    const p = makePlayer();
+    expect(scriptEngine.checkCondition(p.id, { type: 'ally_under_attack' })).toBe(false);
+  });
+
+  it('ally_under_attack — после clearAttackedThisTick = false', () => {
+    const p = makePlayer();
+    const ally = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(ally, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(ally, 'health', { current: 70, max: 80 });
+    scriptEngine.markAttacked(ally.id);
+    scriptEngine.clearAttackedThisTick();
+    expect(scriptEngine.checkCondition(p.id, { type: 'ally_under_attack' })).toBe(false);
+  });
+
+  it('ally_under_attack — атакованный враг не влияет = false', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    scriptEngine.markAttacked(enemy.id);
+    expect(scriptEngine.checkCondition(p.id, { type: 'ally_under_attack' })).toBe(false);
+  });
 });
 
 describe('ScriptEngine — evaluateScript', () => {
@@ -237,6 +290,23 @@ describe('ScriptEngine — evaluateScript', () => {
     expect(a2?.type).toBe('wait');
     expect(scriptEngine.getActiveRuleId(p1.id)).toBe('r1');
     expect(scriptEngine.getActiveRuleId(p2.id)).toBe('r2');
+  });
+
+  it('switch_target_highest_hp — переключается на врага с максимальным HP', () => {
+    const p = makePlayer();
+    const weakEnemy = makeEnemy('Скелет', 40);
+    const strongEnemy = makeEnemy('Громила', 200);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = weakEnemy.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      { id: 'r1', condition: { type: 'always' }, action: { type: 'switch_target_highest_hp' } },
+      { id: 'r2', condition: { type: 'cooldown_ready' }, action: { type: 'attack_target' } },
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    const tc = ecs.getComponent<TargetComponent>(p, 'target');
+    expect(tc?.targetId).toBe(strongEnemy.id);
   });
 
   it('clearAll — сбрасывает все правила и activeRuleId', () => {

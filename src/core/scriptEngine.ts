@@ -7,6 +7,8 @@ import {
 export type ConditionType =
   | 'target_dead'
   | 'hp_below'
+  | 'ally_hp_below'
+  | 'ally_under_attack'
   | 'cooldown_ready'
   | 'skill_ready'
   | 'enemy_type_present'
@@ -15,8 +17,11 @@ export type ConditionType =
 export type ActionType =
   | 'attack_target'
   | 'switch_target_lowest_hp'
+  | 'switch_target_highest_hp'
   | 'switch_target_by_name'
   | 'use_skill'
+  | 'heal_ally'
+  | 'taunt'
   | 'wait';
 
 export interface ConditionNode {
@@ -52,39 +57,51 @@ export interface ActionOption {
 }
 
 export const CONDITION_OPTIONS: ConditionOption[] = [
-  { label: 'Цель мертва',          condition: { type: 'target_dead' } },
-  { label: 'HP героя < 50%',       condition: { type: 'hp_below', value: 50 } },
-  { label: 'HP героя < 30%',       condition: { type: 'hp_below', value: 30 } },
-  { label: 'Кулдаун атаки готов',  condition: { type: 'cooldown_ready' } },
-  { label: 'Скилл 1 готов',        condition: { type: 'skill_ready', value: 0 } },
-  { label: 'Скилл 2 готов',        condition: { type: 'skill_ready', value: 1 } },
-  { label: 'Есть враг «Лекарь»',   condition: { type: 'enemy_type_present', value: 'Лекарь' } },
-  { label: 'Всегда',               condition: { type: 'always' } },
+  { label: 'Цель мертва',           condition: { type: 'target_dead' } },
+  { label: 'HP героя < 50%',        condition: { type: 'hp_below', value: 50 } },
+  { label: 'HP героя < 30%',        condition: { type: 'hp_below', value: 30 } },
+  { label: 'Союзник HP < 50%',      condition: { type: 'ally_hp_below', value: 50 } },
+  { label: 'Союзник HP < 30%',      condition: { type: 'ally_hp_below', value: 30 } },
+  { label: 'Союзник под атакой',    condition: { type: 'ally_under_attack' } },
+  { label: 'Кулдаун атаки готов',   condition: { type: 'cooldown_ready' } },
+  { label: 'Скилл 1 готов',         condition: { type: 'skill_ready', value: 0 } },
+  { label: 'Скилл 2 готов',         condition: { type: 'skill_ready', value: 1 } },
+  { label: 'Есть враг «Лекарь»',    condition: { type: 'enemy_type_present', value: 'Лекарь' } },
+  { label: 'Всегда',                condition: { type: 'always' } },
 ];
 
 export const ACTION_OPTIONS: ActionOption[] = [
-  { label: 'Атаковать цель',        action: { type: 'attack_target' } },
-  { label: 'Сменить цель: мин. HP', action: { type: 'switch_target_lowest_hp' } },
-  { label: 'Сменить цель: Лекарь', action: { type: 'switch_target_by_name', value: 'Лекарь' } },
-  { label: 'Использовать скилл 1',  action: { type: 'use_skill', value: 0 } },
-  { label: 'Использовать скилл 2',  action: { type: 'use_skill', value: 1 } },
-  { label: 'Ждать',                 action: { type: 'wait' } },
+  { label: 'Атаковать цель',             action: { type: 'attack_target' } },
+  { label: 'Сменить цель: мин. HP',      action: { type: 'switch_target_lowest_hp' } },
+  { label: 'Сменить цель: макс. HP',     action: { type: 'switch_target_highest_hp' } },
+  { label: 'Сменить цель: Лекарь',       action: { type: 'switch_target_by_name', value: 'Лекарь' } },
+  { label: 'Использовать скилл 1',       action: { type: 'use_skill', value: 0 } },
+  { label: 'Использовать скилл 2',       action: { type: 'use_skill', value: 1 } },
+  { label: 'Лечить союзника (мин. HP)',  action: { type: 'heal_ally' } },
+  { label: 'Провокация',                 action: { type: 'taunt' } },
+  { label: 'Ждать',                      action: { type: 'wait' } },
 ];
 
 function isSwitchAction(type: ActionType): boolean {
-  return type === 'switch_target_lowest_hp' || type === 'switch_target_by_name';
+  return type === 'switch_target_lowest_hp'
+      || type === 'switch_target_highest_hp'
+      || type === 'switch_target_by_name';
 }
 
 class ScriptEngine {
   // Правила хранятся по entityId — каждый боец имеет свой скрипт
   private entityRules: Map<string, ScriptRuleConfig[]> = new Map();
   private entityActiveRuleId: Map<string, string | null> = new Map();
+  private recentlyAttackedIds: Set<string> = new Set();
   private running = false;
 
   isRunning(): boolean { return this.running; }
 
   start() { this.running = true; }
   stop() { this.running = false; this.entityActiveRuleId.clear(); }
+
+  markAttacked(entityId: string) { this.recentlyAttackedIds.add(entityId); }
+  clearAttackedThisTick() { this.recentlyAttackedIds.clear(); }
 
   setEntityRules(entityId: string, rules: ScriptRuleConfig[]) {
     this.entityRules.set(entityId, rules);
@@ -156,6 +173,19 @@ class ScriptEngine {
       }
       if (best) tc.targetId = best.id;
 
+    } else if (action.type === 'switch_target_highest_hp') {
+      let maxHp = -Infinity;
+      let best: Entity | null = null;
+      for (const e of ecs.getEntities()) {
+        const f = ecs.getComponent<FactionComponent>(e, 'faction');
+        const h = ecs.getComponent<HealthComponent>(e, 'health');
+        if (f?.side === 'enemy' && h && h.current > 0 && h.current > maxHp) {
+          maxHp = h.current;
+          best = e;
+        }
+      }
+      if (best) tc.targetId = best.id;
+
     } else if (action.type === 'switch_target_by_name') {
       const name = typeof action.value === 'string' ? action.value : '';
       const found = ecs.getEntities().find(e => {
@@ -190,6 +220,28 @@ class ScriptEngine {
         if (!hp) return false;
         const threshold = typeof cond.value === 'number' ? cond.value : 50;
         return (hp.current / hp.max) * 100 < threshold;
+      }
+
+      case 'ally_hp_below': {
+        const threshold = typeof cond.value === 'number' ? cond.value : 50;
+        const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
+        for (const e of ecs.getEntities()) {
+          const f = ecs.getComponent<FactionComponent>(e, 'faction');
+          const h = ecs.getComponent<HealthComponent>(e, 'health');
+          if (f?.side !== myFaction?.side) continue;
+          if (h && h.current > 0 && (h.current / h.max) * 100 < threshold) return true;
+        }
+        return false;
+      }
+
+      case 'ally_under_attack': {
+        const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
+        for (const e of ecs.getEntities()) {
+          const f = ecs.getComponent<FactionComponent>(e, 'faction');
+          if (f?.side !== myFaction?.side) continue;
+          if (this.recentlyAttackedIds.has(e.id)) return true;
+        }
+        return false;
       }
 
       case 'cooldown_ready': {
