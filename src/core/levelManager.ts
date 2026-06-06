@@ -5,6 +5,9 @@ import {
 } from './components';
 import { battleSystem } from './battleSystem';
 import { inputSystem } from './inputSystem';
+import { roster, CharacterState } from './roster';
+import { showLevelUpScreen } from '../ui/levelUpScreen';
+import { showUnlockScreen } from '../ui/unlockScreen';
 
 interface EnemyConfig {
   name: string;
@@ -25,11 +28,23 @@ interface LevelDef {
   enemies: EnemyConfig[];
   defeatHint: string;
   victoryHint?: string;
+  xpReward: number;
 }
+
+// Позиции игровых персонажей по количеству бойцов в пачке
+const HERO_POSITIONS: { x: number; y: number }[][] = [
+  // 1 персонаж
+  [{ x: 100, y: 300 }],
+  // 2 персонажа
+  [{ x: 100, y: 230 }, { x: 100, y: 390 }],
+  // 3 персонажа
+  [{ x: 80, y: 200 }, { x: 80, y: 320 }, { x: 80, y: 450 }],
+];
 
 const LEVELS: LevelDef[] = [
   {
     id: 1,
+    xpReward: 50,
     enemies: [
       { name: 'Громила', x: 490, y: 240, width: 60, height: 60, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5 },
@@ -38,6 +53,7 @@ const LEVELS: LevelDef[] = [
   },
   {
     id: 2,
+    xpReward: 100,
     enemies: [
       { name: 'Громила', x: 420, y: 200, width: 60, height: 60, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5 },
@@ -45,10 +61,12 @@ const LEVELS: LevelDef[] = [
         hp: 80, atk: 5, def: 3, cdSec: 2.0,
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
-    defeatHint: 'Убейте Лекаря первым!',
+    defeatHint: 'Убей Лекаря первым!',
+    victoryHint: 'Отличная работа! К тебе присоединился новый союзник.',
   },
   {
     id: 3,
+    xpReward: 150,
     enemies: [
       { name: 'Громила', x: 380, y: 200, width: 60, height: 60, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5 },
@@ -58,11 +76,12 @@ const LEVELS: LevelDef[] = [
         hp: 80, atk: 5, def: 3, cdSec: 2.0,
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
-    defeatHint: 'Слишком много врагов? Используй Залп (клавиша 2)!',
-    victoryHint: 'Ты переключался вручную. Попробуй вкладку АВТО!',
+    defeatHint: 'Используй Лекаря — он лечит союзника с наименьшим HP',
+    victoryHint: 'Попробуй вкладку АВТО — автоматизируй выбор цели!',
   },
   {
     id: 4,
+    xpReward: 200,
     enemies: [
       { name: 'Громила', x: 350, y: 160, width: 60, height: 60, color: 0xe74c3c,
         hp: 140, atk: 16, def: 7, cdSec: 1.5 },
@@ -77,8 +96,8 @@ const LEVELS: LevelDef[] = [
         hp: 90, atk: 5, def: 3, cdSec: 2.0,
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
-    defeatHint: 'Используй вкладку АВТО для автоматизации боя!',
-    victoryHint: 'Залипание достигнуто! Настоящий автоматизатор.',
+    defeatHint: 'Используй Паладина — он забирает весь урон на себя!',
+    victoryHint: 'Ты прошёл все уровни! Настоящий автоматизатор.',
   },
 ];
 
@@ -91,7 +110,9 @@ class LevelManager {
   public currentLevel: number = 1;
   private _battleEnded: boolean = false;
   private startTime: number = 0;
-  private heroId: string | null = null;
+  private primaryHeroId: string | null = null;
+  private heroIds: string[] = [];
+  private heroCharMap: Map<string, string> = new Map(); // entityId → charId
   private callbacks: LevelManagerCallbacks | null = null;
 
   get battleEnded(): boolean { return this._battleEnded; }
@@ -110,25 +131,26 @@ class LevelManager {
     this._battleEnded = false;
     this.currentLevel = levelId;
     this.startTime = performance.now();
+    this.heroIds = [];
+    this.heroCharMap.clear();
 
     this.callbacks?.onBeforeLoad();
-
     ecs.reset();
 
-    const hero = ecs.createEntity();
-    ecs.addComponent<TransformComponent>(hero, 'transform', { x: 100, y: 300, width: 50, height: 50, color: 0x3498db });
-    ecs.addComponent<StatsComponent>(hero, 'stats', { atk: 12, def: 8, attackCooldown: 1.2 });
-    ecs.addComponent<HealthComponent>(hero, 'health', { current: 200, max: 200 });
-    ecs.addComponent<CooldownComponent>(hero, 'cooldown', { current: 0, max: 1.2 });
-    ecs.addComponent<NameComponent>(hero, 'name', { name: 'Стрелок' });
-    ecs.addComponent<FactionComponent>(hero, 'faction', { side: 'player' });
-    ecs.addComponent<ActiveSkillsComponent>(hero, 'activeSkills', {
-      skills: [
-        { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },
-        { id: 'volley', name: 'Залп', cooldown: 12, currentCd: 0 },
-      ]
+    const unlockedChars = roster.getUnlocked();
+    const positions = HERO_POSITIONS[Math.min(unlockedChars.length, 3) - 1];
+
+    let primaryHeroId: string | null = null;
+
+    unlockedChars.forEach((charState, i) => {
+      const pos = positions[i] ?? positions[positions.length - 1];
+      const entityId = this.createHero(charState, pos.x, pos.y);
+      this.heroIds.push(entityId);
+      this.heroCharMap.set(entityId, charState.id);
+      if (charState.id === 'archer') primaryHeroId = entityId;
     });
-    this.heroId = hero.id;
+
+    this.primaryHeroId = primaryHeroId ?? this.heroIds[0] ?? null;
 
     const enemyEntities = def.enemies.map(cfg => {
       const e = ecs.createEntity();
@@ -151,48 +173,152 @@ class LevelManager {
       return e;
     });
 
-    ecs.addComponent<TargetComponent>(hero, 'target', { targetId: enemyEntities[0]?.id ?? null });
+    // Цели: все герои атакуют первого врага, враги атакуют первого героя
+    const firstEnemy = enemyEntities[0];
+    const firstHero = this.heroIds[0] ? ecs.getEntity(this.heroIds[0]) : null;
+
+    for (const entityId of this.heroIds) {
+      const entity = ecs.getEntity(entityId);
+      if (entity && !ecs.getComponent<TargetComponent>(entity, 'target')) {
+        ecs.addComponent<TargetComponent>(entity, 'target', { targetId: firstEnemy?.id ?? null });
+      }
+    }
 
     for (const e of enemyEntities) {
       const isHealer = !!ecs.getComponent<SkillComponent>(e, 'skill');
-      ecs.addComponent<TargetComponent>(e, 'target', { targetId: isHealer ? null : hero.id });
+      ecs.addComponent<TargetComponent>(e, 'target', { targetId: isHealer ? null : (firstHero?.id ?? null) });
     }
 
     battleSystem.onVictory = () => this.handleVictory();
     battleSystem.onDefeat = () => this.handleDefeat();
 
     this.updateLevelDisplay(levelId);
-    this.callbacks?.onHeroCreated(hero.id);
-    inputSystem.setPlayer(hero.id);
+    if (this.primaryHeroId) {
+      this.callbacks?.onHeroCreated(this.primaryHeroId);
+      inputSystem.setPlayer(this.primaryHeroId);
+    }
 
-    console.log(`Уровень ${levelId} загружен: ${def.enemies.map(e => e.name).join(', ')}`);
+    console.log(`Уровень ${levelId} загружен. Пачка: ${unlockedChars.map(c => c.id).join(', ')} vs ${def.enemies.map(e => e.name).join(', ')}`);
   }
 
-  private handleVictory() {
+  private createHero(charState: CharacterState, x: number, y: number): string {
+    const entity = ecs.createEntity();
+    ecs.addComponent<TransformComponent>(entity, 'transform', {
+      x, y, width: 50, height: 50, color: roster.getDef(charState.id)?.color ?? 0x3498db
+    });
+    ecs.addComponent<StatsComponent>(entity, 'stats', {
+      atk: charState.atk,
+      def: charState.def,
+      attackCooldown: charState.cd,
+    });
+    ecs.addComponent<HealthComponent>(entity, 'health', { current: charState.maxHp, max: charState.maxHp });
+    ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: charState.cd });
+    ecs.addComponent<NameComponent>(entity, 'name', {
+      name: roster.getDef(charState.id)?.name ?? charState.id
+    });
+    ecs.addComponent<FactionComponent>(entity, 'faction', { side: 'player' });
+
+    if (charState.id === 'archer') {
+      ecs.addComponent<ActiveSkillsComponent>(entity, 'activeSkills', {
+        skills: [
+          { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },
+          { id: 'volley', name: 'Залп', cooldown: 12, currentCd: 0 },
+        ]
+      });
+    }
+
+    if (charState.id === 'healer') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'ally_heal',
+        type: 'heal',
+        value: 0.20,
+        cooldown: 4.0,
+        currentCd: 0,
+        targetType: 'lowest_hp_ally',
+      });
+    }
+
+    if (charState.id === 'paladin') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'taunt',
+        type: 'taunt',
+        value: 0,
+        cooldown: 6.0,
+        currentCd: 0,
+        targetType: 'all_enemies',
+      });
+    }
+
+    return entity.id;
+  }
+
+  private async handleVictory() {
     if (this._battleEnded) return;
     this._battleEnded = true;
 
+    const levelId = this.currentLevel;
     const timeSec = Math.round((performance.now() - this.startTime) / 1000);
+    const def = LEVELS.find(l => l.id === levelId)!;
 
-    let heroHp = { current: 0, max: 200 };
-    if (this.heroId) {
-      const heroEntity = ecs.getEntity(this.heroId);
-      if (heroEntity) {
-        const hp = ecs.getComponent<HealthComponent>(heroEntity, 'health');
-        if (hp) heroHp = { current: hp.current, max: hp.max };
+    // Собираем HP всех героев для статистики
+    const heroStats = this.getPartyHpSummary();
+
+    // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
+    await this.processVictoryProgression(levelId, def.xpReward);
+
+    const isLastLevel = levelId >= LEVELS.length;
+    this.showVictoryOverlay(levelId, timeSec, heroStats, def.victoryHint, isLastLevel);
+  }
+
+  private async processVictoryProgression(levelId: number, xpReward: number) {
+    // Начисляем XP всем участникам боя
+    const leveledUpIds: string[] = [];
+    for (const entityId of this.heroIds) {
+      const charId = this.heroCharMap.get(entityId);
+      if (charId && roster.addXp(charId, xpReward)) {
+        leveledUpIds.push(charId);
       }
     }
 
-    const def = LEVELS.find(l => l.id === this.currentLevel);
-    const isLastLevel = this.currentLevel >= LEVELS.length;
+    // Показываем экраны level-up последовательно
+    for (const charId of leveledUpIds) {
+      const result = roster.levelUp(charId);
+      if (!result) continue;
+      const charDef = roster.getDef(charId)!;
+      const bonuses = roster.generateBonuses();
+      const chosen = await showLevelUpScreen({
+        characterName: charDef.name,
+        newLevel: result.newLevel,
+        hpGain: Math.round(result.hpGain * 10) / 10,
+        atkGain: Math.round(result.atkGain * 10) / 10,
+        defGain: Math.round(result.defGain * 10) / 10,
+        bonuses,
+      });
+      roster.applyBonus(charId, chosen);
+    }
 
-    this.showVictoryOverlay(this.currentLevel, timeSec, heroHp, def?.victoryHint, isLastLevel);
+    // Разблокировка новых персонажей
+    const toUnlock = roster.getToUnlock(levelId);
+    for (const charDef of toUnlock) {
+      roster.unlock(charDef.id);
+      await showUnlockScreen(charDef);
+    }
+  }
+
+  private getPartyHpSummary(): { current: number; max: number } {
+    let current = 0, max = 0;
+    for (const entityId of this.heroIds) {
+      const entity = ecs.getEntity(entityId);
+      if (!entity) continue;
+      const hp = ecs.getComponent<HealthComponent>(entity, 'health');
+      if (hp) { current += hp.current; max += hp.max; }
+    }
+    return { current, max };
   }
 
   private handleDefeat() {
     if (this._battleEnded) return;
     this._battleEnded = true;
-
     const def = LEVELS.find(l => l.id === this.currentLevel);
     this.showDefeatOverlay(this.currentLevel, def?.defeatHint ?? '');
   }
@@ -205,7 +331,7 @@ class LevelManager {
   private showVictoryOverlay(
     levelId: number,
     timeSec: number,
-    heroHp: { current: number; max: number },
+    partyHp: { current: number; max: number },
     victoryHint?: string,
     isLastLevel?: boolean
   ) {
@@ -216,15 +342,15 @@ class LevelManager {
     const btnEl = document.getElementById('result-btn') as HTMLButtonElement | null;
     if (!overlay || !titleEl || !subtitleEl || !hintEl || !btnEl) return;
 
-    titleEl.textContent = '🎉 ПОБЕДА';
+    titleEl.textContent = 'ПОБЕДА';
     titleEl.className = 'result-title victory';
-    subtitleEl.textContent = `Уровень ${levelId} пройден  ·  Время: ${timeSec}с  ·  HP: ${heroHp.current}/${heroHp.max}`;
+    subtitleEl.textContent = `Уровень ${levelId}  ·  Время: ${timeSec}с  ·  HP: ${partyHp.current}/${partyHp.max}`;
     hintEl.textContent = victoryHint ?? '';
     hintEl.style.display = victoryHint ? 'block' : 'none';
 
     if (isLastLevel) {
       btnEl.textContent = 'Начать заново';
-      btnEl.onclick = () => { this.hideOverlay(); this.loadLevel(1); };
+      btnEl.onclick = () => { this.hideOverlay(); roster.reset(); this.loadLevel(1); };
     } else {
       btnEl.textContent = `Уровень ${levelId + 1} →`;
       btnEl.onclick = () => { this.hideOverlay(); this.loadLevel(levelId + 1); };
@@ -241,7 +367,7 @@ class LevelManager {
     const btnEl = document.getElementById('result-btn') as HTMLButtonElement | null;
     if (!overlay || !titleEl || !subtitleEl || !hintEl || !btnEl) return;
 
-    titleEl.textContent = '💀 ПОРАЖЕНИЕ';
+    titleEl.textContent = 'ПОРАЖЕНИЕ';
     titleEl.className = 'result-title defeat';
     subtitleEl.textContent = `Уровень ${levelId}`;
     hintEl.textContent = hint ? `Подсказка: ${hint}` : '';

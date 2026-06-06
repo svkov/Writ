@@ -38,18 +38,21 @@ npm run test:watch # тесты в watch-режиме
 ```
 src/
   core/
-    ecs.ts           # ECS (Entity-Component-System) — синглтон `ecs`
-    components.ts    # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
-    battleSystem.ts  # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага; интеграция scriptEngine
-    inputSystem.ts   # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
-    levelManager.ts  # менеджер уровней: 4 сценария, победа/поражение, оверлеи, переходы
-    scriptEngine.ts  # движок скриптов: правила ЕСЛИ→ТО, evaluateScript() → ScriptAction | null
+    ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
+    components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
+    battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага; интеграция scriptEngine
+    inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
+    levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
+    scriptEngine.ts     # движок скриптов: правила ЕСЛИ→ТО, evaluateScript() → ScriptAction | null
+    roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы; синглтон `roster`
   render/
-    renderSystem.ts  # Pixi.js: синхронизация ECS → Graphics, HP-бары, имена
+    renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, HP-бары, имена
   ui/
-    uiManager.ts     # DOM-интерфейс: скорость времени, вкладки, слоты кулдаунов
-    nodeEditor.ts    # нодовый редактор: список правил, кнопки запуска/остановки, подсветка активной ноды
-  main.ts            # точка входа: инициализирует системы, запускает game loop
+    uiManager.ts        # DOM-интерфейс: скорость времени, вкладки, слоты кулдаунов
+    nodeEditor.ts       # нодовый редактор: список правил, кнопки запуска/остановки, подсветка активной ноды
+    levelUpScreen.ts    # оверлей выбора бонуса при level-up
+    unlockScreen.ts     # оверлей разблокировки нового персонажа
+  main.ts               # точка входа: инициализирует системы, запускает game loop
 ```
 
 ## ECS
@@ -61,8 +64,8 @@ src/
 - `health` — current / max HP
 - `stats` — atk, def, attackCooldown (в секундах)
 - `cooldown` — текущий и максимальный кулдаун базовой атаки
-- `skill` — навык врага (тип `attack` или `heal`, значение, кулдаун)
-- `activeSkills` — список активных скиллов игрока (`ActiveSkillEntry[]`): id, name, cooldown, currentCd
+- `skill` — навык (тип `attack`, `heal` или `taunt`, значение, кулдаун); используется врагами и союзными Лекарём/Паладином
+- `activeSkills` — список активных скиллов игрока (`ActiveSkillEntry[]`): id, name, cooldown, currentCd; только у Стрелка
 - `target` — `targetId: string | null` — кого атакует/лечит сущность
 - `faction` — `side: 'player' | 'enemy'`
 - `name` — отображаемое имя
@@ -113,12 +116,26 @@ const y = (e.clientY - rect.top) * scaleY;
 | `ecs.test.ts` | Создание/удаление сущностей, добавление/чтение/перезапись компонентов, `reset` |
 | `battleSystem.test.ts` | Формула урона, базовая атака, кулдауны, авто-цель при смерти, лечение, activateSkill |
 | `scriptEngine.test.ts` | Все условия (7 типов), evaluateScript, приоритет правил, activeRuleId |
+| `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
 
 **Не тестируется** (зависит от Canvas/Pixi): `RenderSystem`, `InputSystem`.
 
+## Ростер персонажей
+
+| Персонаж | HP | ATK | DEF | КД | Скилл | Разблокировка |
+|----------|----|-----|-----|----|-------|---------------|
+| Стрелок | 200 | 12 | 8 | 1.2с | Точный выстрел, Залп | с начала |
+| Лекарь | 80 | 5 | 3 | 2.0с | Лечение 20% HP союзника, КД 4с | после ур.2 |
+| Паладин | 300 | 8 | 20 | 1.8с | Провокация (все враги на него), КД 6с | после ур.3 |
+
+Пороги XP: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу: уровень × 50.
+
+Только Стрелок имеет `activeSkills` и управляется игроком/scriptEngine.
+Лекарь и Паладин действуют автономно через `skill` компонент.
+
 ## Текущее состояние (Фаза 5 из 7)
 
-Реализовано (Фаза 1–4):
+Реализовано (Фаза 1–5):
 - ECS, формула урона, авто-атака, HP-бары
 - Верхняя/нижняя панель, вкладки, слоты кулдаунов
 - Переключение целей: Tab и клик мышью
@@ -129,10 +146,10 @@ const y = (e.clientY - rect.top) * scaleY;
 - Активные скиллы: 1 — Точный выстрел (250% ATK, КД 8с), 2 — Залп (80% ATK по всем, КД 12с)
 - Уровни 1–4: `levelManager` — сценарии, ECS reset, оверлеи победы/поражения, переходы и retry
 - **Нодовый редактор**: `scriptEngine` (правила ЕСЛИ→ТО, 6 условий, 6 действий) + `nodeEditor` (overlay поверх боя, подсветка активной ноды)
+- **Ростер**: `roster` — 3 персонажа, XP, level-up, выбор бонуса, разблокировка (Лекарь на ур.3, Паладин на ур.4)
 
 Не реализовано (следующие фазы):
-- Web Worker + AST-интерпретатор (Фаза 5)
-- Инвентарь, IndexedDB (Фаза 6)
-- Object pooling, мобильный адаптив (Фаза 7)
+- Экран подготовки к бою, скрипты на персонажа (Фаза 6)
+- Графика, анимации (Фаза 7)
 
 Подробный план — в `PLAN.md`. Дизайн-документ — в `idea.md`.

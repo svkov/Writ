@@ -81,8 +81,10 @@ export class BattleSystem {
       const name = ecs.getComponent<NameComponent>(entity, 'name')?.name || 'Unknown';
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
 
-      // Если игрок и скрипт активен — делегируем в scriptEngine
-      if (faction?.side === 'player' && scriptEngine.isRunning()) {
+      // Только primary hero (со activeSkills) управляется через scriptEngine;
+      // союзные Лекарь/Паладин действуют по умолчанию независимо от режима
+      const hasActiveSkills = !!ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+      if (faction?.side === 'player' && hasActiveSkills && scriptEngine.isRunning()) {
         const action = scriptEngine.evaluateScript(entity.id);
         if (action) {
           this.executeScriptAction(entity, action, name, faction);
@@ -227,6 +229,18 @@ export class BattleSystem {
         console.log(`⚠️ [${casterName}] хотел лечить, но все союзники здоровы`);
       }
 
+      skill.currentCd = skill.cooldown;
+    } else if (skill.type === 'taunt') {
+      // Все атакующие враги переключаются на кастера
+      for (const e of ecs.getEntities()) {
+        const f = ecs.getComponent<FactionComponent>(e, 'faction');
+        if (f?.side !== 'enemy') continue;
+        const enemySkill = ecs.getComponent<SkillComponent>(e, 'skill');
+        if (enemySkill?.type === 'heal') continue; // лекарей не перенаправляем
+        const tc = ecs.getComponent<TargetComponent>(e, 'target');
+        if (tc) tc.targetId = caster.id;
+      }
+      console.log(`🛡️ [${casterName}] Провокация! Враги переключились на него`);
       skill.currentCd = skill.cooldown;
     }
   }

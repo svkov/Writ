@@ -34,11 +34,11 @@ export interface NameComponent {
 
 export interface SkillComponent {
   id: string;
-  type: 'attack' | 'heal';
-  value: number; // урон или % лечения
+  type: 'attack' | 'heal' | 'taunt';
+  value: number; // урон или % лечения (для taunt не используется)
   cooldown: number;
   currentCd: number;
-  targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally';
+  targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally' | 'all_enemies';
 }
 
 export interface FactionComponent {

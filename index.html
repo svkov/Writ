@@ -245,9 +245,136 @@
     .drag-handle:active {
       cursor: grabbing;
     }
+
+    /* Level-up overlay */
+    #levelup-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+    }
+    #levelup-box {
+      background: #1e2a1e;
+      border: 2px solid #2ecc71;
+      border-radius: 14px;
+      padding: 36px 48px;
+      text-align: center;
+      min-width: 320px;
+    }
+    #levelup-box h2 {
+      color: #2ecc71;
+      font-size: 22px;
+      margin: 0 0 6px;
+    }
+    #levelup-level {
+      color: #f1c40f;
+      font-size: 28px;
+      font-weight: bold;
+      margin: 0 0 10px;
+    }
+    #levelup-stats {
+      color: #aaa;
+      font-size: 14px;
+      margin-bottom: 22px;
+    }
+    #levelup-label {
+      color: #eee;
+      font-size: 15px;
+      margin-bottom: 14px;
+    }
+    #levelup-bonuses {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .levelup-bonus-btn {
+      background: #2a3a2a;
+      border: 2px solid #2ecc71;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .levelup-bonus-btn:hover {
+      background: #2ecc71;
+      color: #111;
+    }
+
+    /* Unlock overlay */
+    #unlock-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+    }
+    #unlock-box {
+      background: #1e1e2e;
+      border: 2px solid #3498db;
+      border-radius: 14px;
+      padding: 36px 48px;
+      text-align: center;
+      min-width: 300px;
+    }
+    #unlock-box h2 {
+      color: #3498db;
+      font-size: 20px;
+      margin: 0 0 8px;
+    }
+    #unlock-char-name {
+      color: #fff;
+      font-size: 26px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+    #unlock-char-desc {
+      color: #aaa;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    #unlock-btn {
+      background: #3498db;
+      color: #fff;
+      border: none;
+      padding: 12px 32px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #unlock-btn:hover { background: #2980b9; }
   </style>
 </head>
 <body>
+  <!-- Level-up overlay -->
+  <div id="levelup-overlay">
+    <div id="levelup-box">
+      <h2 id="levelup-char-name"></h2>
+      <div id="levelup-level"></div>
+      <div id="levelup-stats"></div>
+      <div id="levelup-label">Выбери улучшение:</div>
+      <div id="levelup-bonuses"></div>
+    </div>
+  </div>
+
+  <!-- Unlock overlay -->
+  <div id="unlock-overlay">
+    <div id="unlock-box">
+      <h2>Новый союзник!</h2>
+      <div id="unlock-char-name"></div>
+      <div id="unlock-char-desc"></div>
+      <button id="unlock-btn">ОТЛИЧНО</button>
+    </div>
+  </div>
+
   <!-- Оверлей победы / поражения -->
   <div id="result-overlay">
     <div id="result-box">
