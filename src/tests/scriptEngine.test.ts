@@ -37,7 +37,7 @@ function makeEnemy(name: string, hp = 120) {
 beforeEach(() => {
   ecs.reset();
   scriptEngine.stop();
-  scriptEngine.setRules([]);
+  scriptEngine.clearAll();
 });
 
 describe('ScriptEngine — условия', () => {
@@ -104,7 +104,7 @@ describe('ScriptEngine — условия', () => {
 describe('ScriptEngine — evaluateScript', () => {
   it('возвращает null если скрипт не запущен', () => {
     const p = makePlayer();
-    scriptEngine.setRules([{ id: 'r1', condition: { type: 'always' }, action: { type: 'attack_target' } }]);
+    scriptEngine.setEntityRules(p.id, [{ id: 'r1', condition: { type: 'always' }, action: { type: 'attack_target' } }]);
     expect(scriptEngine.evaluateScript(p.id)).toBeNull();
   });
 
@@ -116,7 +116,7 @@ describe('ScriptEngine — evaluateScript', () => {
 
   it('возвращает действие первого сработавшего правила', () => {
     const p = makePlayer();
-    scriptEngine.setRules([
+    scriptEngine.setEntityRules(p.id, [
       { id: 'r1', condition: { type: 'hp_below', value: 50 }, action: { type: 'wait' } },
       { id: 'r2', condition: { type: 'cooldown_ready' }, action: { type: 'attack_target' } },
     ]);
@@ -128,28 +128,28 @@ describe('ScriptEngine — evaluateScript', () => {
 
   it('activeRuleId обновляется после evaluateScript', () => {
     const p = makePlayer();
-    scriptEngine.setRules([
+    scriptEngine.setEntityRules(p.id, [
       { id: 'r1', condition: { type: 'always' }, action: { type: 'wait' } },
     ]);
     scriptEngine.start();
     scriptEngine.evaluateScript(p.id);
-    expect(scriptEngine.activeRuleId).toBe('r1');
+    expect(scriptEngine.getActiveRuleId(p.id)).toBe('r1');
   });
 
   it('activeRuleId сбрасывается при stop()', () => {
     const p = makePlayer();
-    scriptEngine.setRules([
+    scriptEngine.setEntityRules(p.id, [
       { id: 'r1', condition: { type: 'always' }, action: { type: 'wait' } },
     ]);
     scriptEngine.start();
     scriptEngine.evaluateScript(p.id);
     scriptEngine.stop();
-    expect(scriptEngine.activeRuleId).toBeNull();
+    expect(scriptEngine.getActiveRuleId(p.id)).toBeNull();
   });
 
   it('приоритет: первое правило перекрывает второе', () => {
     const p = makePlayer();
-    scriptEngine.setRules([
+    scriptEngine.setEntityRules(p.id, [
       { id: 'r1', condition: { type: 'cooldown_ready' }, action: { type: 'wait' } },
       { id: 'r2', condition: { type: 'always' }, action: { type: 'attack_target' } },
     ]);
@@ -165,7 +165,7 @@ describe('ScriptEngine — evaluateScript', () => {
     // Изначально целимся в Громилу
     ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
 
-    scriptEngine.setRules([
+    scriptEngine.setEntityRules(p.id, [
       { id: 'r1', condition: { type: 'enemy_type_present', value: 'Лекарь' }, action: { type: 'switch_target_by_name', value: 'Лекарь' } },
       { id: 'r2', condition: { type: 'cooldown_ready' }, action: { type: 'attack_target' } },
     ]);
@@ -185,7 +185,7 @@ describe('ScriptEngine — evaluateScript', () => {
     const p = makePlayer();
     makeEnemy('Лекарь', 80);
 
-    scriptEngine.setRules([
+    scriptEngine.setEntityRules(p.id, [
       { id: 'r1', condition: { type: 'enemy_type_present', value: 'Лекарь' }, action: { type: 'switch_target_by_name', value: 'Лекарь' } },
     ]);
     scriptEngine.start();
@@ -193,6 +193,41 @@ describe('ScriptEngine — evaluateScript', () => {
 
     expect(action).toBeNull();
     // Но activeRuleId всё равно указывает на сработавший switch
-    expect(scriptEngine.activeRuleId).toBe('r1');
+    expect(scriptEngine.getActiveRuleId(p.id)).toBe('r1');
+  });
+
+  it('разные entity имеют независимые скрипты', () => {
+    const p1 = makePlayer();
+    const p2 = makePlayer();
+
+    scriptEngine.setEntityRules(p1.id, [
+      { id: 'r1', condition: { type: 'always' }, action: { type: 'attack_target' } },
+    ]);
+    scriptEngine.setEntityRules(p2.id, [
+      { id: 'r2', condition: { type: 'always' }, action: { type: 'wait' } },
+    ]);
+    scriptEngine.start();
+
+    const a1 = scriptEngine.evaluateScript(p1.id);
+    const a2 = scriptEngine.evaluateScript(p2.id);
+
+    expect(a1?.type).toBe('attack_target');
+    expect(a2?.type).toBe('wait');
+    expect(scriptEngine.getActiveRuleId(p1.id)).toBe('r1');
+    expect(scriptEngine.getActiveRuleId(p2.id)).toBe('r2');
+  });
+
+  it('clearAll — сбрасывает все правила и activeRuleId', () => {
+    const p = makePlayer();
+    scriptEngine.setEntityRules(p.id, [
+      { id: 'r1', condition: { type: 'always' }, action: { type: 'wait' } },
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    scriptEngine.clearAll();
+
+    expect(scriptEngine.getEntityRules(p.id)).toHaveLength(0);
+    expect(scriptEngine.getActiveRuleId(p.id)).toBeNull();
   });
 });

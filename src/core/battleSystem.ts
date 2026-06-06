@@ -35,6 +35,7 @@ export class BattleSystem {
     this.pendingEvents = [];
     this.onVictory = undefined;
     this.onDefeat = undefined;
+    scriptEngine.clearAll();
   }
 
   update(deltaTime: number, currentTime: number) {
@@ -81,10 +82,9 @@ export class BattleSystem {
       const name = ecs.getComponent<NameComponent>(entity, 'name')?.name || 'Unknown';
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
 
-      // Только primary hero (со activeSkills) управляется через scriptEngine;
-      // союзные Лекарь/Паладин действуют по умолчанию независимо от режима
-      const hasActiveSkills = !!ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
-      if (faction?.side === 'player' && hasActiveSkills && scriptEngine.isRunning()) {
+      // Если у бойца есть правила скрипта и скрипт запущен — он полностью управляется им;
+      // если правил нет (или скрипт остановлен) — используется автономное поведение (skill / базовая атака)
+      if (faction?.side === 'player' && scriptEngine.isRunning() && scriptEngine.getEntityRules(entity.id).length > 0) {
         const action = scriptEngine.evaluateScript(entity.id);
         if (action) {
           this.executeScriptAction(entity, action, name, faction);

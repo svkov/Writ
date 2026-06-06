@@ -76,54 +76,71 @@ function isSwitchAction(type: ActionType): boolean {
 }
 
 class ScriptEngine {
-  private rules: ScriptRuleConfig[] = [];
+  // Правила хранятся по entityId — каждый боец имеет свой скрипт
+  private entityRules: Map<string, ScriptRuleConfig[]> = new Map();
+  private entityActiveRuleId: Map<string, string | null> = new Map();
   private running = false;
-  private _activeRuleId: string | null = null;
 
-  get activeRuleId(): string | null { return this._activeRuleId; }
   isRunning(): boolean { return this.running; }
 
-  setRules(rules: ScriptRuleConfig[]) { this.rules = rules; }
-  getRules(): ScriptRuleConfig[] { return this.rules; }
-
   start() { this.running = true; }
-  stop() { this.running = false; this._activeRuleId = null; }
+  stop() { this.running = false; this.entityActiveRuleId.clear(); }
 
-  // Двухпроходная оценка:
+  setEntityRules(entityId: string, rules: ScriptRuleConfig[]) {
+    this.entityRules.set(entityId, rules);
+  }
+
+  getEntityRules(entityId: string): ScriptRuleConfig[] {
+    return this.entityRules.get(entityId) ?? [];
+  }
+
+  getActiveRuleId(entityId: string): string | null {
+    return this.entityActiveRuleId.get(entityId) ?? null;
+  }
+
+  /** Очищает все скрипты — вызывается при сбросе битвы (entityId меняются) */
+  clearAll() {
+    this.entityRules.clear();
+    this.entityActiveRuleId.clear();
+  }
+
+  // Двухпроходная оценка для конкретного бойца:
   // 1й проход — применяем все сработавшие target-switch правила (не блокируют атаку)
   // 2й проход — возвращаем первое сработавшее action-правило (атака / скилл / wait)
-  evaluateScript(playerId: string): ScriptAction | null {
-    if (!this.running || this.rules.length === 0) return null;
-    if (!ecs.getEntity(playerId)) return null;
+  evaluateScript(entityId: string): ScriptAction | null {
+    if (!this.running) return null;
+    const rules = this.entityRules.get(entityId);
+    if (!rules || rules.length === 0) return null;
+    if (!ecs.getEntity(entityId)) return null;
 
-    this._activeRuleId = null;
+    this.entityActiveRuleId.set(entityId, null);
 
     // Проход 1: применяем switch-правила напрямую к ECS
     let lastSwitchRuleId: string | null = null;
-    for (const rule of this.rules) {
-      if (isSwitchAction(rule.action.type) && this.checkCondition(playerId, rule.condition)) {
-        this.applyTargetSwitch(playerId, rule.action);
+    for (const rule of rules) {
+      if (isSwitchAction(rule.action.type) && this.checkCondition(entityId, rule.condition)) {
+        this.applyTargetSwitch(entityId, rule.action);
         lastSwitchRuleId = rule.id;
       }
     }
 
     // Проход 2: ищем первое action-правило
-    for (const rule of this.rules) {
-      if (!isSwitchAction(rule.action.type) && this.checkCondition(playerId, rule.condition)) {
-        this._activeRuleId = rule.id;
+    for (const rule of rules) {
+      if (!isSwitchAction(rule.action.type) && this.checkCondition(entityId, rule.condition)) {
+        this.entityActiveRuleId.set(entityId, rule.id);
         return { type: rule.action.type, value: rule.action.value, ruleId: rule.id };
       }
     }
 
     // Нет action-правила — подсвечиваем последний сработавший switch
-    if (lastSwitchRuleId) this._activeRuleId = lastSwitchRuleId;
+    if (lastSwitchRuleId) this.entityActiveRuleId.set(entityId, lastSwitchRuleId);
     return null;
   }
 
-  private applyTargetSwitch(playerId: string, action: ActionNode) {
-    const player = ecs.getEntity(playerId);
-    if (!player) return;
-    const tc = ecs.getComponent<TargetComponent>(player, 'target');
+  private applyTargetSwitch(entityId: string, action: ActionNode) {
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return;
+    const tc = ecs.getComponent<TargetComponent>(entity, 'target');
     if (!tc) return;
 
     if (action.type === 'switch_target_lowest_hp') {
@@ -151,16 +168,16 @@ class ScriptEngine {
     }
   }
 
-  checkCondition(playerId: string, cond: ConditionNode): boolean {
-    const player = ecs.getEntity(playerId);
-    if (!player) return false;
+  checkCondition(entityId: string, cond: ConditionNode): boolean {
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return false;
 
     switch (cond.type) {
       case 'always':
         return true;
 
       case 'target_dead': {
-        const tc = ecs.getComponent<TargetComponent>(player, 'target');
+        const tc = ecs.getComponent<TargetComponent>(entity, 'target');
         if (!tc || !tc.targetId) return true;
         const target = ecs.getEntity(tc.targetId);
         if (!target) return true;
@@ -169,19 +186,19 @@ class ScriptEngine {
       }
 
       case 'hp_below': {
-        const hp = ecs.getComponent<HealthComponent>(player, 'health');
+        const hp = ecs.getComponent<HealthComponent>(entity, 'health');
         if (!hp) return false;
         const threshold = typeof cond.value === 'number' ? cond.value : 50;
         return (hp.current / hp.max) * 100 < threshold;
       }
 
       case 'cooldown_ready': {
-        const cd = ecs.getComponent<CooldownComponent>(player, 'cooldown');
+        const cd = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
         return !cd || cd.current <= 0;
       }
 
       case 'skill_ready': {
-        const skills = ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills');
+        const skills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
         const idx = typeof cond.value === 'number' ? cond.value : 0;
         const s = skills?.skills[idx];
         return s ? s.currentCd <= 0 : false;

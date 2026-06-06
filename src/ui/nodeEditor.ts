@@ -48,9 +48,6 @@ class NodeEditor {
         <span style="font-weight:bold;font-size:14px;color:#3498db;white-space:nowrap;">⚡ АВТО</span>
         <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
       </div>
-      <div id="auto-note" style="display:none;font-size:11px;color:#888;margin-bottom:8px;font-style:italic;">
-        Персонаж действует автономно
-      </div>
       <div id="rules-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;"></div>
       <button id="add-rule-btn" style="${BTN('background:#252525;color:#aaa;border:1px dashed #555;width:100%;')}">
         + Добавить правило
@@ -97,7 +94,7 @@ class NodeEditor {
 
     this.renderCharTabs();
 
-    // По умолчанию выбираем Стрелка, иначе первого
+    // selectCharacter вызовет syncAllToEngine с новыми entityId
     const archer = party.find(p => p.charId === 'archer') ?? party[0];
     if (archer) this.selectCharacter(archer.charId);
   }
@@ -116,32 +113,9 @@ class NodeEditor {
     this.selectedCharId = charId;
     this.rules = [...(this.charScripts.get(charId) ?? [])];
 
-    const isArcher = charId === 'archer';
-
-    // Скрипт работает только для Стрелка
-    if (isArcher) {
-      scriptEngine.setRules(this.rules);
-    }
-
+    this.syncAllToEngine();
     this.renderCharTabs();
     this.renderRules();
-    this.showHideControls(isArcher);
-  }
-
-  private showHideControls(isArcher: boolean) {
-    if (!this.runBtn) return;
-    const addBtn = this.panel?.querySelector<HTMLElement>('#add-rule-btn');
-    const autoNote = this.panel?.querySelector<HTMLElement>('#auto-note');
-
-    if (isArcher) {
-      this.runBtn.style.display = 'block';
-      if (addBtn) addBtn.style.display = 'block';
-      if (autoNote) autoNote.style.display = 'none';
-    } else {
-      this.runBtn.style.display = 'none';
-      if (addBtn) addBtn.style.display = 'none';
-      if (autoNote) autoNote.style.display = 'block';
-    }
   }
 
   private makeDefaultRules(): ScriptRuleConfig[] {
@@ -216,13 +190,18 @@ class NodeEditor {
     if (rule) { rule.action = { ...ACTION_OPTIONS[optIdx].action }; this.syncRules(); }
   }
 
-  // Синхронизирует rules → charScripts и scriptEngine (только для Стрелка)
+  // Синхронизирует rules → charScripts → scriptEngine для всех персонажей
   private syncRules() {
     if (this.selectedCharId) {
       this.charScripts.set(this.selectedCharId, this.rules);
     }
-    if (this.selectedCharId === 'archer') {
-      scriptEngine.setRules(this.rules);
+    this.syncAllToEngine();
+  }
+
+  private syncAllToEngine() {
+    for (const member of this.party) {
+      const rules = this.charScripts.get(member.charId) ?? [];
+      scriptEngine.setEntityRules(member.entityId, rules);
     }
   }
 
@@ -369,7 +348,8 @@ class NodeEditor {
   update() {
     if (!this.rulesList) return;
 
-    const activeId = scriptEngine.activeRuleId;
+    const member = this.party.find(p => p.charId === this.selectedCharId);
+    const activeId = member ? scriptEngine.getActiveRuleId(member.entityId) : null;
     const running  = scriptEngine.isRunning();
 
     this.rulesList.querySelectorAll<HTMLElement>('.rule-row:not(.dragging)').forEach(row => {
