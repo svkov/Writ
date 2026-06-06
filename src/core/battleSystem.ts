@@ -13,6 +13,7 @@ import {
   TransformComponent,
   ActiveSkillsComponent
 } from './components';
+import { scriptEngine, ScriptAction } from './scriptEngine';
 
 export interface DamageEvent {
   x: number;
@@ -79,6 +80,16 @@ export class BattleSystem {
 
       const name = ecs.getComponent<NameComponent>(entity, 'name')?.name || 'Unknown';
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
+
+      // Если игрок и скрипт активен — делегируем в scriptEngine
+      if (faction?.side === 'player' && scriptEngine.isRunning()) {
+        const action = scriptEngine.evaluateScript(entity.id);
+        if (action) {
+          this.executeScriptAction(entity, action, name, faction);
+        }
+        continue;
+      }
+
       const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
 
       // Приоритет: если есть навык и он готов, используем его
@@ -89,6 +100,59 @@ export class BattleSystem {
 
       // Иначе используем базовую атаку
       this.processBasicAttack(entity, name, faction);
+    }
+  }
+
+  private executeScriptAction(
+    entity: Entity,
+    action: ScriptAction,
+    entityName: string,
+    faction: FactionComponent | undefined
+  ) {
+    switch (action.type) {
+      case 'attack_target':
+        this.processBasicAttack(entity, entityName, faction);
+        break;
+
+      case 'switch_target_lowest_hp': {
+        const tc = ecs.getComponent<TargetComponent>(entity, 'target');
+        if (!tc) break;
+        let minHp = Infinity;
+        let best: Entity | null = null;
+        for (const e of ecs.getEntities()) {
+          const f = ecs.getComponent<FactionComponent>(e, 'faction');
+          const h = ecs.getComponent<HealthComponent>(e, 'health');
+          if (f?.side === 'enemy' && h && h.current > 0 && h.current < minHp) {
+            minHp = h.current;
+            best = e;
+          }
+        }
+        if (best) tc.targetId = best.id;
+        break;
+      }
+
+      case 'switch_target_by_name': {
+        const tc = ecs.getComponent<TargetComponent>(entity, 'target');
+        if (!tc) break;
+        const targetName = typeof action.value === 'string' ? action.value : '';
+        const found = ecs.getEntities().find(e => {
+          const f = ecs.getComponent<FactionComponent>(e, 'faction');
+          const n = ecs.getComponent<NameComponent>(e, 'name');
+          const h = ecs.getComponent<HealthComponent>(e, 'health');
+          return f?.side === 'enemy' && n?.name.includes(targetName) && h && h.current > 0;
+        });
+        if (found) tc.targetId = found.id;
+        break;
+      }
+
+      case 'use_skill': {
+        const idx = typeof action.value === 'number' ? action.value : 0;
+        this.activateSkill(entity.id, idx);
+        break;
+      }
+
+      case 'wait':
+        break;
     }
   }
 

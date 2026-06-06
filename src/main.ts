@@ -6,6 +6,7 @@ import { RenderSystem } from './render/renderSystem';
 import { uiManager } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import { levelManager } from './core/levelManager';
+import { nodeEditor } from './ui/nodeEditor';
 
 const app = new Application();
 
@@ -29,6 +30,9 @@ async function init() {
   // Настраиваем ввод (один раз — слушатели не пересоздаются между уровнями)
   inputSystem.init(app.canvas, '');
 
+  // Инициализируем нодовый редактор
+  nodeEditor.init();
+
   // Инициализируем менеджер уровней
   levelManager.init({
     onBeforeLoad: () => {
@@ -51,6 +55,7 @@ async function init() {
     battleSystem.update(deltaTime, currentTime);
     renderSystem.update(deltaTime);
     updateSkillUI();
+    nodeEditor.update();
   });
 
   // Стартуем с уровня 1

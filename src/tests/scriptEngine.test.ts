@@ -1,0 +1,198 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { ecs } from '../core/ecs';
+import { scriptEngine } from '../core/scriptEngine';
+import {
+  HealthComponent, CooldownComponent, TargetComponent,
+  NameComponent, FactionComponent, ActiveSkillsComponent,
+  StatsComponent, TransformComponent
+} from '../core/components';
+
+function makePlayer(hp = 200, cdReady = true) {
+  const e = ecs.createEntity();
+  ecs.addComponent<NameComponent>(e, 'name', { name: 'Стрелок' });
+  ecs.addComponent<FactionComponent>(e, 'faction', { side: 'player' });
+  ecs.addComponent<HealthComponent>(e, 'health', { current: hp, max: 200 });
+  ecs.addComponent<CooldownComponent>(e, 'cooldown', { current: cdReady ? 0 : 1.0, max: 1.2 });
+  ecs.addComponent<TargetComponent>(e, 'target', { targetId: null });
+  ecs.addComponent<TransformComponent>(e, 'transform', { x: 100, y: 300, width: 50, height: 50, color: 0x3498db });
+  ecs.addComponent<StatsComponent>(e, 'stats', { atk: 12, def: 8, attackCooldown: 1.2 });
+  ecs.addComponent<ActiveSkillsComponent>(e, 'activeSkills', {
+    skills: [
+      { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },
+      { id: 'volley', name: 'Залп', cooldown: 12, currentCd: 5 },
+    ]
+  });
+  return e;
+}
+
+function makeEnemy(name: string, hp = 120) {
+  const e = ecs.createEntity();
+  ecs.addComponent<NameComponent>(e, 'name', { name });
+  ecs.addComponent<FactionComponent>(e, 'faction', { side: 'enemy' });
+  ecs.addComponent<HealthComponent>(e, 'health', { current: hp, max: hp });
+  ecs.addComponent<TransformComponent>(e, 'transform', { x: 400, y: 200, width: 60, height: 60, color: 0xe74c3c });
+  return e;
+}
+
+beforeEach(() => {
+  ecs.reset();
+  scriptEngine.stop();
+  scriptEngine.setRules([]);
+});
+
+describe('ScriptEngine — условия', () => {
+  it('always — всегда true', () => {
+    const p = makePlayer();
+    expect(scriptEngine.checkCondition(p.id, { type: 'always' })).toBe(true);
+  });
+
+  it('target_dead — нет цели = true', () => {
+    const p = makePlayer();
+    expect(scriptEngine.checkCondition(p.id, { type: 'target_dead' })).toBe(true);
+  });
+
+  it('target_dead — цель жива = false', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    expect(scriptEngine.checkCondition(p.id, { type: 'target_dead' })).toBe(false);
+  });
+
+  it('hp_below — HP ниже порога = true', () => {
+    const p = makePlayer(80); // 80/200 = 40%
+    expect(scriptEngine.checkCondition(p.id, { type: 'hp_below', value: 50 })).toBe(true);
+  });
+
+  it('hp_below — HP выше порога = false', () => {
+    const p = makePlayer(150); // 150/200 = 75%
+    expect(scriptEngine.checkCondition(p.id, { type: 'hp_below', value: 50 })).toBe(false);
+  });
+
+  it('cooldown_ready — кулдаун 0 = true', () => {
+    const p = makePlayer(200, true);
+    expect(scriptEngine.checkCondition(p.id, { type: 'cooldown_ready' })).toBe(true);
+  });
+
+  it('cooldown_ready — кулдаун > 0 = false', () => {
+    const p = makePlayer(200, false);
+    expect(scriptEngine.checkCondition(p.id, { type: 'cooldown_ready' })).toBe(false);
+  });
+
+  it('skill_ready — скилл 0 готов = true', () => {
+    const p = makePlayer();
+    expect(scriptEngine.checkCondition(p.id, { type: 'skill_ready', value: 0 })).toBe(true);
+  });
+
+  it('skill_ready — скилл 1 на кулдауне = false', () => {
+    const p = makePlayer();
+    expect(scriptEngine.checkCondition(p.id, { type: 'skill_ready', value: 1 })).toBe(false);
+  });
+
+  it('enemy_type_present — Лекарь есть = true', () => {
+    const p = makePlayer();
+    makeEnemy('Лекарь');
+    expect(scriptEngine.checkCondition(p.id, { type: 'enemy_type_present', value: 'Лекарь' })).toBe(true);
+  });
+
+  it('enemy_type_present — Лекаря нет = false', () => {
+    const p = makePlayer();
+    makeEnemy('Громила');
+    expect(scriptEngine.checkCondition(p.id, { type: 'enemy_type_present', value: 'Лекарь' })).toBe(false);
+  });
+});
+
+describe('ScriptEngine — evaluateScript', () => {
+  it('возвращает null если скрипт не запущен', () => {
+    const p = makePlayer();
+    scriptEngine.setRules([{ id: 'r1', condition: { type: 'always' }, action: { type: 'attack_target' } }]);
+    expect(scriptEngine.evaluateScript(p.id)).toBeNull();
+  });
+
+  it('возвращает null если нет правил', () => {
+    const p = makePlayer();
+    scriptEngine.start();
+    expect(scriptEngine.evaluateScript(p.id)).toBeNull();
+  });
+
+  it('возвращает действие первого сработавшего правила', () => {
+    const p = makePlayer();
+    scriptEngine.setRules([
+      { id: 'r1', condition: { type: 'hp_below', value: 50 }, action: { type: 'wait' } },
+      { id: 'r2', condition: { type: 'cooldown_ready' }, action: { type: 'attack_target' } },
+    ]);
+    scriptEngine.start();
+    const action = scriptEngine.evaluateScript(p.id);
+    expect(action?.type).toBe('attack_target');
+    expect(action?.ruleId).toBe('r2');
+  });
+
+  it('activeRuleId обновляется после evaluateScript', () => {
+    const p = makePlayer();
+    scriptEngine.setRules([
+      { id: 'r1', condition: { type: 'always' }, action: { type: 'wait' } },
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    expect(scriptEngine.activeRuleId).toBe('r1');
+  });
+
+  it('activeRuleId сбрасывается при stop()', () => {
+    const p = makePlayer();
+    scriptEngine.setRules([
+      { id: 'r1', condition: { type: 'always' }, action: { type: 'wait' } },
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    scriptEngine.stop();
+    expect(scriptEngine.activeRuleId).toBeNull();
+  });
+
+  it('приоритет: первое правило перекрывает второе', () => {
+    const p = makePlayer();
+    scriptEngine.setRules([
+      { id: 'r1', condition: { type: 'cooldown_ready' }, action: { type: 'wait' } },
+      { id: 'r2', condition: { type: 'always' }, action: { type: 'attack_target' } },
+    ]);
+    scriptEngine.start();
+    const action = scriptEngine.evaluateScript(p.id);
+    expect(action?.ruleId).toBe('r1');
+  });
+
+  it('switch-правило не блокирует action-правило (двухпроходная логика)', () => {
+    const p = makePlayer();
+    const healer = makeEnemy('Лекарь', 80);
+    const brute  = makeEnemy('Громила', 120);
+    // Изначально целимся в Громилу
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setRules([
+      { id: 'r1', condition: { type: 'enemy_type_present', value: 'Лекарь' }, action: { type: 'switch_target_by_name', value: 'Лекарь' } },
+      { id: 'r2', condition: { type: 'cooldown_ready' }, action: { type: 'attack_target' } },
+    ]);
+    scriptEngine.start();
+    const action = scriptEngine.evaluateScript(p.id);
+
+    // Цель должна переключиться на Лекаря
+    const tc = ecs.getComponent<TargetComponent>(p, 'target');
+    expect(tc?.targetId).toBe(healer.id);
+
+    // И вернуть атаку (не null и не switch)
+    expect(action?.type).toBe('attack_target');
+    expect(action?.ruleId).toBe('r2');
+  });
+
+  it('если только switch-правила сработали — возвращает null', () => {
+    const p = makePlayer();
+    makeEnemy('Лекарь', 80);
+
+    scriptEngine.setRules([
+      { id: 'r1', condition: { type: 'enemy_type_present', value: 'Лекарь' }, action: { type: 'switch_target_by_name', value: 'Лекарь' } },
+    ]);
+    scriptEngine.start();
+    const action = scriptEngine.evaluateScript(p.id);
+
+    expect(action).toBeNull();
+    // Но activeRuleId всё равно указывает на сработавший switch
+    expect(scriptEngine.activeRuleId).toBe('r1');
+  });
+});

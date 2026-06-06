@@ -216,6 +216,35 @@
       font-size: 10px;
       color: #ccc;
     }
+
+    /* Нодовый редактор — фиксированная панель справа (IDE split) */
+    #node-editor-panel {
+      display: none; /* показывается при клике на вкладку АВТО */
+      flex-direction: column;
+      position: fixed;
+      top: 52px;     /* ниже top-bar */
+      right: 0;
+      bottom: 122px; /* выше bottom-bar */
+      width: 330px;
+      background: #181820;
+      border-left: 2px solid #3498db;
+      z-index: 50;
+      overflow-y: auto;
+      padding: 14px 14px 10px;
+      box-sizing: border-box;
+    }
+    #node-editor-panel select {
+      outline: none;
+    }
+    #node-editor-panel select:focus {
+      outline: 1px solid #3498db;
+    }
+    .rule-row.dragging {
+      opacity: 0.45;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+    }
   </style>
 </head>
 <body>
