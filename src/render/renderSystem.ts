@@ -25,6 +25,18 @@ export class RenderSystem {
     this.damageNumbers = new DamageNumbers(app);
   }
 
+  reset() {
+    for (const gfx of this.entityGraphics.values()) this.app.stage.removeChild(gfx);
+    for (const hb of this.healthBars.values()) this.app.stage.removeChild(hb);
+    for (const nt of this.nameTexts.values()) this.app.stage.removeChild(nt);
+    this.entityGraphics.clear();
+    this.healthBars.clear();
+    this.nameTexts.clear();
+    this.highlightTimer = 0;
+    this.highlightVisible = true;
+    this.damageNumbers.reset();
+  }
+
   update(deltaTime: number) {
     // Проигрываем события урона и лечения от battleSystem
     for (const event of battleSystem.pendingEvents) {

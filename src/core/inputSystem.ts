@@ -7,10 +7,18 @@ import { battleSystem } from '../core/battleSystem';
 export class InputSystem {
   private canvas: HTMLCanvasElement | null = null;
   private playerEntityId: string | null = null;
+  private listenersAttached: boolean = false;
+
+  setPlayer(playerEntityId: string) {
+    this.playerEntityId = playerEntityId;
+  }
 
   init(canvas: HTMLCanvasElement, playerEntityId: string) {
     this.canvas = canvas;
     this.playerEntityId = playerEntityId;
+
+    if (this.listenersAttached) return;
+    this.listenersAttached = true;
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {

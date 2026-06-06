@@ -26,6 +26,15 @@ export class BattleSystem {
   private lastTick: number = 0;
   public tickRate: number = 0.1; // 0.1с тик логики (10Hz)
   public pendingEvents: DamageEvent[] = [];
+  public onVictory?: () => void;
+  public onDefeat?: () => void;
+
+  reset() {
+    this.lastTick = performance.now() / 1000;
+    this.pendingEvents = [];
+    this.onVictory = undefined;
+    this.onDefeat = undefined;
+  }
 
   update(deltaTime: number, currentTime: number) {
     // Обновляем кулдауны
@@ -318,12 +327,12 @@ export class BattleSystem {
     const players = entities.filter(e => ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'player');
     const enemies = entities.filter(e => ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'enemy');
 
-    if (players.length === 0 && enemies.length === 0) {
-      console.log('🏁 БОЙ ОКОНЧЕН: Никто не выжил.');
-    } else if (players.length === 0) {
+    if (players.length === 0) {
       console.log('💀 ПОРАЖЕНИЕ: Все герои погибли.');
+      this.onDefeat?.();
     } else if (enemies.length === 0) {
       console.log('🎉 ПОБЕДА: Все враги повержены!');
+      this.onVictory?.();
     }
   }
 }

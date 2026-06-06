@@ -65,6 +65,55 @@
       background: #2980b9;
     }
 
+    /* Оверлей результата (победа / поражение) */
+    #result-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    #result-box {
+      background: #2a2a2a;
+      border: 2px solid #555;
+      border-radius: 14px;
+      padding: 44px 52px;
+      text-align: center;
+      min-width: 340px;
+      max-width: 500px;
+    }
+    .result-title {
+      font-size: 34px;
+      font-weight: bold;
+      margin-bottom: 14px;
+    }
+    .result-title.victory { color: #2ecc71; }
+    .result-title.defeat  { color: #e74c3c; }
+    #result-subtitle {
+      color: #aaa;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    #result-hint {
+      color: #f1c40f;
+      font-size: 13px;
+      font-style: italic;
+      margin-bottom: 28px;
+    }
+    #result-btn {
+      background: #3498db;
+      color: #fff;
+      border: none;
+      padding: 13px 32px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #result-btn:hover { background: #2980b9; }
+
     /* Игровое поле */
     #game-container {
       flex: 1;
@@ -170,20 +219,29 @@
   </style>
 </head>
 <body>
+  <!-- Оверлей победы / поражения -->
+  <div id="result-overlay">
+    <div id="result-box">
+      <div id="result-title" class="result-title"></div>
+      <div id="result-subtitle"></div>
+      <div id="result-hint"></div>
+      <button id="result-btn"></button>
+    </div>
+  </div>
+
   <div id="app">
     <!-- Верхняя панель -->
     <div id="top-bar">
       <div class="resource">
-        ⚡ Энергия: <span id="energy-val">100</span>
-        💰 Валюта: <span id="currency-val">0</span>
+        <span id="level-display" style="color:#3498db; font-size:15px; font-weight:bold;">Уровень 1 / 4</span>
       </div>
       <div class="speed-controls">
         <button class="speed-btn" data-speed="0">⏸ ПАУЗА</button>
         <button class="speed-btn active" data-speed="1">1x</button>
         <button class="speed-btn" data-speed="2">2x</button>
       </div>
-      <div class="resource">
-        ⚙️ Настройки
+      <div class="resource" style="font-size:13px; color:#777;">
+        Tab / клик — цель &nbsp;|&nbsp; 1 — Точный выстрел &nbsp;|&nbsp; 2 — Залп
       </div>
     </div>
 

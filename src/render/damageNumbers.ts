@@ -71,6 +71,14 @@ export class DamageNumbers {
     this.active.push({ text, vy: FLOAT_SPEED, life: FLOAT_DURATION, maxLife: FLOAT_DURATION });
   }
 
+  reset() {
+    for (const item of this.active) {
+      item.text.visible = false;
+      this.pool.push(item.text);
+    }
+    this.active = [];
+  }
+
   update(deltaTime: number) {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const item = this.active[i];
