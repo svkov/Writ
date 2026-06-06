@@ -149,7 +149,14 @@ export class BattleSystem {
 
       case 'use_skill': {
         const idx = typeof action.value === 'number' ? action.value : 0;
-        this.activateSkill(entity.id, idx);
+        const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+        if (activeSkills) {
+          this.activateSkill(entity.id, idx);
+        } else if (idx === 0) {
+          // Лекарь/Паладин: используем skill компонент напрямую
+          const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+          if (skill) this.useSkill(entity, skill, entityName, faction);
+        }
         break;
       }
 

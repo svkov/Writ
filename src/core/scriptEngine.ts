@@ -1,7 +1,7 @@
 import { ecs, Entity } from './ecs';
 import {
   HealthComponent, TargetComponent, CooldownComponent,
-  FactionComponent, NameComponent, ActiveSkillsComponent
+  FactionComponent, NameComponent, ActiveSkillsComponent, SkillComponent
 } from './components';
 
 export type ConditionType =
@@ -198,10 +198,18 @@ class ScriptEngine {
       }
 
       case 'skill_ready': {
-        const skills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
         const idx = typeof cond.value === 'number' ? cond.value : 0;
-        const s = skills?.skills[idx];
-        return s ? s.currentCd <= 0 : false;
+        // Стрелок: activeSkills; Лекарь/Паладин: skill (idx=0)
+        const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+        if (activeSkills) {
+          const s = activeSkills.skills[idx];
+          return s ? s.currentCd <= 0 : false;
+        }
+        if (idx === 0) {
+          const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+          return skill ? skill.currentCd <= 0 : false;
+        }
+        return false;
       }
 
       case 'enemy_type_present': {

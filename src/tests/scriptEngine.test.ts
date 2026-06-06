@@ -4,7 +4,7 @@ import { scriptEngine } from '../core/scriptEngine';
 import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
-  StatsComponent, TransformComponent
+  StatsComponent, TransformComponent, SkillComponent
 } from '../core/components';
 
 function makePlayer(hp = 200, cdReady = true) {
@@ -86,6 +86,28 @@ describe('ScriptEngine — условия', () => {
   it('skill_ready — скилл 1 на кулдауне = false', () => {
     const p = makePlayer();
     expect(scriptEngine.checkCondition(p.id, { type: 'skill_ready', value: 1 })).toBe(false);
+  });
+
+  it('skill_ready — Лекарь: skill компонент готов = true', () => {
+    const e = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(e, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(e, 'health', { current: 80, max: 80 });
+    ecs.addComponent<SkillComponent>(e, 'skill', {
+      id: 'ally_heal', type: 'heal', value: 0.2, cooldown: 4, currentCd: 0,
+      targetType: 'lowest_hp_ally',
+    });
+    expect(scriptEngine.checkCondition(e.id, { type: 'skill_ready', value: 0 })).toBe(true);
+  });
+
+  it('skill_ready — Лекарь: skill на кулдауне = false', () => {
+    const e = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(e, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(e, 'health', { current: 80, max: 80 });
+    ecs.addComponent<SkillComponent>(e, 'skill', {
+      id: 'ally_heal', type: 'heal', value: 0.2, cooldown: 4, currentCd: 3.5,
+      targetType: 'lowest_hp_ally',
+    });
+    expect(scriptEngine.checkCondition(e.id, { type: 'skill_ready', value: 0 })).toBe(false);
   });
 
   it('enemy_type_present — Лекарь есть = true', () => {
