@@ -4,7 +4,8 @@ import { scriptEngine } from '../core/scriptEngine';
 import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
-  StatsComponent, TransformComponent, SkillComponent
+  StatsComponent, TransformComponent, SkillComponent,
+  CharacterClassComponent
 } from '../core/components';
 
 function makePlayer(hp = 200, cdReady = true) {
@@ -25,12 +26,15 @@ function makePlayer(hp = 200, cdReady = true) {
   return e;
 }
 
-function makeEnemy(name: string, hp = 120) {
+function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer' | 'mage' | 'support') {
   const e = ecs.createEntity();
   ecs.addComponent<NameComponent>(e, 'name', { name });
   ecs.addComponent<FactionComponent>(e, 'faction', { side: 'enemy' });
   ecs.addComponent<HealthComponent>(e, 'health', { current: hp, max: hp });
   ecs.addComponent<TransformComponent>(e, 'transform', { x: 400, y: 200, width: 60, height: 60, color: 0xe74c3c });
+  if (characterClass) {
+    ecs.addComponent<CharacterClassComponent>(e, 'characterClass', { characterClass });
+  }
   return e;
 }
 
@@ -174,6 +178,33 @@ describe('ScriptEngine — условия', () => {
     scriptEngine.markAttacked(enemy.id);
     expect(scriptEngine.checkCondition(p.id, { type: 'ally_under_attack' })).toBe(false);
   });
+
+  it('enemy_class_present — враг нужного класса есть = true', () => {
+    const p = makePlayer();
+    makeEnemy('Жрец', 80, 'support');
+    expect(scriptEngine.checkCondition(p.id, { type: 'enemy_class_present', value: 'support' })).toBe(true);
+  });
+
+  it('enemy_class_present — врагов нужного класса нет = false', () => {
+    const p = makePlayer();
+    makeEnemy('Громила', 120, 'warrior');
+    expect(scriptEngine.checkCondition(p.id, { type: 'enemy_class_present', value: 'support' })).toBe(false);
+  });
+
+  it('enemy_class_present — мёртвый враг нужного класса не считается = false', () => {
+    const p = makePlayer();
+    makeEnemy('Жрец', 0, 'support');
+    expect(scriptEngine.checkCondition(p.id, { type: 'enemy_class_present', value: 'support' })).toBe(false);
+  });
+
+  it('enemy_class_present — союзник нужного класса не считается = false', () => {
+    const p = makePlayer();
+    const ally = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(ally, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(ally, 'health', { current: 80, max: 80 });
+    ecs.addComponent<CharacterClassComponent>(ally, 'characterClass', { characterClass: 'support' });
+    expect(scriptEngine.checkCondition(p.id, { type: 'enemy_class_present', value: 'support' })).toBe(false);
+  });
 });
 
 describe('ScriptEngine — evaluateScript', () => {
@@ -307,6 +338,41 @@ describe('ScriptEngine — evaluateScript', () => {
 
     const tc = ecs.getComponent<TargetComponent>(p, 'target');
     expect(tc?.targetId).toBe(strongEnemy.id);
+  });
+
+  it('switch_target_by_class — переключается на врага нужного класса с мин. HP', () => {
+    const p = makePlayer();
+    const warrior = makeEnemy('Громила', 120, 'warrior');
+    const support1 = makeEnemy('Жрец 1', 80, 'support');
+    const support2 = makeEnemy('Жрец 2', 50, 'support');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = warrior.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      { id: 'r1', condition: { type: 'enemy_class_present', value: 'support' }, action: { type: 'switch_target_by_class', value: 'support' } },
+      { id: 'r2', condition: { type: 'cooldown_ready' }, action: { type: 'attack_target' } },
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    const tc = ecs.getComponent<TargetComponent>(p, 'target');
+    expect(tc?.targetId).toBe(support2.id); // выбирает с мин. HP
+  });
+
+  it('switch_target_by_class — не переключается если нет живых врагов нужного класса', () => {
+    const p = makePlayer();
+    const warrior = makeEnemy('Громила', 120, 'warrior');
+    makeEnemy('Жрец', 0, 'support'); // мёртвый
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = warrior.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      { id: 'r1', condition: { type: 'always' }, action: { type: 'switch_target_by_class', value: 'support' } },
+      { id: 'r2', condition: { type: 'cooldown_ready' }, action: { type: 'attack_target' } },
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    const tc = ecs.getComponent<TargetComponent>(p, 'target');
+    expect(tc?.targetId).toBe(warrior.id); // остаётся на воине
   });
 
   it('clearAll — сбрасывает все правила и activeRuleId', () => {

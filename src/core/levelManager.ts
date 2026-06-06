@@ -2,7 +2,7 @@ import { ecs } from './ecs';
 import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
-  CharIdComponent, PassiveStateComponent
+  CharIdComponent, PassiveStateComponent, CharacterClassComponent
 } from './components';
 import { battleSystem } from './battleSystem';
 import { inputSystem } from './inputSystem';
@@ -21,6 +21,7 @@ interface EnemyConfig {
   atk: number;
   def: number;
   cdSec: number;
+  characterClass?: CharacterClass;
   heal?: { value: number; cooldown: number };
 }
 
@@ -48,7 +49,7 @@ const LEVELS: LevelDef[] = [
     xpReward: 50,
     enemies: [
       { name: 'Громила', x: 490, y: 240, width: 60, height: 60, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5 },
+        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
     ],
     defeatHint: 'Атакуй врага базовой атакой',
   },
@@ -57,9 +58,9 @@ const LEVELS: LevelDef[] = [
     xpReward: 100,
     enemies: [
       { name: 'Громила', x: 420, y: 200, width: 60, height: 60, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5 },
+        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
       { name: 'Лекарь', x: 560, y: 320, width: 50, height: 50, color: 0x9b59b6,
-        hp: 80, atk: 5, def: 3, cdSec: 2.0,
+        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
     defeatHint: 'Убей Лекаря первым!',
@@ -70,11 +71,11 @@ const LEVELS: LevelDef[] = [
     xpReward: 150,
     enemies: [
       { name: 'Громила', x: 380, y: 200, width: 60, height: 60, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5 },
+        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
       { name: 'Громила 2', x: 540, y: 200, width: 60, height: 60, color: 0xc0392b,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5 },
+        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
       { name: 'Лекарь', x: 460, y: 340, width: 50, height: 50, color: 0x9b59b6,
-        hp: 80, atk: 5, def: 3, cdSec: 2.0,
+        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
     defeatHint: 'Используй Фрею — она лечит союзника с наименьшим HP',
@@ -85,16 +86,16 @@ const LEVELS: LevelDef[] = [
     xpReward: 200,
     enemies: [
       { name: 'Громила', x: 350, y: 160, width: 60, height: 60, color: 0xe74c3c,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5 },
+        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
       { name: 'Громила 2', x: 480, y: 160, width: 60, height: 60, color: 0xc0392b,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5 },
+        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
       { name: 'Громила 3', x: 610, y: 160, width: 60, height: 60, color: 0xa93226,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5 },
+        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
       { name: 'Лекарь', x: 415, y: 320, width: 50, height: 50, color: 0x9b59b6,
-        hp: 90, atk: 5, def: 3, cdSec: 2.0,
+        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
         heal: { value: 0.20, cooldown: 4.0 } },
       { name: 'Лекарь 2', x: 565, y: 320, width: 50, height: 50, color: 0x8e44ad,
-        hp: 90, atk: 5, def: 3, cdSec: 2.0,
+        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
     defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
@@ -177,6 +178,9 @@ class LevelManager {
       ecs.addComponent<CooldownComponent>(e, 'cooldown', { current: 0, max: cfg.cdSec });
       ecs.addComponent<NameComponent>(e, 'name', { name: cfg.name });
       ecs.addComponent<FactionComponent>(e, 'faction', { side: 'enemy' });
+      if (cfg.characterClass) {
+        ecs.addComponent<CharacterClassComponent>(e, 'characterClass', { characterClass: cfg.characterClass });
+      }
       if (cfg.heal) {
         ecs.addComponent<SkillComponent>(e, 'skill', {
           id: 'heal_ally',
@@ -202,8 +206,9 @@ class LevelManager {
     }
 
     for (const e of enemyEntities) {
-      const isHealer = !!ecs.getComponent<SkillComponent>(e, 'skill');
-      ecs.addComponent<TargetComponent>(e, 'target', { targetId: isHealer ? null : (firstHero?.id ?? null) });
+      const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
+      const isSupport = cc?.characterClass === 'support';
+      ecs.addComponent<TargetComponent>(e, 'target', { targetId: isSupport ? null : (firstHero?.id ?? null) });
     }
 
     battleSystem.onVictory = () => this.handleVictory();
@@ -226,9 +231,10 @@ class LevelManager {
   }
 
   private createHero(charState: CharacterState, x: number, y: number): string {
+    const charDef = roster.getDef(charState.id);
     const entity = ecs.createEntity();
     ecs.addComponent<TransformComponent>(entity, 'transform', {
-      x, y, width: 50, height: 50, color: roster.getDef(charState.id)?.color ?? 0x3498db
+      x, y, width: 50, height: 50, color: charDef?.color ?? 0x3498db
     });
     ecs.addComponent<StatsComponent>(entity, 'stats', {
       atk: charState.atk,
@@ -237,11 +243,13 @@ class LevelManager {
     });
     ecs.addComponent<HealthComponent>(entity, 'health', { current: charState.maxHp, max: charState.maxHp });
     ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: charState.cd });
-    ecs.addComponent<NameComponent>(entity, 'name', {
-      name: roster.getDef(charState.id)?.name ?? charState.id
-    });
+    ecs.addComponent<NameComponent>(entity, 'name', { name: charDef?.name ?? charState.id });
     ecs.addComponent<FactionComponent>(entity, 'faction', { side: 'player' });
     ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: charState.id });
+
+    if (charDef?.characterClass) {
+      ecs.addComponent<CharacterClassComponent>(entity, 'characterClass', { characterClass: charDef.characterClass });
+    }
 
     if (charState.id === 'archer') {
       ecs.addComponent<PassiveStateComponent>(entity, 'passiveState', {

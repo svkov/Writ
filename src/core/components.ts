@@ -68,3 +68,9 @@ export interface PassiveStateComponent {
   consecutiveHits: number;     // Лира: счётчик ударов по одной цели
   lastTargetId: string | null; // Лира: последняя цель
 }
+
+export type CharacterClass = 'warrior' | 'archer' | 'mage' | 'support';
+
+export interface CharacterClassComponent {
+  characterClass: CharacterClass;
+}

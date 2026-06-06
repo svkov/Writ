@@ -1,7 +1,8 @@
 import { ecs, Entity } from './ecs';
 import {
   HealthComponent, TargetComponent, CooldownComponent,
-  FactionComponent, NameComponent, ActiveSkillsComponent, SkillComponent
+  FactionComponent, NameComponent, ActiveSkillsComponent, SkillComponent,
+  CharacterClassComponent
 } from './components';
 
 export type ConditionType =
@@ -12,6 +13,7 @@ export type ConditionType =
   | 'cooldown_ready'
   | 'skill_ready'
   | 'enemy_type_present'
+  | 'enemy_class_present'
   | 'always';
 
 export type ActionType =
@@ -19,6 +21,7 @@ export type ActionType =
   | 'switch_target_lowest_hp'
   | 'switch_target_highest_hp'
   | 'switch_target_by_name'
+  | 'switch_target_by_class'
   | 'use_skill'
   | 'heal_ally'
   | 'taunt'
@@ -67,6 +70,10 @@ export const CONDITION_OPTIONS: ConditionOption[] = [
   { label: 'Скилл 1 готов',         condition: { type: 'skill_ready', value: 0 } },
   { label: 'Скилл 2 готов',         condition: { type: 'skill_ready', value: 1 } },
   { label: 'Есть враг «Лекарь»',    condition: { type: 'enemy_type_present', value: 'Лекарь' } },
+  { label: 'Есть враг: саппорт',    condition: { type: 'enemy_class_present', value: 'support' } },
+  { label: 'Есть враг: воин',       condition: { type: 'enemy_class_present', value: 'warrior' } },
+  { label: 'Есть враг: лучник',     condition: { type: 'enemy_class_present', value: 'archer' } },
+  { label: 'Есть враг: маг',        condition: { type: 'enemy_class_present', value: 'mage' } },
   { label: 'Всегда',                condition: { type: 'always' } },
 ];
 
@@ -74,7 +81,11 @@ export const ACTION_OPTIONS: ActionOption[] = [
   { label: 'Атаковать цель',             action: { type: 'attack_target' } },
   { label: 'Сменить цель: мин. HP',      action: { type: 'switch_target_lowest_hp' } },
   { label: 'Сменить цель: макс. HP',     action: { type: 'switch_target_highest_hp' } },
-  { label: 'Сменить цель: Лекарь',       action: { type: 'switch_target_by_name', value: 'Лекарь' } },
+  { label: 'Сменить цель: Лекарь',        action: { type: 'switch_target_by_name', value: 'Лекарь' } },
+  { label: 'Цель: враг-саппорт',          action: { type: 'switch_target_by_class', value: 'support' } },
+  { label: 'Цель: враг-воин',             action: { type: 'switch_target_by_class', value: 'warrior' } },
+  { label: 'Цель: враг-лучник',           action: { type: 'switch_target_by_class', value: 'archer' } },
+  { label: 'Цель: враг-маг',              action: { type: 'switch_target_by_class', value: 'mage' } },
   { label: 'Использовать скилл 1',       action: { type: 'use_skill', value: 0 } },
   { label: 'Использовать скилл 2',       action: { type: 'use_skill', value: 1 } },
   { label: 'Лечить союзника (мин. HP)',  action: { type: 'heal_ally' } },
@@ -85,7 +96,8 @@ export const ACTION_OPTIONS: ActionOption[] = [
 function isSwitchAction(type: ActionType): boolean {
   return type === 'switch_target_lowest_hp'
       || type === 'switch_target_highest_hp'
-      || type === 'switch_target_by_name';
+      || type === 'switch_target_by_name'
+      || type === 'switch_target_by_class';
 }
 
 class ScriptEngine {
@@ -195,6 +207,21 @@ class ScriptEngine {
         return f?.side === 'enemy' && n?.name.includes(name) && h && h.current > 0;
       });
       if (found) tc.targetId = found.id;
+
+    } else if (action.type === 'switch_target_by_class') {
+      const cls = typeof action.value === 'string' ? action.value : '';
+      let minHp = Infinity;
+      let best: Entity | null = null;
+      for (const e of ecs.getEntities()) {
+        const f = ecs.getComponent<FactionComponent>(e, 'faction');
+        const h = ecs.getComponent<HealthComponent>(e, 'health');
+        const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
+        if (f?.side === 'enemy' && cc?.characterClass === cls && h && h.current > 0 && h.current < minHp) {
+          minHp = h.current;
+          best = e;
+        }
+      }
+      if (best) tc.targetId = best.id;
     }
   }
 
@@ -271,6 +298,16 @@ class ScriptEngine {
           const n = ecs.getComponent<NameComponent>(e, 'name');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
           return f?.side === 'enemy' && n?.name.includes(name) && h && h.current > 0;
+        });
+      }
+
+      case 'enemy_class_present': {
+        const cls = typeof cond.value === 'string' ? cond.value : '';
+        return ecs.getEntities().some(e => {
+          const f = ecs.getComponent<FactionComponent>(e, 'faction');
+          const h = ecs.getComponent<HealthComponent>(e, 'health');
+          const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
+          return f?.side === 'enemy' && cc?.characterClass === cls && h && h.current > 0;
         });
       }
 

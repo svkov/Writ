@@ -6,7 +6,7 @@ function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
 
 function makeDefaultArcherRules(): ScriptRuleConfig[] {
   return [
-    { id: makePrepRuleId(), condition: { type: 'enemy_type_present', value: 'Лекарь' }, action: { type: 'switch_target_by_name', value: 'Лекарь' } },
+    { id: makePrepRuleId(), condition: { type: 'enemy_class_present', value: 'support' }, action: { type: 'switch_target_by_class', value: 'support' } },
     { id: makePrepRuleId(), condition: { type: 'target_dead' },     action: { type: 'switch_target_lowest_hp' } },
     { id: makePrepRuleId(), condition: { type: 'cooldown_ready' },  action: { type: 'attack_target' } },
   ];

@@ -1,7 +1,10 @@
+import { CharacterClass } from './components';
+
 export interface CharacterDef {
   id: string;
   name: string;
   color: number;
+  characterClass: CharacterClass;
   baseHp: number;
   baseAtk: number;
   baseDef: number;
@@ -39,6 +42,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     id: 'archer',
     name: 'Лира',
     color: 0x3498db,
+    characterClass: 'archer',
     baseHp: 200,
     baseAtk: 12,
     baseDef: 8,
@@ -55,6 +59,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     id: 'healer',
     name: 'Фрея',
     color: 0x2ecc71,
+    characterClass: 'support',
     baseHp: 80,
     baseAtk: 5,
     baseDef: 3,
@@ -71,6 +76,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     id: 'paladin',
     name: 'Эйтан',
     color: 0xf39c12,
+    characterClass: 'warrior',
     baseHp: 300,
     baseAtk: 8,
     baseDef: 20,

@@ -59,10 +59,10 @@
 - [x] **Именованные герои** — Лира / Фрея / Эйтан с уникальными пассивками и текстами  
   → [md/characters.md](md/characters.md)
 
-- [ ] **Базовые классы** — компонент `characterClass: warrior | archer | mage | support` в ECS  
+- [x] **Базовые классы** — компонент `characterClass: warrior | archer | mage | support` в ECS  
   → [md/script-conditions.md](md/script-conditions.md)
 
-- [ ] **Условия по классу в редакторе** — `enemy.class == X`, `ally.class == X`  
+- [x] **Условия по классу в редакторе** — `enemy_class_present`, `switch_target_by_class`  
   → [md/script-conditions.md](md/script-conditions.md)
 
 ---

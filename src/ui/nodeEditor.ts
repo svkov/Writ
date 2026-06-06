@@ -136,9 +136,9 @@ class NodeEditor {
 
   private makeDefaultRules(): ScriptRuleConfig[] {
     return [
-      { id: makeRuleId(), condition: { type: 'enemy_type_present', value: 'Лекарь' }, action: { type: 'switch_target_by_name', value: 'Лекарь' } },
-      { id: makeRuleId(), condition: { type: 'target_dead' },                          action: { type: 'switch_target_lowest_hp' } },
-      { id: makeRuleId(), condition: { type: 'cooldown_ready' },                       action: { type: 'attack_target' } },
+      { id: makeRuleId(), condition: { type: 'enemy_class_present', value: 'support' }, action: { type: 'switch_target_by_class', value: 'support' } },
+      { id: makeRuleId(), condition: { type: 'target_dead' },                           action: { type: 'switch_target_lowest_hp' } },
+      { id: makeRuleId(), condition: { type: 'cooldown_ready' },                        action: { type: 'attack_target' } },
     ];
   }
 
