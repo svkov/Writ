@@ -111,12 +111,24 @@
 
 ## Бэклог (не делать сейчас)
 
+### Геймплей
 - Ветки скиллов (дерево прокачки каждого персонажа)
 - Снаряжение и инвентарь
 - Покупка персонажей за валюту
-- Сохранения (IndexedDB)
 - Web Worker для логики боя
 - Глава 2 (уровни 5+, новые персонажи: Зара, Кайос, Грим)
 - Костюмы персонажей
 - Drag & drop в нодовом редакторе
 - Мобильный адаптив
+
+### Бэкенд и мультиплеер
+- **Монорепо** — вынести shared-логику (scriptEngine, battleSystem) в `packages/shared`  
+  → [md/backend.md](md/backend.md)
+- **Сервер** — Hono + Drizzle + SQLite; auth (гость + регистрация с мёржем прогресса); save/load  
+  → [md/backend.md](md/backend.md)
+- **Async PvP** — защитная команда-снапшот, симуляция на сервере, рейтинг  
+  → [md/multiplayer.md](md/multiplayer.md)
+- **Гильдии** — создать/вступить/чат/набеги на босса  
+  → [md/multiplayer.md](md/multiplayer.md)
+- **Деплой** — VPS + Nginx + PM2 + SQLite бэкап  
+  → [md/backend.md](md/backend.md)
