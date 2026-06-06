@@ -351,9 +351,67 @@
       cursor: pointer;
     }
     #unlock-btn:hover { background: #2980b9; }
+
+    /* Dialogue overlay */
+    #dialogue-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 600;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 44px;
+    }
+    #dialogue-box {
+      background: #12121e;
+      border: 2px solid #3498db;
+      border-radius: 12px;
+      padding: 22px 28px 60px;
+      max-width: 680px;
+      width: 90%;
+      position: relative;
+    }
+    #dialogue-speaker {
+      color: #3498db;
+      font-weight: bold;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    #dialogue-text {
+      color: #eee;
+      font-size: 16px;
+      line-height: 1.6;
+      min-height: 44px;
+    }
+    #dialogue-next {
+      position: absolute;
+      bottom: 16px;
+      right: 20px;
+      background: #3498db;
+      color: #fff;
+      border: none;
+      padding: 8px 22px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #dialogue-next:hover { background: #2980b9; }
   </style>
 </head>
 <body>
+  <!-- Dialogue overlay -->
+  <div id="dialogue-overlay">
+    <div id="dialogue-box">
+      <div id="dialogue-speaker"></div>
+      <div id="dialogue-text"></div>
+      <button id="dialogue-next">Далее →</button>
+    </div>
+  </div>
+
   <!-- Level-up overlay -->
   <div id="levelup-overlay">
     <div id="levelup-box">

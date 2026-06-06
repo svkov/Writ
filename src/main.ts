@@ -11,6 +11,7 @@ import { showPreparationScreen } from './ui/preparationScreen';
 import { worldMap } from './core/worldMap';
 import { showWorldMap } from './ui/worldMapScreen';
 import { roster } from './core/roster';
+import { narrativeManager } from './core/narrativeManager';
 
 const app = new Application();
 
@@ -62,7 +63,8 @@ async function init() {
       missionEnemies: node.enemies,
     });
     nodeEditor.setCharScripts(result.scripts);
-    levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name);
+    await narrativeManager.playEvent(nodeId, 'before_level');
+    levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
   }
 
   async function goToWorldMap() {

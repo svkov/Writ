@@ -9,6 +9,7 @@ import { inputSystem } from './inputSystem';
 import { roster, CharacterState } from './roster';
 import { showLevelUpScreen } from '../ui/levelUpScreen';
 import { showUnlockScreen } from '../ui/unlockScreen';
+import { narrativeManager } from './narrativeManager';
 
 interface EnemyConfig {
   name: string;
@@ -126,6 +127,7 @@ class LevelManager {
   private heroCharMap: Map<string, string> = new Map(); // entityId → charId
   private callbacks: LevelManagerCallbacks | null = null;
   private currentNodeName: string = '';
+  private currentNodeId: string = '';
 
   get battleEnded(): boolean { return this._battleEnded; }
 
@@ -137,7 +139,7 @@ class LevelManager {
     this.callbacks = callbacks;
   }
 
-  loadLevel(levelId: number, selectedCharIds?: string[], displayName?: string) {
+  loadLevel(levelId: number, selectedCharIds?: string[], displayName?: string, nodeId?: string) {
     const def = LEVELS.find(l => l.id === levelId);
     if (!def) {
       console.error(`Уровень ${levelId} не найден`);
@@ -147,6 +149,7 @@ class LevelManager {
     this._battleEnded = false;
     this.currentLevel = levelId;
     this.currentNodeName = displayName ?? `Уровень ${levelId}`;
+    this.currentNodeId = nodeId ?? '';
     this.startTime = performance.now();
     this.heroIds = [];
     this.heroCharMap.clear();
@@ -305,6 +308,8 @@ class LevelManager {
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
     await this.processVictoryProgression(levelId, def.xpReward);
 
+    try { await narrativeManager.playEvent(this.currentNodeId, 'after_win'); } catch { /* skip narrative on error */ }
+
     this.showVictoryOverlay(levelId, timeSec, heroStats, def.victoryHint);
   }
 
@@ -354,10 +359,11 @@ class LevelManager {
     return { current, max };
   }
 
-  private handleDefeat() {
+  private async handleDefeat() {
     if (this._battleEnded) return;
     this._battleEnded = true;
     const def = LEVELS.find(l => l.id === this.currentLevel);
+    try { await narrativeManager.playEvent(this.currentNodeId, 'after_loss'); } catch { /* skip narrative on error */ }
     this.showDefeatOverlay(this.currentLevel, def?.defeatHint ?? '');
   }
 
