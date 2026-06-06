@@ -104,6 +104,22 @@ class NodeEditor {
     if (member) this.selectCharacter(member.charId);
   }
 
+  getCharScripts(): Map<string, ScriptRuleConfig[]> {
+    if (this.selectedCharId) {
+      this.charScripts.set(this.selectedCharId, [...this.rules]);
+    }
+    return new Map(this.charScripts);
+  }
+
+  setCharScripts(scripts: Map<string, ScriptRuleConfig[]>) {
+    this.charScripts = new Map(scripts);
+    if (this.selectedCharId && this.charScripts.has(this.selectedCharId)) {
+      this.rules = [...(this.charScripts.get(this.selectedCharId) ?? [])];
+      this.syncAllToEngine();
+      this.renderRules();
+    }
+  }
+
   private selectCharacter(charId: string) {
     // Сохраняем текущие правила
     if (this.selectedCharId) {

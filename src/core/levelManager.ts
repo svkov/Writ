@@ -111,6 +111,8 @@ interface LevelManagerCallbacks {
   onBeforeLoad: () => void;
   onHeroCreated: (heroId: string) => void;
   onPartyCreated?: (party: PartyInfo[]) => void;
+  onNextLevel?: (levelId: number) => void;
+  onRetry?: (levelId: number) => void;
 }
 
 class LevelManager {
@@ -132,7 +134,7 @@ class LevelManager {
     this.callbacks = callbacks;
   }
 
-  loadLevel(levelId: number) {
+  loadLevel(levelId: number, selectedCharIds?: string[]) {
     const def = LEVELS.find(l => l.id === levelId);
     if (!def) {
       console.error(`Уровень ${levelId} не найден`);
@@ -149,11 +151,14 @@ class LevelManager {
     ecs.reset();
 
     const unlockedChars = roster.getUnlocked();
-    const positions = HERO_POSITIONS[Math.min(unlockedChars.length, 3) - 1];
+    const charsToUse = selectedCharIds && selectedCharIds.length > 0
+      ? unlockedChars.filter(c => selectedCharIds.includes(c.id))
+      : unlockedChars;
+    const positions = HERO_POSITIONS[Math.min(charsToUse.length, 3) - 1];
 
     let primaryHeroId: string | null = null;
 
-    unlockedChars.forEach((charState, i) => {
+    charsToUse.forEach((charState, i) => {
       const pos = positions[i] ?? positions[positions.length - 1];
       const entityId = this.createHero(charState, pos.x, pos.y);
       this.heroIds.push(entityId);
@@ -368,10 +373,10 @@ class LevelManager {
 
     if (isLastLevel) {
       btnEl.textContent = 'Начать заново';
-      btnEl.onclick = () => { this.hideOverlay(); roster.reset(); this.loadLevel(1); };
+      btnEl.onclick = () => { this.hideOverlay(); roster.reset(); this.callbacks?.onNextLevel?.(1); };
     } else {
       btnEl.textContent = `Уровень ${levelId + 1} →`;
-      btnEl.onclick = () => { this.hideOverlay(); this.loadLevel(levelId + 1); };
+      btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onNextLevel?.(levelId + 1); };
     }
 
     overlay.style.display = 'flex';
@@ -392,7 +397,7 @@ class LevelManager {
     hintEl.style.display = hint ? 'block' : 'none';
 
     btnEl.textContent = 'Попробовать снова';
-    btnEl.onclick = () => { this.hideOverlay(); this.loadLevel(levelId); };
+    btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onRetry?.(levelId); };
 
     overlay.style.display = 'flex';
   }

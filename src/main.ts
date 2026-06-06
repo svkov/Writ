@@ -7,6 +7,7 @@ import { uiManager } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import { levelManager } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
+import { showPreparationScreen } from './ui/preparationScreen';
 
 const app = new Application();
 
@@ -41,6 +42,14 @@ async function init() {
   // Инициализируем нодовый редактор
   nodeEditor.init();
 
+  // Показывает экран подготовки и запускает уровень с выбранной пачкой
+  async function startLevelWithPrep(levelId: number) {
+    const scripts = nodeEditor.getCharScripts();
+    const result = await showPreparationScreen({ levelId, scripts });
+    nodeEditor.setCharScripts(result.scripts);
+    levelManager.loadLevel(levelId, result.selectedCharIds);
+  }
+
   // Инициализируем менеджер уровней
   levelManager.init({
     onBeforeLoad: () => {
@@ -61,6 +70,8 @@ async function init() {
         uiManager.switchToCharacter(primary.charId, primary.entityId);
       }
     },
+    onNextLevel: (levelId) => { startLevelWithPrep(levelId); },
+    onRetry:     (levelId) => { startLevelWithPrep(levelId); },
   });
 
   // Игровой цикл
@@ -76,8 +87,8 @@ async function init() {
     nodeEditor.update();
   });
 
-  // Стартуем с уровня 1
-  levelManager.loadLevel(1);
+  // Стартуем с уровня 1 — через экран подготовки
+  await startLevelWithPrep(1);
 
   console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
 }
