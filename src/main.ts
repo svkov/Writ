@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
-import { ActiveSkillsComponent, SkillComponent } from './core/components';
+import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent } from './core/components';
 import { battleSystem } from './core/battleSystem';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager } from './ui/uiManager';
@@ -46,6 +46,9 @@ async function init() {
 
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
   uiManager.onPassiveSkillActivate = (entityId) => battleSystem.activateEntitySkill(entityId);
+
+  // Клик по слоту базовой атаки (Лира) — ручная атака
+  uiManager.onBasicAttack = (entityId) => battleSystem.triggerBasicAttack(entityId);
 
   // Инициализируем нодовый редактор
   nodeEditor.init();
@@ -142,6 +145,11 @@ function updateSkillUI() {
   if (!entity) return;
 
   if (charId === 'archer') {
+    const cd = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
+    const stats = ecs.getComponent<StatsComponent>(entity, 'stats');
+    if (cd && stats) {
+      uiManager.updateSkillCooldown('basic_attack', cd.current, stats.attackCooldown);
+    }
     const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
     if (!activeSkills) return;
     activeSkills.skills.forEach((skill, i) => {

@@ -94,6 +94,13 @@ export class BattleSystem {
         continue;
       }
 
+      // В ручном режиме (скрипт не запущен) все игровые герои пассивны.
+      // charId отличает реальных игровых персонажей от тестовых сущностей.
+      const charId = ecs.getComponent<CharIdComponent>(entity, 'charId');
+      if (faction?.side === 'player' && charId && !scriptEngine.isRunning()) {
+        continue;
+      }
+
       const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
 
       // Приоритет: если есть навык и он готов, используем его
@@ -102,7 +109,6 @@ export class BattleSystem {
         continue;
       }
 
-      // Иначе используем базовую атаку
       this.processBasicAttack(entity, name, faction);
     }
 
@@ -390,6 +396,15 @@ export class BattleSystem {
 
     ecs.removeEntity(entity.id);
     this.checkBattleEnd();
+  }
+
+  public triggerBasicAttack(entityId: string): boolean {
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return false;
+    const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? 'Игрок';
+    const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
+    this.processBasicAttack(entity, name, faction);
+    return true;
   }
 
   activateEntitySkill(entityId: string): boolean {

@@ -31,6 +31,12 @@ export class InputSystem {
       if (e.key === 'Tab') {
         e.preventDefault();
         this.cycleTarget();
+      } else if (e.code === 'Space') {
+        // Пропускаем если диалог открыт (Space там перелистывает реплики)
+        const dialogueOverlay = document.getElementById('dialogue-overlay');
+        if (dialogueOverlay && dialogueOverlay.style.display !== 'none') return;
+        e.preventDefault();
+        this.triggerBasicAttack();
       } else if (e.key === '1') {
         this.activateSkillSlot(0);
       } else if (e.key === '2') {
@@ -46,6 +52,17 @@ export class InputSystem {
       const y = (e.clientY - rect.top) * (window.innerHeight / rect.height);
       this.handleClickAt(x, y);
     });
+  }
+
+  private triggerBasicAttack() {
+    const entityId = this.selectedEntityId ?? this.playerEntityId;
+    if (!entityId) return;
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return;
+    // Только для сущностей с activeSkills (лучник/Лира)
+    const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+    if (!activeSkills) return;
+    battleSystem.triggerBasicAttack(entityId);
   }
 
   private activateSkillSlot(idx: number) {

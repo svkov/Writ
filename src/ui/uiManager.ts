@@ -10,6 +10,10 @@ interface SkillDef {
   desc: string;
 }
 
+const BASIC_ATTACK_SKILL: SkillDef = {
+  id: 'basic_attack', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
+};
+
 const ARCHER_SKILLS: SkillDef[] = [
   { id: 'active_skill_1', key: '1', icon: '🎯', name: 'Точный выстрел', desc: '250% ATK · КД 8с' },
   { id: 'active_skill_2', key: '2', icon: '💥', name: 'Залп', desc: '80% ATK по всем · КД 12с' },
@@ -29,6 +33,7 @@ export class UIManager {
   public currentEntityId: string | null = null;
   public passiveSlotKey: string | null = null;
   public onPassiveSkillActivate: ((entityId: string) => void) | null = null;
+  public onBasicAttack: ((entityId: string) => void) | null = null;
 
   constructor() {
     this.createTooltip();
@@ -141,6 +146,23 @@ export class UIManager {
   private initArcherSkills() {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
+
+    // Слот базовой атаки — первый, горячая клавиша Space
+    const basicSlot = document.createElement('div');
+    basicSlot.className = 'skill-slot';
+    basicSlot.id = `slot-${BASIC_ATTACK_SKILL.id}`;
+    basicSlot.innerHTML = `
+      <span class="key-hint">${BASIC_ATTACK_SKILL.key}</span>
+      <span>${BASIC_ATTACK_SKILL.icon}</span>
+      <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
+    `;
+    basicSlot.addEventListener('mouseenter', () => this.showTooltip(basicSlot, BASIC_ATTACK_SKILL.name, BASIC_ATTACK_SKILL.desc));
+    basicSlot.addEventListener('mouseleave', () => this.hideTooltip());
+    basicSlot.addEventListener('click', () => {
+      if (this.currentEntityId) this.onBasicAttack?.(this.currentEntityId);
+    });
+    skillBar.appendChild(basicSlot);
+    this.skillSlots.set(BASIC_ATTACK_SKILL.id, basicSlot);
 
     ARCHER_SKILLS.forEach(skill => {
       const slot = document.createElement('div');
