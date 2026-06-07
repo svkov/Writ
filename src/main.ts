@@ -13,6 +13,7 @@ import { worldMap } from './core/worldMap';
 import { showWorldMap } from './ui/worldMapScreen';
 import { roster } from './core/roster';
 import { narrativeManager } from './core/narrativeManager';
+import { tooltipSystem } from './ui/tooltipSystem';
 
 const app = new Application();
 
@@ -36,6 +37,12 @@ async function init() {
 
   // Настраиваем ввод (один раз — слушатели не пересоздаются между уровнями)
   inputSystem.init(app.canvas, '');
+
+  // Подсказка при первой смерти союзника
+  battleSystem.onAllyDefeated = () => tooltipSystem.show(
+    'first_death',
+    'Потерял союзника! На экране подготовки можно дать Лекарю скрипт лечения.',
+  );
 
   // Когда кликают по союзнику — переключаем UI на его скрипт и навыки
   inputSystem.onAllySelected = (entityId) => {
@@ -115,6 +122,13 @@ async function init() {
         inputSystem.setSelectedEntity(primary.entityId);
         renderSystem.selectedAllyId = primary.entityId;
         uiManager.switchToCharacter(primary.charId, primary.entityId);
+      }
+
+      if (levelManager.currentLevel === 1 && !pendingAutoMode) {
+        tooltipSystem.show(
+          'first_battle',
+          'Нажми [Пробел] для атаки. [Tab] — сменить цель, [1][2] — скиллы.',
+        );
       }
     },
     onNextLevel: (_levelId) => {

@@ -1,6 +1,7 @@
 import { roster, CHARACTER_DEFS } from '../core/roster';
 import { CONDITION_OPTIONS, ACTION_OPTIONS, ScriptRuleConfig } from '../core/scriptEngine';
 import { renderFlowDiagram } from './flowRenderer';
+import { tooltipSystem } from './tooltipSystem';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -178,6 +179,11 @@ export function showPreparationScreen(options: {
           action:    { ...ACTION_OPTIONS[0].action },
         });
         localScripts.set(charId, r);
+        tooltipSystem.show(
+          'first_rule',
+          'Условие «Всегда» заблокирует все правила ниже — ставь его последним.',
+          addBtn,
+        );
         renderScriptEditor(charId, container);
       });
       container.appendChild(addBtn);
@@ -333,6 +339,11 @@ export function showPreparationScreen(options: {
 
       // ── Скрипты (только в режиме Авто) ────────────────────────────────
       if (autoMode) {
+        tooltipSystem.show(
+          'open_editor',
+          'Правила проверяются сверху вниз. Первое сработавшее — выполняется, остальные пропускаются.',
+        );
+
         // Заголовок секции + переключатель Список/Поток
         const scriptHeader = document.createElement('div');
         scriptHeader.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;';

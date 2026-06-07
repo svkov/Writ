@@ -31,6 +31,7 @@ export class BattleSystem {
   public pendingEvents: DamageEvent[] = [];
   public onVictory?: () => void;
   public onDefeat?: () => void;
+  public onAllyDefeated?: () => void;
 
   reset() {
     this.lastTick = performance.now() / 1000;
@@ -373,6 +374,8 @@ export class BattleSystem {
 
   private onEntityDefeated(entity: Entity) {
     const name = ecs.getComponent<NameComponent>(entity, 'name')?.name || 'Unknown';
+    const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
+    if (faction?.side === 'player') this.onAllyDefeated?.();
     console.log(`💀 [${name}] повержен!`);
 
     // Переключаем цели у всех, кто целился в этого врага, на нового врага

@@ -98,7 +98,7 @@
 - [x] **Script Flow View** — режим «Поток»: SVG-стрелки ДА/НЕТ, подсветка активного пути в реальном времени, предупреждения о недостижимых правилах  
   → [md/script-flow-editor.md](md/script-flow-editor.md)
 
-- [ ] **Онбординг** — `TooltipSystem`: контекстные подсказки по 7 триггерам, одноразовые (localStorage)  
+- [x] **Онбординг** — `TooltipSystem`: контекстные подсказки по 7 триггерам, одноразовые (localStorage)  
   → [md/onboarding.md](md/onboarding.md)
 
 ---

@@ -5,11 +5,13 @@ import {
   CharIdComponent, PassiveStateComponent, CharacterClassComponent
 } from './components';
 import { battleSystem } from './battleSystem';
+import { scriptEngine } from './scriptEngine';
 import { inputSystem } from './inputSystem';
 import { roster, CharacterState } from './roster';
 import { showLevelUpScreen } from '../ui/levelUpScreen';
 import { showUnlockScreen } from '../ui/unlockScreen';
 import { narrativeManager } from './narrativeManager';
+import { tooltipSystem } from '../ui/tooltipSystem';
 
 interface EnemyConfig {
   name: string;
@@ -310,6 +312,13 @@ class LevelManager {
 
     try { await narrativeManager.playEvent(this.currentNodeId, 'after_win'); } catch { /* skip narrative on error */ }
 
+    if (levelId === 1 && !scriptEngine.isRunning()) {
+      tooltipSystem.show(
+        'first_win',
+        'Победа! Но пришлось много жать... Попробуй автоматизировать это на экране подготовки.',
+      );
+    }
+
     this.showVictoryOverlay(levelId, timeSec, heroStats, def.victoryHint);
   }
 
@@ -345,6 +354,17 @@ class LevelManager {
     for (const charDef of toUnlock) {
       roster.unlock(charDef.id);
       await showUnlockScreen(charDef);
+      if (charDef.id === 'healer') {
+        tooltipSystem.show(
+          'healer_unlock',
+          'Лекарь умеет лечить. Напиши ему: «если союзник HP < 50% → лечить слабейшего».',
+        );
+      } else if (charDef.id === 'paladin') {
+        tooltipSystem.show(
+          'paladin_unlock',
+          'Паладин — живой щит. Используй «провокацию» чтобы враги атаковали его, а не Лекаря.',
+        );
+      }
     }
   }
 
