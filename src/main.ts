@@ -2,6 +2,7 @@ import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
 import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent } from './core/components';
 import { battleSystem } from './core/battleSystem';
+import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
@@ -17,6 +18,7 @@ const app = new Application();
 
 let renderSystem: RenderSystem;
 let currentParty: PartyMemberInfo[] = [];
+let pendingAutoMode = false;
 
 async function init() {
   await app.init({
@@ -70,6 +72,7 @@ async function init() {
       missionEnemies: node.enemies,
     });
     nodeEditor.setCharScripts(result.scripts);
+    pendingAutoMode = result.autoMode;
     await narrativeManager.playEvent(nodeId, 'before_level');
     levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
   }
@@ -90,6 +93,8 @@ async function init() {
       renderSystem.reset();
       uiManager.resetAllCooldowns();
       battleSystem.reset();
+      scriptEngine.stop();
+      nodeEditor.syncUI();
     },
     onHeroCreated: (_id) => {
       // heroId теперь не нужен отдельно — используем onPartyCreated
@@ -99,6 +104,10 @@ async function init() {
       nodeEditor.setParty(party);
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
+      if (pendingAutoMode) {
+        scriptEngine.start();
+        nodeEditor.syncUI();
+      }
 
       // По умолчанию выбираем Лиру (или первого в пачке)
       const primary = party.find(p => p.charId === 'archer') ?? party[0];
