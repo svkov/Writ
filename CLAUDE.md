@@ -40,7 +40,7 @@ src/
   core/
     ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
     components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
-    battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага; интеграция scriptEngine
+    battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага; интеграция scriptEngine; onAllyDefeated callback (не сбрасывается в reset — устанавливается один раз в main.ts)
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
     scriptEngine.ts     # движок скриптов: правила ЕСЛИ→ТО, evaluateScript() → ScriptAction | null; хранит lastEvaluatedPath (EvalStep[]) — какие правила проверялись в последнем тике и сработало ли условие
@@ -53,6 +53,7 @@ src/
     flowRenderer.ts     # общая функция renderFlowDiagram(rules, container) — используется nodeEditor и preparationScreen
     levelUpScreen.ts    # оверлей выбора бонуса при level-up
     unlockScreen.ts     # оверлей разблокировки нового персонажа
+    tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?) — fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
   main.ts               # точка входа: инициализирует системы, запускает game loop
 ```
 
@@ -149,9 +150,16 @@ const y = (e.clientY - rect.top) * scaleY;
 
 **Режим автозапуска**: `PrepResult.autoMode` передаётся через `pendingAutoMode` в `main.ts`. В `onPartyCreated` если `pendingAutoMode === true` → `scriptEngine.start()` + `nodeEditor.syncUI()`. В `onBeforeLoad` всегда вызывается `scriptEngine.stop()` чтобы сбросить состояние между уровнями.
 
-## Текущее состояние (Фаза 9)
+## Паттерн tooltipSystem
 
-Реализовано (Фазы 1–9, частично):
+Триггеры привязаны к **контексту**, а не к общим UI-событиям:
+- `open_editor` — только в `preparationScreen` (не в `uiManager.switchTab`) — иначе срабатывает в бою в режиме read-only
+- `first_battle` / `first_win` — только в ручном режиме: проверять `!pendingAutoMode` / `!scriptEngine.isRunning()` перед вызовом, иначе текст «жать Пробел» противоречит авто-режиму
+- Тултипы, привязанные к событиям боя (`first_death`, `healer_unlock`), устанавливаются через callbacks battleSystem / вызываются из levelManager
+
+## Текущее состояние (Фаза 9 — завершена)
+
+Реализовано (Фазы 1–9):
 - ECS, формула урона, авто-атака, HP-бары
 - Переключение целей: Tab, клик мышью, авто при смерти врага
 - Пауза и управление скоростью (0/1x/2x)
@@ -166,5 +174,6 @@ const y = (e.clientY - rect.top) * scaleY;
 - **Ручной режим**: все герои пассивны, атака только по явному вводу
 - **Единая нижняя панель**: Q/W/E вкладки, `position: fixed`, ресайз мышью
 - **Script Flow View**: вид «Поток» в вкладке W — диаграмма ЕСЛИ→ТОГДА с коннекторами НЕТ↓, подсветка активного пути в реальном времени, предупреждение о недостижимых правилах (🚫)
+- **Онбординг**: `tooltipSystem` — 7 контекстных одноразовых подсказок (first_battle, first_win, first_death, open_editor, first_rule, healer_unlock, paladin_unlock)
 
 Подробный план — в `PLAN.md`. Дизайн-документ — в `idea.md`.
