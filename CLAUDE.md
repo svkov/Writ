@@ -201,5 +201,6 @@ const y = (e.clientY - rect.top) * scaleY;
 - **Онбординг**: `tooltipSystem` — 7 контекстных одноразовых подсказок (first_battle, first_win, first_death, open_editor, first_rule, healer_unlock, paladin_unlock)
 - **Теги скиллов**: предикат `has_skill_tag` для `current_enemy` и `any_enemy`; теги на `SkillComponent.tags`; вражеские и союзные лекари имеют `tags: ['heal']`
 - **Статус-эффекты**: `stun/shield/burn/poison`; `StatusEffectsComponent`; `appliesStatus` на `SkillComponent`; предикат `has_status` для всех субъектов; уровень 3 — Страж (stun), уровень 4 — Колдун (burn)
+- **Тип атаки**: `AttackType = 'melee' | 'ranged' | 'magic'`; поле `attackType?` на `CharacterClassComponent`; предикат `has_attack_type` для субъектов `current_enemy` и `any_enemy`; все враги в уровнях имеют `attackType`; warn если `attackType` задан без `characterClass` в EnemyConfig
 
 Подробный план — в `PLAN.md`. Дизайн-документ — в `idea.md`.

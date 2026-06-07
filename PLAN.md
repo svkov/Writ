@@ -116,7 +116,7 @@
 - [x] **Статус-эффекты** — наложение и проверка `stun / shield / burn / poison`; условия `self.hasStatus(X)`, `ally.hasStatus(X)`  
   → [md/script-conditions.md](md/script-conditions.md)
 
-- [ ] **Тип атаки** — `enemy.attackType == melee | ranged | magic`
+- [x] **Тип атаки** — `enemy.attackType == melee | ranged | magic`
 
 ---
 
