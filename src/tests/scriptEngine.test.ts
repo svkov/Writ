@@ -5,7 +5,7 @@ import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
   StatsComponent, TransformComponent, SkillComponent,
-  CharacterClassComponent, SkillTag
+  CharacterClassComponent, SkillTag, StatusEffect, StatusEffectsComponent,
 } from '../core/components';
 
 function cond(subject: ConditionBlock['subject'], predicate: ConditionBlock['predicate'], param: ConditionBlock['param'] = null): ConditionBlock {
@@ -481,5 +481,80 @@ describe('ScriptEngine — has_skill_tag', () => {
     expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'aoe' }))).toBe(true);
     expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(true);
     expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'dot' }))).toBe(false);
+  });
+});
+
+function makeEntityWithStatus(statusType: StatusEffect, hp = 100, side: 'player' | 'enemy' = 'player') {
+  const e = ecs.createEntity();
+  ecs.addComponent<FactionComponent>(e, 'faction', { side });
+  ecs.addComponent<HealthComponent>(e, 'health', { current: hp, max: hp });
+  ecs.addComponent<StatusEffectsComponent>(e, 'statusEffects', {
+    effects: [{ type: statusType, duration: 5 }],
+  });
+  return e;
+}
+
+describe('ScriptEngine — has_status', () => {
+  beforeEach(() => { ecs.reset(); scriptEngine.stop(); });
+
+  it('self has_status stun — true когда оглушён', () => {
+    const p = makePlayer();
+    ecs.addComponent<StatusEffectsComponent>(p, 'statusEffects', { effects: [{ type: 'stun', duration: 2 }] });
+    expect(scriptEngine.checkCondition(p.id, cond('self', 'has_status', { type: 'status_effect', value: 'stun' }))).toBe(true);
+  });
+
+  it('self has_status stun — false без статуса', () => {
+    const p = makePlayer();
+    expect(scriptEngine.checkCondition(p.id, cond('self', 'has_status', { type: 'status_effect', value: 'stun' }))).toBe(false);
+  });
+
+  it('self has_status poison — false если stun, но не poison', () => {
+    const p = makePlayer();
+    ecs.addComponent<StatusEffectsComponent>(p, 'statusEffects', { effects: [{ type: 'stun', duration: 2 }] });
+    expect(scriptEngine.checkCondition(p.id, cond('self', 'has_status', { type: 'status_effect', value: 'poison' }))).toBe(false);
+  });
+
+  it('ally has_status burn — true если союзник горит', () => {
+    const p = makePlayer();
+    makeEntityWithStatus('burn', 100, 'player');
+    expect(scriptEngine.checkCondition(p.id, cond('ally', 'has_status', { type: 'status_effect', value: 'burn' }))).toBe(true);
+  });
+
+  it('ally has_status burn — false если никто не горит', () => {
+    const p = makePlayer();
+    expect(scriptEngine.checkCondition(p.id, cond('ally', 'has_status', { type: 'status_effect', value: 'burn' }))).toBe(false);
+  });
+
+  it('current_enemy has_status shield — true', () => {
+    const p = makePlayer();
+    const e = makeEntityWithStatus('shield', 150, 'enemy');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = e.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_status', { type: 'status_effect', value: 'shield' }))).toBe(true);
+  });
+
+  it('current_enemy has_status shield — false без щита', () => {
+    const p = makePlayer();
+    const e = makeEnemy('Страж', 150);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = e.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_status', { type: 'status_effect', value: 'shield' }))).toBe(false);
+  });
+
+  it('any_enemy has_status poison — true если хоть один враг отравлен', () => {
+    const p = makePlayer();
+    makeEnemy('Страж', 100);
+    makeEntityWithStatus('poison', 80, 'enemy');
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_status', { type: 'status_effect', value: 'poison' }))).toBe(true);
+  });
+
+  it('any_enemy has_status poison — false если никто не отравлен', () => {
+    const p = makePlayer();
+    makeEnemy('Страж', 100);
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_status', { type: 'status_effect', value: 'poison' }))).toBe(false);
+  });
+
+  it('мёртвый враг со статусом не считается', () => {
+    const p = makePlayer();
+    makeEntityWithStatus('stun', 0, 'enemy'); // hp=0 → мёртвый
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_status', { type: 'status_effect', value: 'stun' }))).toBe(false);
   });
 });

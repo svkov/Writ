@@ -13,7 +13,9 @@ import {
   TransformComponent,
   ActiveSkillsComponent,
   CharIdComponent,
-  PassiveStateComponent
+  PassiveStateComponent,
+  StatusEffectsComponent,
+  StatusEffect,
 } from './components';
 import { scriptEngine, ScriptAction } from './scriptEngine';
 
@@ -66,6 +68,15 @@ export class BattleSystem {
           }
         }
       }
+
+      // Тикаем длительность статус-эффектов
+      const statusEffects = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
+      if (statusEffects) {
+        for (const eff of statusEffects.effects) {
+          eff.duration -= deltaTime;
+        }
+        statusEffects.effects = statusEffects.effects.filter(e => e.duration > 0);
+      }
     }
 
     // Логика боя (срабатывает раз в тик)
@@ -78,9 +89,33 @@ export class BattleSystem {
   private processActions() {
     const entities = ecs.getEntities();
 
+    // DoT урон (burn / poison)
+    const dotDefeated: Entity[] = [];
     for (const entity of entities) {
       const health = ecs.getComponent<HealthComponent>(entity, 'health');
       if (!health || health.current <= 0) continue;
+      const statusEffects = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
+      if (!statusEffects) continue;
+      const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? '?';
+      for (const eff of statusEffects.effects) {
+        if (eff.type !== 'burn' && eff.type !== 'poison') continue;
+        const dmg = eff.power ?? (eff.type === 'burn' ? 8 : 5);
+        health.current = Math.max(0, health.current - dmg);
+        const icon = eff.type === 'burn' ? '🔥' : '☠️';
+        console.log(`${icon} [${name}] получает ${dmg} от ${eff.type}`);
+        this.emitDamage(entity, dmg, 'damage');
+        if (health.current <= 0) { dotDefeated.push(entity); break; }
+      }
+    }
+    for (const dead of dotDefeated) this.onEntityDefeated(dead);
+
+    for (const entity of entities) {
+      const health = ecs.getComponent<HealthComponent>(entity, 'health');
+      if (!health || health.current <= 0) continue;
+
+      // Пропускаем оглушённые сущности
+      const statusEffects = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
+      if (statusEffects?.effects.some(e => e.type === 'stun')) continue;
 
       const name = ecs.getComponent<NameComponent>(entity, 'name')?.name || 'Unknown';
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
@@ -173,13 +208,22 @@ export class BattleSystem {
       const targetName = ecs.getComponent<NameComponent>(target, 'name')?.name || 'Unknown';
 
       if (targetHealth && targetStats) {
-        const damage = Math.floor((skill.value * 100) / (100 + targetStats.def));
-        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        let damage = Math.floor((skill.value * 100) / (100 + targetStats.def));
+        damage = this.applyShieldAbsorb(target, damage);
 
-        console.log(`✨ [${casterName}] использует ${skill.id} → [${targetName}]: ${damage} урона`);
-        this.emitDamage(target, damage, 'damage');
+        if (damage > 0) {
+          targetHealth.current = Math.max(0, targetHealth.current - damage);
+          console.log(`✨ [${casterName}] использует ${skill.id} → [${targetName}]: ${damage} урона`);
+          this.emitDamage(target, damage, 'damage');
+        }
 
         skill.currentCd = skill.cooldown;
+
+        if (skill.appliesStatus && damage > 0 && targetHealth.current > 0) {
+          this.applyStatus(target, skill.appliesStatus);
+          const statusName = skill.appliesStatus.type;
+          console.log(`💫 [${casterName}] накладывает ${statusName} на [${targetName}]`);
+        }
 
         if (targetHealth.current <= 0) {
           this.onEntityDefeated(target);
@@ -237,6 +281,31 @@ export class BattleSystem {
     }
   }
 
+  private applyShieldAbsorb(target: Entity, damage: number): number {
+    const statusEffects = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
+    if (!statusEffects) return damage;
+    const shield = statusEffects.effects.find(e => e.type === 'shield');
+    if (!shield) return damage;
+    const absorb = Math.min(damage, shield.power ?? damage);
+    shield.power = (shield.power ?? damage) - absorb;
+    if ((shield.power ?? 0) <= 0) {
+      statusEffects.effects = statusEffects.effects.filter(e => e !== shield);
+      const name = ecs.getComponent<NameComponent>(target, 'name')?.name ?? '?';
+      console.log(`🛡️ [${name}] щит разрушен`);
+    }
+    return damage - absorb;
+  }
+
+  private applyStatus(target: Entity, status: { type: StatusEffect; duration: number; power?: number }) {
+    let statusEffects = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
+    if (!statusEffects) {
+      ecs.addComponent<StatusEffectsComponent>(target, 'statusEffects', { effects: [] });
+      statusEffects = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects')!;
+    }
+    statusEffects.effects = statusEffects.effects.filter(e => e.type !== status.type);
+    statusEffects.effects.push({ type: status.type, duration: status.duration, power: status.power });
+  }
+
   private emitDamage(target: Entity, amount: number, type: 'damage' | 'heal') {
     const transform = ecs.getComponent<TransformComponent>(target, 'transform');
     const faction = ecs.getComponent<FactionComponent>(target, 'faction')?.side ?? 'enemy';
@@ -283,23 +352,29 @@ export class BattleSystem {
         const passiveState = ecs.getComponent<PassiveStateComponent>(attacker, 'passiveState');
         let damageMultiplier = 1.0;
         if (attackerCharId === 'archer' && passiveState) {
-          if (passiveState.lastTargetId === targetComp.targetId) {
-            passiveState.consecutiveHits = Math.min(5, passiveState.consecutiveHits + 1);
-          } else {
+          if (passiveState.lastTargetId !== targetComp.targetId) {
             passiveState.consecutiveHits = 0;
             passiveState.lastTargetId = targetComp.targetId;
           }
-          damageMultiplier = 1 + passiveState.consecutiveHits * 0.05;
-          if (passiveState.consecutiveHits > 0) {
-            console.log(`✨ Импульс Лиры: x${damageMultiplier.toFixed(2)} (${passiveState.consecutiveHits} стак)`);
-          }
+          // Вычисляем множитель со следующим стаком, но инкрементируем только при реальном уроне
+          const pendingHits = Math.min(5, passiveState.consecutiveHits + 1);
+          damageMultiplier = 1 + pendingHits * 0.05;
         }
 
-        const damage = Math.floor(stats.atk * damageMultiplier * 100 / (100 + targetStats.def));
-        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        let damage = Math.floor(stats.atk * damageMultiplier * 100 / (100 + targetStats.def));
+        damage = this.applyShieldAbsorb(target, damage);
 
-        console.log(`⚔️ [${attackerName}] атакует [${targetName}]: ${damage} урона. (HP: ${targetHealth.current}/${targetHealth.max})`);
-        this.emitDamage(target, damage, 'damage');
+        if (damage > 0) {
+          if (attackerCharId === 'archer' && passiveState) {
+            passiveState.consecutiveHits = Math.min(5, passiveState.consecutiveHits + 1);
+            if (passiveState.consecutiveHits > 0) {
+              console.log(`✨ Импульс Лиры: x${damageMultiplier.toFixed(2)} (${passiveState.consecutiveHits} стак)`);
+            }
+          }
+          targetHealth.current = Math.max(0, targetHealth.current - damage);
+          console.log(`⚔️ [${attackerName}] атакует [${targetName}]: ${damage} урона. (HP: ${targetHealth.current}/${targetHealth.max})`);
+          this.emitDamage(target, damage, 'damage');
+        }
 
         cd.current = stats.attackCooldown;
 
@@ -364,6 +439,8 @@ export class BattleSystem {
   public triggerBasicAttack(entityId: string): boolean {
     const entity = ecs.getEntity(entityId);
     if (!entity) return false;
+    const se = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
+    if (se?.effects.some(e => e.type === 'stun')) return false;
     const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? 'Игрок';
     const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
     this.processBasicAttack(entity, name, faction);
@@ -388,6 +465,9 @@ export class BattleSystem {
   activateSkill(playerId: string, skillIndex: number): boolean {
     const player = ecs.getEntity(playerId);
     if (!player) return false;
+
+    const se = ecs.getComponent<StatusEffectsComponent>(player, 'statusEffects');
+    if (se?.effects.some(e => e.type === 'stun')) return false;
 
     const activeSkills = ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills');
     if (!activeSkills || !activeSkills.skills[skillIndex]) return false;
@@ -417,10 +497,13 @@ export class BattleSystem {
       if (!targetHealth || !targetStats) return false;
 
       const targetName = ecs.getComponent<NameComponent>(target, 'name')?.name || 'Unknown';
-      const damage = Math.floor(2.5 * stats.atk * 100 / (100 + targetStats.def));
-      targetHealth.current = Math.max(0, targetHealth.current - damage);
-      console.log(`🎯 [${playerName}] Точный выстрел → [${targetName}]: ${damage} урона`);
-      this.emitDamage(target, damage, 'damage');
+      let damage = Math.floor(2.5 * stats.atk * 100 / (100 + targetStats.def));
+      damage = this.applyShieldAbsorb(target, damage);
+      if (damage > 0) {
+        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        console.log(`🎯 [${playerName}] Точный выстрел → [${targetName}]: ${damage} урона`);
+        this.emitDamage(target, damage, 'damage');
+      }
       skill.currentCd = skill.cooldown;
       if (targetHealth.current <= 0) this.onEntityDefeated(target);
       return true;
@@ -444,10 +527,13 @@ export class BattleSystem {
         const targetName = ecs.getComponent<NameComponent>(enemy, 'name')?.name || 'Unknown';
         if (!targetHealth || !targetStats) continue;
 
-        const damage = Math.floor(0.8 * stats.atk * 100 / (100 + targetStats.def));
-        targetHealth.current = Math.max(0, targetHealth.current - damage);
-        console.log(`💥 [${playerName}] Залп → [${targetName}]: ${damage} урона`);
-        this.emitDamage(enemy, damage, 'damage');
+        let damage = Math.floor(0.8 * stats.atk * 100 / (100 + targetStats.def));
+        damage = this.applyShieldAbsorb(enemy, damage);
+        if (damage > 0) {
+          targetHealth.current = Math.max(0, targetHealth.current - damage);
+          console.log(`💥 [${playerName}] Залп → [${targetName}]: ${damage} урона`);
+          this.emitDamage(enemy, damage, 'damage');
+        }
         if (targetHealth.current <= 0) toDefeat.push(enemy);
       }
       for (const dead of toDefeat) this.onEntityDefeated(dead);

@@ -2,7 +2,7 @@ import { ecs } from './ecs';
 import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
-  CharIdComponent, PassiveStateComponent, CharacterClassComponent
+  CharIdComponent, PassiveStateComponent, CharacterClassComponent, CharacterClass, StatusEffect,
 } from './components';
 import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
@@ -26,6 +26,7 @@ interface EnemyConfig {
   cdSec: number;
   characterClass?: CharacterClass;
   heal?: { value: number; cooldown: number };
+  statusSkill?: { type: StatusEffect; duration: number; power?: number; cooldown: number };
 }
 
 interface LevelDef {
@@ -75,13 +76,14 @@ const LEVELS: LevelDef[] = [
     enemies: [
       { name: 'Громила', x: 380, y: 200, width: 60, height: 60, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
-      { name: 'Громила 2', x: 540, y: 200, width: 60, height: 60, color: 0xc0392b,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
+      { name: 'Страж', x: 540, y: 200, width: 60, height: 60, color: 0xc0392b,
+        hp: 130, atk: 12, def: 8, cdSec: 1.8, characterClass: 'warrior',
+        statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 } },
       { name: 'Лекарь', x: 460, y: 340, width: 50, height: 50, color: 0x9b59b6,
         hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
-    defeatHint: 'Используй Фрею — она лечит союзника с наименьшим HP',
+    defeatHint: 'Стражник умеет оглушать! Скрипт: «я под оглушением → ждать»',
     victoryHint: 'Попробуй вкладку АВТО — автоматизируй выбор цели!',
   },
   {
@@ -92,8 +94,9 @@ const LEVELS: LevelDef[] = [
         hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
       { name: 'Громила 2', x: 480, y: 160, width: 60, height: 60, color: 0xc0392b,
         hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
-      { name: 'Громила 3', x: 610, y: 160, width: 60, height: 60, color: 0xa93226,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
+      { name: 'Колдун', x: 610, y: 160, width: 55, height: 55, color: 0x8e44ad,
+        hp: 100, atk: 18, def: 4, cdSec: 2.0, characterClass: 'mage',
+        statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 5.0 } },
       { name: 'Лекарь', x: 415, y: 320, width: 50, height: 50, color: 0x9b59b6,
         hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
         heal: { value: 0.20, cooldown: 4.0 } },
@@ -197,6 +200,21 @@ class LevelManager {
           currentCd: 0,
           targetType: 'lowest_hp_ally',
           tags: ['heal'],
+        });
+      }
+      if (cfg.statusSkill) {
+        ecs.addComponent<SkillComponent>(e, 'skill', {
+          id: `status_${cfg.statusSkill.type}`,
+          type: 'attack',
+          value: cfg.atk * 0.8,
+          cooldown: cfg.statusSkill.cooldown,
+          currentCd: Math.random() * cfg.statusSkill.cooldown,
+          targetType: 'enemy',
+          appliesStatus: {
+            type: cfg.statusSkill.type,
+            duration: cfg.statusSkill.duration,
+            power: cfg.statusSkill.power,
+          },
         });
       }
       return e;

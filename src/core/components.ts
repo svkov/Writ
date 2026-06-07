@@ -34,6 +34,18 @@ export interface NameComponent {
 
 export type SkillTag = 'heal' | 'buff' | 'debuff' | 'aoe' | 'taunt' | 'dot' | 'summon';
 
+export type StatusEffect = 'stun' | 'shield' | 'burn' | 'poison';
+
+export interface StatusEffectInstance {
+  type: StatusEffect;
+  duration: number; // секунды до конца
+  power?: number;   // для burn/poison — урон/тик; для shield — оставшийся HP щита
+}
+
+export interface StatusEffectsComponent {
+  effects: StatusEffectInstance[];
+}
+
 export interface SkillComponent {
   id: string;
   type: 'attack' | 'heal' | 'taunt';
@@ -42,6 +54,7 @@ export interface SkillComponent {
   currentCd: number;
   targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally' | 'all_enemies';
   tags?: SkillTag[];
+  appliesStatus?: { type: StatusEffect; duration: number; power?: number };
 }
 
 export interface FactionComponent {

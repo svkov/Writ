@@ -179,6 +179,8 @@ const y = (e.clientY - rect.top) * scaleY;
 
 **SkillTag** (`heal | buff | debuff | aoe | taunt | dot | summon`): поле `tags?: SkillTag[]` на `SkillComponent`. Все скиллы с `type: 'heal'` должны иметь `tags: ['heal']` (и у союзных, и у вражеских лекарей). Предикат `has_skill_tag` доступен для субъектов `current_enemy` и `any_enemy`; при null-параметре пишет `console.warn` и возвращает false.
 
+**StatusEffect** (`stun | shield | burn | poison`): компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }` на сущности. `StatusEffectInstance { type, duration, power? }` — для burn/poison `power` = урон/тик; для shield = оставшийся HP щита. Длительность тикает в `update()` (deltaTime); DoT урон — в `processActions()` раз в тик. `appliesStatus?: {type, duration, power?}` на `SkillComponent` — накладывает статус при попадании (только при `damage > 0`). Stun блокирует ВСЕ атаки: авто (`processActions`), ручные (`triggerBasicAttack`, `activateSkill`). Shield поглощает урон через `applyShieldAbsorb()` — вызывается во всех путях нанесения урона. Пассивка Лиры `consecutiveHits` инкрементируется только при `damage > 0` после shield absorb. Вражеские статус-скиллы — поле `statusSkill` в `EnemyConfig`; один враг не может иметь одновременно `heal` и `statusSkill` (ECS хранит один `skill` компонент).
+
 ## Текущее состояние (Фаза 10 — в процессе)
 
 Реализовано (Фазы 1–9):
@@ -198,5 +200,6 @@ const y = (e.clientY - rect.top) * scaleY;
 - **Script Flow View**: вид «Поток» в вкладке W — диаграмма ЕСЛИ→ТОГДА с коннекторами НЕТ↓, подсветка активного пути в реальном времени, предупреждение о недостижимых правилах (🚫)
 - **Онбординг**: `tooltipSystem` — 7 контекстных одноразовых подсказок (first_battle, first_win, first_death, open_editor, first_rule, healer_unlock, paladin_unlock)
 - **Теги скиллов**: предикат `has_skill_tag` для `current_enemy` и `any_enemy`; теги на `SkillComponent.tags`; вражеские и союзные лекари имеют `tags: ['heal']`
+- **Статус-эффекты**: `stun/shield/burn/poison`; `StatusEffectsComponent`; `appliesStatus` на `SkillComponent`; предикат `has_status` для всех субъектов; уровень 3 — Страж (stun), уровень 4 — Колдун (burn)
 
 Подробный план — в `PLAN.md`. Дизайн-документ — в `idea.md`.

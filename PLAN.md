@@ -113,7 +113,7 @@
 - [x] **Теги скиллов** — `enemy.hasSkillTag('heal')` и другие теги  
   → [md/script-conditions.md](md/script-conditions.md)
 
-- [ ] **Статус-эффекты** — наложение и проверка `stun / shield / burn / poison`; условия `self.hasStatus(X)`, `ally.hasStatus(X)`  
+- [x] **Статус-эффекты** — наложение и проверка `stun / shield / burn / poison`; условия `self.hasStatus(X)`, `ally.hasStatus(X)`  
   → [md/script-conditions.md](md/script-conditions.md)
 
 - [ ] **Тип атаки** — `enemy.attackType == melee | ranged | magic`

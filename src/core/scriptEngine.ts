@@ -2,7 +2,8 @@ import { ecs, Entity } from './ecs';
 import {
   HealthComponent, TargetComponent, CooldownComponent,
   FactionComponent, ActiveSkillsComponent, SkillComponent,
-  CharacterClassComponent, CharacterClass, SkillTag
+  CharacterClassComponent, CharacterClass, SkillTag,
+  StatusEffect, StatusEffectsComponent,
 } from './components';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
@@ -15,13 +16,15 @@ export type ConditionPredicate =
   | 'has_class'     // subject=current_enemy, any_enemy
   | 'hp_below'      // subject=current_enemy, any_enemy, ally, self
   | 'hp_above'      // subject=current_enemy, ally, self
-  | 'has_skill_tag'; // subject=current_enemy, any_enemy
+  | 'has_skill_tag' // subject=current_enemy, any_enemy
+  | 'has_status';   // subject=current_enemy, any_enemy, ally, self
 
 export type ConditionParam =
   | { type: 'skill_id'; value: string }
   | { type: 'enemy_class'; value: CharacterClass }
   | { type: 'percentage'; value: number }
   | { type: 'skill_tag'; value: SkillTag }
+  | { type: 'status_effect'; value: StatusEffect }
   | null;
 
 export type ActionType = 'attack' | 'use_skill' | 'switch_target' | 'wait';
@@ -104,20 +107,24 @@ export const PREDICATES_FOR_SUBJECT: Record<
     { value: 'hp_above',      label: 'HP выше' },
     { value: 'has_class',     label: 'класс' },
     { value: 'has_skill_tag', label: 'умеет' },
+    { value: 'has_status',    label: 'под эффектом' },
   ],
   any_enemy: [
     { value: 'exists',        label: 'существует' },
     { value: 'hp_below',      label: 'HP ниже' },
     { value: 'has_class',     label: 'класс' },
     { value: 'has_skill_tag', label: 'умеет' },
+    { value: 'has_status',    label: 'под эффектом' },
   ],
   ally:  [
-    { value: 'hp_below', label: 'HP ниже' },
-    { value: 'hp_above', label: 'HP выше' },
+    { value: 'hp_below',   label: 'HP ниже' },
+    { value: 'hp_above',   label: 'HP выше' },
+    { value: 'has_status', label: 'под эффектом' },
   ],
   self:  [
-    { value: 'hp_below', label: 'HP ниже' },
-    { value: 'hp_above', label: 'HP выше' },
+    { value: 'hp_below',   label: 'HP ниже' },
+    { value: 'hp_above',   label: 'HP выше' },
+    { value: 'has_status', label: 'под эффектом' },
   ],
 };
 
@@ -156,6 +163,13 @@ export const SKILL_TAG_OPTIONS: Array<{ value: SkillTag; label: string }> = [
   { value: 'summon', label: 'Призывать' },
 ];
 
+export const STATUS_EFFECT_OPTIONS: Array<{ value: StatusEffect; label: string }> = [
+  { value: 'stun',   label: 'Оглушение' },
+  { value: 'shield', label: 'Щит' },
+  { value: 'burn',   label: 'Горение' },
+  { value: 'poison', label: 'Яд' },
+];
+
 // ── Лейблы для flow view ─────────────────────────────────────────────────────
 
 const CLASS_LABELS: Record<CharacterClass, string> = {
@@ -180,15 +194,20 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
     heal: 'лечить', buff: 'усилять', debuff: 'ослаблять',
     aoe: 'AoE', taunt: 'провокация', dot: 'DoT', summon: 'призывать',
   };
+  const STATUS_LABELS: Record<StatusEffect, string> = {
+    stun: 'оглушение', shield: 'щит', burn: 'горение', poison: 'яд',
+  };
 
   let paramLabel = '';
   if (cond.param?.type === 'enemy_class') paramLabel = CLASS_LABELS[cond.param.value] ?? cond.param.value;
   else if (cond.param?.type === 'percentage') paramLabel = `${cond.param.value}%`;
   else if (cond.param?.type === 'skill_tag') paramLabel = TAG_LABELS[cond.param.value] ?? cond.param.value;
+  else if (cond.param?.type === 'status_effect') paramLabel = STATUS_LABELS[cond.param.value] ?? cond.param.value;
 
   const predLabels: Record<ConditionPredicate, string> = {
     is_ready: 'готов', exists: 'существует', has_class: 'класс',
     hp_below: 'HP <', hp_above: 'HP >', has_skill_tag: 'умеет',
+    has_status: 'под эффектом',
   };
   const predLabel = predLabels[cond.predicate] ?? cond.predicate;
 
@@ -220,6 +239,7 @@ export function getDefaultParam(subject: ConditionSubject, predicate: ConditionP
   if (predicate === 'has_class') return { type: 'enemy_class', value: 'support' };
   if (predicate === 'hp_below' || predicate === 'hp_above') return { type: 'percentage', value: 50 };
   if (predicate === 'has_skill_tag') return { type: 'skill_tag', value: 'heal' };
+  if (predicate === 'has_status') return { type: 'status_effect', value: 'stun' };
   return null;
 }
 
@@ -382,6 +402,12 @@ class ScriptEngine {
           const skill = ecs.getComponent<SkillComponent>(target, 'skill');
           return skill?.tags?.includes(tag) ?? false;
         }
+        if (cond.predicate === 'has_status') {
+          const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
+          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return false; }
+          const se = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
+          return se?.effects.some(e => e.type === statusVal) ?? false;
+        }
         return false;
       }
 
@@ -389,8 +415,13 @@ class ScriptEngine {
         const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
+        const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
         if (cond.predicate === 'has_skill_tag' && !tag) {
           console.warn('[script] has_skill_tag: skill_tag param is missing');
+          return false;
+        }
+        if (cond.predicate === 'has_status' && !statusVal) {
+          console.warn('[script] has_status: status_effect param is missing');
           return false;
         }
         return ecs.getEntities().some(e => {
@@ -406,6 +437,10 @@ class ScriptEngine {
             const skill = ecs.getComponent<SkillComponent>(e, 'skill');
             return skill?.tags?.includes(tag as SkillTag) ?? false;
           }
+          if (cond.predicate === 'has_status') {
+            const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects');
+            return se?.effects.some(ef => ef.type === statusVal) ?? false;
+          }
           if (cond.predicate === 'exists') return true;
           return false;
         });
@@ -414,12 +449,21 @@ class ScriptEngine {
       case 'ally': {
         const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+        const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
+        if (cond.predicate === 'has_status' && !statusVal) {
+          console.warn('[script] has_status: status_effect param is missing');
+          return false;
+        }
         return ecs.getEntities().some(e => {
           const f = ecs.getComponent<FactionComponent>(e, 'faction');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
           if (f?.side !== myFaction?.side || !h || h.current <= 0) return false;
           if (cond.predicate === 'hp_below') return (h.current / h.max) * 100 < pct;
           if (cond.predicate === 'hp_above') return (h.current / h.max) * 100 > pct;
+          if (cond.predicate === 'has_status') {
+            const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects');
+            return se?.effects.some(ef => ef.type === statusVal) ?? false;
+          }
           return false;
         });
       }
@@ -430,6 +474,12 @@ class ScriptEngine {
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         if (cond.predicate === 'hp_below') return (hp.current / hp.max) * 100 < pct;
         if (cond.predicate === 'hp_above') return (hp.current / hp.max) * 100 > pct;
+        if (cond.predicate === 'has_status') {
+          const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
+          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return false; }
+          const se = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
+          return se?.effects.some(e => e.type === statusVal) ?? false;
+        }
         return false;
       }
     }
