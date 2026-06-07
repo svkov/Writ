@@ -2,7 +2,7 @@ import {
   scriptEngine,
   CONDITION_OPTIONS,
   ACTION_OPTIONS,
-  ScriptRuleConfig
+  ScriptRuleConfig,
 } from '../core/scriptEngine';
 
 let ruleCounter = 0;
@@ -10,6 +10,9 @@ function makeRuleId(): string { return `rule_${++ruleCounter}`; }
 
 const BTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:5px;font-weight:bold;font-size:12px;padding:6px 13px;${extra}`;
+
+const SBTN = (extra = '') =>
+  `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
 
 export interface PartyMember {
   entityId: string;
@@ -23,12 +26,15 @@ class NodeEditor {
   private charTabsEl: HTMLElement | null = null;
   private addRuleBtn: HTMLElement | null = null;
   private readonlyBadge: HTMLElement | null = null;
+  private flowContainer: HTMLElement | null = null;
+  private viewListBtn: HTMLElement | null = null;
+  private viewFlowBtn: HTMLElement | null = null;
 
   private rules: ScriptRuleConfig[] = [];
   private dragSourceId: string | null = null;
   private readOnly = false;
+  private viewMode: 'list' | 'flow' = 'list';
 
-  // Скрипты хранятся по charId (сохраняются между уровнями)
   private charScripts: Map<string, ScriptRuleConfig[]> = new Map();
   private party: PartyMember[] = [];
   private selectedCharId: string | null = null;
@@ -37,7 +43,7 @@ class NodeEditor {
     this.createPanel();
   }
 
-  // ── Контент редактора вставляется в вкладку W (#tab-script) ─────────
+  // ── Панель вставляется в вкладку W (#tab-script) ─────────────────────
 
   private createPanel() {
     const container = document.getElementById('tab-script');
@@ -45,40 +51,69 @@ class NodeEditor {
 
     container.innerHTML = `
       <div id="char-tabs" style="margin-bottom:10px;gap:4px;flex-wrap:wrap;display:none;"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
         <span style="font-weight:bold;font-size:13px;color:#3498db;white-space:nowrap;">⚡ Скрипт</span>
+        <div id="view-toggle" style="display:flex;gap:3px;">
+          <button id="view-list-btn" style="${SBTN('background:#3498db;color:#fff;')}">≡ Список</button>
+          <button id="view-flow-btn" style="${SBTN('background:#252525;color:#888;border:1px solid #444;')}">⤷ Поток</button>
+        </div>
         <span id="readonly-badge" style="display:none;font-size:10px;color:#888;background:#252525;border:1px solid #444;border-radius:4px;padding:2px 7px;white-space:nowrap;">только просмотр</span>
         <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
       </div>
       <div id="rules-list" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
+      <div id="flow-view" style="display:none;flex-direction:column;gap:0;margin-bottom:8px;"></div>
       <button id="add-rule-btn" style="${BTN('background:#252525;color:#aaa;border:1px dashed #555;width:100%;')}">
         + Добавить правило
       </button>
     `;
 
-    this.runBtn       = container.querySelector('#script-run-btn');
-    this.rulesList    = container.querySelector('#rules-list');
-    this.charTabsEl   = container.querySelector('#char-tabs');
-    this.addRuleBtn   = container.querySelector('#add-rule-btn');
+    this.runBtn        = container.querySelector('#script-run-btn');
+    this.rulesList     = container.querySelector('#rules-list');
+    this.charTabsEl    = container.querySelector('#char-tabs');
+    this.addRuleBtn    = container.querySelector('#add-rule-btn');
     this.readonlyBadge = container.querySelector('#readonly-badge');
+    this.flowContainer = container.querySelector('#flow-view');
+    this.viewListBtn   = container.querySelector('#view-list-btn');
+    this.viewFlowBtn   = container.querySelector('#view-flow-btn');
 
     this.runBtn?.addEventListener('click', () => this.toggleScript());
     this.addRuleBtn?.addEventListener('click', () => this.addRule());
+    this.viewListBtn?.addEventListener('click', () => this.switchView('list'));
+    this.viewFlowBtn?.addEventListener('click', () => this.switchView('flow'));
   }
 
   setReadOnly(value: boolean) {
     this.readOnly = value;
-    if (this.addRuleBtn) this.addRuleBtn.style.display = value ? 'none' : '';
     if (this.readonlyBadge) this.readonlyBadge.style.display = value ? '' : 'none';
-    this.renderRules();
+    this.switchView(value ? 'flow' : 'list');
   }
 
-  // ── Управление пачкой персонажей ─────────────────────────────────────
+  // ── Переключение между видами ─────────────────────────────────────────
+
+  private switchView(mode: 'list' | 'flow') {
+    this.viewMode = mode;
+    if (this.rulesList)     this.rulesList.style.display     = mode === 'list' ? 'flex' : 'none';
+    if (this.flowContainer) this.flowContainer.style.display = mode === 'flow' ? 'flex' : 'none';
+    if (this.addRuleBtn)    this.addRuleBtn.style.display    = (mode === 'list' && !this.readOnly) ? '' : 'none';
+
+    const activeStyle   = SBTN('background:#3498db;color:#fff;');
+    const inactiveStyle = SBTN('background:#252525;color:#888;border:1px solid #444;');
+    if (this.viewListBtn) this.viewListBtn.style.cssText = mode === 'list' ? activeStyle : inactiveStyle;
+    if (this.viewFlowBtn) this.viewFlowBtn.style.cssText = mode === 'flow' ? activeStyle : inactiveStyle;
+
+    if (mode === 'flow') this.renderFlow();
+    else this.renderRules();
+  }
+
+  private renderCurrentView() {
+    if (this.viewMode === 'flow') this.renderFlow();
+    else this.renderRules();
+  }
+
+  // ── Управление пачкой ────────────────────────────────────────────────
 
   setParty(party: PartyMember[]) {
     this.party = party;
-
-    // Инициализируем скрипты для новых персонажей (не затираем существующие)
     for (const member of party) {
       if (!this.charScripts.has(member.charId)) {
         this.charScripts.set(
@@ -87,10 +122,7 @@ class NodeEditor {
         );
       }
     }
-
     this.renderCharTabs();
-
-    // selectCharacter вызовет syncAllToEngine с новыми entityId
     const archer = party.find(p => p.charId === 'archer') ?? party[0];
     if (archer) this.selectCharacter(archer.charId);
   }
@@ -112,22 +144,19 @@ class NodeEditor {
     if (this.selectedCharId && this.charScripts.has(this.selectedCharId)) {
       this.rules = [...(this.charScripts.get(this.selectedCharId) ?? [])];
       this.syncAllToEngine();
-      this.renderRules();
+      this.renderCurrentView();
     }
   }
 
   private selectCharacter(charId: string) {
-    // Сохраняем текущие правила
     if (this.selectedCharId) {
       this.charScripts.set(this.selectedCharId, [...this.rules]);
     }
-
     this.selectedCharId = charId;
     this.rules = [...(this.charScripts.get(charId) ?? [])];
-
     this.syncAllToEngine();
     this.renderCharTabs();
-    this.renderRules();
+    this.renderCurrentView();
   }
 
   private makeDefaultRules(): ScriptRuleConfig[] {
@@ -141,14 +170,11 @@ class NodeEditor {
   private renderCharTabs() {
     if (!this.charTabsEl) return;
     this.charTabsEl.innerHTML = '';
-
     if (this.party.length <= 1) {
       this.charTabsEl.style.display = 'none';
       return;
     }
-
     this.charTabsEl.style.display = 'flex';
-
     for (const member of this.party) {
       const isSelected = member.charId === this.selectedCharId;
       const btn = document.createElement('button');
@@ -156,9 +182,7 @@ class NodeEditor {
       btn.style.cssText =
         `border:none;cursor:pointer;border-radius:4px;font-size:11px;font-weight:bold;` +
         `padding:4px 10px;transition:background .15s,color .15s;` +
-        (isSelected
-          ? 'background:#3498db;color:#fff;'
-          : 'background:#252525;color:#888;border:1px solid #444;');
+        (isSelected ? 'background:#3498db;color:#fff;' : 'background:#252525;color:#888;border:1px solid #444;');
       btn.addEventListener('click', () => this.selectCharacter(member.charId));
       this.charTabsEl!.appendChild(btn);
     }
@@ -173,13 +197,13 @@ class NodeEditor {
       action:    { ...ACTION_OPTIONS[0].action },
     });
     this.syncRules();
-    this.renderRules();
+    this.renderCurrentView();
   }
 
   private deleteRule(ruleId: string) {
     this.rules = this.rules.filter(r => r.id !== ruleId);
     this.syncRules();
-    this.renderRules();
+    this.renderCurrentView();
   }
 
   private moveRule(fromId: string, toId: string) {
@@ -189,7 +213,7 @@ class NodeEditor {
     const [moved] = this.rules.splice(fi, 1);
     this.rules.splice(ti, 0, moved);
     this.syncRules();
-    this.renderRules();
+    this.renderCurrentView();
   }
 
   private updateRuleCondition(ruleId: string, optIdx: number) {
@@ -202,7 +226,6 @@ class NodeEditor {
     if (rule) { rule.action = { ...ACTION_OPTIONS[optIdx].action }; this.syncRules(); }
   }
 
-  // Синхронизирует rules → charScripts → scriptEngine для всех персонажей
   private syncRules() {
     if (this.selectedCharId) {
       this.charScripts.set(this.selectedCharId, this.rules);
@@ -217,7 +240,7 @@ class NodeEditor {
     }
   }
 
-  // ── Рендер строк ─────────────────────────────────────────────────────
+  // ── Рендер списка (list view) ─────────────────────────────────────────
 
   private renderRules() {
     if (!this.rulesList) return;
@@ -278,6 +301,144 @@ class NodeEditor {
       if (!this.readOnly) this.addDragHandlers(row, rule.id);
       this.rulesList!.appendChild(row);
     });
+  }
+
+  // ── Flow view ─────────────────────────────────────────────────────────
+
+  private renderFlow() {
+    if (!this.flowContainer) return;
+    this.flowContainer.innerHTML = '';
+
+    if (this.rules.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'color:#555;font-size:12px;text-align:center;padding:16px;';
+      empty.textContent = 'Нет правил';
+      this.flowContainer.appendChild(empty);
+      return;
+    }
+
+    // Если правило с условием 'always' стоит не последним → всё после него недостижимо
+    let unreachableFrom = -1;
+    for (let i = 0; i < this.rules.length - 1; i++) {
+      if (this.rules[i].condition.type === 'always') {
+        unreachableFrom = i + 1;
+        break;
+      }
+    }
+
+    this.rules.forEach((rule, idx) => {
+      const condLabel = CONDITION_OPTIONS.find(
+        o => o.condition.type === rule.condition.type && o.condition.value === rule.condition.value
+      )?.label ?? rule.condition.type;
+
+      const actLabel = ACTION_OPTIONS.find(
+        o => o.action.type === rule.action.type && o.action.value === rule.action.value
+      )?.label ?? rule.action.type;
+
+      const unreachable = unreachableFrom >= 0 && idx >= unreachableFrom;
+      const condBorder  = unreachable ? '#6e2020' : '#2c3e50';
+      const actBorder   = unreachable ? '#6e2020' : '#1e3a1e';
+
+      // Строка: [ЕСЛИ: условие] → ДА → [ТОГДА: действие]
+      const ruleRow = document.createElement('div');
+      ruleRow.className = 'flow-rule';
+      ruleRow.dataset.ruleId = rule.id;
+      if (unreachable) ruleRow.dataset.unreachable = 'true';
+      ruleRow.style.cssText =
+        'display:grid;grid-template-columns:1fr 26px 1fr;align-items:stretch;gap:3px;';
+
+      const condBlock = document.createElement('div');
+      condBlock.className = 'flow-cond';
+      condBlock.style.cssText =
+        'padding:5px 7px;border-radius:4px;font-size:11px;line-height:1.3;' +
+        `background:#1a2233;border:1.5px solid ${condBorder};` +
+        (unreachable ? 'border-style:dashed;' : '') +
+        'transition:border-color .15s,background .15s;';
+      condBlock.innerHTML =
+        `<div style="color:#5b8db8;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">ЕСЛИ</div>` +
+        condLabel +
+        (unreachable ? ' <span title="Это правило недостижимо: выше есть правило «Всегда»" style="cursor:help;">🚫</span>' : '');
+
+      const yesArrow = document.createElement('div');
+      yesArrow.className = 'flow-yes';
+      yesArrow.style.cssText =
+        'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+        'font-size:9px;color:#444;line-height:1.1;transition:color .15s;gap:1px;';
+      yesArrow.innerHTML = '<span>─</span><span>ДА</span><span>→</span>';
+
+      const actBlock = document.createElement('div');
+      actBlock.className = 'flow-act';
+      actBlock.style.cssText =
+        'padding:5px 7px;border-radius:4px;font-size:11px;line-height:1.3;' +
+        `background:#1a2a1a;border:1.5px solid ${actBorder};` +
+        (unreachable ? 'border-style:dashed;' : '') +
+        'transition:border-color .15s,background .15s;';
+      actBlock.innerHTML =
+        `<div style="color:#5baa7a;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">ТОГДА</div>` +
+        actLabel;
+
+      ruleRow.appendChild(condBlock);
+      ruleRow.appendChild(yesArrow);
+      ruleRow.appendChild(actBlock);
+      this.flowContainer!.appendChild(ruleRow);
+
+      // Коннектор [НЕТ ↓] между правилами (не после последнего)
+      if (idx < this.rules.length - 1) {
+        const connector = document.createElement('div');
+        connector.className = 'flow-no';
+        connector.dataset.afterRuleId = rule.id;
+        connector.style.cssText =
+          'padding:1px 0 1px 14px;display:flex;align-items:center;transition:color .15s;';
+        connector.innerHTML = '<span style="color:#333;font-size:10px;line-height:1;">│ НЕТ ↓</span>';
+        this.flowContainer!.appendChild(connector);
+      }
+    });
+  }
+
+  private updateFlowHighlights() {
+    if (!this.flowContainer) return;
+    const member = this.party.find(p => p.charId === this.selectedCharId);
+    if (!member) return;
+
+    const path = scriptEngine.getLastEvaluatedPath(member.entityId);
+    const running = scriptEngine.isRunning();
+
+    // Сброс подсветки к базовым цветам
+    this.flowContainer.querySelectorAll<HTMLElement>('.flow-rule').forEach(ruleRow => {
+      const unreachable = !!ruleRow.dataset.unreachable;
+      const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
+      const actEl  = ruleRow.querySelector<HTMLElement>('.flow-act');
+      const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
+      if (condEl) { condEl.style.borderColor = unreachable ? '#6e2020' : '#2c3e50'; condEl.style.background = '#1a2233'; }
+      if (actEl)  { actEl.style.borderColor  = unreachable ? '#6e2020' : '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
+      if (yesEl)  yesEl.style.color = '#444';
+    });
+    this.flowContainer.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
+      el.style.color = '#333';
+    });
+
+    if (!running || path.length === 0) return;
+
+    for (const step of path) {
+      const ruleRow = this.flowContainer.querySelector<HTMLElement>(`.flow-rule[data-rule-id="${step.ruleId}"]`);
+      if (!ruleRow) continue;
+
+      const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
+      const actEl  = ruleRow.querySelector<HTMLElement>('.flow-act');
+      const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
+
+      if (step.conditionMet) {
+        // Правило сработало — зелёная подсветка
+        if (condEl) { condEl.style.borderColor = '#27ae60'; condEl.style.background = 'rgba(39,174,96,0.08)'; }
+        if (actEl)  { actEl.style.borderColor  = '#27ae60'; actEl.style.background  = 'rgba(39,174,96,0.08)'; }
+        if (yesEl)  yesEl.style.color = '#27ae60';
+      } else {
+        // Условие не выполнено — подсвечиваем НЕТ-коннектор под этим правилом
+        const noConn = this.flowContainer.querySelector<HTMLElement>(`.flow-no[data-after-rule-id="${step.ruleId}"]`);
+        const span = noConn?.querySelector('span');
+        if (span) span.style.color = '#888';
+      }
+    }
   }
 
   // ── Drag-and-drop ─────────────────────────────────────────────────────
@@ -358,8 +519,13 @@ class NodeEditor {
   // ── Game-loop update ──────────────────────────────────────────────────
 
   update() {
-    if (!this.rulesList) return;
+    if (this.viewMode === 'flow') {
+      this.updateFlowHighlights();
+      return;
+    }
 
+    // Список: подсвечиваем активное правило
+    if (!this.rulesList) return;
     const member = this.party.find(p => p.charId === this.selectedCharId);
     const activeId = member ? scriptEngine.getActiveRuleId(member.entityId) : null;
     const running  = scriptEngine.isRunning();

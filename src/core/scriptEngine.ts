@@ -93,24 +93,30 @@ export const ACTION_OPTIONS: ActionOption[] = [
   { label: 'Ждать',                      action: { type: 'wait' } },
 ];
 
-function isSwitchAction(type: ActionType): boolean {
+export function isSwitchAction(type: ActionType): boolean {
   return type === 'switch_target_lowest_hp'
       || type === 'switch_target_highest_hp'
       || type === 'switch_target_by_name'
       || type === 'switch_target_by_class';
 }
 
+export interface EvalStep {
+  ruleId: string;
+  conditionMet: boolean;
+}
+
 class ScriptEngine {
   // Правила хранятся по entityId — каждый боец имеет свой скрипт
   private entityRules: Map<string, ScriptRuleConfig[]> = new Map();
   private entityActiveRuleId: Map<string, string | null> = new Map();
+  private entityLastPath: Map<string, EvalStep[]> = new Map();
   private recentlyAttackedIds: Set<string> = new Set();
   private running = false;
 
   isRunning(): boolean { return this.running; }
 
   start() { this.running = true; }
-  stop() { this.running = false; this.entityActiveRuleId.clear(); }
+  stop() { this.running = false; this.entityActiveRuleId.clear(); this.entityLastPath.clear(); }
 
   markAttacked(entityId: string) { this.recentlyAttackedIds.add(entityId); }
   clearAttackedThisTick() { this.recentlyAttackedIds.clear(); }
@@ -127,10 +133,15 @@ class ScriptEngine {
     return this.entityActiveRuleId.get(entityId) ?? null;
   }
 
+  getLastEvaluatedPath(entityId: string): EvalStep[] {
+    return this.entityLastPath.get(entityId) ?? [];
+  }
+
   /** Очищает все скрипты — вызывается при сбросе битвы (entityId меняются) */
   clearAll() {
     this.entityRules.clear();
     this.entityActiveRuleId.clear();
+    this.entityLastPath.clear();
   }
 
   // Двухпроходная оценка для конкретного бойца:
@@ -153,15 +164,21 @@ class ScriptEngine {
       }
     }
 
-    // Проход 2: ищем первое action-правило
+    // Проход 2: ищем первое action-правило + строим путь для flow-вида
+    const path: EvalStep[] = [];
     for (const rule of rules) {
-      if (!isSwitchAction(rule.action.type) && this.checkCondition(entityId, rule.condition)) {
+      if (isSwitchAction(rule.action.type)) continue;
+      const met = this.checkCondition(entityId, rule.condition);
+      path.push({ ruleId: rule.id, conditionMet: met });
+      if (met) {
         this.entityActiveRuleId.set(entityId, rule.id);
+        this.entityLastPath.set(entityId, path);
         return { type: rule.action.type, value: rule.action.value, ruleId: rule.id };
       }
     }
 
-    // Нет action-правила — подсвечиваем последний сработавший switch
+    // Нет сработавшего action-правила
+    this.entityLastPath.set(entityId, path);
     if (lastSwitchRuleId) this.entityActiveRuleId.set(entityId, lastSwitchRuleId);
     return null;
   }
