@@ -5,7 +5,7 @@ import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
   StatsComponent, TransformComponent, SkillComponent,
-  CharacterClassComponent
+  CharacterClassComponent, SkillTag
 } from '../core/components';
 
 function cond(subject: ConditionBlock['subject'], predicate: ConditionBlock['predicate'], param: ConditionBlock['param'] = null): ConditionBlock {
@@ -36,7 +36,7 @@ function makePlayer(hp = 200, cdReady = true) {
   return e;
 }
 
-function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer' | 'mage' | 'support') {
+function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer' | 'mage' | 'support', skillTags?: SkillTag[]) {
   const e = ecs.createEntity();
   ecs.addComponent<NameComponent>(e, 'name', { name });
   ecs.addComponent<FactionComponent>(e, 'faction', { side: 'enemy' });
@@ -44,6 +44,12 @@ function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer'
   ecs.addComponent<TransformComponent>(e, 'transform', { x: 400, y: 200, width: 60, height: 60, color: 0xe74c3c });
   if (characterClass) {
     ecs.addComponent<CharacterClassComponent>(e, 'characterClass', { characterClass });
+  }
+  if (skillTags) {
+    ecs.addComponent<SkillComponent>(e, 'skill', {
+      id: 'enemy_skill', type: 'heal', value: 0.2, cooldown: 4, currentCd: 0,
+      targetType: 'lowest_hp_ally', tags: skillTags,
+    });
   }
   return e;
 }
@@ -421,5 +427,59 @@ describe('ScriptEngine — evaluateScript', () => {
     scriptEngine.start();
     const action = scriptEngine.evaluateScript(p.id);
     expect(action?.ruleId).toBe('r2');
+  });
+});
+
+// ── Теги скиллов ─────────────────────────────────────────────────────────────
+
+describe('ScriptEngine — has_skill_tag', () => {
+  it('current_enemy has_skill_tag — враг с тегом heal = true', () => {
+    const p = makePlayer();
+    const healer = makeEnemy('Лекарь', 80, 'support', ['heal']);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = healer.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(true);
+  });
+
+  it('current_enemy has_skill_tag — враг без тега = false', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(false);
+  });
+
+  it('current_enemy has_skill_tag — враг с другим тегом = false', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Призыватель', 100, 'mage', ['summon']);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(false);
+  });
+
+  it('any_enemy has_skill_tag — среди врагов есть heal = true', () => {
+    const p = makePlayer();
+    makeEnemy('Громила', 120, 'warrior');
+    makeEnemy('Лекарь', 80, 'support', ['heal']);
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(true);
+  });
+
+  it('any_enemy has_skill_tag — нет врагов с тегом = false', () => {
+    const p = makePlayer();
+    makeEnemy('Громила 1', 120, 'warrior');
+    makeEnemy('Громила 2', 100, 'warrior');
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(false);
+  });
+
+  it('any_enemy has_skill_tag — мёртвый хилер не считается = false', () => {
+    const p = makePlayer();
+    makeEnemy('Лекарь', 0, 'support', ['heal']); // мёртвый
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(false);
+  });
+
+  it('enemy с несколькими тегами — любой из них срабатывает', () => {
+    const p = makePlayer();
+    const boss = makeEnemy('Босс', 300, 'mage', ['aoe', 'heal', 'summon']);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = boss.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'aoe' }))).toBe(true);
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(true);
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'dot' }))).toBe(false);
   });
 });

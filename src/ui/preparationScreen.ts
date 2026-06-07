@@ -2,9 +2,9 @@ import { roster, CHARACTER_DEFS } from '../core/roster';
 import {
   Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
+  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
 } from '../core/scriptEngine';
-import { CharacterClass } from '../core/components';
+import { CharacterClass, SkillTag } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 
@@ -123,6 +123,12 @@ export function showPreparationScreen(options: {
         const sel = document.createElement('select'); sel.style.cssText = SEL_P();
         PERCENTAGE_OPTIONS.forEach(pct => { const o = document.createElement('option'); o.value = String(pct); o.textContent = `${pct}%`; o.selected = param?.type === 'percentage' && param.value === pct; sel.appendChild(o); });
         sel.addEventListener('change', () => { rule.condition.param = { type: 'percentage', value: +sel.value }; });
+        return sel;
+      }
+      if (predicate === 'has_skill_tag') {
+        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
+        SKILL_TAG_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'skill_tag' && param.value === opt.value; sel.appendChild(o); });
+        sel.addEventListener('change', () => { rule.condition.param = { type: 'skill_tag', value: sel.value as SkillTag }; });
         return sel;
       }
       return null;

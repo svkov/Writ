@@ -2,7 +2,7 @@ import { ecs, Entity } from './ecs';
 import {
   HealthComponent, TargetComponent, CooldownComponent,
   FactionComponent, ActiveSkillsComponent, SkillComponent,
-  CharacterClassComponent, CharacterClass
+  CharacterClassComponent, CharacterClass, SkillTag
 } from './components';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
@@ -10,16 +10,18 @@ import {
 export type ConditionSubject = 'skill' | 'current_enemy' | 'any_enemy' | 'ally' | 'self';
 
 export type ConditionPredicate =
-  | 'is_ready'   // subject=skill
-  | 'exists'     // subject=current_enemy, any_enemy
-  | 'has_class'  // subject=current_enemy, any_enemy
-  | 'hp_below'   // subject=current_enemy, any_enemy, ally, self
-  | 'hp_above';  // subject=current_enemy, ally, self
+  | 'is_ready'      // subject=skill
+  | 'exists'        // subject=current_enemy, any_enemy
+  | 'has_class'     // subject=current_enemy, any_enemy
+  | 'hp_below'      // subject=current_enemy, any_enemy, ally, self
+  | 'hp_above'      // subject=current_enemy, ally, self
+  | 'has_skill_tag'; // subject=current_enemy, any_enemy
 
 export type ConditionParam =
   | { type: 'skill_id'; value: string }
   | { type: 'enemy_class'; value: CharacterClass }
   | { type: 'percentage'; value: number }
+  | { type: 'skill_tag'; value: SkillTag }
   | null;
 
 export type ActionType = 'attack' | 'use_skill' | 'switch_target' | 'wait';
@@ -97,15 +99,17 @@ export const PREDICATES_FOR_SUBJECT: Record<
 > = {
   skill:         [{ value: 'is_ready',  label: 'готов' }],
   current_enemy: [
-    { value: 'exists',    label: 'существует' },
-    { value: 'hp_below',  label: 'HP ниже' },
-    { value: 'hp_above',  label: 'HP выше' },
-    { value: 'has_class', label: 'класс' },
+    { value: 'exists',        label: 'существует' },
+    { value: 'hp_below',      label: 'HP ниже' },
+    { value: 'hp_above',      label: 'HP выше' },
+    { value: 'has_class',     label: 'класс' },
+    { value: 'has_skill_tag', label: 'умеет' },
   ],
   any_enemy: [
-    { value: 'exists',    label: 'существует' },
-    { value: 'hp_below',  label: 'HP ниже' },
-    { value: 'has_class', label: 'класс' },
+    { value: 'exists',        label: 'существует' },
+    { value: 'hp_below',      label: 'HP ниже' },
+    { value: 'has_class',     label: 'класс' },
+    { value: 'has_skill_tag', label: 'умеет' },
   ],
   ally:  [
     { value: 'hp_below', label: 'HP ниже' },
@@ -142,6 +146,16 @@ export const SWITCH_TARGET_PARAM_OPTIONS: Array<{ key: string; label: string; pa
 
 export const PERCENTAGE_OPTIONS = [100, 75, 50, 30, 20];
 
+export const SKILL_TAG_OPTIONS: Array<{ value: SkillTag; label: string }> = [
+  { value: 'heal',   label: 'Лечить' },
+  { value: 'buff',   label: 'Усилять' },
+  { value: 'debuff', label: 'Ослаблять' },
+  { value: 'aoe',    label: 'AoE' },
+  { value: 'taunt',  label: 'Провокация' },
+  { value: 'dot',    label: 'DoT' },
+  { value: 'summon', label: 'Призывать' },
+];
+
 // ── Лейблы для flow view ─────────────────────────────────────────────────────
 
 const CLASS_LABELS: Record<CharacterClass, string> = {
@@ -162,12 +176,19 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
   };
   const subjLabel = subjLabels[cond.subject] ?? cond.subject;
 
+  const TAG_LABELS: Record<SkillTag, string> = {
+    heal: 'лечить', buff: 'усилять', debuff: 'ослаблять',
+    aoe: 'AoE', taunt: 'провокация', dot: 'DoT', summon: 'призывать',
+  };
+
   let paramLabel = '';
   if (cond.param?.type === 'enemy_class') paramLabel = CLASS_LABELS[cond.param.value] ?? cond.param.value;
   else if (cond.param?.type === 'percentage') paramLabel = `${cond.param.value}%`;
+  else if (cond.param?.type === 'skill_tag') paramLabel = TAG_LABELS[cond.param.value] ?? cond.param.value;
 
   const predLabels: Record<ConditionPredicate, string> = {
-    is_ready: 'готов', exists: 'существует', has_class: 'класс', hp_below: 'HP <', hp_above: 'HP >',
+    is_ready: 'готов', exists: 'существует', has_class: 'класс',
+    hp_below: 'HP <', hp_above: 'HP >', has_skill_tag: 'умеет',
   };
   const predLabel = predLabels[cond.predicate] ?? cond.predicate;
 
@@ -198,6 +219,7 @@ export function getActionLabel(action: ActionBlock, charId?: string): string {
 export function getDefaultParam(subject: ConditionSubject, predicate: ConditionPredicate): ConditionParam {
   if (predicate === 'has_class') return { type: 'enemy_class', value: 'support' };
   if (predicate === 'hp_below' || predicate === 'hp_above') return { type: 'percentage', value: 50 };
+  if (predicate === 'has_skill_tag') return { type: 'skill_tag', value: 'heal' };
   return null;
 }
 
@@ -354,12 +376,23 @@ class ScriptEngine {
           const cc = ecs.getComponent<CharacterClassComponent>(target, 'characterClass');
           return cc?.characterClass === cls;
         }
+        if (cond.predicate === 'has_skill_tag') {
+          const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
+          if (!tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return false; }
+          const skill = ecs.getComponent<SkillComponent>(target, 'skill');
+          return skill?.tags?.includes(tag) ?? false;
+        }
         return false;
       }
 
       case 'any_enemy': {
         const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+        const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
+        if (cond.predicate === 'has_skill_tag' && !tag) {
+          console.warn('[script] has_skill_tag: skill_tag param is missing');
+          return false;
+        }
         return ecs.getEntities().some(e => {
           const f = ecs.getComponent<FactionComponent>(e, 'faction');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
@@ -369,6 +402,10 @@ class ScriptEngine {
             return cc?.characterClass === cls;
           }
           if (cond.predicate === 'hp_below') return (h.current / h.max) * 100 < pct;
+          if (cond.predicate === 'has_skill_tag') {
+            const skill = ecs.getComponent<SkillComponent>(e, 'skill');
+            return skill?.tags?.includes(tag as SkillTag) ?? false;
+          }
           if (cond.predicate === 'exists') return true;
           return false;
         });

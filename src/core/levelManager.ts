@@ -196,6 +196,7 @@ class LevelManager {
           cooldown: cfg.heal.cooldown,
           currentCd: 0,
           targetType: 'lowest_hp_ally',
+          tags: ['heal'],
         });
       }
       return e;
@@ -279,6 +280,7 @@ class LevelManager {
         cooldown: 4.0,
         currentCd: 0,
         targetType: 'lowest_hp_ally',
+        tags: ['heal'],
       });
     }
 

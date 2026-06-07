@@ -32,6 +32,8 @@ export interface NameComponent {
   name: string;
 }
 
+export type SkillTag = 'heal' | 'buff' | 'debuff' | 'aoe' | 'taunt' | 'dot' | 'summon';
+
 export interface SkillComponent {
   id: string;
   type: 'attack' | 'heal' | 'taunt';
@@ -39,6 +41,7 @@ export interface SkillComponent {
   cooldown: number;
   currentCd: number;
   targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally' | 'all_enemies';
+  tags?: SkillTag[];
 }
 
 export interface FactionComponent {
