@@ -45,14 +45,14 @@ src/
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага; интеграция scriptEngine; onAllyDefeated callback (не сбрасывается в reset — устанавливается один раз в main.ts)
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
-    scriptEngine.ts     # движок скриптов: правила ЕСЛИ→ТО, evaluateScript() → ScriptAction | null; хранит lastEvaluatedPath (EvalStep[]) — какие правила проверялись в последнем тике и сработало ли условие
+    scriptEngine.ts     # движок скриптов: блочная грамматика Rule (ConditionBlock/ActionBlock), evaluateScript() → ScriptAction | null; двухпроходная логика: pass1 применяет switch_target (с кэшем результатов для path), pass2 возвращает первое action-правило; lastEvaluatedPath (EvalStep[]) — path включает switch-правила; CHAR_SKILL_DEFS — статические определения скиллов по charId; SWITCH_TARGET_PARAM_OPTIONS с полем key для стабильной сериализации
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы; синглтон `roster`
   render/
     renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, HP-бары, имена
   ui/
     uiManager.ts        # DOM-интерфейс: скорость времени, вкладки Q/W/E, слоты кулдаунов, party-tab
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп, подсветка ноды; два вида: «≡ Список» (редактирование) / «⤷ Поток» (flow-диаграмма); в бою read-only, по умолчанию Поток
-    flowRenderer.ts     # общая функция renderFlowDiagram(rules, container) — используется nodeEditor и preparationScreen
+    flowRenderer.ts     # общая функция renderFlowDiagram(rules, container, charId?) — используется nodeEditor и preparationScreen; charId нужен для отображения имён скиллов
     levelUpScreen.ts    # оверлей выбора бонуса при level-up
     unlockScreen.ts     # оверлей разблокировки нового персонажа
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?) — fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
@@ -69,7 +69,7 @@ src/
 - `stats` — atk, def, attackCooldown (в секундах)
 - `cooldown` — текущий и максимальный кулдаун базовой атаки
 - `skill` — навык (тип `attack`, `heal` или `taunt`, значение, кулдаун); используется врагами и союзными Лекарём/Паладином
-- `activeSkills` — список активных скиллов игрока (`ActiveSkillEntry[]`): id, name, cooldown, currentCd; только у Стрелка
+- `activeSkills` — список активных скиллов игрока (`ActiveSkillEntry[]`): id, name, icon, cooldown, currentCd; только у Стрелка
 - `target` — `targetId: string | null` — кого атакует/лечит сущность
 - `faction` — `side: 'player' | 'enemy'`
 - `name` — отображаемое имя
@@ -130,7 +130,7 @@ const y = (e.clientY - rect.top) * scaleY;
 |------|-----------------|
 | `ecs.test.ts` | Создание/удаление сущностей, добавление/чтение/перезапись компонентов, `reset` |
 | `battleSystem.test.ts` | Формула урона, базовая атака, кулдауны, авто-цель при смерти, лечение, activateSkill |
-| `scriptEngine.test.ts` | Все условия (7 типов), evaluateScript, приоритет правил, activeRuleId |
+| `scriptEngine.test.ts` | Все условия нового формата (subject/predicate), evaluateScript, двухпроходная логика switch+action, activeRuleId, switch_target в path |
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
 
 **Не тестируется** (зависит от Canvas/Pixi): `RenderSystem`, `InputSystem`.
@@ -159,7 +159,25 @@ const y = (e.clientY - rect.top) * scaleY;
 - `first_battle` / `first_win` — только в ручном режиме: проверять `!pendingAutoMode` / `!scriptEngine.isRunning()` перед вызовом, иначе текст «жать Пробел» противоречит авто-режиму
 - Тултипы, привязанные к событиям боя (`first_death`, `healer_unlock`), устанавливаются через callbacks battleSystem / вызываются из levelManager
 
-## Текущее состояние (Фаза 9 — завершена)
+## Блочная грамматика скриптов (Фаза 10, задача 1)
+
+Типы данных в `scriptEngine.ts`:
+- `Rule { id, enabled, condition: ConditionBlock, action: ActionBlock }`
+- `ConditionBlock { subject: ConditionSubject, predicate: ConditionPredicate, param: ConditionParam | null }`
+- `ActionBlock { type: ActionType, param: ActionParam | null }`
+- `ScriptAction { type, param, ruleId }` — возвращается из `evaluateScript`
+
+`ConditionSubject`: `skill | current_enemy | any_enemy | ally | self`  
+`ConditionPredicate`: `is_ready | exists | has_class | hp_below | hp_above`  
+`ActionType`: `attack | use_skill | switch_target | wait`
+
+**Двухпроходная логика `evaluateScript`**: pass 1 находит все switch-правила → применяет `applyTargetSwitch` + кэширует результаты условий в `switchResults`. Pass 2 строит `path[]` в порядке правил (switch-правила берут результат из кэша, не пересчитывают), возвращает первое сработавшее action-правило.
+
+**CHAR_SKILL_DEFS**: статический `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
+
+**SWITCH_TARGET_PARAM_OPTIONS**: каждый вариант имеет поле `key` (стабильная строка) — используется как `<option value>` вместо индекса, чтобы перестановка вариантов не портила сохранённые правила.
+
+## Текущее состояние (Фаза 10 — в процессе)
 
 Реализовано (Фазы 1–9):
 - ECS, формула урона, авто-атака, HP-бары
