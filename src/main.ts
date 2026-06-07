@@ -1,9 +1,9 @@
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
-import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent } from './core/components';
+import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent } from './core/components';
 import { battleSystem } from './core/battleSystem';
 import { RenderSystem } from './render/renderSystem';
-import { uiManager } from './ui/uiManager';
+import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import { levelManager } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
@@ -16,6 +16,7 @@ import { narrativeManager } from './core/narrativeManager';
 const app = new Application();
 
 let renderSystem: RenderSystem;
+let currentParty: PartyMemberInfo[] = [];
 
 async function init() {
   await app.init({
@@ -49,6 +50,9 @@ async function init() {
 
   // Клик по слоту базовой атаки (Лира) — ручная атака
   uiManager.onBasicAttack = (entityId) => battleSystem.triggerBasicAttack(entityId);
+
+  // Клик по союзнику в вкладке E — то же что клик на поле
+  uiManager.onPartyMemberSelected = (entityId) => inputSystem.onAllySelected?.(entityId);
 
   // Инициализируем нодовый редактор
   nodeEditor.init();
@@ -91,7 +95,9 @@ async function init() {
       // heroId теперь не нужен отдельно — используем onPartyCreated
     },
     onPartyCreated: (party) => {
+      currentParty = party;
       nodeEditor.setParty(party);
+      uiManager.initPartyTab(party);
 
       // По умолчанию выбираем Лиру (или первого в пачке)
       const primary = party.find(p => p.charId === 'archer') ?? party[0];
@@ -127,6 +133,7 @@ async function init() {
     battleSystem.update(deltaTime, currentTime);
     renderSystem.update(deltaTime);
     updateSkillUI();
+    updatePartyTab();
     nodeEditor.update();
   });
 
@@ -134,6 +141,15 @@ async function init() {
   await goToWorldMap();
 
   console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
+}
+
+function updatePartyTab() {
+  for (const member of currentParty) {
+    const entity = ecs.getEntity(member.entityId);
+    if (!entity) continue;
+    const health = ecs.getComponent<HealthComponent>(entity, 'health');
+    if (health) uiManager.updatePartyMemberHP(member.entityId, health.current, health.max);
+  }
 }
 
 function updateSkillUI() {

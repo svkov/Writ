@@ -18,7 +18,6 @@ export interface PartyMember {
 }
 
 class NodeEditor {
-  private panel: HTMLElement | null = null;
   private runBtn: HTMLElement | null = null;
   private rulesList: HTMLElement | null = null;
   private charTabsEl: HTMLElement | null = null;
@@ -33,49 +32,33 @@ class NodeEditor {
 
   init() {
     this.createPanel();
-    this.hookTabs();
   }
 
-  // ── Создание боковой панели ──────────────────────────────────────────
+  // ── Контент редактора вставляется в вкладку W (#tab-script) ─────────
 
   private createPanel() {
-    const panel = document.createElement('div');
-    panel.id = 'node-editor-panel';
+    const container = document.getElementById('tab-script');
+    if (!container) return;
 
-    panel.innerHTML = `
+    container.innerHTML = `
       <div id="char-tabs" style="margin-bottom:10px;gap:4px;flex-wrap:wrap;display:none;"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;">
-        <span style="font-weight:bold;font-size:14px;color:#3498db;white-space:nowrap;">⚡ АВТО</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+        <span style="font-weight:bold;font-size:13px;color:#3498db;white-space:nowrap;">⚡ Скрипт</span>
         <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
       </div>
-      <div id="rules-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;"></div>
+      <div id="rules-list" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
       <button id="add-rule-btn" style="${BTN('background:#252525;color:#aaa;border:1px dashed #555;width:100%;')}">
         + Добавить правило
       </button>
     `;
 
-    document.body.appendChild(panel);
-    this.panel     = panel;
-    this.runBtn    = panel.querySelector('#script-run-btn');
-    this.rulesList = panel.querySelector('#rules-list');
-    this.charTabsEl = panel.querySelector('#char-tabs');
+    this.runBtn    = container.querySelector('#script-run-btn');
+    this.rulesList = container.querySelector('#rules-list');
+    this.charTabsEl = container.querySelector('#char-tabs');
 
     this.runBtn?.addEventListener('click', () => this.toggleScript());
-    panel.querySelector('#add-rule-btn')?.addEventListener('click', () => this.addRule());
+    container.querySelector('#add-rule-btn')?.addEventListener('click', () => this.addRule());
   }
-
-  private hookTabs() {
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tabId = (btn as HTMLElement).dataset.tab;
-        if (tabId === 'auto') this.showPanel();
-        else this.hidePanel();
-      });
-    });
-  }
-
-  showPanel()  { if (this.panel) this.panel.style.display = 'flex'; }
-  hidePanel()  { if (this.panel) this.panel.style.display = 'none'; }
 
   // ── Управление пачкой персонажей ─────────────────────────────────────
 
@@ -349,14 +332,9 @@ class NodeEditor {
   }
 
   private updateAutoTabIndicator() {
-    const btn = document.querySelector<HTMLElement>('.tab-btn[data-tab="auto"]');
+    const btn = document.querySelector<HTMLElement>('.tab-btn[data-tab="script"]');
     if (!btn) return;
-    if (scriptEngine.isRunning()) {
-      btn.style.color = '#27ae60';
-      btn.dataset.originalText = btn.dataset.originalText ?? btn.textContent ?? '';
-    } else {
-      btn.style.color = '';
-    }
+    btn.style.color = scriptEngine.isRunning() ? '#27ae60' : '';
   }
 
   // ── Game-loop update ──────────────────────────────────────────────────

@@ -24,6 +24,12 @@ const PASSIVE_SKILLS: Record<string, SkillDef> = {
   paladin: { id: 'passive_paladin', icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
 };
 
+export interface PartyMemberInfo {
+  entityId: string;
+  charId: string;
+  name: string;
+}
+
 export class UIManager {
   public timeScale: TimeScale = 1;
   private skillSlots: Map<string, HTMLElement> = new Map();
@@ -34,6 +40,9 @@ export class UIManager {
   public passiveSlotKey: string | null = null;
   public onPassiveSkillActivate: ((entityId: string) => void) | null = null;
   public onBasicAttack: ((entityId: string) => void) | null = null;
+  public onPartyMemberSelected: ((entityId: string) => void) | null = null;
+
+  private partyMemberEls: Map<string, HTMLElement> = new Map();
 
   constructor() {
     this.createTooltip();
@@ -103,17 +112,26 @@ export class UIManager {
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const tabId = (btn as HTMLElement).dataset.tab;
-
-        tabBtns.forEach(b => b.classList.remove('active'));
-        (btn as HTMLElement).classList.add('active');
-
-        tabContents.forEach(content => {
-          content.classList.remove('active');
-          if (content.id === `tab-${tabId}`) {
-            content.classList.add('active');
-          }
-        });
+        if (tabId) this.switchTab(tabId);
       });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.target as HTMLElement).matches('input, select, textarea')) return;
+      if (e.key === 'q' || e.key === 'Q') this.switchTab('skills');
+      else if (e.key === 'w' || e.key === 'W') this.switchTab('script');
+      else if (e.key === 'e' || e.key === 'E') this.switchTab('party');
+    });
+
+    void tabContents; // used via CSS id matching
+  }
+
+  public switchTab(tabId: string) {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', (b as HTMLElement).dataset.tab === tabId);
+    });
+    document.querySelectorAll('.tab-content').forEach(content => {
+      content.classList.toggle('active', content.id === `tab-${tabId}`);
     });
   }
 
@@ -134,6 +152,11 @@ export class UIManager {
         this.passiveSlotKey = passive.id;
       }
     }
+
+    // Подсветить в панели отряда
+    this.partyMemberEls.forEach((el, id) => {
+      el.style.borderColor = id === entityId ? '#3498db' : '#444';
+    });
   }
 
   private clearSkillBar() {
@@ -225,6 +248,60 @@ export class UIManager {
     this.skillSlots.forEach((_, skillId) => {
       this.updateSkillCooldown(skillId, 0, 1);
     });
+  }
+
+  // ── Вкладка E — Отряд ───────────────────────────────────────────────
+
+  public initPartyTab(party: PartyMemberInfo[]) {
+    const tab = document.getElementById('tab-party');
+    if (!tab) return;
+    tab.innerHTML = '';
+    this.partyMemberEls.clear();
+
+    for (const member of party) {
+      const row = document.createElement('div');
+      row.style.cssText = [
+        'display:flex', 'align-items:center', 'gap:10px', 'padding:7px 10px',
+        'background:#2a2a2a', 'border-radius:6px', 'cursor:pointer',
+        'border:2px solid #444', 'transition:border-color .15s',
+      ].join(';');
+
+      const nameEl = document.createElement('span');
+      nameEl.style.cssText = 'font-weight:bold;font-size:13px;min-width:60px;color:#eee;';
+      nameEl.textContent = member.name;
+      row.appendChild(nameEl);
+
+      const barWrap = document.createElement('div');
+      barWrap.style.cssText = 'flex:1;height:12px;background:#333;border-radius:4px;overflow:hidden;';
+      const barFill = document.createElement('div');
+      barFill.className = 'hp-bar-fill';
+      barFill.style.cssText = 'height:100%;width:100%;background:#2ecc71;border-radius:4px;transition:width .15s,background .15s;';
+      barWrap.appendChild(barFill);
+      row.appendChild(barWrap);
+
+      const hpText = document.createElement('span');
+      hpText.className = 'hp-text';
+      hpText.style.cssText = 'font-size:11px;color:#aaa;min-width:64px;text-align:right;';
+      row.appendChild(hpText);
+
+      row.addEventListener('click', () => this.onPartyMemberSelected?.(member.entityId));
+      tab.appendChild(row);
+      this.partyMemberEls.set(member.entityId, row);
+    }
+  }
+
+  public updatePartyMemberHP(entityId: string, current: number, max: number) {
+    const row = this.partyMemberEls.get(entityId);
+    if (!row) return;
+    const fill = row.querySelector<HTMLElement>('.hp-bar-fill');
+    const text = row.querySelector<HTMLElement>('.hp-text');
+    const pct = max > 0 ? (current / max) * 100 : 0;
+    const clampedPct = Math.max(0, Math.min(100, pct));
+    if (fill) {
+      fill.style.width = `${clampedPct}%`;
+      fill.style.background = pct > 50 ? '#2ecc71' : pct > 25 ? '#f39c12' : '#e74c3c';
+    }
+    if (text) text.textContent = `${Math.max(0, Math.round(current))}/${max}`;
   }
 }
 

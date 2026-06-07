@@ -128,7 +128,7 @@
 
     /* Нижняя панель */
     #bottom-bar {
-      height: 120px;
+      height: 180px;
       background-color: #2a2a2a;
       border-top: 2px solid #444;
       display: flex;
@@ -217,26 +217,27 @@
       color: #ccc;
     }
 
-    /* Нодовый редактор — фиксированная панель справа (IDE split) */
-    #node-editor-panel {
-      display: none; /* показывается при клике на вкладку АВТО */
+    /* Вкладки Скрипт и Отряд — колонка с выравниванием по левому краю */
+    #tab-script,
+    #tab-party {
       flex-direction: column;
-      position: fixed;
-      top: 52px;     /* ниже top-bar */
-      right: 0;
-      bottom: 122px; /* выше bottom-bar */
-      width: 330px;
-      background: #181820;
-      border-left: 2px solid #3498db;
-      z-index: 50;
+      align-items: stretch;
+      justify-content: flex-start;
       overflow-y: auto;
-      padding: 14px 14px 10px;
       box-sizing: border-box;
     }
-    #node-editor-panel select {
+    #tab-script {
+      padding: 10px 14px;
+      background: #181820;
+    }
+    #tab-party {
+      padding: 8px 14px;
+      gap: 6px;
+    }
+    #tab-script select {
       outline: none;
     }
-    #node-editor-panel select:focus {
+    #tab-script select:focus {
       outline: 1px solid #3498db;
     }
     .rule-row.dragging {
@@ -455,7 +456,7 @@
         <button class="speed-btn" data-speed="2">2x</button>
       </div>
       <div class="resource" style="font-size:13px; color:#777;">
-        Space — атака &nbsp;|&nbsp; Tab / клик — цель &nbsp;|&nbsp; 1 — Точный выстрел &nbsp;|&nbsp; 2 — Залп
+        Q/W/E — панель &nbsp;|&nbsp; Space — атака &nbsp;|&nbsp; Tab / клик — цель &nbsp;|&nbsp; 1/2 — скиллы
       </div>
     </div>
 
@@ -467,25 +468,21 @@
     <!-- Нижняя панель -->
     <div id="bottom-bar">
       <div class="tabs">
-        <button class="tab-btn active" data-tab="manual">РУЧНОЙ</button>
-        <button class="tab-btn" data-tab="auto">АВТО</button>
-        <button class="tab-btn" data-tab="inventory">ИНВЕНТАРЬ</button>
-        <button class="tab-btn" data-tab="progress">ПРОГРЕСС</button>
+        <button class="tab-btn active" data-tab="skills">Q — Скиллы</button>
+        <button class="tab-btn" data-tab="script">W — Скрипт</button>
+        <button class="tab-btn" data-tab="party">E — Отряд</button>
       </div>
-      
-      <div id="tab-manual" class="tab-content active">
+
+      <div id="tab-skills" class="tab-content active">
         <div class="skill-bar" id="skill-bar">
           <!-- Слоты генерируются через JS -->
         </div>
       </div>
-      <div id="tab-auto" class="tab-content">
-        <p>Нодовый редактор (в разработке)</p>
+      <div id="tab-script" class="tab-content">
+        <!-- Нодовый редактор вставляется сюда через JS -->
       </div>
-      <div id="tab-inventory" class="tab-content">
-        <p>Инвентарь (в разработке)</p>
-      </div>
-      <div id="tab-progress" class="tab-content">
-        <p>Прогресс (в разработке)</p>
+      <div id="tab-party" class="tab-content">
+        <!-- Список отряда генерируется через JS -->
       </div>
     </div>
   </div>
