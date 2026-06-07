@@ -5,7 +5,6 @@ import { TransformComponent, TargetComponent, NameComponent, FactionComponent, A
 import { battleSystem } from '../core/battleSystem';
 
 export class InputSystem {
-  private canvas: HTMLCanvasElement | null = null;
   private playerEntityId: string | null = null;
   private selectedEntityId: string | null = null;
   private listenersAttached: boolean = false;
@@ -21,7 +20,6 @@ export class InputSystem {
   }
 
   init(canvas: HTMLCanvasElement, playerEntityId: string) {
-    this.canvas = canvas;
     this.playerEntityId = playerEntityId;
 
     if (this.listenersAttached) return;

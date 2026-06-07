@@ -327,7 +327,7 @@ export class BattleSystem {
   private processBasicAttack(
     attacker: Entity,
     attackerName: string,
-    faction: FactionComponent | undefined
+    _faction: FactionComponent | undefined
   ) {
     const stats = ecs.getComponent<StatsComponent>(attacker, 'stats');
     const cd = ecs.getComponent<CooldownComponent>(attacker, 'cooldown');

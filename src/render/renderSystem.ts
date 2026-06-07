@@ -1,5 +1,5 @@
 import { Application, Graphics, Text, TextStyle } from 'pixi.js';
-import { ecs, Entity } from '../core/ecs';
+import { ecs } from '../core/ecs';
 import {
   TransformComponent,
   HealthComponent,
@@ -163,9 +163,7 @@ export class RenderSystem {
             fontFamily: 'Arial',
             fontSize: 12,
             fill: '#ffffff',
-            dropShadow: true,
-            dropShadowColor: '#000000',
-            dropShadowDistance: 1,
+            dropShadow: { color: '#000000', distance: 1 },
           });
           nt = new Text({ text: name.name, style });
           this.app.stage.addChild(nt);

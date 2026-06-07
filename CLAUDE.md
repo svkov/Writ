@@ -35,6 +35,31 @@ npm run test:watch # тесты в watch-режиме
 
 Нет линтера. Рендер и ввод проверяются вручную в браузере.
 
+## Деплой
+
+Продакшн: **http://51.250.89.126** (VM `vspominashka`, id `fhmu9277irq2s7mdku3j` в Yandex Cloud).  
+Статика лежит в `/var/www/automate_rpg`, раздаётся nginx.
+
+```bash
+# Обычный деплой (обновить статику + reload nginx):
+bash deploy.sh fhmu9277irq2s7mdku3j
+
+# Первый деплой на чистый сервер (установить nginx, создать конфиг):
+bash deploy.sh --bootstrap fhmu9277irq2s7mdku3j
+```
+
+Скрипт делает: `npm ci && npm run build` → tar-пайп dist/ на сервер → `systemctl reload nginx`.
+
+**Требования**: `yc` CLI аутентифицирован (`yc init`), `jq` установлен локально.
+
+**Известный подводный камень**: внутренний heredoc nginx-конфига должен быть `<<'EOF'` (quoted), иначе `$uri` в конфиге раскрывается bash с `set -u` → ошибка `uri: unbound variable`. В deploy.sh это уже исправлено.
+
+Полезные команды для диагностики:
+```bash
+yc compute ssh --id fhmu9277irq2s7mdku3j -- sudo systemctl status nginx
+yc compute ssh --id fhmu9277irq2s7mdku3j -- sudo tail -f /var/log/nginx/automate_rpg_error.log
+```
+
 ## Архитектура
 
 ```

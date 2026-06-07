@@ -153,8 +153,8 @@ describe('BattleSystem — activateSkill', () => {
     const e = makeUnit({ name: 'Стрелок', side: 'player', hp: 200, atk, def: 0 });
     ecs.addComponent<ActiveSkillsComponent>(e, 'activeSkills', {
       skills: [
-        { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },
-        { id: 'volley', name: 'Залп', cooldown: 12, currentCd: 0 },
+        { id: 'precise_shot', name: 'Точный выстрел', icon: '', cooldown: 8, currentCd: 0 },
+        { id: 'volley', name: 'Залп', icon: '', cooldown: 12, currentCd: 0 },
       ]
     });
     return e;

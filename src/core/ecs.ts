@@ -11,7 +11,7 @@ export class ECS {
   private entities: Map<EntityId, Entity> = new Map();
   private nextId: number = 1;
 
-  createEntity(name: string = 'Entity'): Entity {
+  createEntity(_name: string = 'Entity'): Entity {
     const id = `entity_${this.nextId++}`;
     const entity: Entity = {
       id,

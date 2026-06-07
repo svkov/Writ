@@ -27,9 +27,7 @@ export class DamageNumbers {
           fontSize: 18,
           fontWeight: 'bold',
           fill: '#ffffff',
-          dropShadow: true,
-          dropShadowColor: '#000000',
-          dropShadowDistance: 1,
+          dropShadow: { color: '#000000', distance: 1 },
         }),
       });
       text.visible = false;

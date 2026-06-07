@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ecs } from '../core/ecs';
-import { HealthComponent, StatsComponent, FactionComponent } from '../core/components';
+import { HealthComponent, StatsComponent } from '../core/components';
 
 beforeEach(() => {
   ecs.reset();

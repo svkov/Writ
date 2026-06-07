@@ -1,6 +1,6 @@
 import { ecs, Entity } from './ecs';
 import {
-  HealthComponent, TargetComponent, CooldownComponent,
+  HealthComponent, TargetComponent,
   FactionComponent, ActiveSkillsComponent, SkillComponent,
   CharacterClassComponent, CharacterClass, SkillTag,
   StatusEffect, StatusEffectsComponent, AttackType,
@@ -249,7 +249,7 @@ export function getActionLabel(action: ActionBlock, charId?: string): string {
   }
 }
 
-export function getDefaultParam(subject: ConditionSubject, predicate: ConditionPredicate): ConditionParam {
+export function getDefaultParam(_subject: ConditionSubject, predicate: ConditionPredicate): ConditionParam {
   if (predicate === 'has_class') return { type: 'enemy_class', value: 'support' };
   if (predicate === 'hp_below' || predicate === 'hp_above') return { type: 'percentage', value: 50 };
   if (predicate === 'has_skill_tag') return { type: 'skill_tag', value: 'heal' };

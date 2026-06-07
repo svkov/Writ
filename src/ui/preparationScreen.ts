@@ -103,7 +103,7 @@ export function showPreparationScreen(options: {
     const LBL_IF = 'color:#5b8db8;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
     const LBL_TO = 'color:#5baa7a;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
 
-    function buildPrepConditionParam(rule: Rule, charId: string, rerender: () => void): HTMLElement | null {
+    function buildPrepConditionParam(rule: Rule, charId: string, _rerender: () => void): HTMLElement | null {
       const { subject, predicate, param } = rule.condition;
       if (subject === 'skill' && predicate === 'is_ready') {
         const skills = CHAR_SKILL_DEFS[charId] ?? [];
