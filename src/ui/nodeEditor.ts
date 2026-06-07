@@ -21,9 +21,12 @@ class NodeEditor {
   private runBtn: HTMLElement | null = null;
   private rulesList: HTMLElement | null = null;
   private charTabsEl: HTMLElement | null = null;
+  private addRuleBtn: HTMLElement | null = null;
+  private readonlyBadge: HTMLElement | null = null;
 
   private rules: ScriptRuleConfig[] = [];
   private dragSourceId: string | null = null;
+  private readOnly = false;
 
   // Скрипты хранятся по charId (сохраняются между уровнями)
   private charScripts: Map<string, ScriptRuleConfig[]> = new Map();
@@ -44,6 +47,7 @@ class NodeEditor {
       <div id="char-tabs" style="margin-bottom:10px;gap:4px;flex-wrap:wrap;display:none;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
         <span style="font-weight:bold;font-size:13px;color:#3498db;white-space:nowrap;">⚡ Скрипт</span>
+        <span id="readonly-badge" style="display:none;font-size:10px;color:#888;background:#252525;border:1px solid #444;border-radius:4px;padding:2px 7px;white-space:nowrap;">только просмотр</span>
         <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
       </div>
       <div id="rules-list" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
@@ -52,12 +56,21 @@ class NodeEditor {
       </button>
     `;
 
-    this.runBtn    = container.querySelector('#script-run-btn');
-    this.rulesList = container.querySelector('#rules-list');
-    this.charTabsEl = container.querySelector('#char-tabs');
+    this.runBtn       = container.querySelector('#script-run-btn');
+    this.rulesList    = container.querySelector('#rules-list');
+    this.charTabsEl   = container.querySelector('#char-tabs');
+    this.addRuleBtn   = container.querySelector('#add-rule-btn');
+    this.readonlyBadge = container.querySelector('#readonly-badge');
 
     this.runBtn?.addEventListener('click', () => this.toggleScript());
-    container.querySelector('#add-rule-btn')?.addEventListener('click', () => this.addRule());
+    this.addRuleBtn?.addEventListener('click', () => this.addRule());
+  }
+
+  setReadOnly(value: boolean) {
+    this.readOnly = value;
+    if (this.addRuleBtn) this.addRuleBtn.style.display = value ? 'none' : '';
+    if (this.readonlyBadge) this.readonlyBadge.style.display = value ? '' : 'none';
+    this.renderRules();
   }
 
   // ── Управление пачкой персонажей ─────────────────────────────────────
@@ -229,35 +242,40 @@ class NodeEditor {
         'background:#252525;border-radius:6px;border:1.5px solid #3d3d3d;' +
         'transition:border-color .15s,background .15s;cursor:default;';
 
+      const dragHandleStyle = this.readOnly
+        ? 'cursor:default;color:#333;font-size:14px;line-height:1;flex-shrink:0;padding:2px 3px;user-select:none;-webkit-user-select:none;'
+        : 'cursor:grab;color:#555;font-size:14px;line-height:1;flex-shrink:0;padding:2px 3px;user-select:none;-webkit-user-select:none;';
+
       row.innerHTML = `
-        <span class="drag-handle" title="Перетащить"
-          style="cursor:grab;color:#555;font-size:14px;line-height:1;flex-shrink:0;padding:2px 3px;
-                 user-select:none;-webkit-user-select:none;">⠿</span>
+        <span class="drag-handle" title="${this.readOnly ? '' : 'Перетащить'}"
+          style="${dragHandleStyle}">⠿</span>
         <span style="color:#555;font-size:10px;min-width:12px;text-align:right;flex-shrink:0;">${idx + 1}</span>
-        <select class="cond-sel" style="${SEL}">
+        <select class="cond-sel" style="${SEL}" ${this.readOnly ? 'disabled' : ''}>
           ${CONDITION_OPTIONS.map((o, i) =>
             `<option value="${i}"${i === ci ? ' selected' : ''}>${o.label}</option>`
           ).join('')}
         </select>
         <span style="color:#3498db;font-size:13px;flex-shrink:0;">→</span>
-        <select class="act-sel" style="${SEL}">
+        <select class="act-sel" style="${SEL}" ${this.readOnly ? 'disabled' : ''}>
           ${ACTION_OPTIONS.map((o, i) =>
             `<option value="${i}"${i === ai ? ' selected' : ''}>${o.label}</option>`
           ).join('')}
         </select>
         <button class="del-btn"
-          style="${BTN('background:#a93226;color:#fff;padding:3px 7px;flex-shrink:0;')}">✕</button>
+          style="${BTN('background:#a93226;color:#fff;padding:3px 7px;flex-shrink:0;')}${this.readOnly ? 'display:none;' : ''}">✕</button>
       `;
 
       const condSel = row.querySelector<HTMLSelectElement>('.cond-sel')!;
       const actSel  = row.querySelector<HTMLSelectElement>('.act-sel')!;
       const delBtn  = row.querySelector<HTMLButtonElement>('.del-btn')!;
 
-      condSel.addEventListener('change', () => this.updateRuleCondition(rule.id, +condSel.value));
-      actSel.addEventListener('change',  () => this.updateRuleAction(rule.id, +actSel.value));
-      delBtn.addEventListener('click',   () => this.deleteRule(rule.id));
+      if (!this.readOnly) {
+        condSel.addEventListener('change', () => this.updateRuleCondition(rule.id, +condSel.value));
+        actSel.addEventListener('change',  () => this.updateRuleAction(rule.id, +actSel.value));
+        delBtn.addEventListener('click',   () => this.deleteRule(rule.id));
+      }
 
-      this.addDragHandlers(row, rule.id);
+      if (!this.readOnly) this.addDragHandlers(row, rule.id);
       this.rulesList!.appendChild(row);
     });
   }

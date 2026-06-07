@@ -97,6 +97,7 @@ async function init() {
     onPartyCreated: (party) => {
       currentParty = party;
       nodeEditor.setParty(party);
+      nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
 
       // По умолчанию выбираем Лиру (или первого в пачке)
