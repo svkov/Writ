@@ -1,16 +1,33 @@
 import { roster, CHARACTER_DEFS } from '../core/roster';
-import { CONDITION_OPTIONS, ACTION_OPTIONS, ScriptRuleConfig } from '../core/scriptEngine';
+import {
+  Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
+  SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
+  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
+} from '../core/scriptEngine';
+import { CharacterClass } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
 
-function makeDefaultArcherRules(): ScriptRuleConfig[] {
+function makeDefaultArcherRules(): Rule[] {
   return [
-    { id: makePrepRuleId(), condition: { type: 'enemy_class_present', value: 'support' }, action: { type: 'switch_target_by_class', value: 'support' } },
-    { id: makePrepRuleId(), condition: { type: 'target_dead' },     action: { type: 'switch_target_lowest_hp' } },
-    { id: makePrepRuleId(), condition: { type: 'cooldown_ready' },  action: { type: 'attack_target' } },
+    {
+      id: makePrepRuleId(), enabled: true,
+      condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
+      action:    { type: 'switch_target', param: { type: 'enemy_class', value: 'support' } },
+    },
+    {
+      id: makePrepRuleId(), enabled: true,
+      condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: 'precise_shot' } },
+      action:    { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+    },
+    {
+      id: makePrepRuleId(), enabled: true,
+      condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+      action:    { type: 'attack', param: null },
+    },
   ];
 }
 
@@ -23,21 +40,16 @@ const LEVEL_INFO: Record<number, { name: string; enemies: string }> = {
 
 export interface PrepResult {
   selectedCharIds: string[];
-  scripts: Map<string, ScriptRuleConfig[]>;
+  scripts: Map<string, Rule[]>;
   autoMode: boolean;
 }
-
-const SEL_STYLE = [
-  'flex:1', 'min-width:0', 'background:#2d2d2d', 'color:#ddd',
-  'border:1px solid #555', 'padding:4px 6px', 'border-radius:4px', 'font-size:11px',
-].join(';');
 
 const SBTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
 
 export function showPreparationScreen(options: {
   levelId: number;
-  scripts: Map<string, ScriptRuleConfig[]>;
+  scripts: Map<string, Rule[]>;
   missionName?: string;
   missionEnemies?: string;
 }): Promise<PrepResult> {
@@ -50,9 +62,13 @@ export function showPreparationScreen(options: {
     };
 
     // Deep-copy scripts so edits don't mutate the caller's map
-    const localScripts = new Map<string, ScriptRuleConfig[]>();
+    const localScripts = new Map<string, Rule[]>();
     for (const [k, v] of scripts) {
-      localScripts.set(k, v.map(r => ({ ...r, condition: { ...r.condition }, action: { ...r.action } })));
+      localScripts.set(k, v.map(r => ({
+        ...r,
+        condition: { ...r.condition, param: r.condition.param ? { ...r.condition.param } : null },
+        action:    { ...r.action,    param: r.action.param    ? { ...r.action.param }    : null },
+      })));
     }
     // Ensure every unlocked char has an entry (with sensible defaults)
     for (const ch of roster.getUnlocked()) {
@@ -80,6 +96,58 @@ export function showPreparationScreen(options: {
     }
 
     // ── Script editor list view (editable) ──────────────────────────────
+    const SEL_P = (extra = '') =>
+      `background:#2d2d2d;color:#ddd;border:1px solid #555;padding:3px 5px;` +
+      `border-radius:4px;font-size:11px;cursor:pointer;${extra}`;
+    const LBL_IF = 'color:#5b8db8;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
+    const LBL_TO = 'color:#5baa7a;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
+
+    function buildPrepConditionParam(rule: Rule, charId: string, rerender: () => void): HTMLElement | null {
+      const { subject, predicate, param } = rule.condition;
+      if (subject === 'skill' && predicate === 'is_ready') {
+        const skills = CHAR_SKILL_DEFS[charId] ?? [];
+        const sel = document.createElement('select');
+        sel.style.cssText = SEL_P();
+        const e = document.createElement('option'); e.value = ''; e.textContent = '— скилл —'; e.selected = !param; sel.appendChild(e);
+        skills.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.icon} ${s.name}`; o.selected = param?.type === 'skill_id' && param.value === s.id; sel.appendChild(o); });
+        sel.addEventListener('change', () => { rule.condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null; });
+        return sel;
+      }
+      if (predicate === 'has_class') {
+        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
+        CLASS_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'enemy_class' && param.value === opt.value; sel.appendChild(o); });
+        sel.addEventListener('change', () => { rule.condition.param = { type: 'enemy_class', value: sel.value as CharacterClass }; });
+        return sel;
+      }
+      if (predicate === 'hp_below' || predicate === 'hp_above') {
+        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
+        PERCENTAGE_OPTIONS.forEach(pct => { const o = document.createElement('option'); o.value = String(pct); o.textContent = `${pct}%`; o.selected = param?.type === 'percentage' && param.value === pct; sel.appendChild(o); });
+        sel.addEventListener('change', () => { rule.condition.param = { type: 'percentage', value: +sel.value }; });
+        return sel;
+      }
+      return null;
+    }
+
+    function buildPrepActionParam(rule: Rule, charId: string): HTMLElement | null {
+      const { type, param } = rule.action;
+      if (type === 'use_skill') {
+        const skills = CHAR_SKILL_DEFS[charId] ?? [];
+        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
+        const e = document.createElement('option'); e.value = ''; e.textContent = '— скилл —'; e.selected = !param; sel.appendChild(e);
+        skills.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.icon} ${s.name}`; o.selected = param?.type === 'skill_id' && param.value === s.id; sel.appendChild(o); });
+        sel.addEventListener('change', () => { rule.action.param = sel.value ? { type: 'skill_id', value: sel.value } : null; });
+        return sel;
+      }
+      if (type === 'switch_target') {
+        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
+        SWITCH_TARGET_PARAM_OPTIONS.forEach((opt) => { const o = document.createElement('option'); o.value = opt.key; o.textContent = opt.label; o.selected = param?.type === opt.param?.type && (param as any)?.value === (opt.param as any)?.value; sel.appendChild(o); });
+        if ([...sel.options].every(o => !o.selected)) sel.selectedIndex = 0;
+        sel.addEventListener('change', () => { const found = SWITCH_TARGET_PARAM_OPTIONS.find(o => o.key === sel.value); if (found) rule.action.param = { ...found.param } as ActionParam; });
+        return sel;
+      }
+      return null;
+    }
+
     function renderScriptEditor(charId: string, container: HTMLElement) {
       container.innerHTML = '';
       const rules = localScripts.get(charId) ?? [];
@@ -94,69 +162,80 @@ export function showPreparationScreen(options: {
         rulesList.appendChild(hint);
       }
 
-      rules.forEach((rule, idx) => {
-        const ci = CONDITION_OPTIONS.findIndex(
-          o => o.condition.type === rule.condition.type && o.condition.value === rule.condition.value,
-        );
-        const ai = ACTION_OPTIONS.findIndex(
-          o => o.action.type === rule.action.type && o.action.value === rule.action.value,
-        );
+      const rerender = () => renderScriptEditor(charId, container);
 
+      rules.forEach((rule, idx) => {
         const row = document.createElement('div');
         row.style.cssText = [
-          'display:flex', 'align-items:center', 'gap:5px', 'padding:6px 8px',
+          'display:flex', 'flex-wrap:wrap', 'align-items:center', 'gap:4px', 'padding:6px 8px',
           'background:#252525', 'border-radius:6px', 'border:1.5px solid #3d3d3d',
         ].join(';');
 
-        const numSpan = document.createElement('span');
-        numSpan.style.cssText = 'color:#555;font-size:10px;min-width:14px;text-align:right;flex-shrink:0;';
-        numSpan.textContent = String(idx + 1);
-        row.appendChild(numSpan);
+        const num = document.createElement('span');
+        num.style.cssText = 'color:#555;font-size:10px;min-width:14px;text-align:right;flex-shrink:0;';
+        num.textContent = String(idx + 1);
+        row.appendChild(num);
 
-        const condSel = document.createElement('select');
-        condSel.style.cssText = SEL_STYLE;
-        CONDITION_OPTIONS.forEach((o, i) => {
-          const opt = document.createElement('option');
-          opt.value = String(i);
-          opt.textContent = o.label;
-          if (i === ci) opt.selected = true;
-          condSel.appendChild(opt);
-        });
-        condSel.addEventListener('change', () => {
-          const r = localScripts.get(charId)?.[idx];
-          if (r) r.condition = { ...CONDITION_OPTIONS[+condSel.value].condition };
-        });
-        row.appendChild(condSel);
+        // ЕСЛИ
+        const ifL = document.createElement('span'); ifL.textContent = 'ЕСЛИ'; ifL.style.cssText = LBL_IF; row.appendChild(ifL);
 
-        const arrow = document.createElement('span');
-        arrow.style.cssText = 'color:#3498db;font-size:13px;flex-shrink:0;';
-        arrow.textContent = '→';
-        row.appendChild(arrow);
-
-        const actSel = document.createElement('select');
-        actSel.style.cssText = SEL_STYLE;
-        ACTION_OPTIONS.forEach((o, i) => {
-          const opt = document.createElement('option');
-          opt.value = String(i);
-          opt.textContent = o.label;
-          if (i === ai) opt.selected = true;
-          actSel.appendChild(opt);
+        // Subject
+        const subjSel = document.createElement('select'); subjSel.style.cssText = SEL_P();
+        SUBJECT_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = opt.value === rule.condition.subject; subjSel.appendChild(o); });
+        subjSel.addEventListener('change', () => {
+          const newSubj = subjSel.value as ConditionSubject;
+          const firstPred = PREDICATES_FOR_SUBJECT[newSubj][0];
+          rule.condition = { subject: newSubj, predicate: firstPred.value, param: getDefaultParam(newSubj, firstPred.value) };
+          rerender();
         });
+        row.appendChild(subjSel);
+
+        // Predicate
+        const predicates = PREDICATES_FOR_SUBJECT[rule.condition.subject] ?? [];
+        if (predicates.length > 1) {
+          const predSel = document.createElement('select'); predSel.style.cssText = SEL_P();
+          predicates.forEach(p => { const o = document.createElement('option'); o.value = p.value; o.textContent = p.label; o.selected = p.value === rule.condition.predicate; predSel.appendChild(o); });
+          predSel.addEventListener('change', () => {
+            const newPred = predSel.value as ConditionPredicate;
+            rule.condition = { ...rule.condition, predicate: newPred, param: getDefaultParam(rule.condition.subject, newPred) };
+            rerender();
+          });
+          row.appendChild(predSel);
+        } else if (predicates.length === 1) {
+          const pl = document.createElement('span'); pl.textContent = predicates[0].label; pl.style.cssText = 'color:#888;font-size:11px;flex-shrink:0;'; row.appendChild(pl);
+        }
+
+        // Condition param
+        const condParamEl = buildPrepConditionParam(rule, charId, rerender);
+        if (condParamEl) row.appendChild(condParamEl);
+
+        // Arrow
+        const arrow = document.createElement('span'); arrow.style.cssText = 'color:#3498db;font-size:13px;flex-shrink:0;'; arrow.textContent = '→'; row.appendChild(arrow);
+
+        // ТО
+        const toL = document.createElement('span'); toL.textContent = 'ТО'; toL.style.cssText = LBL_TO; row.appendChild(toL);
+
+        // Action type
+        const actSel = document.createElement('select'); actSel.style.cssText = SEL_P('flex:1;min-width:100px;');
+        ACTION_TYPE_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = opt.value === rule.action.type; actSel.appendChild(o); });
         actSel.addEventListener('change', () => {
-          const r = localScripts.get(charId)?.[idx];
-          if (r) r.action = { ...ACTION_OPTIONS[+actSel.value].action };
+          const newType = actSel.value as ActionType;
+          rule.action = { type: newType, param: newType === 'switch_target' ? { type: 'target_priority', value: 'lowest_hp' } : null };
+          rerender();
         });
         row.appendChild(actSel);
 
+        // Action param
+        const actParamEl = buildPrepActionParam(rule, charId);
+        if (actParamEl) row.appendChild(actParamEl);
+
+        // Delete
         const delBtn = document.createElement('button');
         delBtn.textContent = '✕';
-        delBtn.style.cssText = [
-          'border:none', 'cursor:pointer', 'border-radius:4px', 'font-size:12px',
-          'padding:3px 7px', 'background:#a93226', 'color:#fff', 'flex-shrink:0',
-        ].join(';');
+        delBtn.style.cssText = 'border:none;cursor:pointer;border-radius:4px;font-size:12px;padding:3px 7px;background:#a93226;color:#fff;flex-shrink:0;';
         delBtn.addEventListener('click', () => {
           localScripts.get(charId)!.splice(idx, 1);
-          renderScriptEditor(charId, container);
+          rerender();
         });
         row.appendChild(delBtn);
 
@@ -167,24 +246,13 @@ export function showPreparationScreen(options: {
 
       const addBtn = document.createElement('button');
       addBtn.textContent = '+ Добавить правило';
-      addBtn.style.cssText = [
-        'border:1px dashed #555', 'cursor:pointer', 'border-radius:5px',
-        'font-size:12px', 'padding:6px', 'background:#252525', 'color:#aaa', 'width:100%',
-      ].join(';');
+      addBtn.style.cssText = 'border:1px dashed #555;cursor:pointer;border-radius:5px;font-size:12px;padding:6px;background:#252525;color:#aaa;width:100%;';
       addBtn.addEventListener('click', () => {
         const r = localScripts.get(charId) ?? [];
-        r.push({
-          id: makePrepRuleId(),
-          condition: { ...CONDITION_OPTIONS[0].condition },
-          action:    { ...ACTION_OPTIONS[0].action },
-        });
+        r.push({ id: makePrepRuleId(), enabled: true, condition: { subject: 'current_enemy', predicate: 'exists', param: null }, action: { type: 'attack', param: null } });
         localScripts.set(charId, r);
-        tooltipSystem.show(
-          'first_rule',
-          'Условие «Всегда» заблокирует все правила ниже — ставь его последним.',
-          addBtn,
-        );
-        renderScriptEditor(charId, container);
+        tooltipSystem.show('first_rule', 'Первое сработавшее правило выполняется, остальные пропускаются.', addBtn);
+        rerender();
       });
       container.appendChild(addBtn);
     }
@@ -413,7 +481,7 @@ export function showPreparationScreen(options: {
           const flowContainer = document.createElement('div');
           flowContainer.style.cssText = 'display:flex;flex-direction:column;gap:0;margin-bottom:8px;';
           box.appendChild(flowContainer);
-          renderFlowDiagram(localScripts.get(activeCharId) ?? [], flowContainer);
+          renderFlowDiagram(localScripts.get(activeCharId) ?? [], flowContainer, activeCharId);
         } else {
           const scriptContainer = document.createElement('div');
           box.appendChild(scriptContainer);

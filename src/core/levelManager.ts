@@ -265,8 +265,8 @@ class LevelManager {
       });
       ecs.addComponent<ActiveSkillsComponent>(entity, 'activeSkills', {
         skills: [
-          { id: 'precise_shot', name: 'Точный выстрел', cooldown: 8, currentCd: 0 },
-          { id: 'volley', name: 'Залп', cooldown: 12, currentCd: 0 },
+          { id: 'precise_shot', name: 'Точный выстрел', icon: '🎯', cooldown: 8, currentCd: 0 },
+          { id: 'volley',       name: 'Залп',           icon: '💥', cooldown: 12, currentCd: 0 },
         ]
       });
     }

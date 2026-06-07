@@ -1,6 +1,6 @@
-import { CONDITION_OPTIONS, ACTION_OPTIONS, ScriptRuleConfig } from '../core/scriptEngine';
+import { Rule, getConditionLabel, getActionLabel } from '../core/scriptEngine';
 
-export function renderFlowDiagram(rules: ScriptRuleConfig[], container: HTMLElement): void {
+export function renderFlowDiagram(rules: Rule[], container: HTMLElement, charId?: string): void {
   container.innerHTML = '';
 
   if (rules.length === 0) {
@@ -11,31 +11,13 @@ export function renderFlowDiagram(rules: ScriptRuleConfig[], container: HTMLElem
     return;
   }
 
-  let unreachableFrom = -1;
-  for (let i = 0; i < rules.length - 1; i++) {
-    if (rules[i].condition.type === 'always') {
-      unreachableFrom = i + 1;
-      break;
-    }
-  }
-
   rules.forEach((rule, idx) => {
-    const condLabel = CONDITION_OPTIONS.find(
-      o => o.condition.type === rule.condition.type && o.condition.value === rule.condition.value
-    )?.label ?? rule.condition.type;
-
-    const actLabel = ACTION_OPTIONS.find(
-      o => o.action.type === rule.action.type && o.action.value === rule.action.value
-    )?.label ?? rule.action.type;
-
-    const unreachable = unreachableFrom >= 0 && idx >= unreachableFrom;
-    const condBorder  = unreachable ? '#6e2020' : '#2c3e50';
-    const actBorder   = unreachable ? '#6e2020' : '#1e3a1e';
+    const condLabel = getConditionLabel(rule.condition, charId);
+    const actLabel  = getActionLabel(rule.action, charId);
 
     const ruleRow = document.createElement('div');
     ruleRow.className = 'flow-rule';
     ruleRow.dataset.ruleId = rule.id;
-    if (unreachable) ruleRow.dataset.unreachable = 'true';
     ruleRow.style.cssText =
       'display:grid;grid-template-columns:1fr 26px 1fr;align-items:stretch;gap:3px;';
 
@@ -43,13 +25,11 @@ export function renderFlowDiagram(rules: ScriptRuleConfig[], container: HTMLElem
     condBlock.className = 'flow-cond';
     condBlock.style.cssText =
       'padding:5px 7px;border-radius:4px;font-size:11px;line-height:1.3;' +
-      `background:#1a2233;border:1.5px solid ${condBorder};` +
-      (unreachable ? 'border-style:dashed;' : '') +
+      'background:#1a2233;border:1.5px solid #2c3e50;' +
       'transition:border-color .15s,background .15s;';
     condBlock.innerHTML =
       `<div style="color:#5b8db8;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">ЕСЛИ</div>` +
-      condLabel +
-      (unreachable ? ' <span title="Это правило недостижимо: выше есть правило «Всегда»" style="cursor:help;">🚫</span>' : '');
+      condLabel;
 
     const yesArrow = document.createElement('div');
     yesArrow.className = 'flow-yes';
@@ -62,8 +42,7 @@ export function renderFlowDiagram(rules: ScriptRuleConfig[], container: HTMLElem
     actBlock.className = 'flow-act';
     actBlock.style.cssText =
       'padding:5px 7px;border-radius:4px;font-size:11px;line-height:1.3;' +
-      `background:#1a2a1a;border:1.5px solid ${actBorder};` +
-      (unreachable ? 'border-style:dashed;' : '') +
+      'background:#1a2a1a;border:1.5px solid #1e3a1e;' +
       'transition:border-color .15s,background .15s;';
     actBlock.innerHTML =
       `<div style="color:#5baa7a;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">ТОГДА</div>` +

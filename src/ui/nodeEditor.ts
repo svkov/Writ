@@ -1,19 +1,25 @@
 import {
-  scriptEngine,
-  CONDITION_OPTIONS,
-  ACTION_OPTIONS,
-  ScriptRuleConfig,
+  scriptEngine, Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
+  SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
+  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
 } from '../core/scriptEngine';
+import { CharacterClass } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
 
 let ruleCounter = 0;
 function makeRuleId(): string { return `rule_${++ruleCounter}`; }
+
+const SEL = (extra = '') =>
+  `background:#2d2d2d;color:#ddd;border:1px solid #555;padding:3px 5px;` +
+  `border-radius:4px;font-size:11px;cursor:pointer;${extra}`;
 
 const BTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:5px;font-weight:bold;font-size:12px;padding:6px 13px;${extra}`;
 
 const SBTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
+
+const LBL = 'color:#5b8db8;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
 
 export interface PartyMember {
   entityId: string;
@@ -31,20 +37,16 @@ class NodeEditor {
   private viewListBtn: HTMLElement | null = null;
   private viewFlowBtn: HTMLElement | null = null;
 
-  private rules: ScriptRuleConfig[] = [];
+  private rules: Rule[] = [];
   private dragSourceId: string | null = null;
   private readOnly = false;
   private viewMode: 'list' | 'flow' = 'list';
 
-  private charScripts: Map<string, ScriptRuleConfig[]> = new Map();
+  private charScripts: Map<string, Rule[]> = new Map();
   private party: PartyMember[] = [];
   private selectedCharId: string | null = null;
 
-  init() {
-    this.createPanel();
-  }
-
-  // ── Панель вставляется в вкладку W (#tab-script) ─────────────────────
+  init() { this.createPanel(); }
 
   private createPanel() {
     const container = document.getElementById('tab-script');
@@ -89,7 +91,7 @@ class NodeEditor {
     this.switchView(value ? 'flow' : 'list');
   }
 
-  // ── Переключение между видами ─────────────────────────────────────────
+  // ── Переключение видов ────────────────────────────────────────────────
 
   private switchView(mode: 'list' | 'flow') {
     this.viewMode = mode;
@@ -111,7 +113,7 @@ class NodeEditor {
     else this.renderRules();
   }
 
-  // ── Управление пачкой ────────────────────────────────────────────────
+  // ── Управление пачкой ─────────────────────────────────────────────────
 
   setParty(party: PartyMember[]) {
     this.party = party;
@@ -133,14 +135,14 @@ class NodeEditor {
     if (member) this.selectCharacter(member.charId);
   }
 
-  getCharScripts(): Map<string, ScriptRuleConfig[]> {
+  getCharScripts(): Map<string, Rule[]> {
     if (this.selectedCharId) {
       this.charScripts.set(this.selectedCharId, [...this.rules]);
     }
     return new Map(this.charScripts);
   }
 
-  setCharScripts(scripts: Map<string, ScriptRuleConfig[]>) {
+  setCharScripts(scripts: Map<string, Rule[]>) {
     this.charScripts = new Map(scripts);
     if (this.selectedCharId && this.charScripts.has(this.selectedCharId)) {
       this.rules = [...(this.charScripts.get(this.selectedCharId) ?? [])];
@@ -160,21 +162,30 @@ class NodeEditor {
     this.renderCurrentView();
   }
 
-  private makeDefaultRules(): ScriptRuleConfig[] {
+  private makeDefaultRules(): Rule[] {
     return [
-      { id: makeRuleId(), condition: { type: 'enemy_class_present', value: 'support' }, action: { type: 'switch_target_by_class', value: 'support' } },
-      { id: makeRuleId(), condition: { type: 'target_dead' },                           action: { type: 'switch_target_lowest_hp' } },
-      { id: makeRuleId(), condition: { type: 'cooldown_ready' },                        action: { type: 'attack_target' } },
+      {
+        id: makeRuleId(), enabled: true,
+        condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
+        action:    { type: 'switch_target', param: { type: 'enemy_class', value: 'support' } },
+      },
+      {
+        id: makeRuleId(), enabled: true,
+        condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: 'precise_shot' } },
+        action:    { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+      },
+      {
+        id: makeRuleId(), enabled: true,
+        condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+        action:    { type: 'attack', param: null },
+      },
     ];
   }
 
   private renderCharTabs() {
     if (!this.charTabsEl) return;
     this.charTabsEl.innerHTML = '';
-    if (this.party.length <= 1) {
-      this.charTabsEl.style.display = 'none';
-      return;
-    }
+    if (this.party.length <= 1) { this.charTabsEl.style.display = 'none'; return; }
     this.charTabsEl.style.display = 'flex';
     for (const member of this.party) {
       const isSelected = member.charId === this.selectedCharId;
@@ -189,13 +200,13 @@ class NodeEditor {
     }
   }
 
-  // ── Правила ──────────────────────────────────────────────────────────
+  // ── Правила ───────────────────────────────────────────────────────────
 
   private addRule() {
     this.rules.push({
-      id: makeRuleId(),
-      condition: { ...CONDITION_OPTIONS[0].condition },
-      action:    { ...ACTION_OPTIONS[0].action },
+      id: makeRuleId(), enabled: true,
+      condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+      action:    { type: 'attack', param: null },
     });
     this.syncRules();
     this.renderCurrentView();
@@ -217,20 +228,8 @@ class NodeEditor {
     this.renderCurrentView();
   }
 
-  private updateRuleCondition(ruleId: string, optIdx: number) {
-    const rule = this.rules.find(r => r.id === ruleId);
-    if (rule) { rule.condition = { ...CONDITION_OPTIONS[optIdx].condition }; this.syncRules(); }
-  }
-
-  private updateRuleAction(ruleId: string, optIdx: number) {
-    const rule = this.rules.find(r => r.id === ruleId);
-    if (rule) { rule.action = { ...ACTION_OPTIONS[optIdx].action }; this.syncRules(); }
-  }
-
   private syncRules() {
-    if (this.selectedCharId) {
-      this.charScripts.set(this.selectedCharId, this.rules);
-    }
+    if (this.selectedCharId) this.charScripts.set(this.selectedCharId, this.rules);
     this.syncAllToEngine();
   }
 
@@ -241,74 +240,310 @@ class NodeEditor {
     }
   }
 
-  // ── Рендер списка (list view) ─────────────────────────────────────────
+  // ── Рендер списка ─────────────────────────────────────────────────────
 
   private renderRules() {
     if (!this.rulesList) return;
     this.rulesList.innerHTML = '';
-
-    const SEL = 'flex:1;min-width:0;background:#2d2d2d;color:#ddd;border:1px solid #555;' +
-                'padding:4px 6px;border-radius:4px;font-size:11px;';
-
     this.rules.forEach((rule, idx) => {
-      const ci = CONDITION_OPTIONS.findIndex(
-        o => o.condition.type === rule.condition.type && o.condition.value === rule.condition.value
-      );
-      const ai = ACTION_OPTIONS.findIndex(
-        o => o.action.type === rule.action.type && o.action.value === rule.action.value
-      );
-
-      const row = document.createElement('div');
-      row.className = 'rule-row';
-      row.dataset.ruleId = rule.id;
-      row.style.cssText =
-        'display:flex;align-items:center;gap:5px;padding:6px 8px;' +
-        'background:#252525;border-radius:6px;border:1.5px solid #3d3d3d;' +
-        'transition:border-color .15s,background .15s;cursor:default;';
-
-      const dragHandleStyle = this.readOnly
-        ? 'cursor:default;color:#333;font-size:14px;line-height:1;flex-shrink:0;padding:2px 3px;user-select:none;-webkit-user-select:none;'
-        : 'cursor:grab;color:#555;font-size:14px;line-height:1;flex-shrink:0;padding:2px 3px;user-select:none;-webkit-user-select:none;';
-
-      row.innerHTML = `
-        <span class="drag-handle" title="${this.readOnly ? '' : 'Перетащить'}"
-          style="${dragHandleStyle}">⠿</span>
-        <span style="color:#555;font-size:10px;min-width:12px;text-align:right;flex-shrink:0;">${idx + 1}</span>
-        <select class="cond-sel" style="${SEL}" ${this.readOnly ? 'disabled' : ''}>
-          ${CONDITION_OPTIONS.map((o, i) =>
-            `<option value="${i}"${i === ci ? ' selected' : ''}>${o.label}</option>`
-          ).join('')}
-        </select>
-        <span style="color:#3498db;font-size:13px;flex-shrink:0;">→</span>
-        <select class="act-sel" style="${SEL}" ${this.readOnly ? 'disabled' : ''}>
-          ${ACTION_OPTIONS.map((o, i) =>
-            `<option value="${i}"${i === ai ? ' selected' : ''}>${o.label}</option>`
-          ).join('')}
-        </select>
-        <button class="del-btn"
-          style="${BTN('background:#a93226;color:#fff;padding:3px 7px;flex-shrink:0;')}${this.readOnly ? 'display:none;' : ''}">✕</button>
-      `;
-
-      const condSel = row.querySelector<HTMLSelectElement>('.cond-sel')!;
-      const actSel  = row.querySelector<HTMLSelectElement>('.act-sel')!;
-      const delBtn  = row.querySelector<HTMLButtonElement>('.del-btn')!;
-
-      if (!this.readOnly) {
-        condSel.addEventListener('change', () => this.updateRuleCondition(rule.id, +condSel.value));
-        actSel.addEventListener('change',  () => this.updateRuleAction(rule.id, +actSel.value));
-        delBtn.addEventListener('click',   () => this.deleteRule(rule.id));
-      }
-
-      if (!this.readOnly) this.addDragHandlers(row, rule.id);
+      const row = this.buildRuleRow(rule, idx);
       this.rulesList!.appendChild(row);
     });
   }
 
-  // ── Flow view ─────────────────────────────────────────────────────────
+  private buildRuleRow(rule: Rule, idx: number): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'rule-row';
+    row.dataset.ruleId = rule.id;
+    row.style.cssText =
+      'display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px;' +
+      'background:#252525;border-radius:6px;border:1.5px solid #3d3d3d;' +
+      'transition:border-color .15s,background .15s;cursor:default;';
+
+    // Drag handle
+    const dragHandle = document.createElement('span');
+    dragHandle.className = 'drag-handle';
+    dragHandle.textContent = '⠿';
+    dragHandle.style.cssText = this.readOnly
+      ? 'cursor:default;color:#333;font-size:14px;flex-shrink:0;user-select:none;'
+      : 'cursor:grab;color:#555;font-size:14px;flex-shrink:0;user-select:none;';
+    row.appendChild(dragHandle);
+
+    // Rule number
+    const num = document.createElement('span');
+    num.style.cssText = 'color:#555;font-size:10px;min-width:12px;text-align:right;flex-shrink:0;';
+    num.textContent = String(idx + 1);
+    row.appendChild(num);
+
+    // ЕСЛИ label
+    const ifLabel = document.createElement('span');
+    ifLabel.textContent = 'ЕСЛИ';
+    ifLabel.style.cssText = LBL;
+    row.appendChild(ifLabel);
+
+    // Condition selects
+    this.appendConditionUI(row, rule);
+
+    // Arrow
+    const arrow = document.createElement('span');
+    arrow.style.cssText = 'color:#3498db;font-size:13px;flex-shrink:0;';
+    arrow.textContent = '→';
+    row.appendChild(arrow);
+
+    // ТО label
+    const toLabel = document.createElement('span');
+    toLabel.textContent = 'ТО';
+    toLabel.style.cssText = LBL.replace('#5b8db8', '#5baa7a');
+    row.appendChild(toLabel);
+
+    // Action selects
+    this.appendActionUI(row, rule);
+
+    // Delete button
+    if (!this.readOnly) {
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '✕';
+      delBtn.style.cssText = BTN('background:#a93226;color:#fff;padding:3px 7px;flex-shrink:0;');
+      delBtn.addEventListener('click', () => this.deleteRule(rule.id));
+      row.appendChild(delBtn);
+    }
+
+    if (!this.readOnly) this.addDragHandlers(row, rule.id);
+    return row;
+  }
+
+  private appendConditionUI(container: HTMLElement, rule: Rule) {
+    const charId = this.selectedCharId ?? '';
+
+    // Subject select
+    const subjSel = document.createElement('select');
+    subjSel.style.cssText = SEL();
+    subjSel.disabled = this.readOnly;
+    SUBJECT_OPTIONS.forEach(opt => {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.label;
+      o.selected = opt.value === rule.condition.subject;
+      subjSel.appendChild(o);
+    });
+    if (!this.readOnly) {
+      subjSel.addEventListener('change', () => {
+        const newSubj = subjSel.value as ConditionSubject;
+        const firstPred = PREDICATES_FOR_SUBJECT[newSubj][0];
+        rule.condition = {
+          subject: newSubj,
+          predicate: firstPred.value,
+          param: getDefaultParam(newSubj, firstPred.value),
+        };
+        this.syncRules();
+        this.renderCurrentView();
+      });
+    }
+    container.appendChild(subjSel);
+
+    // Predicate select (если больше одного варианта — показываем выпадающий список, иначе лейбл)
+    const predicates = PREDICATES_FOR_SUBJECT[rule.condition.subject] ?? [];
+    if (predicates.length > 1) {
+      const predSel = document.createElement('select');
+      predSel.style.cssText = SEL();
+      predSel.disabled = this.readOnly;
+      predicates.forEach(p => {
+        const o = document.createElement('option');
+        o.value = p.value;
+        o.textContent = p.label;
+        o.selected = p.value === rule.condition.predicate;
+        predSel.appendChild(o);
+      });
+      if (!this.readOnly) {
+        predSel.addEventListener('change', () => {
+          const newPred = predSel.value as ConditionPredicate;
+          rule.condition = {
+            ...rule.condition,
+            predicate: newPred,
+            param: getDefaultParam(rule.condition.subject, newPred),
+          };
+          this.syncRules();
+          this.renderCurrentView();
+        });
+      }
+      container.appendChild(predSel);
+    } else if (predicates.length === 1) {
+      const predLbl = document.createElement('span');
+      predLbl.textContent = predicates[0].label;
+      predLbl.style.cssText = 'color:#888;font-size:11px;flex-shrink:0;';
+      container.appendChild(predLbl);
+    }
+
+    // Param: зависит от predicate
+    const paramEl = this.buildConditionParamEl(rule, charId);
+    if (paramEl) container.appendChild(paramEl);
+  }
+
+  private buildConditionParamEl(rule: Rule, charId: string): HTMLElement | null {
+    const { subject, predicate, param } = rule.condition;
+
+    if (subject === 'skill' && predicate === 'is_ready') {
+      const skills = CHAR_SKILL_DEFS[charId] ?? [];
+      const sel = document.createElement('select');
+      sel.style.cssText = SEL();
+      sel.disabled = this.readOnly;
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '— скилл —';
+      empty.selected = !param;
+      sel.appendChild(empty);
+      skills.forEach(s => {
+        const o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = `${s.icon} ${s.name}`;
+        o.selected = param?.type === 'skill_id' && param.value === s.id;
+        sel.appendChild(o);
+      });
+      if (!this.readOnly) {
+        sel.addEventListener('change', () => {
+          rule.condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null;
+          this.syncRules();
+        });
+      }
+      return sel;
+    }
+
+    if (predicate === 'has_class') {
+      const sel = document.createElement('select');
+      sel.style.cssText = SEL();
+      sel.disabled = this.readOnly;
+      CLASS_OPTIONS.forEach(opt => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.label;
+        o.selected = param?.type === 'enemy_class' && param.value === opt.value;
+        sel.appendChild(o);
+      });
+      if (!this.readOnly) {
+        sel.addEventListener('change', () => {
+          rule.condition.param = { type: 'enemy_class', value: sel.value as CharacterClass };
+          this.syncRules();
+        });
+      }
+      return sel;
+    }
+
+    if (predicate === 'hp_below' || predicate === 'hp_above') {
+      const sel = document.createElement('select');
+      sel.style.cssText = SEL();
+      sel.disabled = this.readOnly;
+      PERCENTAGE_OPTIONS.forEach(pct => {
+        const o = document.createElement('option');
+        o.value = String(pct);
+        o.textContent = `${pct}%`;
+        o.selected = param?.type === 'percentage' && param.value === pct;
+        sel.appendChild(o);
+      });
+      if (!this.readOnly) {
+        sel.addEventListener('change', () => {
+          rule.condition.param = { type: 'percentage', value: +sel.value };
+          this.syncRules();
+        });
+      }
+      return sel;
+    }
+
+    return null;
+  }
+
+  private appendActionUI(container: HTMLElement, rule: Rule) {
+    const charId = this.selectedCharId ?? '';
+
+    // Action type select
+    const actSel = document.createElement('select');
+    actSel.style.cssText = SEL('flex:1;min-width:100px;');
+    actSel.disabled = this.readOnly;
+    ACTION_TYPE_OPTIONS.forEach(opt => {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.label;
+      o.selected = opt.value === rule.action.type;
+      actSel.appendChild(o);
+    });
+    if (!this.readOnly) {
+      actSel.addEventListener('change', () => {
+        const newType = actSel.value as ActionType;
+        rule.action = { type: newType, param: this.defaultActionParam(newType) };
+        this.syncRules();
+        this.renderCurrentView();
+      });
+    }
+    container.appendChild(actSel);
+
+    // Action param
+    const paramEl = this.buildActionParamEl(rule, charId);
+    if (paramEl) container.appendChild(paramEl);
+  }
+
+  private defaultActionParam(type: ActionType): ActionParam {
+    if (type === 'switch_target') return { type: 'target_priority', value: 'lowest_hp' };
+    return null;
+  }
+
+  private buildActionParamEl(rule: Rule, charId: string): HTMLElement | null {
+    const { type, param } = rule.action;
+
+    if (type === 'use_skill') {
+      const skills = CHAR_SKILL_DEFS[charId] ?? [];
+      const sel = document.createElement('select');
+      sel.style.cssText = SEL();
+      sel.disabled = this.readOnly;
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '— скилл —';
+      empty.selected = !param;
+      sel.appendChild(empty);
+      skills.forEach(s => {
+        const o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = `${s.icon} ${s.name}`;
+        o.selected = param?.type === 'skill_id' && param.value === s.id;
+        sel.appendChild(o);
+      });
+      if (!this.readOnly) {
+        sel.addEventListener('change', () => {
+          rule.action.param = sel.value ? { type: 'skill_id', value: sel.value } : null;
+          this.syncRules();
+        });
+      }
+      return sel;
+    }
+
+    if (type === 'switch_target') {
+      const sel = document.createElement('select');
+      sel.style.cssText = SEL();
+      sel.disabled = this.readOnly;
+      SWITCH_TARGET_PARAM_OPTIONS.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.key;
+        o.textContent = opt.label;
+        o.selected = param?.type === opt.param?.type && (param as any)?.value === (opt.param as any)?.value;
+        sel.appendChild(o);
+      });
+      if ([...sel.options].every(o => !o.selected)) sel.selectedIndex = 0;
+      if (!this.readOnly) {
+        sel.addEventListener('change', () => {
+          const found = SWITCH_TARGET_PARAM_OPTIONS.find(o => o.key === sel.value);
+          if (found) rule.action.param = { ...found.param } as ActionParam;
+          this.syncRules();
+        });
+      }
+      return sel;
+    }
+
+    return null;
+  }
+
+  // ── Flow view ──────────────────────────────────────────────────────────
 
   private renderFlow() {
     if (!this.flowContainer) return;
-    renderFlowDiagram(this.rules, this.flowContainer);
+    renderFlowDiagram(this.rules, this.flowContainer, this.selectedCharId ?? undefined);
   }
 
   private updateFlowHighlights() {
@@ -316,17 +551,15 @@ class NodeEditor {
     const member = this.party.find(p => p.charId === this.selectedCharId);
     if (!member) return;
 
-    const path = scriptEngine.getLastEvaluatedPath(member.entityId);
+    const path    = scriptEngine.getLastEvaluatedPath(member.entityId);
     const running = scriptEngine.isRunning();
 
-    // Сброс подсветки к базовым цветам
     this.flowContainer.querySelectorAll<HTMLElement>('.flow-rule').forEach(ruleRow => {
-      const unreachable = !!ruleRow.dataset.unreachable;
       const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
       const actEl  = ruleRow.querySelector<HTMLElement>('.flow-act');
       const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
-      if (condEl) { condEl.style.borderColor = unreachable ? '#6e2020' : '#2c3e50'; condEl.style.background = '#1a2233'; }
-      if (actEl)  { actEl.style.borderColor  = unreachable ? '#6e2020' : '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
+      if (condEl) { condEl.style.borderColor = '#2c3e50'; condEl.style.background = '#1a2233'; }
+      if (actEl)  { actEl.style.borderColor  = '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
       if (yesEl)  yesEl.style.color = '#444';
     });
     this.flowContainer.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
@@ -344,12 +577,10 @@ class NodeEditor {
       const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
 
       if (step.conditionMet) {
-        // Правило сработало — зелёная подсветка
         if (condEl) { condEl.style.borderColor = '#27ae60'; condEl.style.background = 'rgba(39,174,96,0.08)'; }
         if (actEl)  { actEl.style.borderColor  = '#27ae60'; actEl.style.background  = 'rgba(39,174,96,0.08)'; }
         if (yesEl)  yesEl.style.color = '#27ae60';
       } else {
-        // Условие не выполнено — подсвечиваем НЕТ-коннектор под этим правилом
         const noConn = this.flowContainer.querySelector<HTMLElement>(`.flow-no[data-after-rule-id="${step.ruleId}"]`);
         const span = noConn?.querySelector('span');
         if (span) span.style.color = '#888';
@@ -357,7 +588,7 @@ class NodeEditor {
     }
   }
 
-  // ── Drag-and-drop ─────────────────────────────────────────────────────
+  // ── Drag-and-drop ──────────────────────────────────────────────────────
 
   private addDragHandlers(row: HTMLElement, ruleId: string) {
     row.setAttribute('draggable', 'true');
@@ -405,7 +636,7 @@ class NodeEditor {
     });
   }
 
-  // ── Run / Stop ────────────────────────────────────────────────────────
+  // ── Run / Stop ─────────────────────────────────────────────────────────
 
   private toggleScript() {
     if (scriptEngine.isRunning()) scriptEngine.stop();
@@ -432,13 +663,12 @@ class NodeEditor {
     btn.style.color = scriptEngine.isRunning() ? '#27ae60' : '';
   }
 
-  /** Синхронизирует кнопку ▶/⏹ и индикатор вкладки с текущим состоянием scriptEngine */
   syncUI() {
     this.updateRunBtn();
     this.updateAutoTabIndicator();
   }
 
-  // ── Game-loop update ──────────────────────────────────────────────────
+  // ── Game-loop update ───────────────────────────────────────────────────
 
   update() {
     if (this.viewMode === 'flow') {
@@ -446,9 +676,8 @@ class NodeEditor {
       return;
     }
 
-    // Список: подсвечиваем активное правило
     if (!this.rulesList) return;
-    const member = this.party.find(p => p.charId === this.selectedCharId);
+    const member   = this.party.find(p => p.charId === this.selectedCharId);
     const activeId = member ? scriptEngine.getActiveRuleId(member.entityId) : null;
     const running  = scriptEngine.isRunning();
 

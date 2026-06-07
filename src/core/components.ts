@@ -52,6 +52,7 @@ export interface HitFlashComponent {
 export interface ActiveSkillEntry {
   id: string;
   name: string;
+  icon: string;
   cooldown: number;
   currentCd: number;
 }

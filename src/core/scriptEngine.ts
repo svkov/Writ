@@ -1,103 +1,57 @@
 import { ecs, Entity } from './ecs';
 import {
   HealthComponent, TargetComponent, CooldownComponent,
-  FactionComponent, NameComponent, ActiveSkillsComponent, SkillComponent,
-  CharacterClassComponent
+  FactionComponent, ActiveSkillsComponent, SkillComponent,
+  CharacterClassComponent, CharacterClass
 } from './components';
 
-export type ConditionType =
-  | 'target_dead'
-  | 'hp_below'
-  | 'ally_hp_below'
-  | 'ally_under_attack'
-  | 'cooldown_ready'
-  | 'skill_ready'
-  | 'enemy_type_present'
-  | 'enemy_class_present'
-  | 'always';
+// ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
-export type ActionType =
-  | 'attack_target'
-  | 'switch_target_lowest_hp'
-  | 'switch_target_highest_hp'
-  | 'switch_target_by_name'
-  | 'switch_target_by_class'
-  | 'use_skill'
-  | 'heal_ally'
-  | 'taunt'
-  | 'wait';
+export type ConditionSubject = 'skill' | 'current_enemy' | 'any_enemy' | 'ally' | 'self';
 
-export interface ConditionNode {
-  type: ConditionType;
-  value?: number | string;
+export type ConditionPredicate =
+  | 'is_ready'   // subject=skill
+  | 'exists'     // subject=current_enemy, any_enemy
+  | 'has_class'  // subject=current_enemy, any_enemy
+  | 'hp_below'   // subject=current_enemy, any_enemy, ally, self
+  | 'hp_above';  // subject=current_enemy, ally, self
+
+export type ConditionParam =
+  | { type: 'skill_id'; value: string }
+  | { type: 'enemy_class'; value: CharacterClass }
+  | { type: 'percentage'; value: number }
+  | null;
+
+export type ActionType = 'attack' | 'use_skill' | 'switch_target' | 'wait';
+
+export type ActionParam =
+  | { type: 'skill_id'; value: string }
+  | { type: 'enemy_class'; value: CharacterClass }
+  | { type: 'target_priority'; value: 'lowest_hp' | 'highest_hp' }
+  | null;
+
+export interface ConditionBlock {
+  subject: ConditionSubject;
+  predicate: ConditionPredicate;
+  param: ConditionParam;
 }
 
-export interface ActionNode {
+export interface ActionBlock {
   type: ActionType;
-  value?: number | string;
+  param: ActionParam;
 }
 
-export interface ScriptRuleConfig {
+export interface Rule {
   id: string;
-  condition: ConditionNode;
-  action: ActionNode;
+  condition: ConditionBlock;
+  action: ActionBlock;
+  enabled: boolean;
 }
 
 export interface ScriptAction {
   type: ActionType;
-  value?: number | string;
+  param: ActionParam;
   ruleId: string;
-}
-
-export interface ConditionOption {
-  label: string;
-  condition: ConditionNode;
-}
-
-export interface ActionOption {
-  label: string;
-  action: ActionNode;
-}
-
-export const CONDITION_OPTIONS: ConditionOption[] = [
-  { label: 'Цель мертва',           condition: { type: 'target_dead' } },
-  { label: 'HP героя < 50%',        condition: { type: 'hp_below', value: 50 } },
-  { label: 'HP героя < 30%',        condition: { type: 'hp_below', value: 30 } },
-  { label: 'Союзник HP < 50%',      condition: { type: 'ally_hp_below', value: 50 } },
-  { label: 'Союзник HP < 30%',      condition: { type: 'ally_hp_below', value: 30 } },
-  { label: 'Союзник под атакой',    condition: { type: 'ally_under_attack' } },
-  { label: 'Кулдаун атаки готов',   condition: { type: 'cooldown_ready' } },
-  { label: 'Скилл 1 готов',         condition: { type: 'skill_ready', value: 0 } },
-  { label: 'Скилл 2 готов',         condition: { type: 'skill_ready', value: 1 } },
-  { label: 'Есть враг «Лекарь»',    condition: { type: 'enemy_type_present', value: 'Лекарь' } },
-  { label: 'Есть враг: саппорт',    condition: { type: 'enemy_class_present', value: 'support' } },
-  { label: 'Есть враг: воин',       condition: { type: 'enemy_class_present', value: 'warrior' } },
-  { label: 'Есть враг: лучник',     condition: { type: 'enemy_class_present', value: 'archer' } },
-  { label: 'Есть враг: маг',        condition: { type: 'enemy_class_present', value: 'mage' } },
-  { label: 'Всегда',                condition: { type: 'always' } },
-];
-
-export const ACTION_OPTIONS: ActionOption[] = [
-  { label: 'Атаковать цель',             action: { type: 'attack_target' } },
-  { label: 'Сменить цель: мин. HP',      action: { type: 'switch_target_lowest_hp' } },
-  { label: 'Сменить цель: макс. HP',     action: { type: 'switch_target_highest_hp' } },
-  { label: 'Сменить цель: Лекарь',        action: { type: 'switch_target_by_name', value: 'Лекарь' } },
-  { label: 'Цель: враг-саппорт',          action: { type: 'switch_target_by_class', value: 'support' } },
-  { label: 'Цель: враг-воин',             action: { type: 'switch_target_by_class', value: 'warrior' } },
-  { label: 'Цель: враг-лучник',           action: { type: 'switch_target_by_class', value: 'archer' } },
-  { label: 'Цель: враг-маг',              action: { type: 'switch_target_by_class', value: 'mage' } },
-  { label: 'Использовать скилл 1',       action: { type: 'use_skill', value: 0 } },
-  { label: 'Использовать скилл 2',       action: { type: 'use_skill', value: 1 } },
-  { label: 'Лечить союзника (мин. HP)',  action: { type: 'heal_ally' } },
-  { label: 'Провокация',                 action: { type: 'taunt' } },
-  { label: 'Ждать',                      action: { type: 'wait' } },
-];
-
-export function isSwitchAction(type: ActionType): boolean {
-  return type === 'switch_target_lowest_hp'
-      || type === 'switch_target_highest_hp'
-      || type === 'switch_target_by_name'
-      || type === 'switch_target_by_class';
 }
 
 export interface EvalStep {
@@ -105,48 +59,179 @@ export interface EvalStep {
   conditionMet: boolean;
 }
 
+// ── Определения скиллов (для UI редактора) ───────────────────────────────────
+
+export interface SkillDef {
+  id: string;
+  name: string;
+  icon: string;
+  cooldown: number;
+}
+
+export const CHAR_SKILL_DEFS: Record<string, SkillDef[]> = {
+  archer: [
+    { id: 'precise_shot', name: 'Точный выстрел', icon: '🎯', cooldown: 8 },
+    { id: 'volley',       name: 'Залп',           icon: '💥', cooldown: 12 },
+  ],
+  healer: [
+    { id: 'ally_heal', name: 'Лечение',    icon: '💚', cooldown: 4 },
+  ],
+  paladin: [
+    { id: 'taunt', name: 'Провокация', icon: '🛡️', cooldown: 6 },
+  ],
+};
+
+// ── Варианты UI ──────────────────────────────────────────────────────────────
+
+export const SUBJECT_OPTIONS: Array<{ value: ConditionSubject; label: string }> = [
+  { value: 'skill',         label: 'Скилл' },
+  { value: 'current_enemy', label: 'Текущий враг' },
+  { value: 'any_enemy',     label: 'Любой враг' },
+  { value: 'ally',          label: 'Союзник' },
+  { value: 'self',          label: 'Я' },
+];
+
+export const PREDICATES_FOR_SUBJECT: Record<
+  ConditionSubject,
+  Array<{ value: ConditionPredicate; label: string }>
+> = {
+  skill:         [{ value: 'is_ready',  label: 'готов' }],
+  current_enemy: [
+    { value: 'exists',    label: 'существует' },
+    { value: 'hp_below',  label: 'HP ниже' },
+    { value: 'hp_above',  label: 'HP выше' },
+    { value: 'has_class', label: 'класс' },
+  ],
+  any_enemy: [
+    { value: 'exists',    label: 'существует' },
+    { value: 'hp_below',  label: 'HP ниже' },
+    { value: 'has_class', label: 'класс' },
+  ],
+  ally:  [
+    { value: 'hp_below', label: 'HP ниже' },
+    { value: 'hp_above', label: 'HP выше' },
+  ],
+  self:  [
+    { value: 'hp_below', label: 'HP ниже' },
+    { value: 'hp_above', label: 'HP выше' },
+  ],
+};
+
+export const CLASS_OPTIONS: Array<{ value: CharacterClass; label: string }> = [
+  { value: 'warrior', label: 'Воин' },
+  { value: 'mage',    label: 'Маг' },
+  { value: 'support', label: 'Саппорт' },
+  { value: 'archer',  label: 'Лучник' },
+];
+
+export const ACTION_TYPE_OPTIONS: Array<{ value: ActionType; label: string }> = [
+  { value: 'attack',        label: 'Атаковать' },
+  { value: 'use_skill',     label: 'Использовать скилл' },
+  { value: 'switch_target', label: 'Сменить цель' },
+  { value: 'wait',          label: 'Ждать' },
+];
+
+export const SWITCH_TARGET_PARAM_OPTIONS: Array<{ key: string; label: string; param: ActionParam }> = [
+  { key: 'lowest_hp',  label: 'Мин. HP',  param: { type: 'target_priority', value: 'lowest_hp' } },
+  { key: 'highest_hp', label: 'Макс. HP', param: { type: 'target_priority', value: 'highest_hp' } },
+  { key: 'warrior',    label: 'Воин',     param: { type: 'enemy_class',     value: 'warrior' } },
+  { key: 'mage',       label: 'Маг',      param: { type: 'enemy_class',     value: 'mage' } },
+  { key: 'support',    label: 'Саппорт',  param: { type: 'enemy_class',     value: 'support' } },
+  { key: 'archer',     label: 'Лучник',   param: { type: 'enemy_class',     value: 'archer' } },
+];
+
+export const PERCENTAGE_OPTIONS = [100, 75, 50, 30, 20];
+
+// ── Лейблы для flow view ─────────────────────────────────────────────────────
+
+const CLASS_LABELS: Record<CharacterClass, string> = {
+  warrior: 'воин', mage: 'маг', support: 'саппорт', archer: 'лучник',
+};
+
+export function getConditionLabel(cond: ConditionBlock, charId?: string): string {
+  if (cond.subject === 'skill') {
+    const skillId = cond.param?.type === 'skill_id' ? cond.param.value : '';
+    const skills = CHAR_SKILL_DEFS[charId ?? ''] ?? [];
+    const def = skills.find(s => s.id === skillId);
+    const name = def ? `${def.icon} ${def.name}` : (skillId || '?');
+    return `${name} готов`;
+  }
+
+  const subjLabels: Record<ConditionSubject, string> = {
+    current_enemy: 'Тек. враг', any_enemy: 'Любой враг', ally: 'Союзник', self: 'Я', skill: 'Скилл',
+  };
+  const subjLabel = subjLabels[cond.subject] ?? cond.subject;
+
+  let paramLabel = '';
+  if (cond.param?.type === 'enemy_class') paramLabel = CLASS_LABELS[cond.param.value] ?? cond.param.value;
+  else if (cond.param?.type === 'percentage') paramLabel = `${cond.param.value}%`;
+
+  const predLabels: Record<ConditionPredicate, string> = {
+    is_ready: 'готов', exists: 'существует', has_class: 'класс', hp_below: 'HP <', hp_above: 'HP >',
+  };
+  const predLabel = predLabels[cond.predicate] ?? cond.predicate;
+
+  return `${subjLabel} ${predLabel}${paramLabel ? ' ' + paramLabel : ''}`;
+}
+
+export function getActionLabel(action: ActionBlock, charId?: string): string {
+  switch (action.type) {
+    case 'attack': return 'Атаковать';
+    case 'wait':   return 'Ждать';
+    case 'use_skill': {
+      const skillId = action.param?.type === 'skill_id' ? action.param.value : '';
+      const def = (CHAR_SKILL_DEFS[charId ?? ''] ?? []).find(s => s.id === skillId);
+      return def ? `${def.icon} ${def.name}` : (skillId ? `Скилл ${skillId}` : '— выбрать скилл —');
+    }
+    case 'switch_target': {
+      if (action.param?.type === 'target_priority') {
+        return action.param.value === 'lowest_hp' ? 'Цель → Мин. HP' : 'Цель → Макс. HP';
+      }
+      if (action.param?.type === 'enemy_class') {
+        return `Цель → ${CLASS_LABELS[action.param.value] ?? action.param.value}`;
+      }
+      return 'Сменить цель';
+    }
+  }
+}
+
+export function getDefaultParam(subject: ConditionSubject, predicate: ConditionPredicate): ConditionParam {
+  if (predicate === 'has_class') return { type: 'enemy_class', value: 'support' };
+  if (predicate === 'hp_below' || predicate === 'hp_above') return { type: 'percentage', value: 50 };
+  return null;
+}
+
+// ── Логика скрипта ───────────────────────────────────────────────────────────
+
+export function isSwitchAction(type: ActionType): boolean {
+  return type === 'switch_target';
+}
+
 class ScriptEngine {
-  // Правила хранятся по entityId — каждый боец имеет свой скрипт
-  private entityRules: Map<string, ScriptRuleConfig[]> = new Map();
+  private entityRules: Map<string, Rule[]> = new Map();
   private entityActiveRuleId: Map<string, string | null> = new Map();
   private entityLastPath: Map<string, EvalStep[]> = new Map();
   private recentlyAttackedIds: Set<string> = new Set();
   private running = false;
 
   isRunning(): boolean { return this.running; }
-
   start() { this.running = true; }
   stop() { this.running = false; this.entityActiveRuleId.clear(); this.entityLastPath.clear(); }
 
   markAttacked(entityId: string) { this.recentlyAttackedIds.add(entityId); }
   clearAttackedThisTick() { this.recentlyAttackedIds.clear(); }
 
-  setEntityRules(entityId: string, rules: ScriptRuleConfig[]) {
-    this.entityRules.set(entityId, rules);
-  }
+  setEntityRules(entityId: string, rules: Rule[]) { this.entityRules.set(entityId, rules); }
+  getEntityRules(entityId: string): Rule[] { return this.entityRules.get(entityId) ?? []; }
+  getActiveRuleId(entityId: string): string | null { return this.entityActiveRuleId.get(entityId) ?? null; }
+  getLastEvaluatedPath(entityId: string): EvalStep[] { return this.entityLastPath.get(entityId) ?? []; }
 
-  getEntityRules(entityId: string): ScriptRuleConfig[] {
-    return this.entityRules.get(entityId) ?? [];
-  }
-
-  getActiveRuleId(entityId: string): string | null {
-    return this.entityActiveRuleId.get(entityId) ?? null;
-  }
-
-  getLastEvaluatedPath(entityId: string): EvalStep[] {
-    return this.entityLastPath.get(entityId) ?? [];
-  }
-
-  /** Очищает все скрипты — вызывается при сбросе битвы (entityId меняются) */
   clearAll() {
     this.entityRules.clear();
     this.entityActiveRuleId.clear();
     this.entityLastPath.clear();
   }
 
-  // Двухпроходная оценка для конкретного бойца:
-  // 1й проход — применяем все сработавшие target-switch правила (не блокируют атаку)
-  // 2й проход — возвращаем первое сработавшее action-правило (атака / скилл / wait)
   evaluateScript(entityId: string): ScriptAction | null {
     if (!this.running) return null;
     const rules = this.entityRules.get(entityId);
@@ -155,78 +240,64 @@ class ScriptEngine {
 
     this.entityActiveRuleId.set(entityId, null);
 
-    // Проход 1: применяем switch-правила напрямую к ECS
+    // Проход 1: switch-правила применяются напрямую к ECS; кэшируем результаты условий
+    const switchResults = new Map<string, boolean>();
     let lastSwitchRuleId: string | null = null;
     for (const rule of rules) {
-      if (isSwitchAction(rule.action.type) && this.checkCondition(entityId, rule.condition)) {
+      if (!rule.enabled || !isSwitchAction(rule.action.type)) continue;
+      const met = this.checkCondition(entityId, rule.condition);
+      switchResults.set(rule.id, met);
+      if (met) {
         this.applyTargetSwitch(entityId, rule.action);
         lastSwitchRuleId = rule.id;
       }
     }
 
-    // Проход 2: ищем первое action-правило + строим путь для flow-вида
+    // Проход 2: первое сработавшее action-правило; switch-правила берём из кэша
     const path: EvalStep[] = [];
     for (const rule of rules) {
-      if (isSwitchAction(rule.action.type)) continue;
+      if (!rule.enabled) continue;
+      if (isSwitchAction(rule.action.type)) {
+        path.push({ ruleId: rule.id, conditionMet: switchResults.get(rule.id) ?? false });
+        continue;
+      }
       const met = this.checkCondition(entityId, rule.condition);
       path.push({ ruleId: rule.id, conditionMet: met });
       if (met) {
         this.entityActiveRuleId.set(entityId, rule.id);
         this.entityLastPath.set(entityId, path);
-        return { type: rule.action.type, value: rule.action.value, ruleId: rule.id };
+        return { type: rule.action.type, param: rule.action.param, ruleId: rule.id };
       }
     }
 
-    // Нет сработавшего action-правила
     this.entityLastPath.set(entityId, path);
     if (lastSwitchRuleId) this.entityActiveRuleId.set(entityId, lastSwitchRuleId);
     return null;
   }
 
-  private applyTargetSwitch(entityId: string, action: ActionNode) {
+  private applyTargetSwitch(entityId: string, action: ActionBlock) {
     const entity = ecs.getEntity(entityId);
     if (!entity) return;
     const tc = ecs.getComponent<TargetComponent>(entity, 'target');
     if (!tc) return;
 
-    if (action.type === 'switch_target_lowest_hp') {
-      let minHp = Infinity;
+    if (action.param?.type === 'target_priority') {
+      const findLowest = action.param.value === 'lowest_hp';
+      let bestHp = findLowest ? Infinity : -Infinity;
       let best: Entity | null = null;
       for (const e of ecs.getEntities()) {
         const f = ecs.getComponent<FactionComponent>(e, 'faction');
         const h = ecs.getComponent<HealthComponent>(e, 'health');
-        if (f?.side === 'enemy' && h && h.current > 0 && h.current < minHp) {
-          minHp = h.current;
+        if (f?.side !== 'enemy' || !h || h.current <= 0) continue;
+        if (findLowest ? h.current < bestHp : h.current > bestHp) {
+          bestHp = h.current;
           best = e;
         }
       }
       if (best) tc.targetId = best.id;
 
-    } else if (action.type === 'switch_target_highest_hp') {
-      let maxHp = -Infinity;
-      let best: Entity | null = null;
-      for (const e of ecs.getEntities()) {
-        const f = ecs.getComponent<FactionComponent>(e, 'faction');
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        if (f?.side === 'enemy' && h && h.current > 0 && h.current > maxHp) {
-          maxHp = h.current;
-          best = e;
-        }
-      }
-      if (best) tc.targetId = best.id;
-
-    } else if (action.type === 'switch_target_by_name') {
-      const name = typeof action.value === 'string' ? action.value : '';
-      const found = ecs.getEntities().find(e => {
-        const f = ecs.getComponent<FactionComponent>(e, 'faction');
-        const n = ecs.getComponent<NameComponent>(e, 'name');
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        return f?.side === 'enemy' && n?.name.includes(name) && h && h.current > 0;
-      });
-      if (found) tc.targetId = found.id;
-
-    } else if (action.type === 'switch_target_by_class') {
-      const cls = typeof action.value === 'string' ? action.value : '';
+    } else if (action.param?.type === 'enemy_class') {
+      const cls = action.param.value;
       let minHp = Infinity;
       let best: Entity | null = null;
       for (const e of ecs.getEntities()) {
@@ -242,94 +313,88 @@ class ScriptEngine {
     }
   }
 
-  checkCondition(entityId: string, cond: ConditionNode): boolean {
+  checkCondition(entityId: string, cond: ConditionBlock): boolean {
     const entity = ecs.getEntity(entityId);
     if (!entity) return false;
 
-    switch (cond.type) {
-      case 'always':
-        return true;
-
-      case 'target_dead': {
-        const tc = ecs.getComponent<TargetComponent>(entity, 'target');
-        if (!tc || !tc.targetId) return true;
-        const target = ecs.getEntity(tc.targetId);
-        if (!target) return true;
-        const hp = ecs.getComponent<HealthComponent>(target, 'health');
-        return !hp || hp.current <= 0;
-      }
-
-      case 'hp_below': {
-        const hp = ecs.getComponent<HealthComponent>(entity, 'health');
-        if (!hp) return false;
-        const threshold = typeof cond.value === 'number' ? cond.value : 50;
-        return (hp.current / hp.max) * 100 < threshold;
-      }
-
-      case 'ally_hp_below': {
-        const threshold = typeof cond.value === 'number' ? cond.value : 50;
-        const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
-        for (const e of ecs.getEntities()) {
-          const f = ecs.getComponent<FactionComponent>(e, 'faction');
-          const h = ecs.getComponent<HealthComponent>(e, 'health');
-          if (f?.side !== myFaction?.side) continue;
-          if (h && h.current > 0 && (h.current / h.max) * 100 < threshold) return true;
-        }
-        return false;
-      }
-
-      case 'ally_under_attack': {
-        const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
-        for (const e of ecs.getEntities()) {
-          const f = ecs.getComponent<FactionComponent>(e, 'faction');
-          if (f?.side !== myFaction?.side) continue;
-          if (this.recentlyAttackedIds.has(e.id)) return true;
-        }
-        return false;
-      }
-
-      case 'cooldown_ready': {
-        const cd = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
-        return !cd || cd.current <= 0;
-      }
-
-      case 'skill_ready': {
-        const idx = typeof cond.value === 'number' ? cond.value : 0;
-        // Стрелок: activeSkills; Лекарь/Паладин: skill (idx=0)
+    switch (cond.subject) {
+      case 'skill': {
+        const skillId = cond.param?.type === 'skill_id' ? cond.param.value : null;
+        if (!skillId) return false;
         const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
         if (activeSkills) {
-          const s = activeSkills.skills[idx];
+          const s = activeSkills.skills.find(sk => sk.id === skillId);
           return s ? s.currentCd <= 0 : false;
         }
-        if (idx === 0) {
-          const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
-          return skill ? skill.currentCd <= 0 : false;
+        // SkillComponent (Лекарь/Паладин)
+        const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+        return skill?.id === skillId ? skill.currentCd <= 0 : false;
+      }
+
+      case 'current_enemy': {
+        const tc = ecs.getComponent<TargetComponent>(entity, 'target');
+        const targetId = tc?.targetId;
+        if (!targetId) return false;
+        const target = ecs.getEntity(targetId);
+        if (!target) return false;
+        const hp = ecs.getComponent<HealthComponent>(target, 'health');
+        if (!hp || hp.current <= 0) return false;
+
+        if (cond.predicate === 'exists') return true;
+        if (cond.predicate === 'hp_below') {
+          const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+          return (hp.current / hp.max) * 100 < pct;
+        }
+        if (cond.predicate === 'hp_above') {
+          const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+          return (hp.current / hp.max) * 100 > pct;
+        }
+        if (cond.predicate === 'has_class') {
+          const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
+          const cc = ecs.getComponent<CharacterClassComponent>(target, 'characterClass');
+          return cc?.characterClass === cls;
         }
         return false;
       }
 
-      case 'enemy_type_present': {
-        const name = typeof cond.value === 'string' ? cond.value : '';
-        return ecs.getEntities().some(e => {
-          const f = ecs.getComponent<FactionComponent>(e, 'faction');
-          const n = ecs.getComponent<NameComponent>(e, 'name');
-          const h = ecs.getComponent<HealthComponent>(e, 'health');
-          return f?.side === 'enemy' && n?.name.includes(name) && h && h.current > 0;
-        });
-      }
-
-      case 'enemy_class_present': {
-        const cls = typeof cond.value === 'string' ? cond.value : '';
+      case 'any_enemy': {
+        const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
+        const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         return ecs.getEntities().some(e => {
           const f = ecs.getComponent<FactionComponent>(e, 'faction');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
-          const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
-          return f?.side === 'enemy' && cc?.characterClass === cls && h && h.current > 0;
+          if (f?.side !== 'enemy' || !h || h.current <= 0) return false;
+          if (cond.predicate === 'has_class') {
+            const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
+            return cc?.characterClass === cls;
+          }
+          if (cond.predicate === 'hp_below') return (h.current / h.max) * 100 < pct;
+          if (cond.predicate === 'exists') return true;
+          return false;
         });
       }
 
-      default:
+      case 'ally': {
+        const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
+        const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+        return ecs.getEntities().some(e => {
+          const f = ecs.getComponent<FactionComponent>(e, 'faction');
+          const h = ecs.getComponent<HealthComponent>(e, 'health');
+          if (f?.side !== myFaction?.side || !h || h.current <= 0) return false;
+          if (cond.predicate === 'hp_below') return (h.current / h.max) * 100 < pct;
+          if (cond.predicate === 'hp_above') return (h.current / h.max) * 100 > pct;
+          return false;
+        });
+      }
+
+      case 'self': {
+        const hp = ecs.getComponent<HealthComponent>(entity, 'health');
+        if (!hp) return false;
+        const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+        if (cond.predicate === 'hp_below') return (hp.current / hp.max) * 100 < pct;
+        if (cond.predicate === 'hp_above') return (hp.current / hp.max) * 100 > pct;
         return false;
+      }
     }
   }
 }
