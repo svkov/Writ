@@ -2,9 +2,10 @@ import { roster, CHARACTER_DEFS } from '../core/roster';
 import {
   Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
+  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
+  ATTACK_TYPE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
 } from '../core/scriptEngine';
-import { CharacterClass, SkillTag, StatusEffect } from '../core/components';
+import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 
@@ -135,6 +136,12 @@ export function showPreparationScreen(options: {
         const sel = document.createElement('select'); sel.style.cssText = SEL_P();
         STATUS_EFFECT_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'status_effect' && param.value === opt.value; sel.appendChild(o); });
         sel.addEventListener('change', () => { rule.condition.param = { type: 'status_effect', value: sel.value as StatusEffect }; });
+        return sel;
+      }
+      if (predicate === 'has_attack_type') {
+        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
+        ATTACK_TYPE_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'attack_type' && param.value === opt.value; sel.appendChild(o); });
+        sel.addEventListener('change', () => { rule.condition.param = { type: 'attack_type', value: sel.value as AttackType }; });
         return sel;
       }
       return null;

@@ -88,6 +88,9 @@ export interface PassiveStateComponent {
 
 export type CharacterClass = 'warrior' | 'archer' | 'mage' | 'support';
 
+export type AttackType = 'melee' | 'ranged' | 'magic';
+
 export interface CharacterClassComponent {
   characterClass: CharacterClass;
+  attackType?: AttackType;
 }

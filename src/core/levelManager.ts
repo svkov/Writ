@@ -2,7 +2,7 @@ import { ecs } from './ecs';
 import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
-  CharIdComponent, PassiveStateComponent, CharacterClassComponent, CharacterClass, StatusEffect,
+  CharIdComponent, PassiveStateComponent, CharacterClassComponent, CharacterClass, StatusEffect, AttackType,
 } from './components';
 import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
@@ -25,6 +25,7 @@ interface EnemyConfig {
   def: number;
   cdSec: number;
   characterClass?: CharacterClass;
+  attackType?: AttackType;
   heal?: { value: number; cooldown: number };
   statusSkill?: { type: StatusEffect; duration: number; power?: number; cooldown: number };
 }
@@ -53,7 +54,7 @@ const LEVELS: LevelDef[] = [
     xpReward: 50,
     enemies: [
       { name: 'Громила', x: 490, y: 240, width: 60, height: 60, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
+        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee' },
     ],
     defeatHint: 'Атакуй врага базовой атакой',
   },
@@ -62,9 +63,9 @@ const LEVELS: LevelDef[] = [
     xpReward: 100,
     enemies: [
       { name: 'Громила', x: 420, y: 200, width: 60, height: 60, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
+        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee' },
       { name: 'Лекарь', x: 560, y: 320, width: 50, height: 50, color: 0x9b59b6,
-        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
+        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
     defeatHint: 'Убей Лекаря первым!',
@@ -75,12 +76,12 @@ const LEVELS: LevelDef[] = [
     xpReward: 150,
     enemies: [
       { name: 'Громила', x: 380, y: 200, width: 60, height: 60, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior' },
+        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee' },
       { name: 'Страж', x: 540, y: 200, width: 60, height: 60, color: 0xc0392b,
-        hp: 130, atk: 12, def: 8, cdSec: 1.8, characterClass: 'warrior',
+        hp: 130, atk: 12, def: 8, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee',
         statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 } },
       { name: 'Лекарь', x: 460, y: 340, width: 50, height: 50, color: 0x9b59b6,
-        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
+        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
     defeatHint: 'Стражник умеет оглушать! Скрипт: «я под оглушением → ждать»',
@@ -91,17 +92,17 @@ const LEVELS: LevelDef[] = [
     xpReward: 200,
     enemies: [
       { name: 'Громила', x: 350, y: 160, width: 60, height: 60, color: 0xe74c3c,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
+        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee' },
       { name: 'Громила 2', x: 480, y: 160, width: 60, height: 60, color: 0xc0392b,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior' },
+        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee' },
       { name: 'Колдун', x: 610, y: 160, width: 55, height: 55, color: 0x8e44ad,
-        hp: 100, atk: 18, def: 4, cdSec: 2.0, characterClass: 'mage',
+        hp: 100, atk: 18, def: 4, cdSec: 2.0, characterClass: 'mage', attackType: 'magic',
         statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 5.0 } },
       { name: 'Лекарь', x: 415, y: 320, width: 50, height: 50, color: 0x9b59b6,
-        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
+        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 } },
       { name: 'Лекарь 2', x: 565, y: 320, width: 50, height: 50, color: 0x8e44ad,
-        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support',
+        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 } },
     ],
     defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
@@ -189,7 +190,12 @@ class LevelManager {
       ecs.addComponent<NameComponent>(e, 'name', { name: cfg.name });
       ecs.addComponent<FactionComponent>(e, 'faction', { side: 'enemy' });
       if (cfg.characterClass) {
-        ecs.addComponent<CharacterClassComponent>(e, 'characterClass', { characterClass: cfg.characterClass });
+        ecs.addComponent<CharacterClassComponent>(e, 'characterClass', {
+          characterClass: cfg.characterClass,
+          attackType: cfg.attackType,
+        });
+      } else if (cfg.attackType) {
+        console.warn(`[levelManager] enemy "${cfg.name}" has attackType but no characterClass — attackType will be ignored`);
       }
       if (cfg.heal) {
         ecs.addComponent<SkillComponent>(e, 'skill', {

@@ -5,7 +5,7 @@ import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
   StatsComponent, TransformComponent, SkillComponent,
-  CharacterClassComponent, SkillTag, StatusEffect, StatusEffectsComponent,
+  CharacterClassComponent, SkillTag, StatusEffect, StatusEffectsComponent, AttackType,
 } from '../core/components';
 
 function cond(subject: ConditionBlock['subject'], predicate: ConditionBlock['predicate'], param: ConditionBlock['param'] = null): ConditionBlock {
@@ -36,14 +36,14 @@ function makePlayer(hp = 200, cdReady = true) {
   return e;
 }
 
-function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer' | 'mage' | 'support', skillTags?: SkillTag[]) {
+function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer' | 'mage' | 'support', skillTags?: SkillTag[], attackType?: AttackType) {
   const e = ecs.createEntity();
   ecs.addComponent<NameComponent>(e, 'name', { name });
   ecs.addComponent<FactionComponent>(e, 'faction', { side: 'enemy' });
   ecs.addComponent<HealthComponent>(e, 'health', { current: hp, max: hp });
   ecs.addComponent<TransformComponent>(e, 'transform', { x: 400, y: 200, width: 60, height: 60, color: 0xe74c3c });
   if (characterClass) {
-    ecs.addComponent<CharacterClassComponent>(e, 'characterClass', { characterClass });
+    ecs.addComponent<CharacterClassComponent>(e, 'characterClass', { characterClass, attackType });
   }
   if (skillTags) {
     ecs.addComponent<SkillComponent>(e, 'skill', {
@@ -556,5 +556,57 @@ describe('ScriptEngine — has_status', () => {
     const p = makePlayer();
     makeEntityWithStatus('stun', 0, 'enemy'); // hp=0 → мёртвый
     expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_status', { type: 'status_effect', value: 'stun' }))).toBe(false);
+  });
+});
+
+// ── Тип атаки ─────────────────────────────────────────────────────────────────
+
+describe('ScriptEngine — has_attack_type', () => {
+  it('current_enemy has_attack_type melee — враг ближнего боя = true', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_attack_type', { type: 'attack_type', value: 'melee' }))).toBe(true);
+  });
+
+  it('current_enemy has_attack_type magic — враг дальнего боя не подходит = false', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_attack_type', { type: 'attack_type', value: 'magic' }))).toBe(false);
+  });
+
+  it('current_enemy has_attack_type magic — маг = true', () => {
+    const p = makePlayer();
+    const mage = makeEnemy('Колдун', 100, 'mage', undefined, 'magic');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = mage.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_attack_type', { type: 'attack_type', value: 'magic' }))).toBe(true);
+  });
+
+  it('current_enemy has_attack_type — нет компонента attackType = false', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Безымянный', 100, 'warrior'); // attackType не задан
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_attack_type', { type: 'attack_type', value: 'melee' }))).toBe(false);
+  });
+
+  it('any_enemy has_attack_type magic — среди врагов есть маг = true', () => {
+    const p = makePlayer();
+    makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    makeEnemy('Колдун', 100, 'mage', undefined, 'magic');
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_attack_type', { type: 'attack_type', value: 'magic' }))).toBe(true);
+  });
+
+  it('any_enemy has_attack_type ranged — нет дальних бойцов = false', () => {
+    const p = makePlayer();
+    makeEnemy('Громила 1', 120, 'warrior', undefined, 'melee');
+    makeEnemy('Колдун', 100, 'mage', undefined, 'magic');
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_attack_type', { type: 'attack_type', value: 'ranged' }))).toBe(false);
+  });
+
+  it('any_enemy has_attack_type — мёртвый маг не считается = false', () => {
+    const p = makePlayer();
+    makeEnemy('Колдун', 0, 'mage', undefined, 'magic'); // hp=0 → мёртвый
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_attack_type', { type: 'attack_type', value: 'magic' }))).toBe(false);
   });
 });

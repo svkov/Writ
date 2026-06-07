@@ -3,7 +3,7 @@ import {
   HealthComponent, TargetComponent, CooldownComponent,
   FactionComponent, ActiveSkillsComponent, SkillComponent,
   CharacterClassComponent, CharacterClass, SkillTag,
-  StatusEffect, StatusEffectsComponent,
+  StatusEffect, StatusEffectsComponent, AttackType,
 } from './components';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
@@ -16,8 +16,9 @@ export type ConditionPredicate =
   | 'has_class'     // subject=current_enemy, any_enemy
   | 'hp_below'      // subject=current_enemy, any_enemy, ally, self
   | 'hp_above'      // subject=current_enemy, ally, self
-  | 'has_skill_tag' // subject=current_enemy, any_enemy
-  | 'has_status';   // subject=current_enemy, any_enemy, ally, self
+  | 'has_skill_tag'   // subject=current_enemy, any_enemy
+  | 'has_status'      // subject=current_enemy, any_enemy, ally, self
+  | 'has_attack_type'; // subject=current_enemy, any_enemy
 
 export type ConditionParam =
   | { type: 'skill_id'; value: string }
@@ -25,6 +26,7 @@ export type ConditionParam =
   | { type: 'percentage'; value: number }
   | { type: 'skill_tag'; value: SkillTag }
   | { type: 'status_effect'; value: StatusEffect }
+  | { type: 'attack_type'; value: AttackType }
   | null;
 
 export type ActionType = 'attack' | 'use_skill' | 'switch_target' | 'wait';
@@ -102,19 +104,21 @@ export const PREDICATES_FOR_SUBJECT: Record<
 > = {
   skill:         [{ value: 'is_ready',  label: 'готов' }],
   current_enemy: [
-    { value: 'exists',        label: 'существует' },
-    { value: 'hp_below',      label: 'HP ниже' },
-    { value: 'hp_above',      label: 'HP выше' },
-    { value: 'has_class',     label: 'класс' },
-    { value: 'has_skill_tag', label: 'умеет' },
-    { value: 'has_status',    label: 'под эффектом' },
+    { value: 'exists',           label: 'существует' },
+    { value: 'hp_below',         label: 'HP ниже' },
+    { value: 'hp_above',         label: 'HP выше' },
+    { value: 'has_class',        label: 'класс' },
+    { value: 'has_skill_tag',    label: 'умеет' },
+    { value: 'has_status',       label: 'под эффектом' },
+    { value: 'has_attack_type',  label: 'тип атаки' },
   ],
   any_enemy: [
-    { value: 'exists',        label: 'существует' },
-    { value: 'hp_below',      label: 'HP ниже' },
-    { value: 'has_class',     label: 'класс' },
-    { value: 'has_skill_tag', label: 'умеет' },
-    { value: 'has_status',    label: 'под эффектом' },
+    { value: 'exists',           label: 'существует' },
+    { value: 'hp_below',         label: 'HP ниже' },
+    { value: 'has_class',        label: 'класс' },
+    { value: 'has_skill_tag',    label: 'умеет' },
+    { value: 'has_status',       label: 'под эффектом' },
+    { value: 'has_attack_type',  label: 'тип атаки' },
   ],
   ally:  [
     { value: 'hp_below',   label: 'HP ниже' },
@@ -170,6 +174,12 @@ export const STATUS_EFFECT_OPTIONS: Array<{ value: StatusEffect; label: string }
   { value: 'poison', label: 'Яд' },
 ];
 
+export const ATTACK_TYPE_OPTIONS: Array<{ value: AttackType; label: string }> = [
+  { value: 'melee',  label: 'Ближний бой' },
+  { value: 'ranged', label: 'Дальний бой' },
+  { value: 'magic',  label: 'Магия' },
+];
+
 // ── Лейблы для flow view ─────────────────────────────────────────────────────
 
 const CLASS_LABELS: Record<CharacterClass, string> = {
@@ -197,17 +207,21 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
   const STATUS_LABELS: Record<StatusEffect, string> = {
     stun: 'оглушение', shield: 'щит', burn: 'горение', poison: 'яд',
   };
+  const ATTACK_TYPE_LABELS: Record<AttackType, string> = {
+    melee: 'ближний бой', ranged: 'дальний бой', magic: 'магия',
+  };
 
   let paramLabel = '';
   if (cond.param?.type === 'enemy_class') paramLabel = CLASS_LABELS[cond.param.value] ?? cond.param.value;
   else if (cond.param?.type === 'percentage') paramLabel = `${cond.param.value}%`;
   else if (cond.param?.type === 'skill_tag') paramLabel = TAG_LABELS[cond.param.value] ?? cond.param.value;
   else if (cond.param?.type === 'status_effect') paramLabel = STATUS_LABELS[cond.param.value] ?? cond.param.value;
+  else if (cond.param?.type === 'attack_type') paramLabel = ATTACK_TYPE_LABELS[cond.param.value] ?? cond.param.value;
 
   const predLabels: Record<ConditionPredicate, string> = {
     is_ready: 'готов', exists: 'существует', has_class: 'класс',
     hp_below: 'HP <', hp_above: 'HP >', has_skill_tag: 'умеет',
-    has_status: 'под эффектом',
+    has_status: 'под эффектом', has_attack_type: 'тип атаки',
   };
   const predLabel = predLabels[cond.predicate] ?? cond.predicate;
 
@@ -240,6 +254,7 @@ export function getDefaultParam(subject: ConditionSubject, predicate: ConditionP
   if (predicate === 'hp_below' || predicate === 'hp_above') return { type: 'percentage', value: 50 };
   if (predicate === 'has_skill_tag') return { type: 'skill_tag', value: 'heal' };
   if (predicate === 'has_status') return { type: 'status_effect', value: 'stun' };
+  if (predicate === 'has_attack_type') return { type: 'attack_type', value: 'melee' };
   return null;
 }
 
@@ -408,6 +423,13 @@ class ScriptEngine {
           const se = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
           return se?.effects.some(e => e.type === statusVal) ?? false;
         }
+        if (cond.predicate === 'has_attack_type') {
+          const at = cond.param?.type === 'attack_type' ? cond.param.value : null;
+          if (!at) { console.warn('[script] has_attack_type: attack_type param is missing'); return false; }
+          const cc = ecs.getComponent<CharacterClassComponent>(target, 'characterClass');
+          if (!cc) { console.warn(`[script] has_attack_type: target ${targetId} has no characterClass component`); return false; }
+          return cc.attackType === at;
+        }
         return false;
       }
 
@@ -416,12 +438,17 @@ class ScriptEngine {
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
         const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
+        const attackTypeVal = cond.param?.type === 'attack_type' ? cond.param.value : null;
         if (cond.predicate === 'has_skill_tag' && !tag) {
           console.warn('[script] has_skill_tag: skill_tag param is missing');
           return false;
         }
         if (cond.predicate === 'has_status' && !statusVal) {
           console.warn('[script] has_status: status_effect param is missing');
+          return false;
+        }
+        if (cond.predicate === 'has_attack_type' && !attackTypeVal) {
+          console.warn('[script] has_attack_type: attack_type param is missing');
           return false;
         }
         return ecs.getEntities().some(e => {
@@ -440,6 +467,10 @@ class ScriptEngine {
           if (cond.predicate === 'has_status') {
             const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects');
             return se?.effects.some(ef => ef.type === statusVal) ?? false;
+          }
+          if (cond.predicate === 'has_attack_type') {
+            const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
+            return cc?.attackType === attackTypeVal;
           }
           if (cond.predicate === 'exists') return true;
           return false;
