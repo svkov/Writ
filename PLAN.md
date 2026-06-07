@@ -110,7 +110,7 @@
 - [x] **Блочная грамматика редактора** — правила читаются как предложения: [Субъект] [Предикат] [Параметр] → [Действие] [Параметр]; иконки и имена скиллов вместо номеров; новая модель данных Rule с ConditionBlock/ActionBlock  
   → [md/block-grammar.md](md/block-grammar.md)
 
-- [ ] **Теги скиллов** — `enemy.hasSkillTag('heal')` и другие теги  
+- [x] **Теги скиллов** — `enemy.hasSkillTag('heal')` и другие теги  
   → [md/script-conditions.md](md/script-conditions.md)
 
 - [ ] **Статус-эффекты** — наложение и проверка `stun / shield / burn / poison`; условия `self.hasStatus(X)`, `ally.hasStatus(X)`  

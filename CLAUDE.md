@@ -177,6 +177,8 @@ const y = (e.clientY - rect.top) * scaleY;
 
 **SWITCH_TARGET_PARAM_OPTIONS**: каждый вариант имеет поле `key` (стабильная строка) — используется как `<option value>` вместо индекса, чтобы перестановка вариантов не портила сохранённые правила.
 
+**SkillTag** (`heal | buff | debuff | aoe | taunt | dot | summon`): поле `tags?: SkillTag[]` на `SkillComponent`. Все скиллы с `type: 'heal'` должны иметь `tags: ['heal']` (и у союзных, и у вражеских лекарей). Предикат `has_skill_tag` доступен для субъектов `current_enemy` и `any_enemy`; при null-параметре пишет `console.warn` и возвращает false.
+
 ## Текущее состояние (Фаза 10 — в процессе)
 
 Реализовано (Фазы 1–9):
@@ -195,5 +197,6 @@ const y = (e.clientY - rect.top) * scaleY;
 - **Единая нижняя панель**: Q/W/E вкладки, `position: fixed`, ресайз мышью
 - **Script Flow View**: вид «Поток» в вкладке W — диаграмма ЕСЛИ→ТОГДА с коннекторами НЕТ↓, подсветка активного пути в реальном времени, предупреждение о недостижимых правилах (🚫)
 - **Онбординг**: `tooltipSystem` — 7 контекстных одноразовых подсказок (first_battle, first_win, first_death, open_editor, first_rule, healer_unlock, paladin_unlock)
+- **Теги скиллов**: предикат `has_skill_tag` для `current_enemy` и `any_enemy`; теги на `SkillComponent.tags`; вражеские и союзные лекари имеют `tags: ['heal']`
 
 Подробный план — в `PLAN.md`. Дизайн-документ — в `idea.md`.
