@@ -127,12 +127,27 @@
     }
 
     /* Нижняя панель */
+    #bottom-resize-handle {
+      height: 6px;
+      cursor: ns-resize;
+      background: transparent;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    #bottom-resize-handle:hover,
+    #bottom-resize-handle.dragging {
+      background: rgba(52, 152, 219, 0.45);
+    }
     #bottom-bar {
       height: 180px;
       background-color: #2a2a2a;
       border-top: 2px solid #444;
       display: flex;
       flex-direction: column;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
       z-index: 10;
     }
     .tabs {
@@ -467,6 +482,7 @@
 
     <!-- Нижняя панель -->
     <div id="bottom-bar">
+      <div id="bottom-resize-handle"></div>
       <div class="tabs">
         <button class="tab-btn active" data-tab="skills">Q — Скиллы</button>
         <button class="tab-btn" data-tab="script">W — Скрипт</button>

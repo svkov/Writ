@@ -48,6 +48,7 @@ export class UIManager {
     this.createTooltip();
     this.initSpeedControls();
     this.initTabs();
+    this.initResizeHandle();
   }
 
   private createTooltip() {
@@ -89,6 +90,35 @@ export class UIManager {
     if (this.tooltipEl) this.tooltipEl.style.display = 'none';
   }
 
+  private initResizeHandle() {
+    const handle = document.getElementById('bottom-resize-handle');
+    const bar = document.getElementById('bottom-bar');
+    if (!handle || !bar) return;
+
+    handle.addEventListener('mousedown', (e) => {
+      const startY = e.clientY;
+      const startHeight = bar.offsetHeight;
+      handle.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+
+      const onMove = (ev: MouseEvent) => {
+        const newHeight = Math.max(80, Math.min(500, startHeight + startY - ev.clientY));
+        bar.style.height = `${newHeight}px`;
+      };
+
+      const onUp = () => {
+        handle.classList.remove('dragging');
+        document.body.style.userSelect = '';
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      e.preventDefault();
+    });
+  }
+
   private initSpeedControls() {
     const buttons = document.querySelectorAll('.speed-btn');
     buttons.forEach(btn => {
@@ -118,9 +148,9 @@ export class UIManager {
 
     window.addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement).matches('input, select, textarea')) return;
-      if (e.key === 'q' || e.key === 'Q') this.switchTab('skills');
-      else if (e.key === 'w' || e.key === 'W') this.switchTab('script');
-      else if (e.key === 'e' || e.key === 'E') this.switchTab('party');
+      if (e.code === 'KeyQ') this.switchTab('skills');
+      else if (e.code === 'KeyW') this.switchTab('script');
+      else if (e.code === 'KeyE') this.switchTab('party');
     });
 
     void tabContents; // used via CSS id matching
