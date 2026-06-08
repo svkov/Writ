@@ -1,0 +1,14 @@
+ignores:
+  - idea.md
+
+config:
+  default: true
+  MD013: false   # line length — не актуально для технических доков
+  MD024: false   # duplicate headings — ложный позитив для секционных дизайн-доков
+  MD031: false   # blanks around fences — форматирование, не баг
+  MD032: false   # blanks around lists — форматирование, не баг
+  MD022: false   # blanks around headings — форматирование, не баг
+  MD034: false   # bare URLs — часто нужны в доках
+  MD040: false   # fenced code language — дизайн-доки содержат псевдокод и ASCII-схемы
+  MD058: false   # blanks around tables — форматирование, не баг
+  MD060: false   # table column style — слишком строго
