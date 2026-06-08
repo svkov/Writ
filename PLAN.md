@@ -124,15 +124,14 @@
 
 После того как все механики стабильны.
 
-- [ ] **CharacterRenderer** — иерархия Pixi Containers (тело, голова, руки, оружие); `setState('idle' | 'attack' | 'spell')`  
-  → [md/graphics.md](md/graphics.md)
+- [x] **CharacterRenderer** — иерархия Pixi Containers (тело, голова, руки, оружие); `setState('idle' | 'attack' | 'spell')`  
+  → [md/character-art.md](md/character-art.md)
 
-- [ ] **Три анимационных состояния** — idle (дыхание), attack (замах + рывок), spell (вспышка + частицы)
+- [x] **Три анимационных состояния** — idle (дыхание), attack (замах + рывок), spell (вспышка + частицы)
 
-- [ ] **Интеграция с battleSystem** — триггер анимаций при ударе и скилле
+- [x] **Интеграция с battleSystem** — триггер анимаций при ударе и скилле; `pendingAnimations[]`
 
-- [ ] **Экипировка в визуале** — overlay-слои, деформируются с анимацией автоматически  
-  → [md/graphics.md](md/graphics.md)
+- [ ] **Экипировка в визуале** — overlay-слои, деформируются с анимацией автоматически (бэклог)
 
 ---
 
