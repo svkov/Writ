@@ -1,3 +1,10 @@
+---
+priority: P1
+tags: [ui, combat]
+size: M
+status: in-progress
+---
+
 # combat-ui-redesign — Перестройка UI боя
 
 ## Проблема

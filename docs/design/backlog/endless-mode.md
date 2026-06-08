@@ -1,3 +1,10 @@
+---
+priority: P3
+tags: [gameplay]
+size: M
+status: draft
+---
+
 # endless-mode — Бесконечный режим «Натиск»
 
 ## Концепция

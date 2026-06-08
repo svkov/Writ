@@ -1,3 +1,10 @@
+---
+priority: P3
+tags: [gameplay, ui]
+size: L
+status: draft
+---
+
 # battle-replay — Повтор боя
 
 ## Концепция

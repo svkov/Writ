@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [gameplay, ui]
+size: M
+status: draft
+---
+
 # enemy-ai-cards — Читаемый ИИ врагов
 
 ## Концепция

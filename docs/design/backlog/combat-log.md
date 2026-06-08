@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [ui, combat]
+size: S
+status: draft
+---
+
 # combat-log — Лог событий боя
 
 ## Зачем

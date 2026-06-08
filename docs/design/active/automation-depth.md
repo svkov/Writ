@@ -1,3 +1,10 @@
+---
+priority: P1
+tags: [editor, gameplay]
+size: M
+status: ready
+---
+
 # Глубина автоматизации — бэклог идей
 
 Фичи для углубления редактора скриптов после завершения блочной грамматики ([block-grammar.md](../reference/block-grammar.md)).

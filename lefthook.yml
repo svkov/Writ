@@ -1,0 +1,6 @@
+pre-commit:
+  commands:
+    types:
+      run: npm run lint:types
+    tests:
+      run: npm test

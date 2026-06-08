@@ -1,3 +1,10 @@
+---
+priority: P3
+tags: [progression, gameplay]
+size: L
+status: draft
+---
+
 # skill-tree — Ветки скиллов персонажей
 
 ## Концепция

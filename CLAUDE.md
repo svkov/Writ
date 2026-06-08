@@ -6,11 +6,12 @@
 
 | Документ | Содержит |
 |----------|----------|
-| [docs/active-sprint.md](docs/active-sprint.md) | **Текущие задачи** (Фаза 12 + следующие фазы) |
+| [docs/active-sprint.md](docs/active-sprint.md) | **Текущие задачи** + тест-кейсы |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | ECS, компоненты, паттерны, ScriptEngine, статус-эффекты |
 | [docs/product-vision.md](docs/product-vision.md) | Суть игры, механика обучения, UX-принципы |
 | [docs/backlog.md](docs/backlog.md) | Все идеи вне активного спринта |
 | [docs/completed-phases.md](docs/completed-phases.md) | Архив фаз 1–11: что и почему сделано так |
+| [docs/agent-workflow.md](docs/agent-workflow.md) | Наполнение спринта, frontmatter, триггеры обновления доков |
 | [docs/design/active/](docs/design/active/) | Дизайн-доки активных задач |
 | [docs/design/reference/](docs/design/reference/) | Дизайн-доки реализованных систем |
 | [docs/design/backlog/](docs/design/backlog/) | Дизайн-доки будущих фич |
@@ -18,13 +19,12 @@
 ## Цикл работы над задачей
 
 ```
-1. Написать код
+1. Написать код + тесты для чистой логики
 2. npm test — убедиться что тесты проходят
 3. pkill -f vite; npm run dev — убить старые инстансы, проверить в браузере
 4. /code-review → правки → подтверждение → git commit
-5. Отметить задачу в [docs/active-sprint.md](docs/active-sprint.md) как [x]
-6. Обновить docs/ARCHITECTURE.md если изменилась архитектура
-7. Если фаза завершена — перенести в docs/completed-phases.md, начать следующую
+5. Отметить задачу в docs/active-sprint.md как [x]
+6. Если фаза завершена — перенести в docs/completed-phases.md, начать следующую
 ```
 
 После каждой фичи — **обязательный коммит**:
@@ -45,7 +45,7 @@ npm run test:watch # тесты в watch-режиме
 
 ## Деплой
 
-Продакшн: **http://51.250.89.126** (VM `vspominashka`, id `fhmu9277irq2s7mdku3j`, Yandex Cloud).
+Продакшн: **http://51.250.89.126** (VM `vspominashka`, id `fhmu9277irq2s7mdku3j`, Yandex Cloud). Только по явной просьбе.
 
 ```bash
 bash deploy.sh fhmu9277irq2s7mdku3j           # обычный деплой

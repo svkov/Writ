@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [gameplay]
+size: M
+status: draft
+---
+
 # level-objectives — Необязательные задачи на уровне
 
 ## Концепция

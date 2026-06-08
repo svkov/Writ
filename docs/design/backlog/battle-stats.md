@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [gameplay, ui]
+size: S
+status: draft
+---
+
 # battle-stats — Статистика боя
 
 ## Проблема

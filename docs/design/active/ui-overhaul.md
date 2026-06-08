@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [ui]
+size: S
+status: ready
+---
+
 # ui-overhaul — Единая панель управления
 
 ## Проблема

@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [editor, gameplay]
+size: M
+status: draft
+---
+
 # sandbox — Тест-стенд для скриптов
 
 ## Проблема

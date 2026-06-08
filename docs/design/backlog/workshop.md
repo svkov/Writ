@@ -1,3 +1,10 @@
+---
+priority: P3
+tags: [ui, progression]
+size: L
+status: draft
+---
+
 # workshop — Мастерская Архитектора
 
 ## Проблема

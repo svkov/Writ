@@ -1,3 +1,10 @@
+---
+priority: P3
+tags: [backend, gameplay]
+size: XL
+status: draft
+---
+
 # multiplayer — асинхронный мультиплеер
 
 ## Концепция

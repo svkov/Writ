@@ -1,3 +1,10 @@
+---
+priority: P3
+tags: [gameplay, progression]
+size: L
+status: draft
+---
+
 # equipment — Снаряжение и инвентарь
 
 ## Концепция

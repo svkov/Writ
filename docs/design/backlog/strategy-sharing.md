@@ -1,3 +1,10 @@
+---
+priority: P3
+tags: [gameplay, backend]
+size: M
+status: draft
+---
+
 # strategy-sharing — Шаринг стратегий
 
 ## Зачем

@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [graphics]
+size: M
+status: draft
+---
+
 # procedural-background — Процедурный фон поля боя
 
 ## Проблема

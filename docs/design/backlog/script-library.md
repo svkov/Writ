@@ -1,3 +1,10 @@
+---
+priority: P2
+tags: [editor]
+size: S
+status: draft
+---
+
 # script-library — Библиотека скриптов
 
 ## Проблема
