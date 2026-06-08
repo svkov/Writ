@@ -12,6 +12,8 @@
 | [docs/backlog.md](docs/backlog.md) | Все идеи вне активного спринта |
 | [docs/completed-phases.md](docs/completed-phases.md) | Архив фаз 1–11: что и почему сделано так |
 | [docs/agent-workflow.md](docs/agent-workflow.md) | Наполнение спринта, frontmatter, триггеры обновления доков |
+| [docs/agents/dev.md](docs/agents/dev.md) | Роль агента-разработчика — активировать через `@docs/agents/dev.md` |
+| [docs/agents/pm.md](docs/agents/pm.md) | Роль агента-менеджера — активировать через `@docs/agents/pm.md` |
 | [docs/design/active/](docs/design/active/) | Дизайн-доки активных задач |
 | [docs/design/reference/](docs/design/reference/) | Дизайн-доки реализованных систем |
 | [docs/design/backlog/](docs/design/backlog/) | Дизайн-доки будущих фич |
