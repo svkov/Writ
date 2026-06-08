@@ -1,0 +1,74 @@
+# Выполненные фазы
+
+Архив завершённых фаз. Используй как контекст при работе с кодом — здесь зафиксировано что и почему было сделано именно так.
+
+---
+
+## Фазы 1–5 — Ядро (ECS, бой, UI)
+
+- ECS, формула урона `DMG = ATK * 100 / (100 + DEF)`, авто-атака, HP-бары
+- Переключение целей: Tab, клик мышью, авто-цель при смерти врага
+- Пауза и управление скоростью (0/1x/2x)
+- Баланс, визуальная отдача: числа урона, мигание, подсветка цели → [reference/visual-feedback.md](design/reference/visual-feedback.md)
+- Активные скиллы Лиры: 1 — Точный выстрел, 2 — Залп → [reference/skills.md](design/reference/skills.md)
+- Уровни 1–4: сценарии, победа/поражение, переходы → [reference/levels.md](design/reference/levels.md)
+- Нодовый редактор MVP: правила ЕСЛИ→ТО, подсветка активной ноды → [reference/node-editor.md](design/reference/node-editor.md)
+- Ростер: XP, level-up, экран выбора бонуса, разблокировка → [reference/roster-and-progression.md](design/reference/roster-and-progression.md)
+
+---
+
+## Фаза 6 — Управление отрядом и скрипты на персонажа
+
+- Клик на союзника переключает нижнюю панель и редактор на этого персонажа
+- Рефакторинг scriptEngine: один глобальный скрипт → `Map<entityId, Rule[]>`
+- Экран подготовки: выбор пачки + настройка скриптов до боя
+- Новые условия: `союзник HP < X%`, `союзник под атакой`; действия: `heal_ally`, `taunt`
+- → [reference/preparation-screen.md](design/reference/preparation-screen.md)
+
+---
+
+## Фаза 7 — Именованные герои и классы
+
+- Лира / Фрея / Эйтан с уникальными пассивками и репликами
+- Компонент `characterClass: warrior | archer | mage | support` в ECS
+- Условия в редакторе: `has_class` для врагов и союзников
+- → [reference/characters.md](design/reference/characters.md), [reference/script-conditions.md](design/reference/script-conditions.md)
+
+---
+
+## Фаза 8 — Карта мира и нарратив
+
+- Карта мира: узлы (story / side / boss / farm), условия разблокировки
+- Нарративная система: `NarrativeEvent` + `DialogueBox`; брифинг и дебрифинг уровней
+- → [reference/world-map.md](design/reference/world-map.md), [reference/story.md](design/reference/story.md)
+
+---
+
+## Фаза 9 — UX Overhaul + Онбординг
+
+- Ручной режим: базовая атака только по Space/клику, герои пассивны
+- Единая нижняя панель Q/W/E: `position: fixed`, ресайз мышью
+- Редактор в бою read-only: активное правило подсвечено
+- Script Flow View: SVG-стрелки ДА/НЕТ, подсветка активного пути, предупреждения о недостижимых правилах
+- TooltipSystem: 7 контекстных одноразовых подсказок
+- **Незакрытое**: Drag & drop приоритетов в экране подготовки → перенесено в Фазу 12
+- → [active/ui-overhaul.md](design/active/ui-overhaul.md), [reference/onboarding.md](design/reference/onboarding.md)
+
+---
+
+## Фаза 10 — Глубина автоматизации
+
+- Блочная грамматика: `[Субъект] [Предикат] [Параметр] → [Действие]`; новая модель `Rule { ConditionBlock, ActionBlock }`
+- Теги скиллов: предикат `has_skill_tag`; `tags: ['heal']` на всех лекарях
+- Статус-эффекты: `stun / shield / burn / poison`; предикат `has_status`; уровни 3–4 с врагами-накладывателями
+- Тип атаки: `melee | ranged | magic`; предикат `has_attack_type`
+- → [reference/block-grammar.md](design/reference/block-grammar.md), [reference/script-conditions.md](design/reference/script-conditions.md)
+
+---
+
+## Фаза 11 — Графика и анимации
+
+- CharacterRenderer: иерархия Pixi Containers (тело, голова, руки, оружие)
+- `setState('idle' | 'attack' | 'spell')`: idle — дыхание, attack — замах + рывок, spell — вспышка + частицы
+- Интеграция с battleSystem: `pendingAnimations[]`, триггер при ударе и скилле
+- **Бэклог**: Экипировка в визуале (overlay-слои) → [reference/character-art.md](design/reference/character-art.md)

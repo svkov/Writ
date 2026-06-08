@@ -1,0 +1,164 @@
+# Архитектура
+
+## Структура src/
+
+```
+src/
+  core/
+    ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
+    components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
+    battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
+                        #   интеграция scriptEngine; onAllyDefeated callback
+                        #   (не сбрасывается в reset — устанавливается один раз в main.ts)
+    inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
+    levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
+    scriptEngine.ts     # движок скриптов (см. раздел ниже)
+    roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы; синглтон `roster`
+  render/
+    renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, HP-бары, имена
+  ui/
+    uiManager.ts        # DOM-интерфейс: скорость времени, вкладки Q/W/E, слоты кулдаунов
+    nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
+                        #   подсветка ноды; два вида: «≡ Список» / «⤷ Поток»;
+                        #   в бою read-only, по умолчанию Поток
+    flowRenderer.ts     # renderFlowDiagram(rules, container, charId?) — используется
+                        #   nodeEditor и preparationScreen; charId нужен для имён скиллов
+    levelUpScreen.ts    # оверлей выбора бонуса при level-up
+    unlockScreen.ts     # оверлей разблокировки нового персонажа
+    tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
+                        #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
+  main.ts               # точка входа: инициализирует системы, запускает game loop
+```
+
+## ECS
+
+Синглтон `ecs` из `core/ecs.ts`. Компоненты — plain objects, добавляются и читаются по строковому ключу.
+
+Ключевые компоненты:
+
+| Компонент | Описание |
+|-----------|----------|
+| `transform` | позиция и размер на Canvas (x, y, width, height, color) |
+| `health` | current / max HP |
+| `stats` | atk, def, attackCooldown (в секундах) |
+| `cooldown` | текущий и максимальный кулдаун базовой атаки |
+| `skill` | навык (тип `attack`, `heal` или `taunt`, значение, кулдаун); у врагов и Лекаря/Паладина |
+| `activeSkills` | список активных скиллов (`ActiveSkillEntry[]`): id, name, icon, cooldown, currentCd; только у Стрелка |
+| `target` | `targetId: string \| null` — кого атакует/лечит сущность |
+| `faction` | `side: 'player' \| 'enemy'` |
+| `name` | отображаемое имя |
+| `statusEffects` | `StatusEffectsComponent { effects: StatusEffectInstance[] }` |
+
+## Формула урона
+
+```
+DMG = ATK * 100 / (100 + DEF)
+```
+
+Тик логики боя: 0.1с (10 Hz). Рендер: 60 FPS через Pixi.js ticker.
+
+## Ростер персонажей
+
+| Персонаж | HP | ATK | DEF | КД | Скилл | Разблокировка |
+|----------|----|-----|-----|----|-------|---------------|
+| Лира (Стрелок) | 200 | 12 | 8 | 1.2с | Точный выстрел, Залп | с начала |
+| Фрея (Лекарь) | 80 | 5 | 3 | 2.0с | Лечение 20% HP союзника, КД 4с | после ур.2 |
+| Эйтан (Паладин) | 300 | 8 | 20 | 1.8с | Провокация (все враги на него), КД 6с | после ур.3 |
+
+XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу: уровень × 50.
+
+Только Стрелок имеет `activeSkills` и управляется игроком/scriptEngine.
+Лекарь и Паладин действуют автономно через компонент `skill`.
+
+## Режимы управления
+
+**Ручной режим** (скрипт не запущен): все сущности с компонентом `charId` + `side === 'player'` пассивны. Атака Лиры — только по Space или клику слота ⚔️. Тестовые сущности без `charId` продолжают авто-атаковать — тесты не ломаются.
+
+**Режим автозапуска**: `PrepResult.autoMode` → `pendingAutoMode` в `main.ts`. В `onPartyCreated`, если `pendingAutoMode === true` → `scriptEngine.start()` + `nodeEditor.syncUI()`. В `onBeforeLoad` всегда вызывается `scriptEngine.stop()`.
+
+## Нижняя панель
+
+`#bottom-bar` имеет `position: fixed; bottom: 0` — **перекрывает** игровую область, не сжимает. Canvas занимает всё пространство ниже top-bar.
+
+Три вкладки (горячие клавиши по физической позиции через `e.code`):
+- `KeyQ` → `#tab-skills` — слоты скиллов текущего персонажа
+- `KeyW` → `#tab-script` — нодовый редактор
+- `KeyE` → `#tab-party` — список союзников с HP-барами
+
+**Конвенция хоткеев**: всегда `e.code`, не `e.key` — не зависит от раскладки клавиатуры.
+
+## Canvas и координаты
+
+Canvas занимает `#game-container` (flex: 1), Pixi инициализирован с `resizeTo: window`. Логические координаты Pixi = `window.innerWidth × window.innerHeight`.
+
+**При hit-testing кликов** необходимо учитывать масштаб:
+```ts
+const dpr = window.devicePixelRatio || 1;
+const scaleX = (canvas.width / dpr) / rect.width;
+const scaleY = (canvas.height / dpr) / rect.height;
+const x = (e.clientX - rect.left) * scaleX;
+const y = (e.clientY - rect.top) * scaleY;
+```
+
+## Управление временем
+
+`uiManager.timeScale` — множитель (0 = пауза, 1x, 2x). `deltaTime` в game loop умножен на него. При `timeScale === 0` тик пропускается целиком.
+
+## ScriptEngine — блочная грамматика
+
+Типы данных в `scriptEngine.ts`:
+- `Rule { id, enabled, condition: ConditionBlock, action: ActionBlock }`
+- `ConditionBlock { subject, predicate, param }`
+- `ActionBlock { type, param }`
+- `ScriptAction { type, param, ruleId }` — возвращается из `evaluateScript`
+
+`ConditionSubject`: `skill | current_enemy | any_enemy | ally | self`  
+`ConditionPredicate`: `is_ready | exists | has_class | hp_below | hp_above | has_skill_tag | has_status | has_attack_type`  
+`ActionType`: `attack | use_skill | switch_target | wait`
+
+**Двухпроходная логика `evaluateScript`**: pass 1 — все switch-правила, применяет `applyTargetSwitch`, кэширует результаты. Pass 2 — строит `path[]`, возвращает первое сработавшее action-правило.
+
+**CHAR_SKILL_DEFS**: `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
+
+**SWITCH_TARGET_PARAM_OPTIONS**: поле `key` на каждом варианте — используется как `<option value>` вместо индекса, чтобы перестановка не портила сохранённые правила.
+
+## Статус-эффекты
+
+`stun | shield | burn | poison` — компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }`.
+
+- `appliesStatus?: {type, duration, power?}` на `SkillComponent` — накладывает статус при попадании (только при `damage > 0`)
+- Stun блокирует ВСЕ атаки: авто, ручные
+- Shield поглощает урон через `applyShieldAbsorb()` — вызывается во всех путях нанесения урона
+- DoT (burn/poison): `power` = урон/тик, тикает в `processActions()`
+
+## Теги скиллов
+
+`SkillTag`: `heal | buff | debuff | aoe | taunt | dot | summon`.  
+Поле `tags?: SkillTag[]` на `SkillComponent`. Все скиллы с `type: 'heal'` имеют `tags: ['heal']`.  
+Предикат `has_skill_tag` доступен для `current_enemy` и `any_enemy`.
+
+## Тип атаки
+
+`AttackType = 'melee' | 'ranged' | 'magic'` — поле `attackType?` на `CharacterClassComponent`.  
+Предикат `has_attack_type` для `current_enemy` и `any_enemy`.  
+Warn если `attackType` задан без `characterClass` в EnemyConfig.
+
+## Паттерн tooltipSystem
+
+Триггеры привязаны к **контексту**, а не к общим UI-событиям:
+- `open_editor` — только в `preparationScreen` (не в `uiManager.switchTab`)
+- `first_battle` / `first_win` — только в ручном режиме: проверять `!pendingAutoMode`
+- `first_death`, `healer_unlock` — через callbacks battleSystem / из levelManager
+
+## Тесты
+
+Покрыта чистая логика без DOM-зависимостей. Файлы в `src/tests/`:
+
+| Файл | Что тестируется |
+|------|-----------------|
+| `ecs.test.ts` | Создание/удаление сущностей, компоненты, `reset` |
+| `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
+| `scriptEngine.test.ts` | Все условия, evaluateScript, двухпроходная логика, activeRuleId |
+| `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
+
+Не тестируется (зависят от Canvas/Pixi): `RenderSystem`, `InputSystem`.
