@@ -7,13 +7,16 @@ import {
   FactionComponent,
   HitFlashComponent,
   TargetComponent,
+  CharIdComponent,
 } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 import { DamageNumbers } from './damageNumbers';
+import { CharacterRenderer, CharType } from './characterRenderer';
 
 export class RenderSystem {
   private app: Application;
-  private entityGraphics: Map<string, Graphics> = new Map();
+  private entityRenderers: Map<string, CharacterRenderer> = new Map();
+  private entityGraphics: Map<string, Graphics> = new Map(); // selection/target overlays only
   private healthBars: Map<string, Graphics> = new Map();
   private nameTexts: Map<string, Text> = new Map();
   private damageNumbers: DamageNumbers;
@@ -27,6 +30,12 @@ export class RenderSystem {
   }
 
   reset() {
+    for (const r of this.entityRenderers.values()) {
+      this.app.stage.removeChild(r.container);
+      r.destroy();
+    }
+    this.entityRenderers.clear();
+
     for (const gfx of this.entityGraphics.values()) this.app.stage.removeChild(gfx);
     for (const hb of this.healthBars.values()) this.app.stage.removeChild(hb);
     for (const nt of this.nameTexts.values()) this.app.stage.removeChild(nt);
@@ -39,11 +48,18 @@ export class RenderSystem {
   }
 
   update(deltaTime: number) {
-    // Проигрываем события урона и лечения от battleSystem
+    // Проигрываем события урона/лечения
     for (const event of battleSystem.pendingEvents) {
       this.damageNumbers.spawn(event);
     }
     battleSystem.pendingEvents = [];
+
+    // Применяем анимационные события от battleSystem
+    for (const anim of battleSystem.pendingAnimations) {
+      this.entityRenderers.get(anim.entityId)?.setState(anim.state);
+    }
+    battleSystem.pendingAnimations = [];
+
     this.damageNumbers.update(deltaTime);
 
     // Мигание подсветки цели каждые 0.5с
@@ -69,6 +85,13 @@ export class RenderSystem {
         this.app.stage.removeChild(gfx);
         this.entityGraphics.delete(id);
 
+        const renderer = this.entityRenderers.get(id);
+        if (renderer) {
+          this.app.stage.removeChild(renderer.container);
+          renderer.destroy();
+          this.entityRenderers.delete(id);
+        }
+
         const hb = this.healthBars.get(id);
         if (hb) {
           this.app.stage.removeChild(hb);
@@ -92,19 +115,36 @@ export class RenderSystem {
 
       if (!transform) continue;
 
-      // Обработка таймера мигания при ударе
+      // Таймер мигания при ударе
       const hitFlash = ecs.getComponent<HitFlashComponent>(entity, 'hitFlash');
       if (hitFlash) {
         hitFlash.timeLeft -= deltaTime;
-        if (hitFlash.timeLeft <= 0) {
-          ecs.removeComponent(entity, 'hitFlash');
-        }
+        if (hitFlash.timeLeft <= 0) ecs.removeComponent(entity, 'hitFlash');
       }
-      const isFlashing = hitFlash && hitFlash.timeLeft > 0;
+      const isFlashing = hitFlash !== undefined && hitFlash.timeLeft > 0;
       const isTarget = entity.id === playerTargetId;
       const isSelectedAlly = entity.id === this.selectedAllyId && faction?.side === 'player';
 
-      // Создаём или обновляем графику сущности
+      // CharacterRenderer — тело персонажа
+      let renderer = this.entityRenderers.get(entity.id);
+      if (!renderer) {
+        const charIdComp = ecs.getComponent<CharIdComponent>(entity, 'charId');
+        const charType = (charIdComp?.charId ?? 'default') as CharType;
+        renderer = new CharacterRenderer(
+          transform.width,
+          transform.height,
+          charType,
+          faction?.side ?? 'enemy'
+        );
+        this.app.stage.addChild(renderer.container);
+        this.entityRenderers.set(entity.id, renderer);
+      }
+      renderer.container.x = transform.x;
+      renderer.container.y = transform.y;
+      renderer.setHitFlash(isFlashing);
+      renderer.update(deltaTime);
+
+      // Overlay — только контуры выделения/цели (поверх персонажа)
       let gfx = this.entityGraphics.get(entity.id);
       if (!gfx) {
         gfx = new Graphics();
@@ -114,22 +154,15 @@ export class RenderSystem {
 
       gfx.clear();
 
-      // Подсветка выбранного союзника: голубой контур
       if (isSelectedAlly) {
         gfx.rect(transform.x - 4, transform.y - 4, transform.width + 8, transform.height + 8);
         gfx.stroke({ color: 0x00bfff, width: 2 });
       }
 
-      // Подсветка цели: жёлтый мигающий контур
       if (isTarget && this.highlightVisible) {
         gfx.rect(transform.x - 3, transform.y - 3, transform.width + 6, transform.height + 6);
         gfx.stroke({ color: 0xffff00, width: 3 });
       }
-
-      // Тело сущности: белое при ударе, иначе обычный цвет
-      const fillColor = isFlashing ? 0xffffff : transform.color;
-      gfx.rect(transform.x, transform.y, transform.width, transform.height);
-      gfx.fill({ color: fillColor });
 
       // HP-бар
       if (health) {

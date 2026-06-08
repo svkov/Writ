@@ -27,10 +27,16 @@ export interface DamageEvent {
   type: 'damage' | 'heal';
 }
 
+export interface AnimationEvent {
+  entityId: string;
+  state: 'attack' | 'spell';
+}
+
 export class BattleSystem {
   private lastTick: number = 0;
   public tickRate: number = 0.1; // 0.1с тик логики (10Hz)
   public pendingEvents: DamageEvent[] = [];
+  public pendingAnimations: AnimationEvent[] = [];
   public onVictory?: () => void;
   public onDefeat?: () => void;
   public onAllyDefeated?: () => void;
@@ -38,6 +44,7 @@ export class BattleSystem {
   reset() {
     this.lastTick = performance.now() / 1000;
     this.pendingEvents = [];
+    this.pendingAnimations = [];
     this.onVictory = undefined;
     this.onDefeat = undefined;
     scriptEngine.clearAll();
@@ -217,6 +224,7 @@ export class BattleSystem {
           this.emitDamage(target, damage, 'damage');
         }
 
+        this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
         skill.currentCd = skill.cooldown;
 
         if (skill.appliesStatus && damage > 0 && targetHealth.current > 0) {
@@ -265,6 +273,7 @@ export class BattleSystem {
         console.log(`⚠️ [${casterName}] хотел лечить, но все союзники здоровы`);
       }
 
+      this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
     } else if (skill.type === 'taunt') {
       // Все атакующие враги переключаются на кастера
@@ -277,6 +286,7 @@ export class BattleSystem {
         if (tc) tc.targetId = caster.id;
       }
       console.log(`🛡️ [${casterName}] Провокация! Враги переключились на него`);
+      this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
     }
   }
@@ -376,6 +386,7 @@ export class BattleSystem {
           this.emitDamage(target, damage, 'damage');
         }
 
+        this.pendingAnimations.push({ entityId: attacker.id, state: 'attack' });
         cd.current = stats.attackCooldown;
 
         if (targetHealth.current <= 0) {
@@ -504,6 +515,7 @@ export class BattleSystem {
         console.log(`🎯 [${playerName}] Точный выстрел → [${targetName}]: ${damage} урона`);
         this.emitDamage(target, damage, 'damage');
       }
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       if (targetHealth.current <= 0) this.onEntityDefeated(target);
       return true;
@@ -537,6 +549,7 @@ export class BattleSystem {
         if (targetHealth.current <= 0) toDefeat.push(enemy);
       }
       for (const dead of toDefeat) this.onEntityDefeated(dead);
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       return true;
     }
