@@ -39,14 +39,14 @@ interface LevelDef {
   xpReward: number;
 }
 
-// Позиции игровых персонажей по количеству бойцов в пачке
+// Позиции игровых персонажей по количеству бойцов в пачке (100×100)
 const HERO_POSITIONS: { x: number; y: number }[][] = [
   // 1 персонаж
-  [{ x: 100, y: 300 }],
+  [{ x: 70, y: 240 }],
   // 2 персонажа
-  [{ x: 100, y: 230 }, { x: 100, y: 390 }],
+  [{ x: 70, y: 150 }, { x: 70, y: 320 }],
   // 3 персонажа
-  [{ x: 80, y: 200 }, { x: 80, y: 320 }, { x: 80, y: 450 }],
+  [{ x: 60, y: 100 }, { x: 60, y: 260 }, { x: 60, y: 420 }],
 ];
 
 const LEVELS: LevelDef[] = [
@@ -54,7 +54,7 @@ const LEVELS: LevelDef[] = [
     id: 1,
     xpReward: 50,
     enemies: [
-      { name: 'Громила', x: 490, y: 240, width: 60, height: 60, color: 0xe74c3c,
+      { name: 'Громила', x: 480, y: 210, width: 100, height: 100, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
     ],
     defeatHint: 'Атакуй врага базовой атакой',
@@ -63,9 +63,9 @@ const LEVELS: LevelDef[] = [
     id: 2,
     xpReward: 100,
     enemies: [
-      { name: 'Громила', x: 420, y: 200, width: 60, height: 60, color: 0xe74c3c,
+      { name: 'Громила', x: 410, y: 160, width: 100, height: 100, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Лекарь', x: 560, y: 320, width: 50, height: 50, color: 0x9b59b6,
+      { name: 'Лекарь', x: 560, y: 300, width: 100, height: 100, color: 0x9b59b6,
         hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
     ],
@@ -76,12 +76,12 @@ const LEVELS: LevelDef[] = [
     id: 3,
     xpReward: 150,
     enemies: [
-      { name: 'Громила', x: 380, y: 200, width: 60, height: 60, color: 0xe74c3c,
+      { name: 'Громила', x: 360, y: 150, width: 100, height: 100, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Страж', x: 540, y: 200, width: 60, height: 60, color: 0xc0392b,
+      { name: 'Страж', x: 530, y: 150, width: 100, height: 100, color: 0xc0392b,
         hp: 130, atk: 12, def: 8, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee',
         statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 }, charKind: 'guard' },
-      { name: 'Лекарь', x: 460, y: 340, width: 50, height: 50, color: 0x9b59b6,
+      { name: 'Лекарь', x: 445, y: 305, width: 100, height: 100, color: 0x9b59b6,
         hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
     ],
@@ -92,17 +92,17 @@ const LEVELS: LevelDef[] = [
     id: 4,
     xpReward: 200,
     enemies: [
-      { name: 'Громила', x: 350, y: 160, width: 60, height: 60, color: 0xe74c3c,
+      { name: 'Громила', x: 300, y: 120, width: 100, height: 100, color: 0xe74c3c,
         hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Громила 2', x: 480, y: 160, width: 60, height: 60, color: 0xc0392b,
+      { name: 'Громила 2', x: 450, y: 120, width: 100, height: 100, color: 0xc0392b,
         hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Колдун', x: 610, y: 160, width: 55, height: 55, color: 0x8e44ad,
+      { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
         hp: 100, atk: 18, def: 4, cdSec: 2.0, characterClass: 'mage', attackType: 'magic',
         statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 5.0 } },
-      { name: 'Лекарь', x: 415, y: 320, width: 50, height: 50, color: 0x9b59b6,
+      { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
         hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
-      { name: 'Лекарь 2', x: 565, y: 320, width: 50, height: 50, color: 0x8e44ad,
+      { name: 'Лекарь 2', x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
         hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
     ],
@@ -270,7 +270,7 @@ class LevelManager {
     const charDef = roster.getDef(charState.id);
     const entity = ecs.createEntity();
     ecs.addComponent<TransformComponent>(entity, 'transform', {
-      x, y, width: 50, height: 50, color: charDef?.color ?? 0x3498db
+      x, y, width: 100, height: 100, color: charDef?.color ?? 0x3498db
     });
     ecs.addComponent<StatsComponent>(entity, 'stats', {
       atk: charState.atk,
