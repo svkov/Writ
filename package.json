@@ -12,7 +12,8 @@
     "lint": "eslint src/",
     "lint:links": "find . -name '*.md' -not -path './node_modules/*' -not -path './.claude/*' -print0 | xargs -0 npx markdown-link-check --config .mlc_config.json --quiet",
     "lint:types": "tsc --noEmit",
-    "lint:md": "npx markdownlint-cli2 'docs/**/*.md' '*.md' '#node_modules'"
+    "lint:md": "npx markdownlint-cli2 'docs/**/*.md' '*.md' '#node_modules'",
+    "board": "node --experimental-strip-types scripts/generate-board.ts && open docs/board.html"
   },
   "keywords": [],
   "author": "",

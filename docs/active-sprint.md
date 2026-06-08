@@ -7,11 +7,11 @@
 
 ## Текущий спринт — Визуальная доска бэклога
 
-- [ ] **`scripts/generate-board.ts`** — парсит YAML frontmatter из всех `.md` в `docs/design/`, генерирует `docs/board.html`
-- [ ] **Канбан-layout** — колонки P1 / P2 / P3 / in-progress; карточка: название, теги, размер
-- [ ] **Фильтр по тегу** — `<select>` скрывает карточки с не совпадающим тегом
-- [ ] **Клик по карточке** — раскрывает первый абзац дизайн-дока (секция «Проблема» или «Зачем»)
-- [ ] **`npm run board`** — добавить в `package.json`, открывать `docs/board.html` после генерации
+- [x] **`scripts/generate-board.ts`** — парсит YAML frontmatter из всех `.md` в `docs/design/`, генерирует `docs/board.html`
+- [x] **Канбан-layout** — колонки P1 / P2 / P3 / in-progress; карточка: название, теги, размер
+- [x] **Фильтр по тегу** — `<select>` скрывает карточки с не совпадающим тегом
+- [x] **Клик по карточке** — раскрывает первый абзац дизайн-дока (секция «Проблема» или «Зачем»)
+- [x] **`npm run board`** — добавить в `package.json`, открывать `docs/board.html` после генерации
 
 → [docs/design/active/backlog-board.md](design/active/backlog-board.md)
 
