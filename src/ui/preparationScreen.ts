@@ -83,6 +83,7 @@ export function showPreparationScreen(options: {
     let viewingCharId: string = [...unlockedIds][0] ?? 'archer';
     let autoMode = true;
     let scriptViewMode: 'list' | 'flow' = 'list';
+    let dragSourceRuleId: string | null = null;
 
     const overlay = document.createElement('div');
     overlay.style.cssText = [
@@ -188,7 +189,60 @@ export function showPreparationScreen(options: {
         row.style.cssText = [
           'display:flex', 'flex-wrap:wrap', 'align-items:center', 'gap:4px', 'padding:6px 8px',
           'background:#252525', 'border-radius:6px', 'border:1.5px solid #3d3d3d',
+          'transition:border-color .1s,background .1s',
         ].join(';');
+
+        row.draggable = true;
+
+        row.addEventListener('dragstart', (e) => {
+          dragSourceRuleId = rule.id;
+          e.dataTransfer!.effectAllowed = 'move';
+          setTimeout(() => { row.style.opacity = '0.4'; }, 0);
+        });
+
+        row.addEventListener('dragend', () => {
+          row.style.opacity = '';
+          dragSourceRuleId = null;
+          rulesList.querySelectorAll<HTMLElement>('[draggable]').forEach(r => {
+            r.style.borderColor = '#3d3d3d';
+            r.style.background = '#252525';
+          });
+        });
+
+        row.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer!.dropEffect = 'move';
+          if (rule.id !== dragSourceRuleId) {
+            row.style.borderColor = '#3498db';
+            row.style.background = 'rgba(52,152,219,0.08)';
+          }
+        });
+
+        row.addEventListener('dragleave', () => {
+          if (rule.id !== dragSourceRuleId) {
+            row.style.borderColor = '#3d3d3d';
+            row.style.background = '#252525';
+          }
+        });
+
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (!dragSourceRuleId || dragSourceRuleId === rule.id) return;
+          const ruleArr = localScripts.get(charId) ?? [];
+          const fi = ruleArr.findIndex(r => r.id === dragSourceRuleId);
+          const ti = ruleArr.findIndex(r => r.id === rule.id);
+          if (fi !== -1 && ti !== -1) {
+            const [moved] = ruleArr.splice(fi, 1);
+            ruleArr.splice(ti, 0, moved);
+            localScripts.set(charId, ruleArr);
+            renderScriptEditor(charId, container);
+          }
+        });
+
+        const dragHandle = document.createElement('span');
+        dragHandle.textContent = '⠿';
+        dragHandle.style.cssText = 'cursor:grab;color:#555;font-size:14px;flex-shrink:0;user-select:none;';
+        row.appendChild(dragHandle);
 
         const num = document.createElement('span');
         num.style.cssText = 'color:#555;font-size:10px;min-width:14px;text-align:right;flex-shrink:0;';

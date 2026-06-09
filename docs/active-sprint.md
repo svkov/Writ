@@ -41,7 +41,7 @@
 - [x] **Иконки атаки Лекаря и Паладина** — в нижней панели показывать слоты с иконкой, кулдауном и прогресс-баром для автономных персонажей; disabled, только для observability  
   → [docs/design/active/combat-ui-redesign.md](design/active/combat-ui-redesign.md)
 
-- [ ] **Drag & drop в экране подготовки** — добавить в `preparationScreen.ts` ручку `⠿` и HTML5 drag & drop для изменения порядка правил  
+- [x] **Drag & drop в экране подготовки** — добавить в `preparationScreen.ts` ручку `⠿` и HTML5 drag & drop для изменения порядка правил  
   ⚠️ Фича была в `nodeEditor.ts` (combat view), пропала когда combat стал read-only. `preparationScreen.ts` имеет свой рендер правил без drag & drop — нужно добавить туда.  
   → [docs/design/active/ui-overhaul.md](design/active/ui-overhaul.md)
 
