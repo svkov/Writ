@@ -610,3 +610,91 @@ describe('ScriptEngine — has_attack_type', () => {
     expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'has_attack_type', { type: 'attack_type', value: 'magic' }))).toBe(false);
   });
 });
+
+// ── EvalStep.failReason ───────────────────────────────────────────────────────
+
+describe('ScriptEngine — EvalStep.failReason', () => {
+  it('сработавшее правило: failReason null', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, [rule('r1', cond('current_enemy', 'exists'), act('attack'))]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    const path = scriptEngine.getLastEvaluatedPath(p.id);
+    expect(path[0].conditionMet).toBe(true);
+    expect(path[0].failReason).toBeNull();
+  });
+
+  it('скилл на КД — failReason содержит "КД"', () => {
+    const p = makePlayer(); // volley currentCd=5
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('skill', 'is_ready', { type: 'skill_id', value: 'volley' }), act('use_skill', { type: 'skill_id', value: 'volley' })),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    const path = scriptEngine.getLastEvaluatedPath(p.id);
+    expect(path[0].conditionMet).toBe(false);
+    expect(path[0].failReason).toMatch(/КД/);
+  });
+
+  it('нет цели — failReason "нет цели"', () => {
+    const p = makePlayer();
+    scriptEngine.setEntityRules(p.id, [rule('r1', cond('current_enemy', 'exists'), act('attack'))]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    const path = scriptEngine.getLastEvaluatedPath(p.id);
+    expect(path[0].conditionMet).toBe(false);
+    expect(path[0].failReason).toBe('нет цели');
+  });
+
+  it('нет живых врагов — failReason "нет живых врагов"', () => {
+    const p = makePlayer();
+    scriptEngine.setEntityRules(p.id, [rule('r1', cond('any_enemy', 'exists'), act('attack'))]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    const path = scriptEngine.getLastEvaluatedPath(p.id);
+    expect(path[0].conditionMet).toBe(false);
+    expect(path[0].failReason).toBe('нет живых врагов');
+  });
+
+  it('self hp_below — не выполнено: failReason содержит %', () => {
+    const p = makePlayer(150); // 75%
+    scriptEngine.setEntityRules(p.id, [rule('r1', cond('self', 'hp_below', { type: 'percentage', value: 50 }), act('wait'))]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    const path = scriptEngine.getLastEvaluatedPath(p.id);
+    expect(path[0].conditionMet).toBe(false);
+    expect(path[0].failReason).toMatch(/%/);
+  });
+
+  it('правило после сработавшего не в path — ⚪ не проверялось', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('current_enemy', 'exists'), act('attack')),
+      rule('r2', cond('current_enemy', 'exists'), act('wait')),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    const path = scriptEngine.getLastEvaluatedPath(p.id);
+    expect(path.find(s => s.ruleId === 'r1')?.conditionMet).toBe(true);
+    expect(path.find(s => s.ruleId === 'r2')).toBeUndefined();
+  });
+
+  it('switch-правило: failReason заполняется в path', () => {
+    const p = makePlayer();
+    makeEnemy('Громила', 120, 'warrior');
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('any_enemy', 'has_class', { type: 'enemy_class', value: 'support' }), act('switch_target', { type: 'enemy_class', value: 'support' })),
+      rule('r2', cond('any_enemy', 'exists'), act('attack')),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+    const path = scriptEngine.getLastEvaluatedPath(p.id);
+    const switchStep = path.find(s => s.ruleId === 'r1');
+    expect(switchStep?.conditionMet).toBe(false);
+    expect(switchStep?.failReason).toBeTruthy();
+  });
+});

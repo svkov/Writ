@@ -281,6 +281,12 @@ class NodeEditor {
     num.textContent = String(idx + 1);
     row.appendChild(num);
 
+    // Debug indicator (updated each tick in update())
+    const indicator = document.createElement('span');
+    indicator.className = 'rule-indicator';
+    indicator.style.cssText = 'font-size:12px;flex-shrink:0;min-width:16px;text-align:center;cursor:default;';
+    row.appendChild(indicator);
+
     // ЕСЛИ label
     const ifLabel = document.createElement('span');
     ifLabel.textContent = 'ЕСЛИ';
@@ -743,14 +749,38 @@ class NodeEditor {
     }
 
     if (!this.rulesList) return;
-    const member   = this.party.find(p => p.charId === this.selectedCharId);
+    const member  = this.party.find(p => p.charId === this.selectedCharId);
+    const running = scriptEngine.isRunning();
     const activeId = member ? scriptEngine.getActiveRuleId(member.entityId) : null;
-    const running  = scriptEngine.isRunning();
+    const path = (member && running) ? scriptEngine.getLastEvaluatedPath(member.entityId) : [];
+    const pathMap = new Map(path.map(s => [s.ruleId, s]));
 
     this.rulesList.querySelectorAll<HTMLElement>('.rule-row:not(.dragging)').forEach(row => {
-      const isActive = running && row.dataset.ruleId === activeId;
+      const ruleId = row.dataset.ruleId!;
+      const isActive = running && ruleId === activeId;
       row.style.borderColor = isActive ? '#27ae60' : '#3d3d3d';
       row.style.background  = isActive ? 'rgba(39,174,96,0.10)' : '#252525';
+
+      const ind = row.querySelector<HTMLElement>('.rule-indicator');
+      if (!ind) return;
+
+      if (!running || path.length === 0) {
+        ind.textContent = '';
+        ind.title = '';
+        return;
+      }
+
+      const step = pathMap.get(ruleId);
+      if (!step) {
+        ind.textContent = '⚪';
+        ind.title = 'Не проверялось';
+      } else if (step.conditionMet) {
+        ind.textContent = '🟢';
+        ind.title = 'Сработало';
+      } else {
+        ind.textContent = '🔴';
+        ind.title = step.failReason ? `Условие ложно: ${step.failReason}` : 'Условие ложно';
+      }
     });
   }
 }

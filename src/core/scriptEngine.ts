@@ -64,6 +64,7 @@ export interface ScriptAction {
 export interface EvalStep {
   ruleId: string;
   conditionMet: boolean;
+  failReason: string | null;
 }
 
 // ── Определения скиллов (для UI редактора) ───────────────────────────────────
@@ -299,11 +300,13 @@ class ScriptEngine {
 
     // Проход 1: switch-правила применяются напрямую к ECS; кэшируем результаты условий
     const switchResults = new Map<string, boolean>();
+    const switchReasons = new Map<string, string | null>();
     let lastSwitchRuleId: string | null = null;
     for (const rule of rules) {
       if (!rule.enabled || !isSwitchAction(rule.action.type)) continue;
-      const met = this.checkCondition(entityId, rule.condition);
+      const { met, reason } = this.checkConditionDetailed(entityId, rule.condition);
       switchResults.set(rule.id, met);
+      switchReasons.set(rule.id, reason);
       if (met) {
         this.applyTargetSwitch(entityId, rule.action);
         lastSwitchRuleId = rule.id;
@@ -315,11 +318,12 @@ class ScriptEngine {
     for (const rule of rules) {
       if (!rule.enabled) continue;
       if (isSwitchAction(rule.action.type)) {
-        path.push({ ruleId: rule.id, conditionMet: switchResults.get(rule.id) ?? false });
+        const conditionMet = switchResults.get(rule.id) ?? false;
+        path.push({ ruleId: rule.id, conditionMet, failReason: conditionMet ? null : (switchReasons.get(rule.id) ?? null) });
         continue;
       }
-      const met = this.checkCondition(entityId, rule.condition);
-      path.push({ ruleId: rule.id, conditionMet: met });
+      const { met, reason } = this.checkConditionDetailed(entityId, rule.condition);
+      path.push({ ruleId: rule.id, conditionMet: met, failReason: met ? null : reason });
       if (met) {
         this.entityActiveRuleId.set(entityId, rule.id);
         this.entityLastPath.set(entityId, path);
@@ -371,66 +375,76 @@ class ScriptEngine {
   }
 
   checkCondition(entityId: string, cond: ConditionBlock): boolean {
+    return this.checkConditionDetailed(entityId, cond).met;
+  }
+
+  private checkConditionDetailed(entityId: string, cond: ConditionBlock): { met: boolean; reason: string | null } {
+    const ok  = (): { met: boolean; reason: string | null } => ({ met: true,  reason: null });
+    const fail = (reason: string): { met: boolean; reason: string | null } => ({ met: false, reason });
+
     const entity = ecs.getEntity(entityId);
-    if (!entity) return false;
+    if (!entity) return fail('сущность не найдена');
 
     switch (cond.subject) {
       case 'skill': {
         const skillId = cond.param?.type === 'skill_id' ? cond.param.value : null;
-        if (!skillId) return false;
+        if (!skillId) return fail('скилл не выбран');
         const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
         if (activeSkills) {
           const s = activeSkills.skills.find(sk => sk.id === skillId);
-          return s ? s.currentCd <= 0 : false;
+          if (!s) return fail('скилл не найден');
+          return s.currentCd <= 0 ? ok() : fail(`КД ${s.currentCd.toFixed(1)}с`);
         }
-        // SkillComponent (Лекарь/Паладин)
         const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
-        return skill?.id === skillId ? skill.currentCd <= 0 : false;
+        if (!skill || skill.id !== skillId) return fail('скилл не найден');
+        return skill.currentCd <= 0 ? ok() : fail(`КД ${skill.currentCd.toFixed(1)}с`);
       }
 
       case 'current_enemy': {
         const tc = ecs.getComponent<TargetComponent>(entity, 'target');
         const targetId = tc?.targetId;
-        if (!targetId) return false;
+        if (!targetId) return fail('нет цели');
         const target = ecs.getEntity(targetId);
-        if (!target) return false;
+        if (!target) return fail('цель не найдена');
         const hp = ecs.getComponent<HealthComponent>(target, 'health');
-        if (!hp || hp.current <= 0) return false;
+        if (!hp || hp.current <= 0) return fail('цель мертва');
 
-        if (cond.predicate === 'exists') return true;
+        if (cond.predicate === 'exists') return ok();
         if (cond.predicate === 'hp_below') {
           const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
-          return (hp.current / hp.max) * 100 < pct;
+          const cur = Math.round((hp.current / hp.max) * 100);
+          return cur < pct ? ok() : fail(`HP ${cur}% ≥ ${pct}%`);
         }
         if (cond.predicate === 'hp_above') {
           const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
-          return (hp.current / hp.max) * 100 > pct;
+          const cur = Math.round((hp.current / hp.max) * 100);
+          return cur > pct ? ok() : fail(`HP ${cur}% ≤ ${pct}%`);
         }
         if (cond.predicate === 'has_class') {
           const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
           const cc = ecs.getComponent<CharacterClassComponent>(target, 'characterClass');
-          return cc?.characterClass === cls;
+          return cc?.characterClass === cls ? ok() : fail(`класс: ${cc?.characterClass ?? '?'}`);
         }
         if (cond.predicate === 'has_skill_tag') {
           const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
-          if (!tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return false; }
+          if (!tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return fail('тег не выбран'); }
           const skill = ecs.getComponent<SkillComponent>(target, 'skill');
-          return skill?.tags?.includes(tag) ?? false;
+          return (skill?.tags?.includes(tag) ?? false) ? ok() : fail('нет умения');
         }
         if (cond.predicate === 'has_status') {
           const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
-          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return false; }
+          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
           const se = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
-          return se?.effects.some(e => e.type === statusVal) ?? false;
+          return (se?.effects.some(e => e.type === statusVal) ?? false) ? ok() : fail('нет эффекта');
         }
         if (cond.predicate === 'has_attack_type') {
           const at = cond.param?.type === 'attack_type' ? cond.param.value : null;
-          if (!at) { console.warn('[script] has_attack_type: attack_type param is missing'); return false; }
+          if (!at) { console.warn('[script] has_attack_type: attack_type param is missing'); return fail('тип не выбран'); }
           const cc = ecs.getComponent<CharacterClassComponent>(target, 'characterClass');
-          if (!cc) { console.warn(`[script] has_attack_type: target ${targetId} has no characterClass component`); return false; }
-          return cc.attackType === at;
+          if (!cc) { console.warn(`[script] has_attack_type: target ${targetId} has no characterClass component`); return fail('нет типа атаки'); }
+          return cc.attackType === at ? ok() : fail(`атака: ${cc.attackType ?? '?'}`);
         }
-        return false;
+        return fail('неизвестный предикат');
       }
 
       case 'any_enemy': {
@@ -439,79 +453,66 @@ class ScriptEngine {
         const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
         const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
         const attackTypeVal = cond.param?.type === 'attack_type' ? cond.param.value : null;
-        if (cond.predicate === 'has_skill_tag' && !tag) {
-          console.warn('[script] has_skill_tag: skill_tag param is missing');
-          return false;
-        }
-        if (cond.predicate === 'has_status' && !statusVal) {
-          console.warn('[script] has_status: status_effect param is missing');
-          return false;
-        }
-        if (cond.predicate === 'has_attack_type' && !attackTypeVal) {
-          console.warn('[script] has_attack_type: attack_type param is missing');
-          return false;
-        }
-        return ecs.getEntities().some(e => {
+        if (cond.predicate === 'has_skill_tag' && !tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return fail('тег не выбран'); }
+        if (cond.predicate === 'has_status' && !statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
+        if (cond.predicate === 'has_attack_type' && !attackTypeVal) { console.warn('[script] has_attack_type: attack_type param is missing'); return fail('тип не выбран'); }
+        const met = ecs.getEntities().some(e => {
           const f = ecs.getComponent<FactionComponent>(e, 'faction');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
           if (f?.side !== 'enemy' || !h || h.current <= 0) return false;
-          if (cond.predicate === 'has_class') {
-            const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
-            return cc?.characterClass === cls;
-          }
+          if (cond.predicate === 'has_class') { const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass'); return cc?.characterClass === cls; }
           if (cond.predicate === 'hp_below') return (h.current / h.max) * 100 < pct;
-          if (cond.predicate === 'has_skill_tag') {
-            const skill = ecs.getComponent<SkillComponent>(e, 'skill');
-            return skill?.tags?.includes(tag as SkillTag) ?? false;
-          }
-          if (cond.predicate === 'has_status') {
-            const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects');
-            return se?.effects.some(ef => ef.type === statusVal) ?? false;
-          }
-          if (cond.predicate === 'has_attack_type') {
-            const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
-            return cc?.attackType === attackTypeVal;
-          }
+          if (cond.predicate === 'has_skill_tag') { const skill = ecs.getComponent<SkillComponent>(e, 'skill'); return skill?.tags?.includes(tag as SkillTag) ?? false; }
+          if (cond.predicate === 'has_status') { const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects'); return se?.effects.some(ef => ef.type === statusVal) ?? false; }
+          if (cond.predicate === 'has_attack_type') { const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass'); return cc?.attackType === attackTypeVal; }
           if (cond.predicate === 'exists') return true;
           return false;
         });
+        if (met) return ok();
+        if (cond.predicate === 'exists') return fail('нет живых врагов');
+        if (cond.predicate === 'hp_below') return fail(`нет с HP < ${pct}%`);
+        if (cond.predicate === 'has_class') return fail('нет нужного класса');
+        if (cond.predicate === 'has_skill_tag') return fail('нет с таким умением');
+        if (cond.predicate === 'has_status') return fail('нет под эффектом');
+        if (cond.predicate === 'has_attack_type') return fail('нет с таким типом');
+        return fail('условие не выполнено');
       }
 
       case 'ally': {
         const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
-        if (cond.predicate === 'has_status' && !statusVal) {
-          console.warn('[script] has_status: status_effect param is missing');
-          return false;
-        }
-        return ecs.getEntities().some(e => {
+        if (cond.predicate === 'has_status' && !statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
+        const met = ecs.getEntities().some(e => {
           const f = ecs.getComponent<FactionComponent>(e, 'faction');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
           if (f?.side !== myFaction?.side || !h || h.current <= 0) return false;
           if (cond.predicate === 'hp_below') return (h.current / h.max) * 100 < pct;
           if (cond.predicate === 'hp_above') return (h.current / h.max) * 100 > pct;
-          if (cond.predicate === 'has_status') {
-            const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects');
-            return se?.effects.some(ef => ef.type === statusVal) ?? false;
-          }
+          if (cond.predicate === 'has_status') { const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects'); return se?.effects.some(ef => ef.type === statusVal) ?? false; }
           return false;
         });
+        if (met) return ok();
+        if (cond.predicate === 'hp_below') return fail(`нет с HP < ${pct}%`);
+        if (cond.predicate === 'hp_above') return fail(`нет с HP > ${pct}%`);
+        if (cond.predicate === 'has_status') return fail('нет под эффектом');
+        return fail('условие не выполнено');
       }
 
       case 'self': {
         const hp = ecs.getComponent<HealthComponent>(entity, 'health');
-        if (!hp) return false;
+        if (!hp) return fail('нет HP');
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
-        if (cond.predicate === 'hp_below') return (hp.current / hp.max) * 100 < pct;
-        if (cond.predicate === 'hp_above') return (hp.current / hp.max) * 100 > pct;
+        const cur = Math.round((hp.current / hp.max) * 100);
+        if (cond.predicate === 'hp_below') return cur < pct ? ok() : fail(`HP ${cur}% ≥ ${pct}%`);
+        if (cond.predicate === 'hp_above') return cur > pct ? ok() : fail(`HP ${cur}% ≤ ${pct}%`);
         if (cond.predicate === 'has_status') {
           const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
-          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return false; }
+          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
           const se = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
-          return se?.effects.some(e => e.type === statusVal) ?? false;
+          return (se?.effects.some(e => e.type === statusVal) ?? false) ? ok() : fail('нет эффекта');
         }
-        return false;
+        return fail('неизвестный предикат');
       }
     }
   }
