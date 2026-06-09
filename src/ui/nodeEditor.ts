@@ -143,6 +143,11 @@ class NodeEditor {
     return new Map(this.charScripts);
   }
 
+  getScriptForChar(charId: string): Rule[] {
+    if (this.selectedCharId === charId) return [...this.rules];
+    return [...(this.charScripts.get(charId) ?? [])];
+  }
+
   setCharScripts(scripts: Map<string, Rule[]>) {
     this.charScripts = new Map(scripts);
     if (this.selectedCharId && this.charScripts.has(this.selectedCharId)) {

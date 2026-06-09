@@ -135,8 +135,15 @@ class LevelManager {
   private callbacks: LevelManagerCallbacks | null = null;
   private currentNodeName: string = '';
   private currentNodeId: string = '';
+  private currentSelectedCharIds: string[] = [];
 
   get battleEnded(): boolean { return this._battleEnded; }
+
+  abortBattle() { this._battleEnded = true; }
+
+  restartLevel() {
+    this.loadLevel(this.currentLevel, this.currentSelectedCharIds, this.currentNodeName, this.currentNodeId);
+  }
 
   getCharIdForEntity(entityId: string): string | null {
     return this.heroCharMap.get(entityId) ?? null;
@@ -157,6 +164,7 @@ class LevelManager {
     this.currentLevel = levelId;
     this.currentNodeName = displayName ?? `Уровень ${levelId}`;
     this.currentNodeId = nodeId ?? '';
+    this.currentSelectedCharIds = selectedCharIds ?? [];
     this.startTime = performance.now();
     this.heroIds = [];
     this.heroCharMap.clear();

@@ -368,6 +368,70 @@
     }
     #unlock-btn:hover { background: #2980b9; }
 
+    /* Правая панель скрипта (только в бою) */
+    #battle-script-panel {
+      display: none;
+      position: fixed;
+      right: 0;
+      top: 50px;
+      bottom: 186px;
+      width: 220px;
+      background: #1a1a28;
+      border-left: 2px solid #333;
+      overflow-y: auto;
+      z-index: 9;
+      padding: 8px 8px 0;
+      box-sizing: border-box;
+      flex-direction: column;
+      gap: 0;
+    }
+    #battle-script-panel.visible {
+      display: flex;
+    }
+    #battle-script-panel-title {
+      font-size: 11px;
+      color: #5b8db8;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+    #battle-script-flow {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    #battle-nav-btns {
+      display: none;
+      gap: 8px;
+      margin-left: auto;
+      flex-shrink: 0;
+      align-items: center;
+    }
+    #battle-nav-btns.visible {
+      display: flex;
+    }
+    .battle-nav-btn {
+      background: #3a3a3a;
+      border: 1px solid #555;
+      color: #ccc;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .battle-nav-btn:hover { background: #4a4a4a; color: #fff; }
+    /* В режиме боя: скрываем вкладки, всегда показываем скиллы */
+    #bottom-bar.battle-mode .tabs { display: none; }
+    #bottom-bar.battle-mode #tab-skills { display: flex; }
+    #tab-skills {
+      justify-content: flex-start;
+      gap: 12px;
+    }
+
     /* Dialogue overlay */
     #dialogue-overlay {
       display: none;
@@ -480,6 +544,12 @@
       <!-- Canvas будет добавлен сюда через Pixi.js -->
     </div>
 
+    <!-- Правая панель скрипта (показывается в бою) -->
+    <div id="battle-script-panel">
+      <div id="battle-script-panel-title">⚡ СКРИПТ</div>
+      <div id="battle-script-flow"></div>
+    </div>
+
     <!-- Нижняя панель -->
     <div id="bottom-bar">
       <div id="bottom-resize-handle"></div>
@@ -492,6 +562,10 @@
       <div id="tab-skills" class="tab-content active">
         <div class="skill-bar" id="skill-bar">
           <!-- Слоты генерируются через JS -->
+        </div>
+        <div id="battle-nav-btns">
+          <button class="battle-nav-btn" id="battle-back-btn">◀ Назад</button>
+          <button class="battle-nav-btn" id="battle-restart-btn">🔄 Заново</button>
         </div>
       </div>
       <div id="tab-script" class="tab-content">

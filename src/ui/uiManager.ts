@@ -1,5 +1,8 @@
 // Менеджер пользовательского интерфейса
 
+import { renderFlowDiagram } from './flowRenderer';
+import { scriptEngine, Rule, EvalStep } from '../core/scriptEngine';
+
 export type TimeScale = 0 | 1 | 2;
 
 interface SkillDef {
@@ -24,6 +27,11 @@ const PASSIVE_SKILLS: Record<string, SkillDef> = {
   paladin: { id: 'passive_paladin', icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
 };
 
+const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
+  healer:  { id: 'basic_attack_healer',  icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · КД 2.0с' },
+  paladin: { id: 'basic_attack_paladin', icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · КД 1.8с' },
+};
+
 export interface PartyMemberInfo {
   entityId: string;
   charId: string;
@@ -38,11 +46,14 @@ export class UIManager {
   public currentCharId: string | null = null;
   public currentEntityId: string | null = null;
   public passiveSlotKey: string | null = null;
+  public basicAttackObsSlotKey: string | null = null;
   public onPassiveSkillActivate: ((entityId: string) => void) | null = null;
   public onBasicAttack: ((entityId: string) => void) | null = null;
   public onPartyMemberSelected: ((entityId: string) => void) | null = null;
 
   private partyMemberEls: Map<string, HTMLElement> = new Map();
+  private inBattleMode: boolean = false;
+  private battleScriptFlow: HTMLElement | null = null;
 
   constructor() {
     this.createTooltip();
@@ -165,20 +176,113 @@ export class UIManager {
     });
   }
 
+  // ── Режим боя ─────────────────────────────────────────────────────────
+
+  public enterBattleMode(onBack: () => void, onRestart: () => void) {
+    this.inBattleMode = true;
+    this.battleScriptFlow = document.getElementById('battle-script-flow');
+
+    const bottomBar = document.getElementById('bottom-bar');
+    bottomBar?.classList.add('battle-mode');
+
+    const navBtns = document.getElementById('battle-nav-btns');
+    navBtns?.classList.add('visible');
+
+    const backBtn = document.getElementById('battle-back-btn');
+    const restartBtn = document.getElementById('battle-restart-btn');
+    if (backBtn) backBtn.onclick = onBack;
+    if (restartBtn) restartBtn.onclick = onRestart;
+
+    const panel = document.getElementById('battle-script-panel');
+    panel?.classList.add('visible');
+
+    this.switchTab('skills');
+  }
+
+  public exitBattleMode() {
+    this.inBattleMode = false;
+
+    const bottomBar = document.getElementById('bottom-bar');
+    bottomBar?.classList.remove('battle-mode');
+
+    const navBtns = document.getElementById('battle-nav-btns');
+    navBtns?.classList.remove('visible');
+
+    const backBtn = document.getElementById('battle-back-btn');
+    const restartBtn = document.getElementById('battle-restart-btn');
+    if (backBtn) backBtn.onclick = null;
+    if (restartBtn) restartBtn.onclick = null;
+
+    const panel = document.getElementById('battle-script-panel');
+    panel?.classList.remove('visible');
+
+    this.battleScriptFlow = null;
+  }
+
+  public setScriptPanelContent(rules: Rule[], charId: string) {
+    if (!this.battleScriptFlow) return;
+    renderFlowDiagram(rules, this.battleScriptFlow, charId);
+  }
+
+  public tickBattleScriptHighlights(entityId: string) {
+    if (!this.inBattleMode || !this.battleScriptFlow) return;
+
+    const path    = scriptEngine.getLastEvaluatedPath(entityId);
+    const running = scriptEngine.isRunning();
+
+    this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-rule').forEach(ruleRow => {
+      const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
+      const actEl  = ruleRow.querySelector<HTMLElement>('.flow-act');
+      const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
+      if (condEl) { condEl.style.borderColor = '#2c3e50'; condEl.style.background = '#1a2233'; }
+      if (actEl)  { actEl.style.borderColor  = '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
+      if (yesEl)  yesEl.style.color = '#444';
+    });
+    this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
+      el.style.color = '#333';
+    });
+
+    if (!running || path.length === 0) return;
+
+    for (const step of path as EvalStep[]) {
+      const ruleRow = this.battleScriptFlow.querySelector<HTMLElement>(`.flow-rule[data-rule-id="${step.ruleId}"]`);
+      if (!ruleRow) continue;
+      const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
+      const actEl  = ruleRow.querySelector<HTMLElement>('.flow-act');
+      const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
+
+      if (step.conditionMet) {
+        if (condEl) { condEl.style.borderColor = '#27ae60'; condEl.style.background = 'rgba(39,174,96,0.08)'; }
+        if (actEl)  { actEl.style.borderColor  = '#27ae60'; actEl.style.background  = 'rgba(39,174,96,0.08)'; }
+        if (yesEl)  yesEl.style.color = '#27ae60';
+      } else {
+        const noConn = this.battleScriptFlow.querySelector<HTMLElement>(`.flow-no[data-after-rule-id="${step.ruleId}"]`);
+        const span = noConn?.querySelector('span');
+        if (span) span.style.color = '#888';
+      }
+    }
+  }
+
   // ── Скилл-бар: переключение по персонажу ────────────────────────────
 
   public switchToCharacter(charId: string, entityId: string) {
     this.currentCharId = charId;
     this.currentEntityId = entityId;
     this.passiveSlotKey = null;
+    this.basicAttackObsSlotKey = null;
     this.clearSkillBar();
 
     if (charId === 'archer') {
       this.initArcherSkills();
     } else {
+      const basicObs = PASSIVE_BASIC_ATTACK[charId];
       const passive = PASSIVE_SKILLS[charId];
+      if (basicObs) {
+        this.initObsSlot(basicObs);
+        this.basicAttackObsSlotKey = basicObs.id;
+      }
       if (passive) {
-        this.initPassiveSkill(passive, entityId);
+        this.initObsSlot(passive);
         this.passiveSlotKey = passive.id;
       }
     }
@@ -233,22 +337,21 @@ export class UIManager {
     });
   }
 
-  private initPassiveSkill(skill: SkillDef, entityId: string) {
+  private initObsSlot(skill: SkillDef) {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
 
     const slot = document.createElement('div');
     slot.className = 'skill-slot';
     slot.id = `slot-${skill.id}`;
-    slot.style.cursor = 'pointer';
+    slot.style.cursor = 'default';
+    slot.style.opacity = '0.75';
     slot.innerHTML = `
-      <span style="position:absolute;top:2px;left:4px;font-size:9px;color:#aaa;line-height:1;">1</span>
       <span>${skill.icon}</span>
       <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
     `;
     slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
     slot.addEventListener('mouseleave', () => this.hideTooltip());
-    slot.addEventListener('click', () => this.onPassiveSkillActivate?.(entityId));
     skillBar.appendChild(slot);
     this.skillSlots.set(skill.id, slot);
   }

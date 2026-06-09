@@ -52,6 +52,7 @@ async function init() {
     renderSystem.selectedAllyId = entityId;
     nodeEditor.selectCharacterByEntityId(entityId);
     uiManager.switchToCharacter(charId, entityId);
+    uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(charId), charId);
   };
 
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
@@ -99,6 +100,7 @@ async function init() {
     onBeforeLoad: () => {
       renderSystem.reset();
       uiManager.resetAllCooldowns();
+      uiManager.exitBattleMode();
       battleSystem.reset();
       scriptEngine.stop();
       nodeEditor.syncUI();
@@ -122,6 +124,25 @@ async function init() {
         inputSystem.setSelectedEntity(primary.entityId);
         renderSystem.selectedAllyId = primary.entityId;
         uiManager.switchToCharacter(primary.charId, primary.entityId);
+      }
+
+      uiManager.enterBattleMode(
+        async () => {
+          if (levelManager.battleEnded) return;
+          if (!window.confirm('Выйти из боя? Прогресс не сохранится.')) return;
+          levelManager.abortBattle();
+          await goToWorldMap();
+        },
+        () => {
+          if (levelManager.battleEnded) return;
+          if (!window.confirm('Начать уровень заново?')) return;
+          levelManager.abortBattle();
+          levelManager.restartLevel();
+        },
+      );
+
+      if (primary) {
+        uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(primary.charId), primary.charId);
       }
 
       if (levelManager.currentLevel === 1 && !pendingAutoMode) {
@@ -159,6 +180,9 @@ async function init() {
     updateSkillUI();
     updatePartyTab();
     nodeEditor.update();
+    if (uiManager.currentEntityId) {
+      uiManager.tickBattleScriptHighlights(uiManager.currentEntityId);
+    }
   });
 
   // Стартуем с карты мира
@@ -200,6 +224,14 @@ function updateSkillUI() {
     const slotKey = uiManager.passiveSlotKey;
     if (skill && slotKey) {
       uiManager.updateSkillCooldown(slotKey, skill.currentCd, skill.cooldown);
+    }
+    const basicObsKey = uiManager.basicAttackObsSlotKey;
+    if (basicObsKey) {
+      const cd = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
+      const stats = ecs.getComponent<StatsComponent>(entity, 'stats');
+      if (cd && stats) {
+        uiManager.updateSkillCooldown(basicObsKey, cd.current, stats.attackCooldown);
+      }
     }
   }
 }
