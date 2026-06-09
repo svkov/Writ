@@ -1,0 +1,64 @@
+# Automate RPG
+
+Браузерная RPG с механикой автоматизации боя. Игрок начинает с ручного управления, затем автоматизирует действия через визуальный нодовый редактор.
+
+## Навигация по документации
+
+| Документ | Содержит |
+|----------|----------|
+| [docs/active-sprint.md](docs/active-sprint.md) | **Текущие задачи** + тест-кейсы |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | ECS, компоненты, паттерны, ScriptEngine, статус-эффекты |
+| [docs/product-vision.md](docs/product-vision.md) | Суть игры, механика обучения, UX-принципы |
+| [docs/backlog.md](docs/backlog.md) | Все идеи вне активного спринта |
+| [docs/completed-phases.md](docs/completed-phases.md) | Архив фаз 1–11: что и почему сделано так |
+| [docs/agent-workflow.md](docs/agent-workflow.md) | Наполнение спринта, frontmatter, триггеры обновления доков |
+| [docs/agents/dev.md](docs/agents/dev.md) | Роль агента-разработчика — активировать через `@docs/agents/dev.md` |
+| [docs/agents/pm.md](docs/agents/pm.md) | Роль агента-менеджера — активировать через `@docs/agents/pm.md` |
+| [docs/design/active/](docs/design/active/) | Дизайн-доки активных задач |
+| [docs/design/reference/](docs/design/reference/) | Дизайн-доки реализованных систем |
+| [docs/design/backlog/](docs/design/backlog/) | Дизайн-доки будущих фич |
+
+## Цикл работы над задачей
+
+```
+1. Написать код + тесты для чистой логики
+2. npm test — убедиться что тесты проходят
+3. pkill -f vite; npm run dev — убить старые инстансы, проверить в браузере
+4. /code-review → правки → подтверждение → git commit
+5. Отметить задачу в docs/active-sprint.md как [x]
+6. Если фаза завершена — перенести в docs/completed-phases.md, начать следующую
+```
+
+После каждой фичи — **обязательный коммит**:
+```bash
+git add <конкретные файлы>
+git commit -m "feat: <название фичи>"
+```
+
+## Команды
+
+```bash
+npm run dev        # dev-сервер на http://localhost:5173/
+npm run build      # tsc + vite build
+npm run preview    # превью production-сборки
+npm test           # запуск тестов (vitest)
+npm run test:watch # тесты в watch-режиме
+```
+
+## Деплой
+
+Продакшн: **http://51.250.89.126** (VM `vspominashka`, id `fhmu9277irq2s7mdku3j`, Yandex Cloud). Только по явной просьбе.
+
+```bash
+bash deploy.sh fhmu9277irq2s7mdku3j           # обычный деплой
+bash deploy.sh --bootstrap fhmu9277irq2s7mdku3j  # первый деплой на чистый сервер
+```
+
+Подводный камень: heredoc внутри deploy.sh должен быть `<<'EOF'` (quoted), иначе `$uri` раскрывается bash → ошибка `uri: unbound variable`. Уже исправлено.
+
+## Ключевые конвенции
+
+- **Хоткеи**: всегда `e.code`, не `e.key` — не зависит от раскладки клавиатуры
+- **Дизайн-доки**: перед реализацией фичи создать файл в `docs/design/active/`; после реализации переместить в `reference/`
+- **Тесты**: покрывать только чистую логику (без Canvas/Pixi); DOM-зависимый код не тестируется
+- **Комментарии в коде**: только когда WHY неочевиден — скрытое ограничение, обходной путь, неожиданный инвариант
