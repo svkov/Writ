@@ -432,6 +432,23 @@
       gap: 12px;
     }
 
+    /* Лог событий боя */
+    #combat-log-panel {
+      display: none;
+      flex-direction: column;
+      position: fixed;
+      bottom: 180px;
+      left: 0;
+      width: 320px;
+      height: 46px;
+      background: rgba(14, 14, 22, 0.95);
+      border: 1px solid #2e2e3e;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      z-index: 9;
+      overflow: hidden;
+    }
+
     /* Dialogue overlay */
     #dialogue-overlay {
       display: none;
@@ -543,6 +560,9 @@
     <div id="game-container">
       <!-- Canvas будет добавлен сюда через Pixi.js -->
     </div>
+
+    <!-- Лог событий боя (показывается в бою) -->
+    <div id="combat-log-panel"></div>
 
     <!-- Правая панель скрипта (показывается в бою) -->
     <div id="battle-script-panel">

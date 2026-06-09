@@ -18,6 +18,7 @@ import {
   StatusEffect,
 } from './components';
 import { scriptEngine, ScriptAction } from './scriptEngine';
+import { combatLog } from './combatLog';
 
 export interface DamageEvent {
   x: number;
@@ -221,6 +222,7 @@ export class BattleSystem {
         if (damage > 0) {
           targetHealth.current = Math.max(0, targetHealth.current - damage);
           console.log(`✨ [${casterName}] использует ${skill.id} → [${targetName}]: ${damage} урона`);
+          combatLog.add('skill', `${casterName} → ${targetName}: ${damage} (${skill.id})`);
           this.emitDamage(target, damage, 'damage');
         }
 
@@ -267,6 +269,7 @@ export class BattleSystem {
           targetHealth.current = Math.min(targetHealth.max, targetHealth.current + actualHeal);
 
           console.log(`💚 [${casterName}] лечит [${targetName}]: +${actualHeal} HP`);
+          combatLog.add('skill', `${casterName} лечит ${targetName}: +${actualHeal} HP`);
           this.emitDamage(healTarget, actualHeal, 'heal');
         }
       } else {
@@ -286,6 +289,7 @@ export class BattleSystem {
         if (tc) tc.targetId = caster.id;
       }
       console.log(`🛡️ [${casterName}] Провокация! Враги переключились на него`);
+      combatLog.add('skill', `${casterName}: Провокация`);
       this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
     }
@@ -383,6 +387,7 @@ export class BattleSystem {
           }
           targetHealth.current = Math.max(0, targetHealth.current - damage);
           console.log(`⚔️ [${attackerName}] атакует [${targetName}]: ${damage} урона. (HP: ${targetHealth.current}/${targetHealth.max})`);
+          combatLog.add('attack', `${attackerName} → ${targetName}: ${damage} урона`);
           this.emitDamage(target, damage, 'damage');
         }
 
@@ -423,6 +428,7 @@ export class BattleSystem {
     const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
     if (faction?.side === 'player') this.onAllyDefeated?.();
     console.log(`💀 [${name}] повержен!`);
+    combatLog.add('death', `${name} погиб`);
 
     // Переключаем цели у всех, кто целился в этого врага, на нового врага
     for (const e of ecs.getEntities()) {
@@ -513,6 +519,7 @@ export class BattleSystem {
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
         console.log(`🎯 [${playerName}] Точный выстрел → [${targetName}]: ${damage} урона`);
+        combatLog.add('skill', `${playerName} Точный выстрел → ${targetName}: ${damage} урона`);
         this.emitDamage(target, damage, 'damage');
       }
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
@@ -532,6 +539,7 @@ export class BattleSystem {
         return false;
       }
 
+      combatLog.add('skill', `${playerName}: Залп`);
       const toDefeat: Entity[] = [];
       for (const enemy of enemies) {
         const targetHealth = ecs.getComponent<HealthComponent>(enemy, 'health');

@@ -4,7 +4,9 @@ import {
   FactionComponent, ActiveSkillsComponent, SkillComponent,
   CharacterClassComponent, CharacterClass, SkillTag,
   StatusEffect, StatusEffectsComponent, AttackType,
+  NameComponent,
 } from './components';
+import { combatLog } from './combatLog';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
@@ -296,6 +298,7 @@ class ScriptEngine {
     if (!rules || rules.length === 0) return null;
     if (!ecs.getEntity(entityId)) return null;
 
+    const prevActiveId = this.entityActiveRuleId.get(entityId) ?? null;
     this.entityActiveRuleId.set(entityId, null);
 
     // Проход 1: switch-правила применяются напрямую к ECS; кэшируем результаты условий
@@ -327,6 +330,11 @@ class ScriptEngine {
       if (met) {
         this.entityActiveRuleId.set(entityId, rule.id);
         this.entityLastPath.set(entityId, path);
+        if (rule.id !== prevActiveId && rule.action.type !== 'switch_target') {
+          const ent = ecs.getEntity(entityId);
+          const name = ent ? (ecs.getComponent<NameComponent>(ent, 'name')?.name ?? entityId) : entityId;
+          combatLog.add('script', `[${name}] ${getConditionLabel(rule.condition)} → ${getActionLabel(rule.action)}`);
+        }
         return { type: rule.action.type, param: rule.action.param, ruleId: rule.id };
       }
     }

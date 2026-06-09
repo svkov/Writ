@@ -14,6 +14,8 @@ import { showWorldMap } from './ui/worldMapScreen';
 import { roster } from './core/roster';
 import { narrativeManager } from './core/narrativeManager';
 import { tooltipSystem } from './ui/tooltipSystem';
+import { combatLog } from './core/combatLog';
+import { combatLogPanel } from './ui/combatLogPanel';
 
 const app = new Application();
 
@@ -66,6 +68,7 @@ async function init() {
 
   // Инициализируем нодовый редактор
   nodeEditor.init();
+  combatLogPanel.init();
 
   let currentNodeId: string | null = null;
 
@@ -104,6 +107,8 @@ async function init() {
       battleSystem.reset();
       scriptEngine.stop();
       nodeEditor.syncUI();
+      combatLog.clear();
+      combatLogPanel.hide();
     },
     onHeroCreated: (_id) => {
       // heroId теперь не нужен отдельно — используем onPartyCreated
@@ -125,6 +130,8 @@ async function init() {
         renderSystem.selectedAllyId = primary.entityId;
         uiManager.switchToCharacter(primary.charId, primary.entityId);
       }
+
+      combatLogPanel.show();
 
       uiManager.enterBattleMode(
         async () => {
@@ -180,6 +187,7 @@ async function init() {
     updateSkillUI();
     updatePartyTab();
     nodeEditor.update();
+    combatLogPanel.update();
     if (uiManager.currentEntityId) {
       uiManager.tickBattleScriptHighlights(uiManager.currentEntityId);
     }
