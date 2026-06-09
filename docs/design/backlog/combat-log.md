@@ -1,5 +1,5 @@
 ---
-priority: P2
+priority: P1
 tags: [ui, combat]
 size: S
 status: draft

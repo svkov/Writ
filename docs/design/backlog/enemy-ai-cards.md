@@ -1,5 +1,5 @@
 ---
-priority: P2
+priority: P1
 tags: [gameplay, ui]
 size: M
 status: draft

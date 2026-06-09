@@ -1,5 +1,5 @@
 ---
-priority: P3
+priority: P2
 tags: [progression, gameplay]
 size: L
 status: draft
