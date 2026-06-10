@@ -23,10 +23,12 @@
 ```
 1. Написать код + тесты для чистой логики
 2. npm test — убедиться что тесты проходят
-3. pkill -f vite; npm run dev — убить старые инстансы, проверить в браузере
-4. /code-review → правки → подтверждение → git commit
-5. Отметить задачу в docs/active-sprint.md как [x]
-6. Если фаза завершена — перенести в docs/completed-phases.md, начать следующую
+3. pkill -f vite; npm run dev — убить старые инстансы
+4. npm run test:e2e — проверить браузерное поведение через Playwright
+   (или /verifier-browser для отдельной фичи)
+5. /code-review → правки → подтверждение → git commit
+6. Отметить задачу в docs/active-sprint.md как [x]
+7. Если фаза завершена — перенести в docs/completed-phases.md, начать следующую
 ```
 
 После каждой фичи — **обязательный коммит**:
@@ -43,7 +45,12 @@ npm run build      # tsc + vite build
 npm run preview    # превью production-сборки
 npm test           # запуск тестов (vitest)
 npm run test:watch # тесты в watch-режиме
+npm run test:e2e   # Playwright E2E — браузерные тесты (нужен запущенный dev-сервер)
+npm run test:e2e -- --grep "pattern"  # запустить конкретный тест
 ```
+
+- E2E навигация (`src/tests/e2e/helpers.ts`): `navigateToBattle(page)` — полный флоу от карты мира до боя
+- Добавить новый E2E-тест: создать `src/tests/e2e/<feature>.spec.ts`, использовать `navigateToBattle`
 
 ## Деплой
 
