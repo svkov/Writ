@@ -1,8 +1,8 @@
 ---
-priority: P2
+priority: P1
 tags: [gameplay, progression]
 size: L
-status: draft
+status: ready
 ---
 
 # equipment — Снаряжение и инвентарь
