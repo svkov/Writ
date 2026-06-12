@@ -1,5 +1,6 @@
 ---
 priority: P2
+epic: campaign
 tags: [gameplay, progression]
 size: L
 status: draft

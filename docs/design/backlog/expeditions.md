@@ -1,5 +1,6 @@
 ---
 priority: P2
+epic: endgame-10h
 tags: [gameplay, progression]
 size: XL
 status: draft

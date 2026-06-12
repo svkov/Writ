@@ -1,5 +1,6 @@
 ---
 priority: P2
+epic: progression
 tags: [progression, editor]
 size: M
 status: done

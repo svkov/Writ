@@ -1,5 +1,6 @@
 ---
 priority: P2
+epic: endgame-10h
 tags: [editor, gameplay]
 size: M
 status: ready

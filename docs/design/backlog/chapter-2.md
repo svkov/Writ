@@ -1,5 +1,6 @@
 ---
 priority: P1
+epic: campaign
 tags: [gameplay, progression]
 size: L
 status: ready
