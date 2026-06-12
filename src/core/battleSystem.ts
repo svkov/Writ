@@ -227,6 +227,8 @@ export class BattleSystem {
           console.log(`✨ [${casterName}] использует ${skill.id} → [${targetName}]: ${damage} урона`);
           combatLog.add('skill', `${casterName} → ${targetName}: ${damage} (${skill.id})`);
           this.emitDamage(target, damage, 'damage');
+          combatStats.recordDamageDealt(caster.id, damage);
+          combatStats.recordDamageReceived(target.id, damage);
         }
 
         this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
@@ -276,6 +278,7 @@ export class BattleSystem {
           combatLog.add('skill', `${casterName} лечит ${targetName}: +${actualHeal} HP`);
           this.emitDamage(healTarget, actualHeal, 'heal');
           combatStats.recordHeal(faction?.side ?? 'enemy');
+          combatStats.recordHealingDone(caster.id, actualHeal);
         }
       } else {
         console.log(`⚠️ [${casterName}] хотел лечить, но все союзники здоровы`);
@@ -396,6 +399,8 @@ export class BattleSystem {
           console.log(`⚔️ [${attackerName}] атакует [${targetName}]: ${damage} урона. (HP: ${targetHealth.current}/${targetHealth.max})`);
           combatLog.add('attack', `${attackerName} → ${targetName}: ${damage} урона`);
           this.emitDamage(target, damage, 'damage');
+          combatStats.recordDamageDealt(attacker.id, damage);
+          combatStats.recordDamageReceived(target.id, damage);
         }
 
         this.pendingAnimations.push({ entityId: attacker.id, state: 'attack' });

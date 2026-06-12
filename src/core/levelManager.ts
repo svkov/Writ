@@ -14,6 +14,8 @@ import { narrativeManager } from './narrativeManager';
 import { tooltipSystem } from '../ui/tooltipSystem';
 import { combatStats } from './combatStats';
 import type { LevelObjective } from './combatStats';
+import { showBattleStatsScreen } from '../ui/battleStatsScreen';
+import type { BiomeId } from '../render/battleBackground';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -47,6 +49,7 @@ interface LevelDef {
   victoryHint?: string;
   xpReward: number;
   objectives: LevelObjective[];
+  biome: BiomeId;
 }
 
 // Позиции игровых персонажей по количеству бойцов в пачке (100×100)
@@ -62,6 +65,7 @@ const HERO_POSITIONS: { x: number; y: number }[][] = [
 const LEVELS: LevelDef[] = [
   {
     id: 1,
+    biome: 'meadow',
     xpReward: 50,
     objectives: [
       { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 25 }, criterion: { type: 'no_ally_deaths' } },
@@ -75,6 +79,7 @@ const LEVELS: LevelDef[] = [
   },
   {
     id: 2,
+    biome: 'dark_forest',
     xpReward: 100,
     objectives: [
       { id: 'healer_first', description: 'Убей Лекаря первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Лекарь' } },
@@ -92,6 +97,7 @@ const LEVELS: LevelDef[] = [
   },
   {
     id: 3,
+    biome: 'ruins',
     xpReward: 150,
     objectives: [
       { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 50 }, criterion: { type: 'no_ally_deaths' } },
@@ -118,6 +124,7 @@ const LEVELS: LevelDef[] = [
   },
   {
     id: 4,
+    biome: 'fortress',
     xpReward: 200,
     objectives: [
       { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
@@ -190,6 +197,7 @@ interface LevelManagerCallbacks {
   onPartyCreated?: (party: PartyInfo[]) => void;
   onNextLevel?: (levelId: number) => void;
   onRetry?: (levelId: number) => void;
+  onSetBackground?: (biome: BiomeId, seed: number) => void;
 }
 
 class LevelManager {
@@ -251,6 +259,10 @@ class LevelManager {
       ? unlockedChars.filter(c => selectedCharIds.includes(c.id))
       : unlockedChars;
     combatStats.start(this.sandboxMode ? [] : def.objectives, charsToUse.map(char => char.id));
+
+    const bgSeed = (levelId * 1000 + Date.now()) & 0xffffffff;
+    this.callbacks?.onSetBackground?.(def.biome ?? 'meadow', bgSeed);
+
     const positions = HERO_POSITIONS[Math.min(charsToUse.length, 3) - 1];
 
     let primaryHeroId: string | null = null;
@@ -260,6 +272,7 @@ class LevelManager {
       const entityId = this.createHero(charState, pos.x, pos.y);
       this.heroIds.push(entityId);
       this.heroCharMap.set(entityId, charState.id);
+      combatStats.registerPartyEntity(entityId, roster.getDef(charState.id)?.name ?? charState.id);
       if (charState.id === 'archer') primaryHeroId = entityId;
     });
 
@@ -440,6 +453,8 @@ class LevelManager {
       );
     }
 
+    await showBattleStatsScreen({ elapsedSec: timeSec, stats: combatStats.getEntityBattleStats() });
+
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
     const objectiveSummary = `Задачи: ${completedObjectives}/${objectiveStates.length}${objectiveBonus > 0 ? ` · +${objectiveBonus} XP` : ''}`;
     this.showVictoryOverlay(levelId, timeSec, heroStats, [objectiveSummary, def.victoryHint].filter(Boolean).join('\n'));
@@ -510,8 +525,10 @@ class LevelManager {
       else this.showDefeatOverlay(this.currentLevel, 'Тестовый бой: прогресс не изменён.');
       return;
     }
+    const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
     const def = LEVELS.find(l => l.id === this.currentLevel);
     try { await narrativeManager.playEvent(this.currentNodeId, 'after_loss'); } catch { /* skip narrative on error */ }
+    await showBattleStatsScreen({ elapsedSec: defeatTimeSec, stats: combatStats.getEntityBattleStats() });
     this.showDefeatOverlay(this.currentLevel, def?.defeatHint ?? '');
   }
 

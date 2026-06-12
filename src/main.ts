@@ -121,6 +121,7 @@ async function init() {
 
   // Инициализируем менеджер уровней
   levelManager.init({
+    onSetBackground: (biome, seed) => renderSystem.setBackground(biome, seed),
     onBeforeLoad: () => {
       renderSystem.reset();
       uiManager.resetAllCooldowns();

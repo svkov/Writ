@@ -12,6 +12,7 @@ import {
 import { battleSystem } from '../core/battleSystem';
 import { DamageNumbers } from './damageNumbers';
 import { CharacterRenderer, CharType } from './characterRenderer';
+import { BattleBackground, BiomeId } from './battleBackground';
 
 export class RenderSystem {
   private app: Application;
@@ -23,10 +24,17 @@ export class RenderSystem {
   private highlightTimer: number = 0;
   private highlightVisible: boolean = true;
   public selectedAllyId: string | null = null;
+  private background: BattleBackground;
 
   constructor(app: Application) {
     this.app = app;
     this.damageNumbers = new DamageNumbers(app);
+    this.background = new BattleBackground(app);
+    this.app.stage.addChildAt(this.background.container, 0);
+  }
+
+  setBackground(biome: BiomeId, seed: number) {
+    this.background.generate(biome, seed);
   }
 
   reset() {
@@ -48,6 +56,8 @@ export class RenderSystem {
   }
 
   update(deltaTime: number) {
+    this.background.update(deltaTime);
+
     // Проигрываем события урона/лечения
     for (const event of battleSystem.pendingEvents) {
       this.damageNumbers.spawn(event);

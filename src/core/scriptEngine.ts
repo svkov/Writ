@@ -7,6 +7,7 @@ import {
   NameComponent,
 } from './components';
 import { combatLog } from './combatLog';
+import { combatStats } from './combatStats';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
@@ -347,12 +348,18 @@ class ScriptEngine {
           const name = ent ? (ecs.getComponent<NameComponent>(ent, 'name')?.name ?? entityId) : entityId;
           combatLog.add('script', `[${name}] ${getRuleLabel(rule)}`);
         }
+        if (rule.action.type !== 'wait' && rule.action.type !== 'switch_target') {
+          combatStats.recordScriptFiring(entityId);
+        }
         return { type: rule.action.type, param: rule.action.param, ruleId: rule.id };
       }
     }
 
     this.entityLastPath.set(entityId, path);
     if (lastSwitchRuleId) this.entityActiveRuleId.set(entityId, lastSwitchRuleId);
+    // Ни одно action-правило не сработало — молчание скрипта
+    const hasActionRules = (rules ?? []).some(r => r.enabled && !isSwitchAction(r.action.type));
+    if (hasActionRules) combatStats.recordScriptSilence(entityId);
     return null;
   }
 

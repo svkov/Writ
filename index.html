@@ -498,6 +498,75 @@
       cursor: pointer;
     }
     #dialogue-next:hover { background: #2980b9; }
+
+    /* Battle stats overlay */
+    #battle-stats-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 350;
+      align-items: center;
+      justify-content: center;
+    }
+    #bstats-box {
+      background: #1a1a2e;
+      border: 2px solid #3498db;
+      border-radius: 12px;
+      padding: 28px 36px;
+      min-width: 480px;
+      max-width: 640px;
+    }
+    #bstats-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    #bstats-title {
+      color: #3498db;
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+    #bstats-time {
+      color: #aaa;
+      font-size: 15px;
+    }
+    #bstats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    #bstats-table th {
+      color: #777;
+      text-align: right;
+      padding: 4px 8px;
+      border-bottom: 1px solid #333;
+      font-weight: normal;
+      font-size: 12px;
+    }
+    #bstats-table th:first-child { text-align: left; }
+    #bstats-table td {
+      padding: 6px 8px;
+      text-align: right;
+      color: #ccc;
+      border-bottom: 1px solid #222;
+    }
+    .bstats-name { text-align: left !important; color: #fff !important; font-weight: bold; }
+    .bstats-script { color: #888 !important; font-size: 12px; }
+    #bstats-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 10px;
+      background: #3498db;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    #bstats-btn:hover { background: #2980b9; }
   </style>
 </head>
 <body>
@@ -528,6 +597,18 @@
       <div id="unlock-char-name"></div>
       <div id="unlock-char-desc"></div>
       <button id="unlock-btn">ОТЛИЧНО</button>
+    </div>
+  </div>
+
+  <!-- Battle stats overlay -->
+  <div id="battle-stats-overlay">
+    <div id="bstats-box">
+      <div id="bstats-header">
+        <div id="bstats-title">СТАТИСТИКА БОЯ</div>
+        <div id="bstats-time"></div>
+      </div>
+      <table id="bstats-table"></table>
+      <button id="bstats-btn">Далее →</button>
     </div>
   </div>
 

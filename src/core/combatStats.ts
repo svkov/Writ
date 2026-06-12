@@ -26,6 +26,16 @@ export interface ObjectiveState {
   status: ObjectiveStatus;
 }
 
+export interface EntityBattleStats {
+  entityId: string;
+  displayName: string;
+  damageDealt: number;
+  damageReceived: number;
+  healingDone: number;
+  scriptFirings: number;
+  scriptSilences: number;
+}
+
 export class CombatStats {
   private objectives: LevelObjective[] = [];
   private partyCharIds = new Set<string>();
@@ -37,6 +47,14 @@ export class CombatStats {
   private ended = false;
   private victory = false;
 
+  // Per-entity battle stats (player side)
+  private entityNames = new Map<string, string>();
+  private damageDealt = new Map<string, number>();
+  private damageReceived = new Map<string, number>();
+  private healingDone = new Map<string, number>();
+  private scriptFirings = new Map<string, number>();
+  private scriptSilences = new Map<string, number>();
+
   start(objectives: LevelObjective[], partyCharIds: string[]) {
     this.objectives = objectives;
     this.partyCharIds = new Set(partyCharIds);
@@ -47,11 +65,60 @@ export class CombatStats {
     this.elapsedSec = 0;
     this.ended = false;
     this.victory = false;
+    this.entityNames.clear();
+    this.damageDealt.clear();
+    this.damageReceived.clear();
+    this.healingDone.clear();
+    this.scriptFirings.clear();
+    this.scriptSilences.clear();
   }
 
   reset() {
     this.start([], []);
   }
+
+  registerPartyEntity(entityId: string, displayName: string) {
+    this.entityNames.set(entityId, displayName);
+  }
+
+  recordDamageDealt(entityId: string, amount: number) {
+    if (!this.entityNames.has(entityId)) return;
+    this.damageDealt.set(entityId, (this.damageDealt.get(entityId) ?? 0) + amount);
+  }
+
+  recordDamageReceived(entityId: string, amount: number) {
+    if (!this.entityNames.has(entityId)) return;
+    this.damageReceived.set(entityId, (this.damageReceived.get(entityId) ?? 0) + amount);
+  }
+
+  recordHealingDone(entityId: string, amount: number) {
+    if (!this.entityNames.has(entityId)) return;
+    this.healingDone.set(entityId, (this.healingDone.get(entityId) ?? 0) + amount);
+  }
+
+  recordScriptFiring(entityId: string) {
+    if (!this.entityNames.has(entityId)) return;
+    this.scriptFirings.set(entityId, (this.scriptFirings.get(entityId) ?? 0) + 1);
+  }
+
+  recordScriptSilence(entityId: string) {
+    if (!this.entityNames.has(entityId)) return;
+    this.scriptSilences.set(entityId, (this.scriptSilences.get(entityId) ?? 0) + 1);
+  }
+
+  getEntityBattleStats(): EntityBattleStats[] {
+    return Array.from(this.entityNames.entries()).map(([id, name]) => ({
+      entityId: id,
+      displayName: name,
+      damageDealt: this.damageDealt.get(id) ?? 0,
+      damageReceived: this.damageReceived.get(id) ?? 0,
+      healingDone: this.healingDone.get(id) ?? 0,
+      scriptFirings: this.scriptFirings.get(id) ?? 0,
+      scriptSilences: this.scriptSilences.get(id) ?? 0,
+    }));
+  }
+
+  getElapsedSec(): number { return this.elapsedSec; }
 
   tick(deltaTime: number) {
     if (!this.ended) this.elapsedSec += deltaTime;
