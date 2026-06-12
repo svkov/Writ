@@ -33,7 +33,9 @@ async function waitForOverlayDismissing(
     });
     if (levelupVisible) {
       await page.evaluate(() => {
-        const btn = document.querySelector('.levelup-bonus-btn') as HTMLElement | null;
+        const btn =
+          (document.getElementById('levelup-ok-btn') as HTMLElement | null) ??
+          (document.querySelector('.levelup-bonus-btn') as HTMLElement | null);
         btn?.click();
       });
       await page.waitForTimeout(400);
