@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { getAttackAnimationPose, GUARD_SWORD_IDLE_ROTATION } from './characterAnimation';
 
 type AnimState = 'idle' | 'attack' | 'spell';
 
@@ -29,6 +30,10 @@ export class CharacterRenderer {
 
   private hitFlash = false;
   private spellFlash = false;
+  private baseArmX: number;
+  private baseArmY: number;
+  private baseOffArmX = 0;
+  private baseOffArmY = 0;
 
   constructor(
     private w: number,
@@ -50,9 +55,17 @@ export class CharacterRenderer {
     this.particleContainer = new Container();
     this.inner.addChild(this.legsGfx, this.offArmGfx, this.bodyGfx, this.armGfx, this.headGfx, this.particleContainer);
 
-    // Arm pivot at shoulder
-    this.armGfx.x = w / 2 + this.facing * h * 0.24;
-    this.armGfx.y = h * 0.38;
+    this.baseArmX = w / 2 + this.facing * h * 0.24;
+    this.baseArmY = h * 0.38;
+    this.armGfx.x = this.baseArmX;
+    this.armGfx.y = this.baseArmY;
+
+    if (this.charType === 'guard') {
+      this.baseOffArmX = w / 2 - this.facing * h * 0.12;
+      this.baseOffArmY = h * 0.38;
+      this.offArmGfx.x = this.baseOffArmX;
+      this.offArmGfx.y = this.baseOffArmY;
+    }
 
     this.drawCharacter();
   }
@@ -293,6 +306,7 @@ export class CharacterRenderer {
   private drawGuard(flash: boolean) {
     const cx = this.w / 2;
     const h = this.h;
+    const f = this.facing;
 
     const clothes = flash ? 0xffffff : 0x4a3520;
     const clothesDark = flash ? 0xdddddd : 0x2a1e10;
@@ -302,6 +316,8 @@ export class CharacterRenderer {
     const shieldMetal = flash ? 0xffffff : 0x5a6a7a;
     const shieldDark = flash ? 0xdddddd : 0x3a4a5a;
     const boss = flash ? 0xffffff : 0x8a9aaa;
+    const blade = flash ? 0xffffff : 0x7a8a9a;
+    const hilt = flash ? 0xffffff : 0x4a2810;
 
     // Legs (same as thug)
     this.legsGfx.roundRect(cx - h * 0.24, h * 0.62, h * 0.2, h * 0.22, 3).fill({ color: clothesDark }).stroke(this.outline);
@@ -309,8 +325,14 @@ export class CharacterRenderer {
     this.legsGfx.roundRect(cx - h * 0.25, h * 0.82, h * 0.21, h * 0.16, 3).fill({ color: 0x1a1008 }).stroke(this.outline);
     this.legsGfx.roundRect(cx + h * 0.04, h * 0.82, h * 0.21, h * 0.16, 3).fill({ color: 0x1a1008 }).stroke(this.outline);
 
-    // offArmGfx: back arm, empty hand
-    this.offArmGfx.roundRect(cx - this.facing * h * 0.35, h * 0.4, h * 0.14, h * 0.2, 3).fill({ color: skin }).stroke(this.outline);
+    // offArmGfx: back arm with sword, drawn around shoulder pivot
+    this.offArmGfx.roundRect(-h * 0.06, 0, h * 0.12, h * 0.22, 3).fill({ color: clothes }).stroke(this.outline);
+    const hiltX = f > 0 ? h * 0.01 : -(h * 0.01 + h * 0.14);
+    this.offArmGfx.roundRect(hiltX, h * 0.18, h * 0.14, h * 0.04, 2).fill({ color: hilt }).stroke(this.outline);
+    const bladeX = f > 0 ? h * 0.12 : -(h * 0.12 + h * 0.28);
+    const tipX = f > 0 ? h * 0.29 : -(h * 0.29 + h * 0.16);
+    this.offArmGfx.roundRect(bladeX, h * 0.18, h * 0.28, h * 0.05, 2).fill({ color: blade }).stroke(this.outline);
+    this.offArmGfx.roundRect(tipX, h * 0.15, h * 0.16, h * 0.04, 2).fill({ color: blade });
 
     // Body (same as thug)
     this.bodyGfx.roundRect(cx - h * 0.24, h * 0.32, h * 0.48, h * 0.32, 5).fill({ color: clothes }).stroke(this.outline);
@@ -462,20 +484,28 @@ export class CharacterRenderer {
         this.inner.x = 0;
         this.inner.y = bob;
         this.inner.scale.y = 1;
+        this.armGfx.x = this.baseArmX;
         this.armGfx.rotation = 0;
+        this.offArmGfx.x = this.baseOffArmX;
+        this.offArmGfx.y = this.baseOffArmY;
+        this.offArmGfx.rotation = this.charType === 'guard' ? GUARD_SWORD_IDLE_ROTATION * this.facing : 0;
         if (this.spellFlash) { this.spellFlash = false; this.drawCharacter(); }
         break;
 
       case 'attack': {
         const t = Math.min(this.stateTime / 0.3, 1);
-        const curve = t < 0.33 ? t / 0.33 : 1 - (t - 0.33) / 0.67;
-        this.inner.x = curve * 12 * this.facing;
+        const pose = getAttackAnimationPose(this.charType, this.facing, t);
+        this.inner.x = pose.innerX;
         this.inner.y = bob;
-        this.armGfx.rotation = -(curve * 1.2) * this.facing;
+        this.armGfx.x = this.baseArmX + pose.shieldOffsetX;
+        this.armGfx.rotation = pose.armRotation;
+        this.offArmGfx.rotation = pose.offArmRotation;
         if (t >= 1) {
           this.state = 'idle';
           this.inner.x = 0;
+          this.armGfx.x = this.baseArmX;
           this.armGfx.rotation = 0;
+          this.offArmGfx.rotation = this.charType === 'guard' ? GUARD_SWORD_IDLE_ROTATION * this.facing : 0;
         }
         break;
       }
@@ -490,6 +520,10 @@ export class CharacterRenderer {
         this.inner.scale.y = t < 0.25 ? 1 + (t / 0.25) * 0.12 : 1.12 - ((t - 0.25) / 0.75) * 0.12;
         this.inner.x = 0;
         this.inner.y = bob;
+        this.armGfx.x = this.baseArmX;
+        this.offArmGfx.x = this.baseOffArmX;
+        this.offArmGfx.y = this.baseOffArmY;
+        this.offArmGfx.rotation = this.charType === 'guard' ? GUARD_SWORD_IDLE_ROTATION * this.facing : 0;
 
         // Enemy healer: swing censer during spell
         if (this.charType === 'enemy_healer') {
