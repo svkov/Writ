@@ -13,6 +13,7 @@ src/
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
+    scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы; синглтон `roster`
   render/
     renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, HP-бары, имена
@@ -23,6 +24,7 @@ src/
                         #   в бою read-only, по умолчанию Поток
     flowRenderer.ts     # renderFlowDiagram(rules, container, charId?) — используется
                         #   nodeEditor и preparationScreen; charId нужен для имён скиллов
+    sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
     levelUpScreen.ts    # оверлей выбора бонуса при level-up
     unlockScreen.ts     # оверлей разблокировки нового персонажа
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
@@ -107,7 +109,7 @@ const y = (e.clientY - rect.top) * scaleY;
 ## ScriptEngine — блочная грамматика
 
 Типы данных в `scriptEngine.ts`:
-- `Rule { id, enabled, condition: ConditionBlock, action: ActionBlock }`
+- `Rule { id, enabled, condition, conditions?, action, label? }`; `conditions` соединены AND, максимум 2
 - `ConditionBlock { subject, predicate, param }`
 - `ActionBlock { type, param }`
 - `ScriptAction { type, param, ruleId }` — возвращается из `evaluateScript`

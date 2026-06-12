@@ -16,10 +16,6 @@
   → [design/active/automation-depth.md](design/active/automation-depth.md)
 - **Приоритетные группы** — скрипт разбит на фазы (Экстренная / Основная / Завершающая); swim lanes во Flow View  
   → [design/active/automation-depth.md](design/active/automation-depth.md)
-- **Библиотека скриптов** — несколько именованных пресетов на персонажа, быстрое переключение  
-  → [design/backlog/script-library.md](design/backlog/script-library.md)
-- **Тест-стенд** — песочница для проверки скриптов без потери прогресса; авто-рестарт и максимальная скорость  
-  → [design/backlog/sandbox.md](design/backlog/sandbox.md)
 
 ---
 

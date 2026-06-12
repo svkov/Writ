@@ -3,7 +3,7 @@
 import { renderFlowDiagram } from './flowRenderer';
 import { scriptEngine, Rule, EvalStep } from '../core/scriptEngine';
 
-export type TimeScale = 0 | 1 | 2;
+export type TimeScale = 0 | 1 | 2 | 8;
 
 interface SkillDef {
   id: string;

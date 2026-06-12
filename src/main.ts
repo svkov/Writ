@@ -16,6 +16,8 @@ import { narrativeManager } from './core/narrativeManager';
 import { tooltipSystem } from './ui/tooltipSystem';
 import { combatLog } from './core/combatLog';
 import { combatLogPanel } from './ui/combatLogPanel';
+import { showSandboxScreen } from './ui/sandboxScreen';
+import { scriptLibrary } from './core/scriptLibrary';
 
 const app = new Application();
 
@@ -73,9 +75,12 @@ async function init() {
   let currentNodeId: string | null = null;
 
   async function startNodeWithPrep(nodeId: string) {
+    levelManager.configureSandbox(false);
     currentNodeId = nodeId;
     const node = worldMap.getNodeById(nodeId)!;
-    const scripts = nodeEditor.getCharScripts();
+    const currentScripts = nodeEditor.getCharScripts();
+    for (const [charId, rules] of currentScripts) scriptLibrary.ensureCharacter(charId, rules);
+    const scripts = new Map([...currentScripts.keys()].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
     const result = await showPreparationScreen({
       levelId: node.levelId,
       scripts,
@@ -83,14 +88,25 @@ async function init() {
       missionEnemies: node.enemies,
     });
     nodeEditor.setCharScripts(result.scripts);
+    for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
     pendingAutoMode = result.autoMode;
     await narrativeManager.playEvent(nodeId, 'before_level');
     levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
   }
 
   async function goToWorldMap() {
-    const nodeId = await showWorldMap();
-    await startNodeWithPrep(nodeId);
+    const selection = await showWorldMap();
+    if (selection === 'sandbox') {
+      const config = await showSandboxScreen();
+      if (!config) { await goToWorldMap(); return; }
+      currentNodeId = null;
+      pendingAutoMode = true;
+      uiManager.timeScale = config.speed;
+      levelManager.configureSandbox(true, config.autoRestart);
+      levelManager.loadLevel(config.enemySetup, config.selectedCharIds, 'Тест-стенд', '');
+      return;
+    }
+    await startNodeWithPrep(selection);
   }
 
   async function retryCurrentNode() {

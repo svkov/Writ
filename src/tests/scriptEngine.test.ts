@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ecs } from '../core/ecs';
-import { scriptEngine, Rule, ConditionBlock, ActionBlock } from '../core/scriptEngine';
+import { scriptEngine, Rule, ConditionBlock, ActionBlock, getRuleLabel } from '../core/scriptEngine';
 import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
@@ -58,6 +58,18 @@ beforeEach(() => {
   ecs.reset();
   scriptEngine.stop();
   scriptEngine.clearAll();
+});
+
+describe('Rule labels', () => {
+  it('использует заданное имя', () => {
+    const named = { ...rule('r1', cond('current_enemy', 'exists'), act('attack')), label: '  Добить цель  ' };
+    expect(getRuleLabel(named)).toBe('Добить цель');
+  });
+
+  it('строит имя из условия и действия', () => {
+    expect(getRuleLabel(rule('r1', cond('current_enemy', 'exists'), act('attack'))))
+      .toBe('Тек. враг существует → Атаковать');
+  });
 });
 
 // ── Условия ──────────────────────────────────────────────────────────────────
@@ -214,6 +226,35 @@ describe('ScriptEngine — условия', () => {
 // ── evaluateScript ────────────────────────────────────────────────────────────
 
 describe('ScriptEngine — evaluateScript', () => {
+  it('срабатывает, если все AND-условия истинны', () => {
+    const p = makePlayer(80);
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    const andRule = rule('r1', cond('current_enemy', 'exists'), act('attack'));
+    andRule.conditions = [
+      cond('current_enemy', 'exists'),
+      cond('self', 'hp_below', { type: 'percentage', value: 50 }),
+    ];
+    scriptEngine.setEntityRules(p.id, [andRule]);
+    scriptEngine.start();
+    expect(scriptEngine.evaluateScript(p.id)?.ruleId).toBe('r1');
+  });
+
+  it('не срабатывает, если одно AND-условие ложно', () => {
+    const p = makePlayer(200);
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    const andRule = rule('r1', cond('current_enemy', 'exists'), act('attack'));
+    andRule.conditions = [
+      cond('current_enemy', 'exists'),
+      cond('self', 'hp_below', { type: 'percentage', value: 50 }),
+    ];
+    scriptEngine.setEntityRules(p.id, [andRule]);
+    scriptEngine.start();
+    expect(scriptEngine.evaluateScript(p.id)).toBeNull();
+    expect(scriptEngine.getLastEvaluatedPath(p.id)[0].failReason).toContain('HP');
+  });
+
   it('возвращает null если скрипт не запущен', () => {
     const p = makePlayer();
     scriptEngine.setEntityRules(p.id, [

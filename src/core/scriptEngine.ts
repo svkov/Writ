@@ -53,8 +53,10 @@ export interface ActionBlock {
 export interface Rule {
   id: string;
   condition: ConditionBlock;
+  conditions?: ConditionBlock[];
   action: ActionBlock;
   enabled: boolean;
+  label?: string;
 }
 
 export interface ScriptAction {
@@ -252,6 +254,16 @@ export function getActionLabel(action: ActionBlock, charId?: string): string {
   }
 }
 
+export function getRuleLabel(rule: Rule, charId?: string): string {
+  const label = rule.label?.trim();
+  const conditions = getRuleConditions(rule).map(condition => getConditionLabel(condition, charId)).join(' И ');
+  return label || `${conditions} → ${getActionLabel(rule.action, charId)}`;
+}
+
+export function getRuleConditions(rule: Rule): ConditionBlock[] {
+  return rule.conditions?.length ? rule.conditions : [rule.condition];
+}
+
 export function getDefaultParam(_subject: ConditionSubject, predicate: ConditionPredicate): ConditionParam {
   if (predicate === 'has_class') return { type: 'enemy_class', value: 'support' };
   if (predicate === 'hp_below' || predicate === 'hp_above') return { type: 'percentage', value: 50 };
@@ -307,7 +319,7 @@ class ScriptEngine {
     let lastSwitchRuleId: string | null = null;
     for (const rule of rules) {
       if (!rule.enabled || !isSwitchAction(rule.action.type)) continue;
-      const { met, reason } = this.checkConditionDetailed(entityId, rule.condition);
+      const { met, reason } = this.checkRuleConditionsDetailed(entityId, rule);
       switchResults.set(rule.id, met);
       switchReasons.set(rule.id, reason);
       if (met) {
@@ -325,7 +337,7 @@ class ScriptEngine {
         path.push({ ruleId: rule.id, conditionMet, failReason: conditionMet ? null : (switchReasons.get(rule.id) ?? null) });
         continue;
       }
-      const { met, reason } = this.checkConditionDetailed(entityId, rule.condition);
+      const { met, reason } = this.checkRuleConditionsDetailed(entityId, rule);
       path.push({ ruleId: rule.id, conditionMet: met, failReason: met ? null : reason });
       if (met) {
         this.entityActiveRuleId.set(entityId, rule.id);
@@ -333,7 +345,7 @@ class ScriptEngine {
         if (rule.id !== prevActiveId && rule.action.type !== 'switch_target') {
           const ent = ecs.getEntity(entityId);
           const name = ent ? (ecs.getComponent<NameComponent>(ent, 'name')?.name ?? entityId) : entityId;
-          combatLog.add('script', `[${name}] ${getConditionLabel(rule.condition)} → ${getActionLabel(rule.action)}`);
+          combatLog.add('script', `[${name}] ${getRuleLabel(rule)}`);
         }
         return { type: rule.action.type, param: rule.action.param, ruleId: rule.id };
       }
@@ -342,6 +354,14 @@ class ScriptEngine {
     this.entityLastPath.set(entityId, path);
     if (lastSwitchRuleId) this.entityActiveRuleId.set(entityId, lastSwitchRuleId);
     return null;
+  }
+
+  private checkRuleConditionsDetailed(entityId: string, rule: Rule): { met: boolean; reason: string | null } {
+    for (const condition of getRuleConditions(rule)) {
+      const result = this.checkConditionDetailed(entityId, condition);
+      if (!result.met) return result;
+    }
+    return { met: true, reason: null };
   }
 
   private applyTargetSwitch(entityId: string, action: ActionBlock) {

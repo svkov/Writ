@@ -3,6 +3,7 @@ import {
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
   SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
   ATTACK_TYPE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
+  getRuleConditions,
 } from '../core/scriptEngine';
 import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
@@ -287,14 +288,63 @@ class NodeEditor {
     indicator.style.cssText = 'font-size:12px;flex-shrink:0;min-width:16px;text-align:center;cursor:default;';
     row.appendChild(indicator);
 
-    // ЕСЛИ label
-    const ifLabel = document.createElement('span');
-    ifLabel.textContent = 'ЕСЛИ';
-    ifLabel.style.cssText = LBL;
-    row.appendChild(ifLabel);
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.value = rule.label ?? '';
+    labelInput.placeholder = '✏ Название правила...';
+    labelInput.disabled = this.readOnly;
+    labelInput.style.cssText =
+      'order:-1;flex-basis:calc(100% - 48px);margin-left:44px;background:#1d1d1d;color:#ddd;' +
+      'border:1px solid #444;border-radius:4px;padding:4px 7px;font-size:11px;';
+    if (!this.readOnly) {
+      labelInput.addEventListener('input', () => {
+        rule.label = labelInput.value.trim() || undefined;
+        this.syncRules();
+      });
+    }
+    row.appendChild(labelInput);
 
-    // Condition selects
-    this.appendConditionUI(row, rule);
+    const conditions = getRuleConditions(rule);
+    conditions.forEach((condition, conditionIndex) => {
+      const conditionRow = document.createElement('div');
+      conditionRow.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;' +
+        (conditionIndex > 0 ? 'flex-basis:100%;margin-left:44px;' : '');
+
+      const ifLabel = document.createElement('span');
+      ifLabel.textContent = conditionIndex === 0 ? 'ЕСЛИ' : 'И';
+      ifLabel.style.cssText = LBL;
+      conditionRow.appendChild(ifLabel);
+      this.appendConditionUI(conditionRow, rule, conditionIndex, condition);
+
+      if (!this.readOnly && conditionIndex > 0) {
+        const removeBtn = document.createElement('button');
+        removeBtn.textContent = '−';
+        removeBtn.style.cssText = SBTN('background:#633;color:#ddd;');
+        removeBtn.addEventListener('click', () => {
+          rule.conditions = getRuleConditions(rule).filter((_, index) => index !== conditionIndex);
+          rule.condition = rule.conditions[0];
+          this.syncRules();
+          this.renderCurrentView();
+        });
+        conditionRow.appendChild(removeBtn);
+      }
+      row.appendChild(conditionRow);
+    });
+
+    if (!this.readOnly && conditions.length < 2) {
+      const addConditionBtn = document.createElement('button');
+      addConditionBtn.textContent = '+ Условие';
+      addConditionBtn.style.cssText = SBTN('background:#25364a;color:#8ab4d8;');
+      addConditionBtn.addEventListener('click', () => {
+        rule.conditions = [
+          ...getRuleConditions(rule),
+          { subject: 'current_enemy', predicate: 'exists', param: null },
+        ];
+        this.syncRules();
+        this.renderCurrentView();
+      });
+      row.appendChild(addConditionBtn);
+    }
 
     // Arrow
     const arrow = document.createElement('span');
@@ -324,7 +374,7 @@ class NodeEditor {
     return row;
   }
 
-  private appendConditionUI(container: HTMLElement, rule: Rule) {
+  private appendConditionUI(container: HTMLElement, rule: Rule, conditionIndex: number, condition: Rule['condition']) {
     const charId = this.selectedCharId ?? '';
 
     // Subject select
@@ -335,18 +385,18 @@ class NodeEditor {
       const o = document.createElement('option');
       o.value = opt.value;
       o.textContent = opt.label;
-      o.selected = opt.value === rule.condition.subject;
+      o.selected = opt.value === condition.subject;
       subjSel.appendChild(o);
     });
     if (!this.readOnly) {
       subjSel.addEventListener('change', () => {
         const newSubj = subjSel.value as ConditionSubject;
         const firstPred = PREDICATES_FOR_SUBJECT[newSubj][0];
-        rule.condition = {
+        this.setCondition(rule, conditionIndex, {
           subject: newSubj,
           predicate: firstPred.value,
           param: getDefaultParam(newSubj, firstPred.value),
-        };
+        });
         this.syncRules();
         this.renderCurrentView();
       });
@@ -354,7 +404,7 @@ class NodeEditor {
     container.appendChild(subjSel);
 
     // Predicate select (если больше одного варианта — показываем выпадающий список, иначе лейбл)
-    const predicates = PREDICATES_FOR_SUBJECT[rule.condition.subject] ?? [];
+    const predicates = PREDICATES_FOR_SUBJECT[condition.subject] ?? [];
     if (predicates.length > 1) {
       const predSel = document.createElement('select');
       predSel.style.cssText = SEL();
@@ -363,17 +413,17 @@ class NodeEditor {
         const o = document.createElement('option');
         o.value = p.value;
         o.textContent = p.label;
-        o.selected = p.value === rule.condition.predicate;
+        o.selected = p.value === condition.predicate;
         predSel.appendChild(o);
       });
       if (!this.readOnly) {
         predSel.addEventListener('change', () => {
           const newPred = predSel.value as ConditionPredicate;
-          rule.condition = {
-            ...rule.condition,
+          this.setCondition(rule, conditionIndex, {
+            ...condition,
             predicate: newPred,
-            param: getDefaultParam(rule.condition.subject, newPred),
-          };
+            param: getDefaultParam(condition.subject, newPred),
+          });
           this.syncRules();
           this.renderCurrentView();
         });
@@ -387,12 +437,19 @@ class NodeEditor {
     }
 
     // Param: зависит от predicate
-    const paramEl = this.buildConditionParamEl(rule, charId);
+    const paramEl = this.buildConditionParamEl(rule, conditionIndex, condition, charId);
     if (paramEl) container.appendChild(paramEl);
   }
 
-  private buildConditionParamEl(rule: Rule, charId: string): HTMLElement | null {
-    const { subject, predicate, param } = rule.condition;
+  private setCondition(rule: Rule, index: number, condition: Rule['condition']) {
+    const conditions = [...getRuleConditions(rule)];
+    conditions[index] = condition;
+    rule.condition = conditions[0];
+    rule.conditions = conditions.length > 1 ? conditions : undefined;
+  }
+
+  private buildConditionParamEl(rule: Rule, conditionIndex: number, condition: Rule['condition'], charId: string): HTMLElement | null {
+    const { subject, predicate, param } = condition;
 
     if (subject === 'skill' && predicate === 'is_ready') {
       const skills = CHAR_SKILL_DEFS[charId] ?? [];
@@ -413,7 +470,8 @@ class NodeEditor {
       });
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
-          rule.condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null;
+          condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null;
+          this.setCondition(rule, conditionIndex, condition);
           this.syncRules();
         });
       }
@@ -433,7 +491,8 @@ class NodeEditor {
       });
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
-          rule.condition.param = { type: 'enemy_class', value: sel.value as CharacterClass };
+          condition.param = { type: 'enemy_class', value: sel.value as CharacterClass };
+          this.setCondition(rule, conditionIndex, condition);
           this.syncRules();
         });
       }
@@ -453,7 +512,8 @@ class NodeEditor {
       });
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
-          rule.condition.param = { type: 'percentage', value: +sel.value };
+          condition.param = { type: 'percentage', value: +sel.value };
+          this.setCondition(rule, conditionIndex, condition);
           this.syncRules();
         });
       }
@@ -473,7 +533,8 @@ class NodeEditor {
       });
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
-          rule.condition.param = { type: 'skill_tag', value: sel.value as SkillTag };
+          condition.param = { type: 'skill_tag', value: sel.value as SkillTag };
+          this.setCondition(rule, conditionIndex, condition);
           this.syncRules();
         });
       }
@@ -493,7 +554,8 @@ class NodeEditor {
       });
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
-          rule.condition.param = { type: 'status_effect', value: sel.value as StatusEffect };
+          condition.param = { type: 'status_effect', value: sel.value as StatusEffect };
+          this.setCondition(rule, conditionIndex, condition);
           this.syncRules();
         });
       }
@@ -513,7 +575,8 @@ class NodeEditor {
       });
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
-          rule.condition.param = { type: 'attack_type', value: sel.value as AttackType };
+          condition.param = { type: 'attack_type', value: sel.value as AttackType };
+          this.setCondition(rule, conditionIndex, condition);
           this.syncRules();
         });
       }

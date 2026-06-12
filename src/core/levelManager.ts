@@ -136,6 +136,8 @@ class LevelManager {
   private currentNodeName: string = '';
   private currentNodeId: string = '';
   private currentSelectedCharIds: string[] = [];
+  private sandboxMode = false;
+  private sandboxAutoRestart = false;
 
   get battleEnded(): boolean { return this._battleEnded; }
 
@@ -143,6 +145,11 @@ class LevelManager {
 
   restartLevel() {
     this.loadLevel(this.currentLevel, this.currentSelectedCharIds, this.currentNodeName, this.currentNodeId);
+  }
+
+  configureSandbox(enabled: boolean, autoRestart = false) {
+    this.sandboxMode = enabled;
+    this.sandboxAutoRestart = autoRestart;
   }
 
   getCharIdForEntity(entityId: string): string | null {
@@ -342,6 +349,12 @@ class LevelManager {
     const timeSec = Math.round((performance.now() - this.startTime) / 1000);
     const def = LEVELS.find(l => l.id === levelId)!;
 
+    if (this.sandboxMode) {
+      if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
+      else this.showVictoryOverlay(levelId, timeSec, this.getPartyHpSummary(), 'Тестовый бой: прогресс не изменён.');
+      return;
+    }
+
     // Собираем HP всех героев для статистики
     const heroStats = this.getPartyHpSummary();
 
@@ -420,6 +433,11 @@ class LevelManager {
   private async handleDefeat() {
     if (this._battleEnded) return;
     this._battleEnded = true;
+    if (this.sandboxMode) {
+      if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
+      else this.showDefeatOverlay(this.currentLevel, 'Тестовый бой: прогресс не изменён.');
+      return;
+    }
     const def = LEVELS.find(l => l.id === this.currentLevel);
     try { await narrativeManager.playEvent(this.currentNodeId, 'after_loss'); } catch { /* skip narrative on error */ }
     this.showDefeatOverlay(this.currentLevel, def?.defeatHint ?? '');

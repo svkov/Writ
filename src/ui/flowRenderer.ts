@@ -1,4 +1,4 @@
-import { Rule, getConditionLabel, getActionLabel } from '../core/scriptEngine';
+import { Rule, getConditionLabel, getActionLabel, getRuleLabel, getRuleConditions } from '../core/scriptEngine';
 
 export function renderFlowDiagram(rules: Rule[], container: HTMLElement, charId?: string): void {
   container.innerHTML = '';
@@ -12,14 +12,23 @@ export function renderFlowDiagram(rules: Rule[], container: HTMLElement, charId?
   }
 
   rules.forEach((rule, idx) => {
-    const condLabel = getConditionLabel(rule.condition, charId);
+    const condLabel = getRuleConditions(rule).map(condition => getConditionLabel(condition, charId)).join('<br><span style="color:#5b8db8">И</span> ');
     const actLabel  = getActionLabel(rule.action, charId);
+    const ruleLabel = getRuleLabel(rule, charId);
 
     const ruleRow = document.createElement('div');
     ruleRow.className = 'flow-rule';
     ruleRow.dataset.ruleId = rule.id;
     ruleRow.style.cssText =
-      'display:grid;grid-template-columns:1fr 26px 1fr;align-items:stretch;gap:3px;';
+      'display:grid;grid-template-columns:1fr 26px 1fr;align-items:stretch;gap:3px;position:relative;padding-top:17px;';
+
+    const title = document.createElement('div');
+    title.className = 'flow-rule-title';
+    title.textContent = ruleLabel;
+    title.style.cssText =
+      'position:absolute;top:0;left:0;right:0;color:#aaa;font-size:10px;font-weight:bold;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;';
+    ruleRow.appendChild(title);
 
     const condBlock = document.createElement('div');
     condBlock.className = 'flow-cond';
