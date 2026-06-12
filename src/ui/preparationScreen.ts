@@ -11,6 +11,8 @@ import { tooltipSystem } from './tooltipSystem';
 import { scriptLibrary } from '../core/scriptLibrary';
 import type { LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
+import { createTemplateRules, RULE_TEMPLATES } from '../core/ruleTemplates';
+import type { RuleTemplateId } from '../core/ruleTemplates';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -93,6 +95,7 @@ export function showPreparationScreen(options: {
     let autoMode = true;
     let scriptViewMode: 'list' | 'flow' = 'list';
     let dragSourceRuleId: string | null = null;
+    const appliedTemplates = new Map<string, RuleTemplateId>();
 
     const overlay = document.createElement('div');
     overlay.style.cssText = [
@@ -223,14 +226,48 @@ export function showPreparationScreen(options: {
         container.appendChild(libraryBar);
       }
 
+      const appliedTemplate = appliedTemplates.get(charId);
+      if (appliedTemplate && rules.length > 0) {
+        const resetRow = document.createElement('div');
+        resetRow.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px;';
+        const resetBtn = document.createElement('button');
+        resetBtn.textContent = 'Сбросить к шаблону';
+        resetBtn.style.cssText = SBTN('background:#3a3a4a;color:#bbb;border:1px solid #555;');
+        resetBtn.addEventListener('click', () => {
+          localScripts.set(charId, createTemplateRules(appliedTemplate, charId, makePrepRuleId));
+          renderScriptEditor(charId, container);
+        });
+        resetRow.appendChild(resetBtn);
+        container.appendChild(resetRow);
+      }
+
       const rulesList = document.createElement('div');
       rulesList.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin-bottom:8px;';
 
       if (rules.length === 0) {
-        const hint = document.createElement('p');
-        hint.style.cssText = 'color:#666;font-size:12px;font-style:italic;margin:4px 0 8px;';
-        hint.textContent = 'Нет правил — добавь условия для этого персонажа.';
-        rulesList.appendChild(hint);
+        const templatePanel = document.createElement('section');
+        templatePanel.dataset.templatePanel = charId;
+        templatePanel.style.cssText = 'border:1px dashed #4a5b70;border-radius:7px;padding:10px;background:#202733;';
+        const title = document.createElement('div');
+        title.style.cssText = 'font-size:12px;font-weight:bold;color:#8ab4d8;margin-bottom:8px;';
+        title.textContent = 'Начни с шаблона:';
+        templatePanel.appendChild(title);
+        const buttons = document.createElement('div');
+        buttons.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+        for (const template of RULE_TEMPLATES) {
+          const button = document.createElement('button');
+          button.textContent = template.name;
+          button.title = template.description;
+          button.style.cssText = SBTN('background:#2d4057;color:#d7e8f7;border:1px solid #4b6b8d;padding:7px 9px;');
+          button.addEventListener('click', () => {
+            localScripts.set(charId, createTemplateRules(template.id, charId, makePrepRuleId));
+            appliedTemplates.set(charId, template.id);
+            renderScriptEditor(charId, container);
+          });
+          buttons.appendChild(button);
+        }
+        templatePanel.appendChild(buttons);
+        rulesList.appendChild(templatePanel);
       }
 
       const rerender = () => renderScriptEditor(charId, container);

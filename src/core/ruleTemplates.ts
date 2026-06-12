@@ -1,0 +1,55 @@
+import { CHAR_SKILL_DEFS } from './scriptEngine';
+import type { Rule } from './scriptEngine';
+
+export type RuleTemplateId = 'skill_rotation' | 'focus_weakest' | 'anti_healer';
+
+export interface RuleTemplateDef {
+  id: RuleTemplateId;
+  name: string;
+  description: string;
+}
+
+export const RULE_TEMPLATES: RuleTemplateDef[] = [
+  { id: 'skill_rotation', name: 'Ротация скиллов', description: 'Использовать каждый скилл, когда он готов' },
+  { id: 'focus_weakest', name: 'Фокус слабейшего', description: 'Переключаться на врага с минимальным HP' },
+  { id: 'anti_healer', name: 'Антихилер', description: 'В первую очередь выбирать врага-саппорта' },
+];
+
+let templateRuleCounter = 9000;
+function nextTemplateRuleId(): string {
+  return `tpl_${++templateRuleCounter}`;
+}
+
+export function createTemplateRules(
+  templateId: RuleTemplateId,
+  charId: string,
+  makeId: () => string = nextTemplateRuleId,
+): Rule[] {
+  if (templateId === 'skill_rotation') {
+    return (CHAR_SKILL_DEFS[charId] ?? []).map(skill => ({
+      id: makeId(),
+      enabled: true,
+      label: `${skill.name} по готовности`,
+      condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: skill.id } },
+      action: { type: 'use_skill', param: { type: 'skill_id', value: skill.id } },
+    }));
+  }
+
+  if (templateId === 'focus_weakest') {
+    return [{
+      id: makeId(),
+      enabled: true,
+      label: 'Фокус слабейшего',
+      condition: { subject: 'any_enemy', predicate: 'exists', param: null },
+      action: { type: 'switch_target', param: { type: 'target_priority', value: 'lowest_hp' } },
+    }];
+  }
+
+  return [{
+    id: makeId(),
+    enabled: true,
+    label: 'Антихилер',
+    condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
+    action: { type: 'switch_target', param: { type: 'enemy_class', value: 'support' } },
+  }];
+}

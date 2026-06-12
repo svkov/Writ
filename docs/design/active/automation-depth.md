@@ -125,8 +125,8 @@ interface Rule {
 
 ### Затронутые файлы
 
-- `ui/nodeEditor.ts` — компонент TemplatePanel, функции-фабрики правил
-- `core/roster.ts` — фабрики шаблонов могут читать `activeSkills` персонажа
+- `core/ruleTemplates.ts` — чистые фабрики правил по шаблону и персонажу
+- `ui/preparationScreen.ts` — панель шаблонов для пустого скрипта и сброс
 
 ---
 
