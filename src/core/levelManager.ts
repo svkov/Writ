@@ -181,6 +181,10 @@ export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
   }] : []);
 }
 
+export function getLevelEnemyNames(levelId: number): string[] {
+  return LEVELS.find(level => level.id === levelId)?.enemies.map(enemy => enemy.name) ?? [];
+}
+
 export function getLevelObjectives(levelId: number): LevelObjective[] {
   return LEVELS.find(level => level.id === levelId)?.objectives ?? [];
 }

@@ -1,7 +1,7 @@
 import {
   scriptEngine, Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
+  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
   ATTACK_TYPE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
   getRuleConditions,
 } from '../core/scriptEngine';
@@ -47,6 +47,7 @@ class NodeEditor {
   private charScripts: Map<string, Rule[]> = new Map();
   private party: PartyMember[] = [];
   private selectedCharId: string | null = null;
+  private enemyNames: string[] = [];
 
   init() { this.createPanel(); }
 
@@ -130,6 +131,11 @@ class NodeEditor {
     this.renderCharTabs();
     const archer = party.find(p => p.charId === 'archer') ?? party[0];
     if (archer) this.selectCharacter(archer.charId);
+  }
+
+  setEnemyNames(enemyNames: string[]) {
+    this.enemyNames = [...enemyNames];
+    this.renderCurrentView();
   }
 
   selectCharacterByEntityId(entityId: string) {
@@ -541,7 +547,7 @@ class NodeEditor {
       return sel;
     }
 
-    if (predicate === 'has_status') {
+    if (predicate === 'has_status' || predicate === 'applies_status') {
       const sel = document.createElement('select');
       sel.style.cssText = SEL();
       sel.disabled = this.readOnly;
@@ -650,10 +656,11 @@ class NodeEditor {
     }
 
     if (type === 'switch_target') {
+      const options = getSwitchTargetParamOptions(this.enemyNames);
       const sel = document.createElement('select');
       sel.style.cssText = SEL();
       sel.disabled = this.readOnly;
-      SWITCH_TARGET_PARAM_OPTIONS.forEach((opt) => {
+      options.forEach((opt) => {
         const o = document.createElement('option');
         o.value = opt.key;
         o.textContent = opt.label;
@@ -663,7 +670,7 @@ class NodeEditor {
       if ([...sel.options].every(o => !o.selected)) sel.selectedIndex = 0;
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
-          const found = SWITCH_TARGET_PARAM_OPTIONS.find(o => o.key === sel.value);
+          const found = options.find(o => o.key === sel.value);
           if (found) rule.action.param = { ...found.param } as ActionParam;
           this.syncRules();
         });

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ecs } from '../core/ecs';
-import { scriptEngine, Rule, ConditionBlock, ActionBlock, getRuleLabel } from '../core/scriptEngine';
+import { scriptEngine, Rule, ConditionBlock, ActionBlock, getActionLabel, getRuleLabel } from '../core/scriptEngine';
 import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
@@ -54,6 +54,18 @@ function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer'
   return e;
 }
 
+function addStatusSkill(entity: ReturnType<typeof makeEnemy>, status: StatusEffect, duration = 2) {
+  ecs.addComponent<SkillComponent>(entity, 'skill', {
+    id: `status_${status}`,
+    type: 'attack',
+    value: 10,
+    cooldown: 4,
+    currentCd: 0,
+    targetType: 'enemy',
+    appliesStatus: { type: status, duration },
+  });
+}
+
 beforeEach(() => {
   ecs.reset();
   scriptEngine.stop();
@@ -69,6 +81,11 @@ describe('Rule labels', () => {
   it('строит имя из условия и действия', () => {
     expect(getRuleLabel(rule('r1', cond('current_enemy', 'exists'), act('attack'))))
       .toBe('Тек. враг существует → Атаковать');
+  });
+
+  it('строит label для новых селекторов цели', () => {
+    expect(getActionLabel(act('switch_target', { type: 'enemy_name', value: 'Страж' }))).toBe('Цель → Страж');
+    expect(getActionLabel(act('switch_target', { type: 'status_effect', value: 'stun' }))).toBe('Цель → оглушённый');
   });
 });
 
@@ -414,6 +431,90 @@ describe('ScriptEngine — evaluateScript', () => {
     void sup1; // referenced
   });
 
+  it('switch_target с enemy_name — переключается на врага по имени', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    const guard = makeEnemy('Страж', 130, 'warrior', undefined, 'melee');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('any_enemy', 'exists'), act('switch_target', { type: 'enemy_name', value: 'Страж' })),
+      rule('r2', cond('current_enemy', 'exists'), act('attack')),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(guard.id);
+  });
+
+  it('switch_target с applies_status — выбирает того, кто накладывает эффект', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    const guard = makeEnemy('Страж', 130, 'warrior', undefined, 'melee');
+    addStatusSkill(guard, 'stun');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('any_enemy', 'exists'), act('switch_target', { type: 'applies_status', value: 'stun' })),
+      rule('r2', cond('current_enemy', 'exists'), act('attack')),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(guard.id);
+  });
+
+  it('switch_target с attack_type — выбирает врага по типу атаки', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    const mage = makeEnemy('Колдун', 100, 'mage', undefined, 'magic');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('any_enemy', 'exists'), act('switch_target', { type: 'attack_type', value: 'magic' })),
+      rule('r2', cond('current_enemy', 'exists'), act('attack')),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(mage.id);
+  });
+
+  it('switch_target с status_effect — не меняет цель, если никто не под эффектом', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    makeEnemy('Страж', 130, 'warrior', undefined, 'melee');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('any_enemy', 'exists'), act('switch_target', { type: 'status_effect', value: 'stun' })),
+      rule('r2', cond('current_enemy', 'exists'), act('attack')),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(brute.id);
+  });
+
+  it('switch_target с status_effect — выбирает врага под эффектом с минимальным HP', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    const guard = makeEnemy('Страж', 90, 'warrior', undefined, 'melee');
+    const mage = makeEnemy('Колдун', 110, 'mage', undefined, 'magic');
+    ecs.addComponent<StatusEffectsComponent>(guard, 'statusEffects', { effects: [{ type: 'stun', duration: 1 }] });
+    ecs.addComponent<StatusEffectsComponent>(mage, 'statusEffects', { effects: [{ type: 'stun', duration: 1 }] });
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setEntityRules(p.id, [
+      rule('r1', cond('any_enemy', 'exists'), act('switch_target', { type: 'status_effect', value: 'stun' })),
+      rule('r2', cond('current_enemy', 'exists'), act('attack')),
+    ]);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(p.id);
+
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(guard.id);
+  });
+
   it('switch_target — не переключается если нет живых врагов нужного класса', () => {
     const p       = makePlayer();
     const warrior = makeEnemy('Громила', 120, 'warrior');
@@ -522,6 +623,31 @@ describe('ScriptEngine — has_skill_tag', () => {
     expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'aoe' }))).toBe(true);
     expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'heal' }))).toBe(true);
     expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'has_skill_tag', { type: 'skill_tag', value: 'dot' }))).toBe(false);
+  });
+});
+
+describe('ScriptEngine — applies_status', () => {
+  it('current_enemy applies_status stun — true только для врага со станом', () => {
+    const p = makePlayer();
+    const guard = makeEnemy('Страж', 130, 'warrior', undefined, 'melee');
+    addStatusSkill(guard, 'stun');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = guard.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'applies_status', { type: 'status_effect', value: 'stun' }))).toBe(true);
+  });
+
+  it('current_enemy applies_status stun — false для врага без такого скилла', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+    expect(scriptEngine.checkCondition(p.id, cond('current_enemy', 'applies_status', { type: 'status_effect', value: 'stun' }))).toBe(false);
+  });
+
+  it('any_enemy applies_status burn — true если среди врагов есть такой кастер', () => {
+    const p = makePlayer();
+    makeEnemy('Громила', 120, 'warrior', undefined, 'melee');
+    const mage = makeEnemy('Колдун', 100, 'mage', undefined, 'magic');
+    addStatusSkill(mage, 'burn');
+    expect(scriptEngine.checkCondition(p.id, cond('any_enemy', 'applies_status', { type: 'status_effect', value: 'burn' }))).toBe(true);
   });
 });
 

@@ -6,7 +6,7 @@ import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
-import { getLevelEnemyCards, getLevelObjectives, levelManager } from './core/levelManager';
+import { getLevelEnemyCards, getLevelEnemyNames, getLevelObjectives, levelManager } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
 import { worldMap } from './core/worldMap';
@@ -93,6 +93,7 @@ async function init() {
       objectives: getLevelObjectives(node.levelId),
     });
     if (result.cancelled) { await goToWorldMap(); return; }
+    nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
     nodeEditor.setCharScripts(result.scripts);
     for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
     pendingAutoMode = result.autoMode;
@@ -144,6 +145,7 @@ async function init() {
     },
     onPartyCreated: (party) => {
       currentParty = party;
+      nodeEditor.setEnemyNames(getLevelEnemyNames(levelManager.currentLevel));
       nodeEditor.setParty(party);
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);

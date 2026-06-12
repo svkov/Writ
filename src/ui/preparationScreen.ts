@@ -2,14 +2,14 @@ import { roster, CHARACTER_DEFS } from '../core/roster';
 import {
   Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  SWITCH_TARGET_PARAM_OPTIONS, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
+  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
   ATTACK_TYPE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam, getRuleConditions,
 } from '../core/scriptEngine';
 import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 import { scriptLibrary } from '../core/scriptLibrary';
-import type { LevelEnemyCard } from '../core/levelManager';
+import { getLevelEnemyNames, type LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
 import { createTemplateRules, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
@@ -69,6 +69,7 @@ export function showPreparationScreen(options: {
       name: missionName ?? base.name,
       enemies: missionEnemies ?? base.enemies,
     };
+    const switchTargetOptions = getSwitchTargetParamOptions(getLevelEnemyNames(levelId));
 
     // Deep-copy scripts so edits don't mutate the caller's map
     const localScripts = new Map<string, Rule[]>();
@@ -158,7 +159,7 @@ export function showPreparationScreen(options: {
         sel.addEventListener('change', () => { condition.param = { type: 'skill_tag', value: sel.value as SkillTag }; setPrepCondition(rule, conditionIndex, condition); });
         return sel;
       }
-      if (predicate === 'has_status') {
+      if (predicate === 'has_status' || predicate === 'applies_status') {
         const sel = document.createElement('select'); sel.style.cssText = SEL_P();
         STATUS_EFFECT_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'status_effect' && param.value === opt.value; sel.appendChild(o); });
         sel.addEventListener('change', () => { condition.param = { type: 'status_effect', value: sel.value as StatusEffect }; setPrepCondition(rule, conditionIndex, condition); });
@@ -185,9 +186,9 @@ export function showPreparationScreen(options: {
       }
       if (type === 'switch_target') {
         const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        SWITCH_TARGET_PARAM_OPTIONS.forEach((opt) => { const o = document.createElement('option'); o.value = opt.key; o.textContent = opt.label; o.selected = param?.type === opt.param?.type && (param as any)?.value === (opt.param as any)?.value; sel.appendChild(o); });
+        switchTargetOptions.forEach((opt) => { const o = document.createElement('option'); o.value = opt.key; o.textContent = opt.label; o.selected = param?.type === opt.param?.type && (param as any)?.value === (opt.param as any)?.value; sel.appendChild(o); });
         if ([...sel.options].every(o => !o.selected)) sel.selectedIndex = 0;
-        sel.addEventListener('change', () => { const found = SWITCH_TARGET_PARAM_OPTIONS.find(o => o.key === sel.value); if (found) rule.action.param = { ...found.param } as ActionParam; });
+        sel.addEventListener('change', () => { const found = switchTargetOptions.find(o => o.key === sel.value); if (found) rule.action.param = { ...found.param } as ActionParam; });
         return sel;
       }
       return null;
