@@ -13,7 +13,7 @@
   → [docs/design/active/enemy-ai-cards.md](design/active/enemy-ai-cards.md)
 - [x] **Задачи на уровне** — необязательные цели с наградами и трекером в бою
   → [docs/design/active/level-objectives.md](design/active/level-objectives.md)
-- [ ] **Шаблоны правил** — стартовые наборы правил применяются одной кнопкой к пустому скрипту
+- [x] **Шаблоны правил** — стартовые наборы правил применяются одной кнопкой к пустому скрипту
   → [docs/design/active/automation-depth.md](design/active/automation-depth.md)
 
 ### Тест-кейсы спринта 15

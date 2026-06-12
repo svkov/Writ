@@ -48,6 +48,7 @@ export interface PrepResult {
   selectedCharIds: string[];
   scripts: Map<string, Rule[]>;
   autoMode: boolean;
+  cancelled?: boolean;
 }
 
 const SBTN = (extra = '') =>
@@ -107,6 +108,11 @@ export function showPreparationScreen(options: {
     function doResolve() {
       overlay.remove();
       resolve({ selectedCharIds: [...selectedIds], scripts: localScripts, autoMode });
+    }
+
+    function doCancel() {
+      overlay.remove();
+      resolve({ selectedCharIds: [...selectedIds], scripts: localScripts, autoMode, cancelled: true });
     }
 
     // ── Script editor list view (editable) ──────────────────────────────
@@ -236,6 +242,8 @@ export function showPreparationScreen(options: {
         resetBtn.addEventListener('click', () => {
           localScripts.set(charId, createTemplateRules(appliedTemplate, charId, makePrepRuleId));
           renderScriptEditor(charId, container);
+          container.style.outline = '2px solid #27ae60';
+          setTimeout(() => { container.style.outline = ''; }, 500);
         });
         resetRow.appendChild(resetBtn);
         container.appendChild(resetRow);
@@ -465,10 +473,22 @@ export function showPreparationScreen(options: {
       // ── Заголовок ──────────────────────────────────────────────────────
       const header = document.createElement('div');
       header.style.cssText = 'margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #333;';
+
+      const headerTop = document.createElement('div');
+      headerTop.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;';
+
       const title = document.createElement('div');
-      title.style.cssText = 'font-size:20px;font-weight:bold;color:#3498db;margin-bottom:4px;';
+      title.style.cssText = 'font-size:20px;font-weight:bold;color:#3498db;';
       title.textContent = missionName ? levelInfo.name : `Уровень ${levelId} — ${levelInfo.name}`;
-      header.appendChild(title);
+
+      const backBtn = document.createElement('button');
+      backBtn.textContent = '← Назад';
+      backBtn.style.cssText = SBTN('background:#252535;color:#888;border:1px solid #444;font-size:12px;padding:5px 10px;');
+      backBtn.addEventListener('click', doCancel);
+
+      headerTop.append(backBtn, title);
+      header.appendChild(headerTop);
+
       const enemyDesc = document.createElement('div');
       enemyDesc.style.cssText = 'font-size:13px;color:#888;';
       enemyDesc.textContent = `Враги: ${levelInfo.enemies}`;

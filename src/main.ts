@@ -91,6 +91,7 @@ async function init() {
       enemyCards: getLevelEnemyCards(node.levelId),
       objectives: getLevelObjectives(node.levelId),
     });
+    if (result.cancelled) { await goToWorldMap(); return; }
     nodeEditor.setCharScripts(result.scripts);
     for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
     pendingAutoMode = result.autoMode;
