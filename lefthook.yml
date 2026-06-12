@@ -1,8 +1,7 @@
 pre-commit:
   commands:
-    agent-docs:
-      glob: "{AGENTS.md,CLAUDE.md}"
-      run: npm run lint:agent-docs -- --staged
+    agent-environment:
+      run: npm run lint:agent-env -- --staged
     types:
       run: npm run lint:types
     tests:

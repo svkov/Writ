@@ -1,3 +1,8 @@
+---
+name: verifier-browser
+description: Запускает Playwright E2E-тесты для проверки браузерных UI-фич проекта.
+---
+
 # Skill: verifier-browser
 
 Запускает Playwright E2E-тесты для проверки браузерных фич. Использовать после любого изменения UI — вместо написания ad-hoc скриптов в `/tmp/`.
