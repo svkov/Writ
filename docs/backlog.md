@@ -27,8 +27,6 @@
   → [design/backlog/battle-stats.md](design/backlog/battle-stats.md)
 - **Повтор боя** — перемотка записанного боя; шкала с отметками смертей и скиллов  
   → [design/backlog/battle-replay.md](design/backlog/battle-replay.md)
-- **Задачи на уровне** — необязательные цели (без потерь, фокус цели, время) с дополнительными наградами  
-  → [design/backlog/level-objectives.md](design/backlog/level-objectives.md)
 - **Шаринг стратегий** — ссылка с hash `#s=<lz-string>`; импорт/экспорт; фундамент для async PvP  
   → [design/backlog/strategy-sharing.md](design/backlog/strategy-sharing.md)
 - **Бесконечный режим «Натиск»** — волны без остановки, эскалация сложности  

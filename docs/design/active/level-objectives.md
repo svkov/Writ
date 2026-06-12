@@ -2,7 +2,7 @@
 priority: P1
 tags: [gameplay]
 size: M
-status: draft
+status: done
 ---
 
 # level-objectives — Необязательные задачи на уровне
@@ -44,7 +44,7 @@ interface LevelObjective {
   id: string;
   description: string;
   reward: { gold?: number; xpBonus?: number; guaranteedDrop?: boolean };
-  check: (stats: CombatStats) => boolean;
+  criterion: ObjectiveCriterion;
 }
 ```
 
@@ -53,4 +53,4 @@ interface LevelObjective {
 - `src/core/levelManager.ts` — добавить `objectives` в конфиг уровня; проверять по завершении боя
 - `src/core/combatStats.ts` — расширить: трекать убийства по порядку, использования скиллов
 - `src/ui/preparationScreen.ts` — показывать задачи
-- `src/ui/battleHud.ts` — трекер задач в углу экрана боя
+- `src/ui/objectiveTracker.ts` — трекер задач в углу экрана боя

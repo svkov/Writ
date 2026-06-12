@@ -19,6 +19,7 @@ import {
 } from './components';
 import { scriptEngine, ScriptAction } from './scriptEngine';
 import { combatLog } from './combatLog';
+import { combatStats } from './combatStats';
 
 export interface DamageEvent {
   x: number;
@@ -48,10 +49,12 @@ export class BattleSystem {
     this.pendingAnimations = [];
     this.onVictory = undefined;
     this.onDefeat = undefined;
+    combatStats.reset();
     scriptEngine.clearAll();
   }
 
   update(deltaTime: number, currentTime: number) {
+    combatStats.tick(deltaTime);
     // Обновляем кулдауны
     const entities = ecs.getEntities();
     for (const entity of entities) {
@@ -235,6 +238,7 @@ export class BattleSystem {
           console.log(`💫 [${casterName}] накладывает ${statusName} на [${targetName}]`);
         }
 
+        combatStats.recordSkillUse(skill.id, faction?.side ?? 'enemy');
         if (targetHealth.current <= 0) {
           this.onEntityDefeated(target);
         } else {
@@ -271,6 +275,7 @@ export class BattleSystem {
           console.log(`💚 [${casterName}] лечит [${targetName}]: +${actualHeal} HP`);
           combatLog.add('skill', `${casterName} лечит ${targetName}: +${actualHeal} HP`);
           this.emitDamage(healTarget, actualHeal, 'heal');
+          combatStats.recordHeal(faction?.side ?? 'enemy');
         }
       } else {
         console.log(`⚠️ [${casterName}] хотел лечить, но все союзники здоровы`);
@@ -278,6 +283,7 @@ export class BattleSystem {
 
       this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
+      combatStats.recordSkillUse(skill.id, faction?.side ?? 'enemy');
     } else if (skill.type === 'taunt') {
       // Все атакующие враги переключаются на кастера
       for (const e of ecs.getEntities()) {
@@ -292,6 +298,7 @@ export class BattleSystem {
       combatLog.add('skill', `${casterName}: Провокация`);
       this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
+      combatStats.recordSkillUse(skill.id, faction?.side ?? 'enemy');
     }
   }
 
@@ -426,6 +433,7 @@ export class BattleSystem {
   private onEntityDefeated(entity: Entity) {
     const name = ecs.getComponent<NameComponent>(entity, 'name')?.name || 'Unknown';
     const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
+    combatStats.recordDefeat(name, faction?.side ?? 'enemy');
     if (faction?.side === 'player') this.onAllyDefeated?.();
     console.log(`💀 [${name}] повержен!`);
     combatLog.add('death', `${name} погиб`);
@@ -524,6 +532,7 @@ export class BattleSystem {
       }
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
+      combatStats.recordSkillUse(skill.id, 'player');
       if (targetHealth.current <= 0) this.onEntityDefeated(target);
       return true;
 
@@ -556,9 +565,10 @@ export class BattleSystem {
         }
         if (targetHealth.current <= 0) toDefeat.push(enemy);
       }
-      for (const dead of toDefeat) this.onEntityDefeated(dead);
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
+      combatStats.recordSkillUse(skill.id, 'player');
+      for (const dead of toDefeat) this.onEntityDefeated(dead);
       return true;
     }
 
@@ -572,9 +582,11 @@ export class BattleSystem {
 
     if (players.length === 0) {
       console.log('💀 ПОРАЖЕНИЕ: Все герои погибли.');
+      combatStats.finish(false);
       this.onDefeat?.();
     } else if (enemies.length === 0) {
       console.log('🎉 ПОБЕДА: Все враги повержены!');
+      combatStats.finish(true);
       this.onVictory?.();
     }
   }

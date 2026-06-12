@@ -10,6 +10,7 @@ src/
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
                         #   интеграция scriptEngine; onAllyDefeated callback
                         #   (не сбрасывается в reset — устанавливается один раз в main.ts)
+    combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
@@ -25,6 +26,7 @@ src/
     flowRenderer.ts     # renderFlowDiagram(rules, container, charId?) — используется
                         #   nodeEditor и preparationScreen; charId нужен для имён скиллов
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
+    objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
     levelUpScreen.ts    # оверлей выбора бонуса при level-up
     unlockScreen.ts     # оверлей разблокировки нового персонажа
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)

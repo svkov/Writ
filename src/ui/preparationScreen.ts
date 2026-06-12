@@ -10,6 +10,7 @@ import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 import { scriptLibrary } from '../core/scriptLibrary';
 import type { LevelEnemyCard } from '../core/levelManager';
+import type { LevelObjective } from '../core/combatStats';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -56,9 +57,10 @@ export function showPreparationScreen(options: {
   missionName?: string;
   missionEnemies?: string;
   enemyCards?: LevelEnemyCard[];
+  objectives?: LevelObjective[];
 }): Promise<PrepResult> {
   return new Promise<PrepResult>((resolve) => {
-    const { levelId, scripts, missionName, missionEnemies, enemyCards = [] } = options;
+    const { levelId, scripts, missionName, missionEnemies, enemyCards = [], objectives = [] } = options;
     const base = LEVEL_INFO[levelId] ?? { name: `Уровень ${levelId}`, enemies: '?' };
     const levelInfo = {
       name: missionName ?? base.name,
@@ -481,6 +483,28 @@ export function showPreparationScreen(options: {
           tacticsRow.appendChild(card);
         }
         box.appendChild(tacticsRow);
+      }
+
+      if (objectives.length > 0) {
+        const objectiveBox = document.createElement('section');
+        objectiveBox.style.cssText = 'background:#20202f;border:1px solid #3b3b4f;border-radius:8px;padding:10px 12px;margin-bottom:20px;';
+        const objectiveTitle = document.createElement('div');
+        objectiveTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#aaa;letter-spacing:.05em;margin-bottom:7px;';
+        objectiveTitle.textContent = 'ЗАДАЧИ (НЕОБЯЗАТЕЛЬНО):';
+        objectiveBox.appendChild(objectiveTitle);
+        for (const objective of objectives) {
+          const row = document.createElement('div');
+          row.dataset.objectiveId = objective.id;
+          row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#ddd;margin:5px 0;';
+          const description = document.createElement('span');
+          description.textContent = `○ ${objective.description}`;
+          const reward = document.createElement('span');
+          reward.style.cssText = 'color:#f1c40f;white-space:nowrap;';
+          reward.textContent = `+${objective.reward.xpBonus ?? 0} XP`;
+          row.append(description, reward);
+          objectiveBox.appendChild(row);
+        }
+        box.appendChild(objectiveBox);
       }
 
       // ── Выбор пачки ────────────────────────────────────────────────────

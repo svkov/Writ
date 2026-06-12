@@ -12,6 +12,8 @@ import { showLevelUpScreen } from '../ui/levelUpScreen';
 import { showUnlockScreen } from '../ui/unlockScreen';
 import { narrativeManager } from './narrativeManager';
 import { tooltipSystem } from '../ui/tooltipSystem';
+import { combatStats } from './combatStats';
+import type { LevelObjective } from './combatStats';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -44,6 +46,7 @@ interface LevelDef {
   defeatHint: string;
   victoryHint?: string;
   xpReward: number;
+  objectives: LevelObjective[];
 }
 
 // Позиции игровых персонажей по количеству бойцов в пачке (100×100)
@@ -60,6 +63,10 @@ const LEVELS: LevelDef[] = [
   {
     id: 1,
     xpReward: 50,
+    objectives: [
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 25 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'swift_win', description: 'Победи за 20 секунд', reward: { xpBonus: 25 }, criterion: { type: 'time_limit', seconds: 20 } },
+    ],
     enemies: [
       { name: 'Громила', x: 480, y: 210, width: 100, height: 100, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
@@ -69,6 +76,10 @@ const LEVELS: LevelDef[] = [
   {
     id: 2,
     xpReward: 100,
+    objectives: [
+      { id: 'healer_first', description: 'Убей Лекаря первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Лекарь' } },
+      { id: 'precise_twice', description: 'Используй Точный выстрел 2 раза', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'precise_shot', count: 2 } },
+    ],
     enemies: [
       { name: 'Громила', x: 410, y: 160, width: 100, height: 100, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
@@ -82,6 +93,11 @@ const LEVELS: LevelDef[] = [
   {
     id: 3,
     xpReward: 150,
+    objectives: [
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 50 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'guard_first', description: 'Убей Стража первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Страж' } },
+      { id: 'use_volley', description: 'Используй Залп', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'volley', count: 1 } },
+    ],
     enemies: [
       { name: 'Громила', x: 360, y: 150, width: 100, height: 100, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
@@ -103,6 +119,11 @@ const LEVELS: LevelDef[] = [
   {
     id: 4,
     xpReward: 200,
+    objectives: [
+      { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
+      { id: 'no_healing', description: 'Никого не лечи', reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
+      { id: 'no_paladin', description: 'Победи без Эйтана', reward: { xpBonus: 50 }, criterion: { type: 'exclude_character', charId: 'paladin' } },
+    ],
     enemies: [
       { name: 'Громила', x: 300, y: 120, width: 100, height: 100, color: 0xe74c3c,
         hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
@@ -151,6 +172,10 @@ export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
     tactics: [...enemy.aiCard.tactics],
     weaknesses: enemy.aiCard.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
   }] : []);
+}
+
+export function getLevelObjectives(levelId: number): LevelObjective[] {
+  return LEVELS.find(level => level.id === levelId)?.objectives ?? [];
 }
 
 export interface PartyInfo {
@@ -225,6 +250,7 @@ class LevelManager {
     const charsToUse = selectedCharIds && selectedCharIds.length > 0
       ? unlockedChars.filter(c => selectedCharIds.includes(c.id))
       : unlockedChars;
+    combatStats.start(this.sandboxMode ? [] : def.objectives, charsToUse.map(char => char.id));
     const positions = HERO_POSITIONS[Math.min(charsToUse.length, 3) - 1];
 
     let primaryHeroId: string | null = null;
@@ -401,7 +427,9 @@ class LevelManager {
     const heroStats = this.getPartyHpSummary();
 
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
-    await this.processVictoryProgression(levelId, def.xpReward);
+    const objectiveStates = combatStats.getStates();
+    const objectiveBonus = combatStats.getEarnedXpBonus();
+    await this.processVictoryProgression(levelId, def.xpReward + objectiveBonus);
 
     try { await narrativeManager.playEvent(this.currentNodeId, 'after_win'); } catch { /* skip narrative on error */ }
 
@@ -412,7 +440,9 @@ class LevelManager {
       );
     }
 
-    this.showVictoryOverlay(levelId, timeSec, heroStats, def.victoryHint);
+    const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
+    const objectiveSummary = `Задачи: ${completedObjectives}/${objectiveStates.length}${objectiveBonus > 0 ? ` · +${objectiveBonus} XP` : ''}`;
+    this.showVictoryOverlay(levelId, timeSec, heroStats, [objectiveSummary, def.victoryHint].filter(Boolean).join('\n'));
   }
 
   private async processVictoryProgression(levelId: number, xpReward: number) {

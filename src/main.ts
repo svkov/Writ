@@ -6,7 +6,7 @@ import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
-import { getLevelEnemyCards, levelManager } from './core/levelManager';
+import { getLevelEnemyCards, getLevelObjectives, levelManager } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
 import { worldMap } from './core/worldMap';
@@ -18,6 +18,8 @@ import { combatLog } from './core/combatLog';
 import { combatLogPanel } from './ui/combatLogPanel';
 import { showSandboxScreen } from './ui/sandboxScreen';
 import { scriptLibrary } from './core/scriptLibrary';
+import { objectiveTracker } from './ui/objectiveTracker';
+import { combatStats } from './core/combatStats';
 
 const app = new Application();
 
@@ -87,6 +89,7 @@ async function init() {
       missionName: node.name,
       missionEnemies: node.enemies,
       enemyCards: getLevelEnemyCards(node.levelId),
+      objectives: getLevelObjectives(node.levelId),
     });
     nodeEditor.setCharScripts(result.scripts);
     for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
@@ -126,6 +129,7 @@ async function init() {
       nodeEditor.syncUI();
       combatLog.clear();
       combatLogPanel.hide();
+      objectiveTracker.hide();
     },
     onHeroCreated: (_id) => {
       // heroId теперь не нужен отдельно — используем onPartyCreated
@@ -149,6 +153,7 @@ async function init() {
       }
 
       combatLogPanel.show();
+      objectiveTracker.show(combatStats.getStates().map(state => state.objective));
 
       uiManager.enterBattleMode(
         async () => {
@@ -205,6 +210,7 @@ async function init() {
     updatePartyTab();
     nodeEditor.update();
     combatLogPanel.update();
+    objectiveTracker.update();
     if (uiManager.currentEntityId) {
       uiManager.tickBattleScriptHighlights(uiManager.currentEntityId);
     }
