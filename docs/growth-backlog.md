@@ -7,7 +7,7 @@
 ## Как устроено (зеркало техсистемы)
 
 - Карточки — по одной на инициативу в [`docs/growth/backlog/`](growth/backlog/) с frontmatter.
-- Доска: **`npm run board:growth`** → `docs/growth-board.html` (канбан P1/P2/P3/in-progress, фильтр по тегу).
+- Доска: **`npm run board`** → `docs/board.html`, вкладка **«Рост»** (общий UI с техбэклогом; канбан P1/P2/P3/in-progress, фильтр по тегу).
 - Завершённое уезжает в [`docs/growth/done/`](growth/done/) (уходит с доски — как `design/reference/` у техбэклога).
 
 ```yaml

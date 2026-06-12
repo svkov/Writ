@@ -114,15 +114,15 @@ function esc(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function generateHtml(cards: Card[], boardTitle: string): string {
-  const allTags = [...new Set(cards.flatMap(c => c.tags))].sort();
-  const allSizes = [...new Set(cards.map(c => c.size).filter(Boolean))].sort();
+interface BoardData {
+  id: string;
+  label: string;
+  cards: Card[];
+}
+
+function renderColumns(cards: Card[]): string {
   const columns = ['P1', 'P2', 'P3', 'in-progress'];
-
-  const tagOptions = allTags.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('\n        ');
-  const sizeOptions = allSizes.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('\n        ');
-
-  const columnsHtml = columns.map(col => {
+  return columns.map(col => {
     const colCards = cards.filter(c => c.column === col);
     const cardsHtml = colCards.map(card => {
       const tagsHtml = card.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
@@ -145,13 +145,35 @@ ${cardsHtml}
       </div>
     </div>`;
   }).join('\n');
+}
+
+function generateHtml(boards: BoardData[]): string {
+  const meta: Record<string, { tags: string[]; sizes: string[] }> = {};
+  for (const b of boards) {
+    meta[b.id] = {
+      tags: [...new Set(b.cards.flatMap(c => c.tags))].sort(),
+      sizes: [...new Set(b.cards.map(c => c.size).filter(Boolean))].sort(),
+    };
+  }
+
+  const tabsHtml = boards.map((b, i) =>
+    `<button class="tab${i === 0 ? ' active' : ''}" data-board="${esc(b.id)}" onclick="showBoard('${esc(b.id)}')">${esc(b.label)} <span class="tab-count">${b.cards.length}</span></button>`
+  ).join('\n      ');
+
+  const boardsHtml = boards.map((b, i) =>
+    `  <div class="board${i === 0 ? ' active' : ''}" data-board="${esc(b.id)}">
+${renderColumns(b.cards)}
+  </div>`
+  ).join('\n');
+
+  const firstId = boards[0]?.id ?? '';
 
   return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${esc(boardTitle)}</title>
+  <title>Writ · Доски</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -175,10 +197,26 @@ ${cardsHtml}
       font-size: 18px;
       font-weight: 600;
       color: #fff;
-      flex: 1;
+      flex: 0 0 auto;
     }
 
-    .filters { display: flex; gap: 8px; }
+    .tabs { display: flex; gap: 6px; }
+
+    .tab {
+      background: #2d3748;
+      border: 1px solid #4a5568;
+      color: #a0aec0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tab:hover { border-color: #718096; }
+    .tab.active { background: #3b4a63; color: #fff; border-color: #718096; }
+    .tab-count { opacity: 0.6; font-size: 11px; margin-left: 4px; }
+
+    .filters { display: flex; gap: 8px; margin-left: auto; }
 
     select {
       background: #2d3748;
@@ -193,12 +231,14 @@ ${cardsHtml}
     select:hover { border-color: #718096; }
 
     .board {
-      display: flex;
+      display: none;
       gap: 16px;
       padding: 20px 24px;
       overflow-x: auto;
       align-items: flex-start;
     }
+
+    .board.active { display: flex; }
 
     .column {
       flex: 0 0 260px;
@@ -285,70 +325,87 @@ ${cardsHtml}
 </head>
 <body>
   <header>
-    <h1>${esc(boardTitle)}</h1>
+    <h1>Writ · Доски</h1>
+    <div class="tabs">
+      ${tabsHtml}
+    </div>
     <div class="filters">
       <select id="filter-tag" onchange="applyFilters()">
         <option value="">все теги</option>
-        ${tagOptions}
       </select>
       <select id="filter-size" onchange="applyFilters()">
         <option value="">все размеры</option>
-        ${sizeOptions}
       </select>
     </div>
   </header>
-  <div class="board">
-${columnsHtml}
-  </div>
+${boardsHtml}
   <script>
+    var BOARD_META = ${JSON.stringify(meta)};
+    var currentBoard = ${JSON.stringify(firstId)};
+
     function toggleCard(header) {
-      const body = header.parentElement.querySelector('.card-body');
+      var body = header.parentElement.querySelector('.card-body');
       if (body) body.classList.toggle('open');
     }
 
-    function applyFilters() {
-      const tag = document.getElementById('filter-tag').value;
-      const size = document.getElementById('filter-size').value;
-      document.querySelectorAll('.column').forEach(col => {
-        let visible = 0;
-        col.querySelectorAll('.card').forEach(card => {
-          const tags = card.dataset.tags ? card.dataset.tags.split(',') : [];
-          const cardSize = card.dataset.size || '';
-          const ok = (!tag || tags.includes(tag)) && (!size || cardSize === size);
-          card.style.display = ok ? '' : 'none';
-          if (ok) visible++;
-        });
-        col.querySelector('.col-count').textContent = String(visible);
-      });
+    function populateFilters(boardId) {
+      var m = BOARD_META[boardId] || { tags: [], sizes: [] };
+      var tagSel = document.getElementById('filter-tag');
+      var sizeSel = document.getElementById('filter-size');
+      tagSel.innerHTML = '<option value="">все теги</option>' +
+        m.tags.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('');
+      sizeSel.innerHTML = '<option value="">все размеры</option>' +
+        m.sizes.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
     }
+
+    function showBoard(id) {
+      currentBoard = id;
+      var boards = document.querySelectorAll('.board');
+      for (var i = 0; i < boards.length; i++) boards[i].classList.toggle('active', boards[i].dataset.board === id);
+      var tabs = document.querySelectorAll('.tab');
+      for (var j = 0; j < tabs.length; j++) tabs[j].classList.toggle('active', tabs[j].dataset.board === id);
+      populateFilters(id);
+      applyFilters();
+    }
+
+    function applyFilters() {
+      var tag = document.getElementById('filter-tag').value;
+      var size = document.getElementById('filter-size').value;
+      var board = document.querySelector('.board[data-board="' + currentBoard + '"]');
+      if (!board) return;
+      var cols = board.querySelectorAll('.column');
+      for (var i = 0; i < cols.length; i++) {
+        var visible = 0;
+        var cards = cols[i].querySelectorAll('.card');
+        for (var k = 0; k < cards.length; k++) {
+          var tags = cards[k].dataset.tags ? cards[k].dataset.tags.split(',') : [];
+          var cardSize = cards[k].dataset.size || '';
+          var ok = (!tag || tags.indexOf(tag) !== -1) && (!size || cardSize === size);
+          cards[k].style.display = ok ? '' : 'none';
+          if (ok) visible++;
+        }
+        cols[i].querySelector('.col-count').textContent = String(visible);
+      }
+    }
+
+    populateFilters(currentBoard);
   </script>
 </body>
 </html>`;
 }
 
-interface BoardConfig {
-  dirs: string[];
-  out: string;
-  title: string;
-}
+const BOARDS = [
+  { id: 'tech', label: 'Технический', dirs: ['docs/design/active', 'docs/design/backlog'] },
+  { id: 'growth', label: 'Рост', dirs: ['docs/growth/backlog'] },
+];
 
-// Парсит --dirs a,b --out file --title "..."; без аргументов — техническая доска (npm run board).
-function parseArgs(): BoardConfig {
-  const args = process.argv.slice(2);
-  const get = (name: string): string | undefined => {
-    const i = args.indexOf(name);
-    return i >= 0 ? args[i + 1] : undefined;
-  };
-  const dirsArg = get('--dirs') ?? 'docs/design/active,docs/design/backlog';
-  return {
-    dirs: dirsArg.split(',').map(d => join(rootDir, d.trim())),
-    out: join(rootDir, get('--out') ?? 'docs/board.html'),
-    title: get('--title') ?? 'Backlog Board',
-  };
-}
+const boardData: BoardData[] = BOARDS.map(b => ({
+  id: b.id,
+  label: b.label,
+  cards: readCards(b.dirs.map(d => join(rootDir, d))),
+}));
 
-const cfg = parseArgs();
-const cards = readCards(cfg.dirs);
-const html = generateHtml(cards, cfg.title);
-writeFileSync(cfg.out, html, 'utf-8');
-console.log(`Generated ${cfg.out} (${cards.length} cards)`);
+const html = generateHtml(boardData);
+const outPath = join(rootDir, 'docs/board.html');
+writeFileSync(outPath, html, 'utf-8');
+console.log(`Generated ${outPath} (${boardData.map(b => `${b.id}:${b.cards.length}`).join(', ')})`);
