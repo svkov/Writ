@@ -13,6 +13,12 @@ import { showUnlockScreen } from '../ui/unlockScreen';
 import { narrativeManager } from './narrativeManager';
 import { tooltipSystem } from '../ui/tooltipSystem';
 
+export interface EnemyAiCard {
+  rank: 'elite' | 'boss';
+  tactics: string[];
+  weaknesses?: string[];
+}
+
 interface EnemyConfig {
   name: string;
   x: number;
@@ -29,6 +35,7 @@ interface EnemyConfig {
   charKind?: string;
   heal?: { value: number; cooldown: number };
   statusSkill?: { type: StatusEffect; duration: number; power?: number; cooldown: number };
+  aiCard?: EnemyAiCard;
 }
 
 interface LevelDef {
@@ -80,7 +87,12 @@ const LEVELS: LevelDef[] = [
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Страж', x: 530, y: 150, width: 100, height: 100, color: 0xc0392b,
         hp: 130, atk: 12, def: 8, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee',
-        statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 }, charKind: 'guard' },
+        statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 }, charKind: 'guard',
+        aiCard: {
+          rank: 'elite',
+          tactics: ['Периодически оглушает текущую цель', 'Пока цель оглушена, продолжает атаковать её'],
+          weaknesses: ['Ожидание под оглушением', 'Фокусный урон'],
+        } },
       { name: 'Лекарь', x: 445, y: 305, width: 100, height: 100, color: 0x9b59b6,
         hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
@@ -98,7 +110,12 @@ const LEVELS: LevelDef[] = [
         hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
         hp: 100, atk: 18, def: 4, cdSec: 2.0, characterClass: 'mage', attackType: 'magic',
-        statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 5.0 } },
+        statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 5.0 },
+        aiCard: {
+          rank: 'boss',
+          tactics: ['Каждые 5с накладывает горение на текущую цель', 'Горение наносит 8 урона в течение 3с'],
+          weaknesses: ['Низкая защита', 'Быстрый фокус до повторного заклинания'],
+        } },
       { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
         hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
@@ -110,6 +127,31 @@ const LEVELS: LevelDef[] = [
     victoryHint: 'Ты прошёл все уровни! Настоящий автоматизатор.',
   },
 ];
+
+export interface LevelEnemyCard extends EnemyAiCard {
+  name: string;
+  hp: number;
+  atk: number;
+  def: number;
+  characterClass?: CharacterClass;
+  attackType?: AttackType;
+}
+
+export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
+  const level = LEVELS.find(candidate => candidate.id === levelId);
+  if (!level) return [];
+  return level.enemies.flatMap(enemy => enemy.aiCard ? [{
+    name: enemy.name,
+    hp: enemy.hp,
+    atk: enemy.atk,
+    def: enemy.def,
+    characterClass: enemy.characterClass,
+    attackType: enemy.attackType,
+    rank: enemy.aiCard.rank,
+    tactics: [...enemy.aiCard.tactics],
+    weaknesses: enemy.aiCard.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
+  }] : []);
+}
 
 export interface PartyInfo {
   entityId: string;

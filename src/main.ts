@@ -6,7 +6,7 @@ import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
-import { levelManager } from './core/levelManager';
+import { getLevelEnemyCards, levelManager } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
 import { worldMap } from './core/worldMap';
@@ -86,6 +86,7 @@ async function init() {
       scripts,
       missionName: node.name,
       missionEnemies: node.enemies,
+      enemyCards: getLevelEnemyCards(node.levelId),
     });
     nodeEditor.setCharScripts(result.scripts);
     for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);

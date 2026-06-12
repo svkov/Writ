@@ -2,7 +2,7 @@
 priority: P1
 tags: [gameplay, ui]
 size: M
-status: draft
+status: done
 ---
 
 # enemy-ai-cards — Читаемый ИИ врагов
@@ -47,6 +47,7 @@ status: draft
 interface EnemyDef {
   // ...
   aiCard?: {
+    rank: 'elite' | 'boss';
     tactics: string[];    // массив строк-описаний
     weaknesses?: string[];
   }

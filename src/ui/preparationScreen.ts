@@ -9,6 +9,7 @@ import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/comp
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 import { scriptLibrary } from '../core/scriptLibrary';
+import type { LevelEnemyCard } from '../core/levelManager';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -54,9 +55,10 @@ export function showPreparationScreen(options: {
   scripts: Map<string, Rule[]>;
   missionName?: string;
   missionEnemies?: string;
+  enemyCards?: LevelEnemyCard[];
 }): Promise<PrepResult> {
   return new Promise<PrepResult>((resolve) => {
-    const { levelId, scripts, missionName, missionEnemies } = options;
+    const { levelId, scripts, missionName, missionEnemies, enemyCards = [] } = options;
     const base = LEVEL_INFO[levelId] ?? { name: `Уровень ${levelId}`, enemies: '?' };
     const levelInfo = {
       name: missionName ?? base.name,
@@ -433,6 +435,53 @@ export function showPreparationScreen(options: {
       enemyDesc.textContent = `Враги: ${levelInfo.enemies}`;
       header.appendChild(enemyDesc);
       box.appendChild(header);
+
+      if (enemyCards.length > 0) {
+        const tacticsLabel = document.createElement('div');
+        tacticsLabel.style.cssText = 'font-size:12px;font-weight:bold;color:#aaa;letter-spacing:.05em;margin-bottom:10px;';
+        tacticsLabel.textContent = 'ТАКТИКА ПРОТИВНИКА:';
+        box.appendChild(tacticsLabel);
+
+        const tacticsRow = document.createElement('div');
+        tacticsRow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;';
+        for (const enemy of enemyCards) {
+          const card = document.createElement('section');
+          card.dataset.enemyAiCard = enemy.name;
+          card.style.cssText = [
+            'flex:1', 'min-width:240px', 'padding:12px', 'border-radius:8px',
+            `border:1px solid ${enemy.rank === 'boss' ? '#e74c3c' : '#f39c12'}`,
+            'background:#252535', 'box-sizing:border-box',
+          ].join(';');
+
+          const name = document.createElement('div');
+          name.style.cssText = 'display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:bold;margin-bottom:6px;';
+          name.innerHTML = `<span>${enemy.name}</span><span style="color:${enemy.rank === 'boss' ? '#e74c3c' : '#f39c12'}">${enemy.rank === 'boss' ? 'БОСС' : 'ЭЛИТА'}</span>`;
+          card.appendChild(name);
+
+          const stats = document.createElement('div');
+          stats.style.cssText = 'font-size:11px;color:#999;margin-bottom:9px;';
+          stats.textContent = `HP ${enemy.hp} · ATK ${enemy.atk} · DEF ${enemy.def}${enemy.characterClass ? ` · ${enemy.characterClass}` : ''}${enemy.attackType ? ` · ${enemy.attackType}` : ''}`;
+          card.appendChild(stats);
+
+          const tactics = document.createElement('ul');
+          tactics.style.cssText = 'margin:0 0 8px;padding-left:18px;color:#ddd;font-size:12px;line-height:1.45;';
+          for (const tactic of enemy.tactics) {
+            const item = document.createElement('li');
+            item.textContent = tactic;
+            tactics.appendChild(item);
+          }
+          card.appendChild(tactics);
+
+          if (enemy.weaknesses?.length) {
+            const weaknesses = document.createElement('div');
+            weaknesses.style.cssText = 'font-size:11px;color:#7fcf9a;';
+            weaknesses.textContent = `Слабости: ${enemy.weaknesses.join(', ')}`;
+            card.appendChild(weaknesses);
+          }
+          tacticsRow.appendChild(card);
+        }
+        box.appendChild(tacticsRow);
+      }
 
       // ── Выбор пачки ────────────────────────────────────────────────────
       const partyLabel = document.createElement('div');
