@@ -51,6 +51,7 @@ npm run test:e2e -- --grep "pattern"  # запустить конкретный 
 
 - E2E навигация (`src/tests/e2e/helpers.ts`): `navigateToBattle(page)` — полный флоу от карты мира до боя
 - Добавить новый E2E-тест: создать `src/tests/e2e/<feature>.spec.ts`, использовать `navigateToBattle`
+- **Не вызывать скилл `/verifier-browser`** — он только возвращает документацию выше. Писать Playwright-тест напрямую и запускать через `npm run test:e2e`.
 
 ## Деплой
 
