@@ -16,6 +16,7 @@ interface Card {
   status: string;
   problem: string;
   column: string;
+  epic: string;
 }
 
 function parseFrontmatter(content: string): { meta: Record<string, string | string[]>; body: string } {
@@ -105,6 +106,7 @@ function readCards(dirs: string[], forceDone = false): Card[] {
         status,
         problem: extractProblem(body),
         column,
+        epic: (meta.epic as string) || '',
       });
     }
   }
@@ -126,13 +128,14 @@ function renderColumns(cards: Card[]): string {
   return columns.map(col => {
     const colCards = cards.filter(c => c.column === col);
     const cardsHtml = colCards.map(card => {
+      const epicHtml = card.epic ? `<span class="epic">${esc(card.epic)}</span>` : '';
       const tagsHtml = card.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
       const sizeHtml = card.size ? `<span class="size">${esc(card.size)}</span>` : '';
       const bodyHtml = card.problem ? `<div class="card-body">${esc(card.problem)}</div>` : '';
-      return `      <div class="card" data-tags="${esc(card.tags.join(','))}" data-size="${esc(card.size)}">
+      return `      <div class="card" data-tags="${esc(card.tags.join(','))}" data-size="${esc(card.size)}" data-epic="${esc(card.epic)}">
         <div class="card-header" onclick="toggleCard(this)">
           <div class="card-title">${esc(card.title || card.filename)}</div>
-          <div class="card-chips">${tagsHtml}${sizeHtml}</div>
+          <div class="card-chips">${epicHtml}${tagsHtml}${sizeHtml}</div>
         </div>
         ${bodyHtml}
       </div>`;
@@ -150,12 +153,23 @@ ${cardsHtml}
   }).join('\n');
 }
 
+interface EpicRollup { id: string; total: number; done: number; }
+interface BoardMeta { tags: string[]; sizes: string[]; epics: EpicRollup[]; }
+
 function generateHtml(boards: BoardData[]): string {
-  const meta: Record<string, { tags: string[]; sizes: string[] }> = {};
+  const meta: Record<string, BoardMeta> = {};
   for (const b of boards) {
+    const epicCounts: Record<string, { total: number; done: number }> = {};
+    for (const c of b.cards) {
+      if (!c.epic) continue;
+      const e = (epicCounts[c.epic] ??= { total: 0, done: 0 });
+      e.total++;
+      if (c.column === 'done' || c.status === 'done') e.done++;
+    }
     meta[b.id] = {
       tags: [...new Set(b.cards.flatMap(c => c.tags))].sort(),
       sizes: [...new Set(b.cards.map(c => c.size).filter(Boolean))].sort(),
+      epics: Object.keys(epicCounts).sort().map(id => ({ id, total: epicCounts[id].total, done: epicCounts[id].done })),
     };
   }
 
@@ -309,6 +323,15 @@ ${renderColumns(b.cards)}
       font-size: 11px;
     }
 
+    .epic {
+      background: #3a2d52;
+      color: #d6bcff;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
     .size {
       background: #2d4a22;
       color: #9ae6b4;
@@ -340,6 +363,9 @@ ${renderColumns(b.cards)}
     </div>
     <div class="filters">
       <label class="done-toggle"><input type="checkbox" id="show-done" onchange="toggleDone()"> Готовые</label>
+      <select id="filter-epic" onchange="applyFilters()">
+        <option value="">все эпики</option>
+      </select>
       <select id="filter-tag" onchange="applyFilters()">
         <option value="">все теги</option>
       </select>
@@ -363,9 +389,12 @@ ${boardsHtml}
     }
 
     function populateFilters(boardId) {
-      var m = BOARD_META[boardId] || { tags: [], sizes: [] };
+      var m = BOARD_META[boardId] || { tags: [], sizes: [], epics: [] };
+      var epicSel = document.getElementById('filter-epic');
       var tagSel = document.getElementById('filter-tag');
       var sizeSel = document.getElementById('filter-size');
+      epicSel.innerHTML = '<option value="">все эпики</option>' +
+        (m.epics || []).map(function (e) { return '<option value="' + e.id + '">' + e.id + ' (' + e.done + '/' + e.total + ')</option>'; }).join('');
       tagSel.innerHTML = '<option value="">все теги</option>' +
         m.tags.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('');
       sizeSel.innerHTML = '<option value="">все размеры</option>' +
@@ -383,6 +412,7 @@ ${boardsHtml}
     }
 
     function applyFilters() {
+      var epic = document.getElementById('filter-epic').value;
       var tag = document.getElementById('filter-tag').value;
       var size = document.getElementById('filter-size').value;
       var board = document.querySelector('.board[data-board="' + currentBoard + '"]');
@@ -394,7 +424,8 @@ ${boardsHtml}
         for (var k = 0; k < cards.length; k++) {
           var tags = cards[k].dataset.tags ? cards[k].dataset.tags.split(',') : [];
           var cardSize = cards[k].dataset.size || '';
-          var ok = (!tag || tags.indexOf(tag) !== -1) && (!size || cardSize === size);
+          var cardEpic = cards[k].dataset.epic || '';
+          var ok = (!epic || cardEpic === epic) && (!tag || tags.indexOf(tag) !== -1) && (!size || cardSize === size);
           cards[k].style.display = ok ? '' : 'none';
           if (ok) visible++;
         }

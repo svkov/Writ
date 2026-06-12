@@ -52,11 +52,14 @@
 ```yaml
 ---
 priority: P1   # P1 (следующий спринт) | P2 (скоро) | P3 (когда-нибудь)
+epic: campaign # опц. — слаг эпика из docs/design/epics/ (группировка/роллап на доске)
 tags: [ui, combat]  # ui | combat | editor | gameplay | graphics | backend | progression | dx | tech-debt
 size: M        # S (≤50 строк, ≤2 файла) | M (1 задача, 1–3 файла) | L (много файлов) | XL (архитектура)
 status: ready  # draft | ready | in-progress | done
 ---
 ```
+
+**Эпик** (опционально) — большая продуктовая цель, группирующая несколько стори-доков. Тонкий док в [`docs/design/epics/`](design/epics/) хранит Цель / Success-метрику / список стори; на доске (`npm run board`) — фильтр и роллап «N/M готово». Поле `epic:` необязательно; стори без эпика валидна.
 
 ---
 
