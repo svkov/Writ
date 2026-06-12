@@ -53,7 +53,7 @@ function extractProblem(body: string): string {
   const lines = body.split('\n');
   let inSection = false;
   const collected: string[] = [];
-  const problemRe = /^#{1,3} (Проблема|Концепция)/;
+  const problemRe = /^#{1,3} (Проблема|Концепция|Зачем|Цель)/;
 
   for (const line of lines) {
     if (line.startsWith('#')) {
@@ -80,12 +80,7 @@ function extractProblem(body: string): string {
   return '';
 }
 
-function readCards(): Card[] {
-  const dirs = [
-    join(rootDir, 'docs/design/active'),
-    join(rootDir, 'docs/design/backlog'),
-  ];
-
+function readCards(dirs: string[]): Card[] {
   const cards: Card[] = [];
   for (const dir of dirs) {
     let files: string[];
@@ -119,7 +114,7 @@ function esc(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function generateHtml(cards: Card[]): string {
+function generateHtml(cards: Card[], boardTitle: string): string {
   const allTags = [...new Set(cards.flatMap(c => c.tags))].sort();
   const allSizes = [...new Set(cards.map(c => c.size).filter(Boolean))].sort();
   const columns = ['P1', 'P2', 'P3', 'in-progress'];
@@ -156,7 +151,7 @@ ${cardsHtml}
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Backlog Board</title>
+  <title>${esc(boardTitle)}</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -290,7 +285,7 @@ ${cardsHtml}
 </head>
 <body>
   <header>
-    <h1>Backlog Board</h1>
+    <h1>${esc(boardTitle)}</h1>
     <div class="filters">
       <select id="filter-tag" onchange="applyFilters()">
         <option value="">все теги</option>
@@ -331,8 +326,29 @@ ${columnsHtml}
 </html>`;
 }
 
-const cards = readCards();
-const html = generateHtml(cards);
-const outPath = join(rootDir, 'docs/board.html');
-writeFileSync(outPath, html, 'utf-8');
-console.log(`Generated ${outPath} (${cards.length} cards)`);
+interface BoardConfig {
+  dirs: string[];
+  out: string;
+  title: string;
+}
+
+// Парсит --dirs a,b --out file --title "..."; без аргументов — техническая доска (npm run board).
+function parseArgs(): BoardConfig {
+  const args = process.argv.slice(2);
+  const get = (name: string): string | undefined => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  const dirsArg = get('--dirs') ?? 'docs/design/active,docs/design/backlog';
+  return {
+    dirs: dirsArg.split(',').map(d => join(rootDir, d.trim())),
+    out: join(rootDir, get('--out') ?? 'docs/board.html'),
+    title: get('--title') ?? 'Backlog Board',
+  };
+}
+
+const cfg = parseArgs();
+const cards = readCards(cfg.dirs);
+const html = generateHtml(cards, cfg.title);
+writeFileSync(cfg.out, html, 'utf-8');
+console.log(`Generated ${cfg.out} (${cards.length} cards)`);

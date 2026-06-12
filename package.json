@@ -16,6 +16,7 @@
     "lint:types": "tsc --noEmit",
     "lint:md": "npx markdownlint-cli2 'docs/**/*.md' '*.md' '#node_modules'",
     "board": "node --experimental-strip-types scripts/generate-board.ts && open docs/board.html",
+    "board:growth": "node --experimental-strip-types scripts/generate-board.ts --dirs docs/growth/backlog --out docs/growth-board.html --title \"Writ — Growth Board\" && open docs/growth-board.html",
     "test:e2e": "playwright test"
   },
   "keywords": [],

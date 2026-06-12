@@ -3,4 +3,5 @@ dist/
 .DS_Store
 .qwen/
 docs/board.html
+docs/growth-board.html
 test-results/
