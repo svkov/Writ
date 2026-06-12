@@ -217,6 +217,16 @@ ${renderColumns(b.cards)}
       flex: 0 0 auto;
     }
 
+    .open-count {
+      flex: 0 0 auto;
+      background: #242937;
+      border: 1px solid #2d3748;
+      border-radius: 999px;
+      padding: 4px 10px;
+      color: #a0aec0;
+      font-size: 12px;
+    }
+
     .tabs { display: flex; gap: 6px; }
 
     .tab {
@@ -358,6 +368,7 @@ ${renderColumns(b.cards)}
 <body>
   <header>
     <h1>Writ · Доски</h1>
+    <span class="open-count" id="open-count"></span>
     <div class="tabs">
       ${tabsHtml}
     </div>
@@ -418,6 +429,7 @@ ${boardsHtml}
       var board = document.querySelector('.board[data-board="' + currentBoard + '"]');
       if (!board) return;
       var cols = board.querySelectorAll('.column');
+      var open = 0;
       for (var i = 0; i < cols.length; i++) {
         var visible = 0;
         var cards = cols[i].querySelectorAll('.card');
@@ -430,10 +442,13 @@ ${boardsHtml}
           if (ok) visible++;
         }
         cols[i].querySelector('.col-count').textContent = String(visible);
+        if (cols[i].dataset.col !== 'done') open += visible;
       }
+      document.getElementById('open-count').textContent = 'открыто: ' + open;
     }
 
     populateFilters(currentBoard);
+    applyFilters();
   </script>
 </body>
 </html>`;
