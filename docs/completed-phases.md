@@ -83,3 +83,12 @@
   → [reference/battle-scene-grounding.md](design/reference/battle-scene-grounding.md)
 - Страж получил меч во вторую руку и отдельную анимацию атаки, где щит держит блок
   → [reference/guard-redesign.md](design/reference/guard-redesign.md)
+
+---
+
+## Спринт 19 — Контент Главы 1
+
+- ★-узлы начали менять тактику: редактор и шаблоны правил читают динамический список скиллов, locked-статусы сереют с подсказками, `use_skill`/`is_ready` больше не завязаны на статический реестр
+  → [reference/skill-unlocks.md](design/reference/skill-unlocks.md)
+- Древесные скиллы `mark / shrapnel / faith_shield / cover_ally` материализованы в бою, а `marked / shield / rallied / regeneration` проходят через `battleSystem` и сценарии Главы 1
+  → [reference/skill-unlocks.md](design/reference/skill-unlocks.md)

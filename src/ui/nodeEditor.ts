@@ -1,8 +1,8 @@
 import {
   scriptEngine, Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
-  ATTACK_TYPE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam,
+  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, APPLIED_STATUS_OPTIONS,
+  ATTACK_TYPE_OPTIONS, getCharacterSkillDefs, getConditionStatusOptions, getDefaultParam,
   getRuleConditions,
 } from '../core/scriptEngine';
 import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
@@ -22,6 +22,27 @@ const SBTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
 
 const LBL = 'color:#5b8db8;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
+
+function appendSkillOptions(select: HTMLSelectElement, charId: string, selectedSkillId: string | null) {
+  const skills = getCharacterSkillDefs(charId);
+  skills.forEach(skill => {
+    const option = document.createElement('option');
+    option.value = skill.id;
+    option.textContent = `${skill.icon} ${skill.name}`;
+    option.selected = selectedSkillId === skill.id;
+    select.appendChild(option);
+  });
+
+  if (selectedSkillId && !skills.some(skill => skill.id === selectedSkillId)) {
+    const locked = document.createElement('option');
+    locked.value = selectedSkillId;
+    locked.textContent = `🔒 ${selectedSkillId}`;
+    locked.selected = true;
+    locked.disabled = true;
+    locked.title = 'Навык больше не доступен для этого персонажа';
+    select.appendChild(locked);
+  }
+}
 
 export interface PartyMember {
   entityId: string;
@@ -458,7 +479,6 @@ class NodeEditor {
     const { subject, predicate, param } = condition;
 
     if (subject === 'skill' && predicate === 'is_ready') {
-      const skills = CHAR_SKILL_DEFS[charId] ?? [];
       const sel = document.createElement('select');
       sel.style.cssText = SEL();
       sel.disabled = this.readOnly;
@@ -467,13 +487,7 @@ class NodeEditor {
       empty.textContent = '— скилл —';
       empty.selected = !param;
       sel.appendChild(empty);
-      skills.forEach(s => {
-        const o = document.createElement('option');
-        o.value = s.id;
-        o.textContent = `${s.icon} ${s.name}`;
-        o.selected = param?.type === 'skill_id' && param.value === s.id;
-        sel.appendChild(o);
-      });
+      appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
           condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null;
@@ -547,15 +561,39 @@ class NodeEditor {
       return sel;
     }
 
-    if (predicate === 'has_status' || predicate === 'applies_status') {
+    if (predicate === 'applies_status') {
       const sel = document.createElement('select');
       sel.style.cssText = SEL();
       sel.disabled = this.readOnly;
-      STATUS_EFFECT_OPTIONS.forEach(opt => {
+      APPLIED_STATUS_OPTIONS.forEach(opt => {
         const o = document.createElement('option');
         o.value = opt.value;
         o.textContent = opt.label;
         o.selected = param?.type === 'status_effect' && param.value === opt.value;
+        sel.appendChild(o);
+      });
+      if (!this.readOnly) {
+        sel.addEventListener('change', () => {
+          condition.param = { type: 'status_effect', value: sel.value as StatusEffect };
+          this.setCondition(rule, conditionIndex, condition);
+          this.syncRules();
+        });
+      }
+      return sel;
+    }
+
+    if (predicate === 'has_status') {
+      const sel = document.createElement('select');
+      sel.style.cssText = SEL();
+      sel.disabled = this.readOnly;
+      getConditionStatusOptions(charId, subject).forEach(opt => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.label;
+        o.selected = param?.type === 'status_effect' && param.value === opt.value;
+        o.disabled = opt.disabled;
+        if (opt.disabled) o.textContent = `${opt.label} 🔒`;
+        if (opt.title) o.title = opt.title;
         sel.appendChild(o);
       });
       if (!this.readOnly) {
@@ -630,7 +668,6 @@ class NodeEditor {
     const { type, param } = rule.action;
 
     if (type === 'use_skill') {
-      const skills = CHAR_SKILL_DEFS[charId] ?? [];
       const sel = document.createElement('select');
       sel.style.cssText = SEL();
       sel.disabled = this.readOnly;
@@ -639,13 +676,7 @@ class NodeEditor {
       empty.textContent = '— скилл —';
       empty.selected = !param;
       sel.appendChild(empty);
-      skills.forEach(s => {
-        const o = document.createElement('option');
-        o.value = s.id;
-        o.textContent = `${s.icon} ${s.name}`;
-        o.selected = param?.type === 'skill_id' && param.value === s.id;
-        sel.appendChild(o);
-      });
+      appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
       if (!this.readOnly) {
         sel.addEventListener('change', () => {
           rule.action.param = sel.value ? { type: 'skill_id', value: sel.value } : null;

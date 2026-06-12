@@ -26,7 +26,7 @@ export class InputSystem {
     this.listenersAttached = true;
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Tab') {
+      if (e.code === 'Tab') {
         e.preventDefault();
         this.cycleTarget();
       } else if (e.code === 'Space') {
@@ -35,9 +35,9 @@ export class InputSystem {
         if (dialogueOverlay && dialogueOverlay.style.display !== 'none') return;
         e.preventDefault();
         this.triggerBasicAttack();
-      } else if (e.key === '1') {
+      } else if (e.code === 'Digit1') {
         this.activateSkillSlot(0);
-      } else if (e.key === '2') {
+      } else if (e.code === 'Digit2') {
         this.activateSkillSlot(1);
       }
     });

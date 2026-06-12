@@ -1,7 +1,7 @@
 // Менеджер пользовательского интерфейса
 
 import { renderFlowDiagram } from './flowRenderer';
-import { scriptEngine, Rule, EvalStep } from '../core/scriptEngine';
+import { scriptEngine, Rule, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
 
 export type TimeScale = 0 | 1 | 2 | 8;
 
@@ -16,11 +16,6 @@ interface SkillDef {
 const BASIC_ATTACK_SKILL: SkillDef = {
   id: 'basic_attack', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
 };
-
-const ARCHER_SKILLS: SkillDef[] = [
-  { id: 'active_skill_1', key: '1', icon: '🎯', name: 'Точный выстрел', desc: '250% ATK · КД 8с' },
-  { id: 'active_skill_2', key: '2', icon: '💥', name: 'Залп', desc: '80% ATK по всем · КД 12с' },
-];
 
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
   healer: { id: 'passive_healer', icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
@@ -48,6 +43,7 @@ export class UIManager {
   public passiveSlotKey: string | null = null;
   public basicAttackObsSlotKey: string | null = null;
   public onPassiveSkillActivate: ((entityId: string) => void) | null = null;
+  public onActiveSkillActivate: ((entityId: string, skillIndex: number) => void) | null = null;
   public onBasicAttack: ((entityId: string) => void) | null = null;
   public onPartyMemberSelected: ((entityId: string) => void) | null = null;
 
@@ -285,6 +281,18 @@ export class UIManager {
         this.initObsSlot(passive);
         this.passiveSlotKey = passive.id;
       }
+      const extraSkills = getCharacterSkillDefs(charId).filter(skill =>
+        skill.id !== 'ally_heal' && skill.id !== 'taunt',
+      );
+      extraSkills.forEach((skill, index) => {
+        this.initActiveSlot({
+          id: skill.id,
+          key: String(index + 1),
+          icon: skill.icon,
+          name: skill.name,
+          desc: skill.description ?? skill.name,
+        }, index);
+      });
     }
 
     // Подсветить в панели отряда
@@ -321,19 +329,14 @@ export class UIManager {
     skillBar.appendChild(basicSlot);
     this.skillSlots.set(BASIC_ATTACK_SKILL.id, basicSlot);
 
-    ARCHER_SKILLS.forEach(skill => {
-      const slot = document.createElement('div');
-      slot.className = 'skill-slot';
-      slot.id = `slot-${skill.id}`;
-      slot.innerHTML = `
-        <span class="key-hint">${skill.key}</span>
-        <span>${skill.icon}</span>
-        <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
-      `;
-      slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
-      slot.addEventListener('mouseleave', () => this.hideTooltip());
-      skillBar.appendChild(slot);
-      this.skillSlots.set(skill.id, slot);
+    getCharacterSkillDefs('archer').forEach((skill, index) => {
+      this.initActiveSlot({
+        id: skill.id,
+        key: String(index + 1),
+        icon: skill.icon,
+        name: skill.name,
+        desc: skill.description ?? skill.name,
+      }, index);
     });
   }
 
@@ -352,6 +355,27 @@ export class UIManager {
     `;
     slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
     slot.addEventListener('mouseleave', () => this.hideTooltip());
+    skillBar.appendChild(slot);
+    this.skillSlots.set(skill.id, slot);
+  }
+
+  private initActiveSlot(skill: SkillDef, skillIndex: number) {
+    const skillBar = document.getElementById('skill-bar');
+    if (!skillBar) return;
+
+    const slot = document.createElement('div');
+    slot.className = 'skill-slot';
+    slot.id = `slot-${skill.id}`;
+    slot.innerHTML = `
+      <span class="key-hint">${skill.key ?? ''}</span>
+      <span>${skill.icon}</span>
+      <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
+    `;
+    slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
+    slot.addEventListener('mouseleave', () => this.hideTooltip());
+    slot.addEventListener('click', () => {
+      if (this.currentEntityId) this.onActiveSkillActivate?.(this.currentEntityId, skillIndex);
+    });
     skillBar.appendChild(slot);
     this.skillSlots.set(skill.id, slot);
   }

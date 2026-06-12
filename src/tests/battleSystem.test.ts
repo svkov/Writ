@@ -4,8 +4,9 @@ import { battleSystem } from '../core/battleSystem';
 import {
   StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, FactionComponent, SkillComponent,
-  ActiveSkillsComponent
+  ActiveSkillsComponent, CharIdComponent, StatusEffectsComponent,
 } from '../core/components';
+import { roster } from '../core/roster';
 
 // Вспомогательная функция: создать бойца с базовым набором компонентов
 function makeUnit(opts: {
@@ -28,6 +29,7 @@ function makeUnit(opts: {
 
 beforeEach(() => {
   ecs.reset();
+  roster.reset();
   battleSystem['lastTick'] = 0;
 });
 
@@ -248,5 +250,133 @@ describe('BattleSystem — навык лечения', () => {
 
     const allyHp = ecs.getComponent<HealthComponent>(ally, 'health')!.current;
     expect(allyHp).toBe(100);
+  });
+});
+
+describe('BattleSystem — sprint 19 skills and statuses', () => {
+  function makeHeroWithCharId(opts: {
+    name: string;
+    charId: 'archer' | 'healer' | 'paladin';
+    hp: number;
+    atk: number;
+    def: number;
+  }) {
+    const entity = makeUnit({
+      name: opts.name,
+      side: 'player',
+      hp: opts.hp,
+      atk: opts.atk,
+      def: opts.def,
+    });
+    ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: opts.charId });
+    return entity;
+  }
+
+  it('mark накладывает marked, а союзники бьют цель сильнее на 15%', () => {
+    const archer = makeHeroWithCharId({ name: 'Лира', charId: 'archer', hp: 200, atk: 12, def: 8 });
+    ecs.addComponent<ActiveSkillsComponent>(archer, 'activeSkills', {
+      skills: [{ id: 'mark', name: 'Отметить цель', icon: '🏹', cooldown: 6, currentCd: 0 }],
+    });
+    const ally = makeUnit({ name: 'Союзник', side: 'player', hp: 100, atk: 20, def: 0 });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 100, atk: 10, def: 0 });
+    ecs.getComponent<TargetComponent>(archer, 'target')!.targetId = enemy.id;
+    ecs.getComponent<TargetComponent>(ally, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(archer.id, 0)).toBe(true);
+    expect(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects')?.effects[0]?.type).toBe('marked');
+
+    battleSystem.update(1, 1);
+
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(100 - 23);
+  });
+
+  it('faith_shield поглощает следующий удар и снимается', () => {
+    const healer = makeHeroWithCharId({ name: 'Фрея', charId: 'healer', hp: 80, atk: 5, def: 3 });
+    ecs.addComponent<ActiveSkillsComponent>(healer, 'activeSkills', {
+      skills: [{ id: 'faith_shield', name: 'Щит веры', icon: '✨', cooldown: 10, currentCd: 0 }],
+    });
+    const ally = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 10, def: 0 });
+    ecs.getComponent<HealthComponent>(ally, 'health')!.current = 40;
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 100, atk: 20, def: 0 });
+    ecs.getComponent<TargetComponent>(enemy, 'target')!.targetId = ally.id;
+
+    expect(battleSystem.activateSkill(healer.id, 0)).toBe(true);
+    expect(ecs.getComponent<StatusEffectsComponent>(ally, 'statusEffects')?.effects[0]?.type).toBe('shield');
+
+    battleSystem.update(1, 1);
+
+    expect(ecs.getComponent<HealthComponent>(ally, 'health')!.current).toBe(40);
+    expect(ecs.getComponent<StatusEffectsComponent>(ally, 'statusEffects')?.effects.some(effect => effect.type === 'shield') ?? false)
+      .toBe(false);
+  });
+
+  it('лечение с узлом регенерации накладывает regeneration и дотягивает HP тиками', () => {
+    const healerState = roster.getState('healer')!;
+    healerState.unlocked = true;
+    healerState.skillPoints = 2;
+    roster.unlockSkillNode('healer', 'healer_nature_1');
+    roster.unlockSkillNode('healer', 'healer_nature_2');
+
+    const healer = makeHeroWithCharId({ name: 'Фрея', charId: 'healer', hp: 80, atk: 5, def: 3 });
+    ecs.addComponent<SkillComponent>(healer, 'skill', {
+      id: 'ally_heal',
+      type: 'heal',
+      value: 0.2,
+      cooldown: 4,
+      currentCd: 0,
+      targetType: 'lowest_hp_ally',
+    });
+    const ally = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 12, def: 8 });
+    ecs.getComponent<HealthComponent>(ally, 'health')!.current = 40;
+
+    expect(battleSystem.activateEntitySkill(healer.id)).toBe(true);
+
+    expect(ecs.getComponent<StatusEffectsComponent>(ally, 'statusEffects')?.effects.some(effect => effect.type === 'regeneration') ?? false)
+      .toBe(true);
+    const afterHeal = ecs.getComponent<HealthComponent>(ally, 'health')!.current;
+
+    battleSystem.update(0.1, 1.2);
+
+    expect(ecs.getComponent<HealthComponent>(ally, 'health')!.current).toBeGreaterThan(afterHeal);
+  });
+
+  it('провокация с боевым кличем даёт rallied союзнику', () => {
+    const paladinState = roster.getState('paladin')!;
+    paladinState.unlocked = true;
+    paladinState.skillPoints = 1;
+    roster.unlockSkillNode('paladin', 'paladin_command_1');
+
+    const paladin = makeHeroWithCharId({ name: 'Эйтан', charId: 'paladin', hp: 300, atk: 8, def: 20 });
+    ecs.addComponent<SkillComponent>(paladin, 'skill', {
+      id: 'taunt',
+      type: 'taunt',
+      value: 0,
+      cooldown: 6,
+      currentCd: 0,
+      targetType: 'all_enemies',
+    });
+    const ally = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 20, def: 0 });
+
+    expect(battleSystem.activateEntitySkill(paladin.id)).toBe(true);
+    expect(ecs.getComponent<StatusEffectsComponent>(ally, 'statusEffects')?.effects.some(effect => effect.type === 'rallied') ?? false)
+      .toBe(true);
+  });
+
+  it('cover_ally перенаправляет следующий удар в паладина', () => {
+    const paladin = makeHeroWithCharId({ name: 'Эйтан', charId: 'paladin', hp: 300, atk: 8, def: 20 });
+    ecs.addComponent<ActiveSkillsComponent>(paladin, 'activeSkills', {
+      skills: [{ id: 'cover_ally', name: 'Прикрыть', icon: '🛡️', cooldown: 9, currentCd: 0 }],
+    });
+    const ally = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 12, def: 0 });
+    ecs.getComponent<HealthComponent>(ally, 'health')!.current = 20;
+    const enemy = makeUnit({ name: 'Громила', side: 'enemy', hp: 100, atk: 30, def: 0 });
+    ecs.getComponent<TargetComponent>(enemy, 'target')!.targetId = ally.id;
+
+    expect(battleSystem.activateSkill(paladin.id, 0)).toBe(true);
+
+    battleSystem.update(1, 1);
+
+    expect(ecs.getComponent<HealthComponent>(ally, 'health')!.current).toBe(20);
+    expect(ecs.getComponent<HealthComponent>(paladin, 'health')!.current).toBeLessThan(300);
   });
 });

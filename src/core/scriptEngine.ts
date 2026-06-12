@@ -8,6 +8,7 @@ import {
 } from './components';
 import { combatLog } from './combatLog';
 import { combatStats } from './combatStats';
+import { getUnlockHint, getUnlockedSkills, isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
@@ -84,20 +85,28 @@ export interface SkillDef {
   name: string;
   icon: string;
   cooldown: number;
+  description?: string;
 }
 
-export const CHAR_SKILL_DEFS: Record<string, SkillDef[]> = {
+export const BASE_CHAR_SKILL_DEFS: Record<string, SkillDef[]> = {
   archer: [
-    { id: 'precise_shot', name: 'Точный выстрел', icon: '🎯', cooldown: 8 },
-    { id: 'volley',       name: 'Залп',           icon: '💥', cooldown: 12 },
+    { id: 'precise_shot', name: 'Точный выстрел', icon: '🎯', cooldown: 8, description: '250% ATK по текущей цели' },
+    { id: 'volley',       name: 'Залп',           icon: '💥', cooldown: 12, description: '80% ATK по всем врагам' },
   ],
   healer: [
-    { id: 'ally_heal', name: 'Лечение',    icon: '💚', cooldown: 4 },
+    { id: 'ally_heal', name: 'Лечение',    icon: '💚', cooldown: 4, description: 'Лечит союзника с наименьшим HP' },
   ],
   paladin: [
-    { id: 'taunt', name: 'Провокация', icon: '🛡️', cooldown: 6 },
+    { id: 'taunt', name: 'Провокация', icon: '🛡️', cooldown: 6, description: 'Переводит атаки врагов на Эйтана' },
   ],
 };
+
+export function getCharacterSkillDefs(charId: string): SkillDef[] {
+  return [
+    ...(BASE_CHAR_SKILL_DEFS[charId] ?? []),
+    ...getUnlockedSkills(charId),
+  ];
+}
 
 // ── Варианты UI ──────────────────────────────────────────────────────────────
 
@@ -185,7 +194,17 @@ export const STATUS_EFFECT_OPTIONS: Array<{ value: StatusEffect; label: string }
   { value: 'shield', label: 'Щит' },
   { value: 'burn',   label: 'Горение' },
   { value: 'poison', label: 'Яд' },
+  { value: 'marked', label: 'Отметка' },
+  { value: 'rallied', label: 'Воодушевление' },
+  { value: 'regeneration', label: 'Регенерация' },
 ];
+
+export const APPLIED_STATUS_OPTIONS = STATUS_EFFECT_OPTIONS.filter(option =>
+  option.value === 'stun' ||
+  option.value === 'shield' ||
+  option.value === 'burn' ||
+  option.value === 'poison',
+);
 
 export const ATTACK_TYPE_OPTIONS: Array<{ value: AttackType; label: string }> = [
   { value: 'melee',  label: 'Ближний бой' },
@@ -203,11 +222,23 @@ const TAG_LABELS: Record<SkillTag, string> = {
 };
 
 const STATUS_LABELS: Record<StatusEffect, string> = {
-  stun: 'оглушение', shield: 'щит', burn: 'горение', poison: 'яд',
+  stun: 'оглушение',
+  shield: 'щит',
+  burn: 'горение',
+  poison: 'яд',
+  marked: 'отметка',
+  rallied: 'воодушевление',
+  regeneration: 'регенерация',
 };
 
 const TARGET_STATUS_LABELS: Record<StatusEffect, string> = {
-  stun: 'оглушённый', shield: 'со щитом', burn: 'в огне', poison: 'отравленный',
+  stun: 'оглушённый',
+  shield: 'со щитом',
+  burn: 'в огне',
+  poison: 'отравленный',
+  marked: 'отмеченный',
+  rallied: 'воодушевлённый',
+  regeneration: 'регенерирует',
 };
 
 const ATTACK_TYPE_LABELS: Record<AttackType, string> = {
@@ -224,7 +255,7 @@ export function getSwitchTargetParamOptions(enemyNames: string[] = []): Array<{ 
   return [
     ...BASE_SWITCH_TARGET_PARAM_OPTIONS,
     ...enemyNameOptions,
-    ...STATUS_EFFECT_OPTIONS.map((status) => ({
+    ...APPLIED_STATUS_OPTIONS.map((status) => ({
       key: `applies_status:${status.value}`,
       label: `Кто ${status.label.toLowerCase() === 'оглушение' ? 'оглушает' : `накладывает ${status.label.toLowerCase()}`}`,
       param: { type: 'applies_status', value: status.value } as ActionParam,
@@ -234,7 +265,7 @@ export function getSwitchTargetParamOptions(enemyNames: string[] = []): Array<{ 
       label: attackType.label,
       param: { type: 'attack_type', value: attackType.value } as ActionParam,
     })),
-    ...STATUS_EFFECT_OPTIONS.map((status) => ({
+    ...APPLIED_STATUS_OPTIONS.map((status) => ({
       key: `status_effect:${status.value}`,
       label: TARGET_STATUS_LABELS[status.value],
       param: { type: 'status_effect', value: status.value } as ActionParam,
@@ -244,12 +275,66 @@ export function getSwitchTargetParamOptions(enemyNames: string[] = []): Array<{ 
 
 export const SWITCH_TARGET_PARAM_OPTIONS = getSwitchTargetParamOptions();
 
+interface StatusOptionRequirement {
+  key: string;
+  subjects: ConditionSubject[];
+  status: StatusEffect;
+}
+
+const CONDITION_STATUS_REQUIREMENTS: StatusOptionRequirement[] = [
+  {
+    key: SKILL_UNLOCK_KEYS.archerMarkedCondition,
+    subjects: ['current_enemy', 'any_enemy'],
+    status: 'marked',
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.healerShieldCondition,
+    subjects: ['ally'],
+    status: 'shield',
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.healerRegenerationCondition,
+    subjects: ['ally'],
+    status: 'regeneration',
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.paladinRalliedCondition,
+    subjects: ['ally'],
+    status: 'rallied',
+  },
+];
+
+export interface StatusEffectOptionView {
+  value: StatusEffect;
+  label: string;
+  disabled: boolean;
+  title?: string;
+}
+
+export function getConditionStatusOptions(charId: string, subject: ConditionSubject): StatusEffectOptionView[] {
+  return STATUS_EFFECT_OPTIONS.map(option => {
+    const requirement = CONDITION_STATUS_REQUIREMENTS.find(candidate =>
+      candidate.status === option.value &&
+      candidate.subjects.includes(subject),
+    );
+    if (!requirement || isUnlocked(charId, requirement.key)) {
+      return { value: option.value, label: option.label, disabled: false };
+    }
+    return {
+      value: option.value,
+      label: option.label,
+      disabled: true,
+      title: getUnlockHint(charId, requirement.key) ?? 'Разблокировка недоступна',
+    };
+  });
+}
+
 // ── Лейблы для flow view ─────────────────────────────────────────────────────
 
 export function getConditionLabel(cond: ConditionBlock, charId?: string): string {
   if (cond.subject === 'skill') {
     const skillId = cond.param?.type === 'skill_id' ? cond.param.value : '';
-    const skills = CHAR_SKILL_DEFS[charId ?? ''] ?? [];
+    const skills = getCharacterSkillDefs(charId ?? '');
     const def = skills.find(s => s.id === skillId);
     const name = def ? `${def.icon} ${def.name}` : (skillId || '?');
     return `${name} готов`;
@@ -283,7 +368,7 @@ export function getActionLabel(action: ActionBlock, charId?: string): string {
     case 'wait':   return 'Ждать';
     case 'use_skill': {
       const skillId = action.param?.type === 'skill_id' ? action.param.value : '';
-      const def = (CHAR_SKILL_DEFS[charId ?? ''] ?? []).find(s => s.id === skillId);
+      const def = getCharacterSkillDefs(charId ?? '').find(s => s.id === skillId);
       return def ? `${def.icon} ${def.name}` : (skillId ? `Скилл ${skillId}` : '— выбрать скилл —');
     }
     case 'switch_target': {
@@ -541,9 +626,9 @@ class ScriptEngine {
         const skillId = cond.param?.type === 'skill_id' ? cond.param.value : null;
         if (!skillId) return fail('скилл не выбран');
         const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
-        if (activeSkills) {
-          const s = activeSkills.skills.find(sk => sk.id === skillId);
-          if (!s) return fail('скилл не найден');
+        const activeSkill = activeSkills?.skills.find(sk => sk.id === skillId);
+        if (activeSkill) {
+          const s = activeSkill;
           return s.currentCd <= 0 ? ok() : fail(`КД ${s.currentCd.toFixed(1)}с`);
         }
         const skill = ecs.getComponent<SkillComponent>(entity, 'skill');

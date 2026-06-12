@@ -1,10 +1,19 @@
-import { CharacterState } from './roster';
+import { StatusEffect } from './components';
+import { CharacterState, roster } from './roster';
 
 export interface SkillNodeBonus {
   hp?: number;
   atk?: number;
   def?: number;
   cd?: number; // negative = reduce cooldown
+}
+
+export interface UnlockedSkillDef {
+  id: string;
+  name: string;
+  icon: string;
+  cooldown: number;
+  description: string;
 }
 
 export interface SkillNode {
@@ -14,6 +23,10 @@ export interface SkillNode {
   tier: number; // 1 or 2
   branch: string;
   bonus: SkillNodeBonus;
+  grantsSkill?: UnlockedSkillDef;
+  unlocksCondition?: string;
+  unlocksAction?: string;
+  appliesStatus?: StatusEffect;
 }
 
 export interface SkillBranch {
@@ -26,6 +39,15 @@ export interface CharacterSkillTree {
   charId: string;
   branches: SkillBranch[];
 }
+
+export const SKILL_UNLOCK_KEYS = {
+  archerMarkedCondition: 'condition:marked',
+  archerShrapnelAction: 'action:shrapnel',
+  healerShieldCondition: 'condition:shielded_ally',
+  healerRegenerationCondition: 'condition:regeneration',
+  paladinRalliedCondition: 'condition:rallied',
+  paladinCoverAction: 'action:cover_ally',
+} as const;
 
 const TREES: CharacterSkillTree[] = [
   {
@@ -42,14 +64,45 @@ const TREES: CharacterSkillTree[] = [
         id: 'volley', name: 'Залп',
         nodes: [
           { id: 'archer_volley_1', name: 'Широкий залп',  description: '+2 ATK',        tier: 1, branch: 'volley', bonus: { atk: 2 } },
-          { id: 'archer_volley_2', name: 'Скорострел',    description: '−0.2с КД атаки', tier: 2, branch: 'volley', bonus: { cd: -0.2 } },
+          {
+            id: 'archer_volley_2',
+            name: 'Осколки',
+            description: '★ Открывает скилл «Осколки»',
+            tier: 2,
+            branch: 'volley',
+            bonus: {},
+            grantsSkill: {
+              id: 'shrapnel',
+              name: 'Осколки',
+              icon: '🪓',
+              cooldown: 10,
+              description: '120% ATK по врагу с максимальной DEF',
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.archerShrapnelAction,
+          },
         ],
       },
       {
         id: 'shadow', name: 'Тень',
         nodes: [
           { id: 'archer_shadow_1', name: 'Быстрые ноги', description: '+2 DEF',  tier: 1, branch: 'shadow', bonus: { def: 2 } },
-          { id: 'archer_shadow_2', name: 'Закалённость',  description: '+25 HP',  tier: 2, branch: 'shadow', bonus: { hp: 25 } },
+          {
+            id: 'archer_shadow_2',
+            name: 'Отметить цель',
+            description: '★ Открывает статус marked и скилл «Отметить цель»',
+            tier: 2,
+            branch: 'shadow',
+            bonus: {},
+            grantsSkill: {
+              id: 'mark',
+              name: 'Отметить цель',
+              icon: '🏹',
+              cooldown: 6,
+              description: 'Накладывает marked на 6с: союзники наносят +15% урона',
+            },
+            unlocksCondition: SKILL_UNLOCK_KEYS.archerMarkedCondition,
+            appliesStatus: 'marked',
+          },
         ],
       },
     ],
@@ -61,14 +114,39 @@ const TREES: CharacterSkillTree[] = [
         id: 'light', name: 'Свет',
         nodes: [
           { id: 'healer_light_1', name: 'Прилив сил',    description: '+2 ATK', tier: 1, branch: 'light', bonus: { atk: 2 } },
-          { id: 'healer_light_2', name: 'Защитная аура', description: '+20 HP', tier: 2, branch: 'light', bonus: { hp: 20 } },
+          {
+            id: 'healer_light_2',
+            name: 'Щит веры',
+            description: '★ Открывает скилл «Щит веры» и условие про щит',
+            tier: 2,
+            branch: 'light',
+            bonus: {},
+            grantsSkill: {
+              id: 'faith_shield',
+              name: 'Щит веры',
+              icon: '✨',
+              cooldown: 10,
+              description: 'Даёт союзнику shield, поглощающий следующий удар',
+            },
+            unlocksCondition: SKILL_UNLOCK_KEYS.healerShieldCondition,
+            appliesStatus: 'shield',
+          },
         ],
       },
       {
         id: 'nature', name: 'Природа',
         nodes: [
           { id: 'healer_nature_1', name: 'Групповой настрой', description: '+15 HP', tier: 1, branch: 'nature', bonus: { hp: 15 } },
-          { id: 'healer_nature_2', name: 'Живучесть',          description: '+1 DEF', tier: 2, branch: 'nature', bonus: { def: 1 } },
+          {
+            id: 'healer_nature_2',
+            name: 'Регенерация',
+            description: '★ Лечение накладывает regeneration',
+            tier: 2,
+            branch: 'nature',
+            bonus: {},
+            unlocksCondition: SKILL_UNLOCK_KEYS.healerRegenerationCondition,
+            appliesStatus: 'regeneration',
+          },
         ],
       },
       {
@@ -100,8 +178,39 @@ const TREES: CharacterSkillTree[] = [
       {
         id: 'command', name: 'Командование',
         nodes: [
-          { id: 'paladin_command_1', name: 'Боевой клич',  description: '+3 ATK',        tier: 1, branch: 'command', bonus: { atk: 3 } },
+          {
+            id: 'paladin_command_1',
+            name: 'Боевой клич',
+            description: '★ Провокация даёт rallied союзникам',
+            tier: 1,
+            branch: 'command',
+            bonus: { atk: 3 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.paladinRalliedCondition,
+            appliesStatus: 'rallied',
+          },
           { id: 'paladin_command_2', name: 'Вдохновение',  description: '−0.2с КД атаки', tier: 2, branch: 'command', bonus: { cd: -0.2 } },
+        ],
+      },
+      {
+        id: 'guard', name: 'Страж',
+        nodes: [
+          {
+            id: 'paladin_guard_1',
+            name: 'Прикрыть',
+            description: '★ Открывает скилл «Прикрыть»',
+            tier: 1,
+            branch: 'guard',
+            bonus: {},
+            grantsSkill: {
+              id: 'cover_ally',
+              name: 'Прикрыть',
+              icon: '🛡️',
+              cooldown: 9,
+              description: 'Перехватывает следующий удар по самому слабому союзнику',
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.paladinCoverAction,
+          },
+          { id: 'paladin_guard_2', name: 'Жертвенность', description: '+20 HP', tier: 2, branch: 'guard', bonus: { hp: 20 } },
         ],
       },
     ],
@@ -120,6 +229,10 @@ export function getNode(nodeId: string): SkillNode | undefined {
   return NODE_MAP.get(nodeId);
 }
 
+function getState(charId: string): CharacterState | undefined {
+  return roster.getState(charId);
+}
+
 export function canUnlock(charState: CharacterState, nodeId: string): boolean {
   if (charState.skillPoints <= 0) return false;
   if (charState.unlockedNodes.includes(nodeId)) return false;
@@ -136,6 +249,42 @@ export function canUnlock(charState: CharacterState, nodeId: string): boolean {
   if (!branch) return false;
   const tier1 = branch.nodes.find(n => n.tier === 1);
   return tier1 ? charState.unlockedNodes.includes(tier1.id) : false;
+}
+
+function nodeMatchesUnlockKey(node: SkillNode, key: string): boolean {
+  return node.unlocksCondition === key ||
+    node.unlocksAction === key ||
+    node.grantsSkill?.id === key;
+}
+
+export function isUnlocked(charId: string, key: string): boolean {
+  const state = getState(charId);
+  if (!state) return false;
+  return state.unlockedNodes
+    .map(nodeId => NODE_MAP.get(nodeId))
+    .some((node): node is SkillNode => !!node && nodeMatchesUnlockKey(node, key));
+}
+
+export function getUnlockedSkills(charId: string): UnlockedSkillDef[] {
+  const state = getState(charId);
+  if (!state) return [];
+  return state.unlockedNodes
+    .map(nodeId => NODE_MAP.get(nodeId)?.grantsSkill)
+    .filter((skill): skill is UnlockedSkillDef => !!skill);
+}
+
+export function getUnlockHint(charId: string, key: string): string | null {
+  const tree = getTree(charId);
+  if (!tree) return null;
+
+  for (const branch of tree.branches) {
+    for (const node of branch.nodes) {
+      if (!nodeMatchesUnlockKey(node, key)) continue;
+      return `Разблокируется: ${branch.name} ур.${node.tier}`;
+    }
+  }
+
+  return null;
 }
 
 export function applyNodeBonus(charState: CharacterState, nodeId: string): void {

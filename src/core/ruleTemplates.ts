@@ -1,4 +1,4 @@
-import { CHAR_SKILL_DEFS } from './scriptEngine';
+import { getCharacterSkillDefs } from './scriptEngine';
 import type { Rule } from './scriptEngine';
 
 export type RuleTemplateId = 'skill_rotation' | 'focus_weakest' | 'anti_healer';
@@ -26,7 +26,7 @@ export function createTemplateRules(
   makeId: () => string = nextTemplateRuleId,
 ): Rule[] {
   if (templateId === 'skill_rotation') {
-    return (CHAR_SKILL_DEFS[charId] ?? []).map(skill => ({
+    return getCharacterSkillDefs(charId).map(skill => ({
       id: makeId(),
       enabled: true,
       label: `${skill.name} по готовности`,

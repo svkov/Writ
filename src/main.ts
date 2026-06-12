@@ -65,6 +65,9 @@ async function init() {
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
   uiManager.onPassiveSkillActivate = (entityId) => battleSystem.activateEntitySkill(entityId);
 
+  // Клик по активному слоту — запуск древесного/активного навыка выбранного героя
+  uiManager.onActiveSkillActivate = (entityId, skillIndex) => battleSystem.activateSkill(entityId, skillIndex);
+
   // Клик по слоту базовой атаки (Лира) — ручная атака
   uiManager.onBasicAttack = (entityId) => battleSystem.triggerBasicAttack(entityId);
 
@@ -257,8 +260,8 @@ function updateSkillUI() {
     }
     const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
     if (!activeSkills) return;
-    activeSkills.skills.forEach((skill, i) => {
-      uiManager.updateSkillCooldown(`active_skill_${i + 1}`, skill.currentCd, skill.cooldown);
+    activeSkills.skills.forEach((skill) => {
+      uiManager.updateSkillCooldown(skill.id, skill.currentCd, skill.cooldown);
     });
   } else {
     const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
@@ -273,6 +276,13 @@ function updateSkillUI() {
       if (cd && stats) {
         uiManager.updateSkillCooldown(basicObsKey, cd.current, stats.attackCooldown);
       }
+    }
+
+    const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+    if (activeSkills) {
+      activeSkills.skills.forEach((skill) => {
+        uiManager.updateSkillCooldown(skill.id, skill.currentCd, skill.cooldown);
+      });
     }
   }
 }

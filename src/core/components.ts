@@ -34,12 +34,12 @@ export interface NameComponent {
 
 export type SkillTag = 'heal' | 'buff' | 'debuff' | 'aoe' | 'taunt' | 'dot' | 'summon';
 
-export type StatusEffect = 'stun' | 'shield' | 'burn' | 'poison';
+export type StatusEffect = 'stun' | 'shield' | 'burn' | 'poison' | 'marked' | 'rallied' | 'regeneration';
 
 export interface StatusEffectInstance {
   type: StatusEffect;
   duration: number; // секунды до конца
-  power?: number;   // для burn/poison — урон/тик; для shield — оставшийся HP щита
+  power?: number;   // для burn/poison/regeneration — сила тика; для shield — оставшийся HP щита
 }
 
 export interface StatusEffectsComponent {
@@ -84,6 +84,10 @@ export interface CharIdComponent {
 export interface PassiveStateComponent {
   consecutiveHits: number;     // Лира: счётчик ударов по одной цели
   lastTargetId: string | null; // Лира: последняя цель
+}
+
+export interface CoverGuardComponent {
+  guardedById: string;
 }
 
 export type CharacterClass = 'warrior' | 'archer' | 'mage' | 'support';

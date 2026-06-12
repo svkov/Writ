@@ -1,12 +1,22 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ecs } from '../core/ecs';
-import { scriptEngine, Rule, ConditionBlock, ActionBlock, getActionLabel, getRuleLabel } from '../core/scriptEngine';
+import {
+  scriptEngine,
+  Rule,
+  ConditionBlock,
+  ActionBlock,
+  getActionLabel,
+  getCharacterSkillDefs,
+  getConditionStatusOptions,
+  getRuleLabel,
+} from '../core/scriptEngine';
 import {
   HealthComponent, CooldownComponent, TargetComponent,
   NameComponent, FactionComponent, ActiveSkillsComponent,
   StatsComponent, TransformComponent, SkillComponent,
   CharacterClassComponent, SkillTag, StatusEffect, StatusEffectsComponent, AttackType,
 } from '../core/components';
+import { roster } from '../core/roster';
 
 function cond(subject: ConditionBlock['subject'], predicate: ConditionBlock['predicate'], param: ConditionBlock['param'] = null): ConditionBlock {
   return { subject, predicate, param };
@@ -68,6 +78,7 @@ function addStatusSkill(entity: ReturnType<typeof makeEnemy>, status: StatusEffe
 
 beforeEach(() => {
   ecs.reset();
+  roster.reset();
   scriptEngine.stop();
   scriptEngine.clearAll();
 });
@@ -86,6 +97,72 @@ describe('Rule labels', () => {
   it('строит label для новых селекторов цели', () => {
     expect(getActionLabel(act('switch_target', { type: 'enemy_name', value: 'Страж' }))).toBe('Цель → Страж');
     expect(getActionLabel(act('switch_target', { type: 'status_effect', value: 'stun' }))).toBe('Цель → оглушённый');
+  });
+
+  it('подхватывает динамически открытый skill label', () => {
+    const archer = roster.getState('archer');
+    expect(archer).toBeTruthy();
+    archer!.skillPoints = 2;
+    expect(roster.unlockSkillNode('archer', 'archer_shadow_1')).toBe(true);
+    expect(roster.unlockSkillNode('archer', 'archer_shadow_2')).toBe(true);
+
+    expect(getActionLabel(act('use_skill', { type: 'skill_id', value: 'mark' }), 'archer'))
+      .toBe('🏹 Отметить цель');
+  });
+});
+
+describe('ScriptEngine — dynamic skill defs', () => {
+  it('не показывает mark до открытия узла', () => {
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).not.toContain('mark');
+  });
+
+  it('показывает mark после открытия ★-узла', () => {
+    const archer = roster.getState('archer');
+    expect(archer).toBeTruthy();
+    archer!.skillPoints = 2;
+    roster.unlockSkillNode('archer', 'archer_shadow_1');
+    roster.unlockSkillNode('archer', 'archer_shadow_2');
+
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).toContain('mark');
+  });
+
+  it('держит status option "Отметка" заблокированным до открытия узла', () => {
+    const optionsBefore = getConditionStatusOptions('archer', 'current_enemy');
+    const markedBefore = optionsBefore.find(option => option.value === 'marked');
+    expect(markedBefore).toMatchObject({
+      disabled: true,
+      title: 'Разблокируется: Тень ур.2',
+    });
+
+    const archer = roster.getState('archer');
+    expect(archer).toBeTruthy();
+    archer!.skillPoints = 2;
+    roster.unlockSkillNode('archer', 'archer_shadow_1');
+    roster.unlockSkillNode('archer', 'archer_shadow_2');
+
+    const markedAfter = getConditionStatusOptions('archer', 'current_enemy')
+      .find(option => option.value === 'marked');
+    expect(markedAfter).toMatchObject({ disabled: false });
+  });
+
+  it('в mixed-наборе activeSkills + SkillComponent видит и base, и unlocked skill', () => {
+    const healer = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(healer, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(healer, 'health', { current: 80, max: 80 });
+    ecs.addComponent<SkillComponent>(healer, 'skill', {
+      id: 'ally_heal',
+      type: 'heal',
+      value: 0.2,
+      cooldown: 4,
+      currentCd: 0,
+      targetType: 'lowest_hp_ally',
+    });
+    ecs.addComponent<ActiveSkillsComponent>(healer, 'activeSkills', {
+      skills: [{ id: 'faith_shield', name: 'Щит веры', icon: '✨', cooldown: 10, currentCd: 0 }],
+    });
+
+    expect(scriptEngine.checkCondition(healer.id, cond('skill', 'is_ready', { type: 'skill_id', value: 'ally_heal' }))).toBe(true);
+    expect(scriptEngine.checkCondition(healer.id, cond('skill', 'is_ready', { type: 'skill_id', value: 'faith_shield' }))).toBe(true);
   });
 });
 

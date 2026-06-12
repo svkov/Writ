@@ -2,8 +2,8 @@ import { roster, CHARACTER_DEFS } from '../core/roster';
 import {
   Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, STATUS_EFFECT_OPTIONS,
-  ATTACK_TYPE_OPTIONS, CHAR_SKILL_DEFS, getDefaultParam, getRuleConditions,
+  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, APPLIED_STATUS_OPTIONS,
+  ATTACK_TYPE_OPTIONS, getCharacterSkillDefs, getConditionStatusOptions, getDefaultParam, getRuleConditions,
 } from '../core/scriptEngine';
 import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
@@ -53,6 +53,27 @@ export interface PrepResult {
 
 const SBTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
+
+function appendSkillOptions(select: HTMLSelectElement, charId: string, selectedSkillId: string | null) {
+  const skills = getCharacterSkillDefs(charId);
+  skills.forEach(skill => {
+    const option = document.createElement('option');
+    option.value = skill.id;
+    option.textContent = `${skill.icon} ${skill.name}`;
+    option.selected = selectedSkillId === skill.id;
+    select.appendChild(option);
+  });
+
+  if (selectedSkillId && !skills.some(skill => skill.id === selectedSkillId)) {
+    const locked = document.createElement('option');
+    locked.value = selectedSkillId;
+    locked.textContent = `🔒 ${selectedSkillId}`;
+    locked.selected = true;
+    locked.disabled = true;
+    locked.title = 'Навык больше недоступен';
+    select.appendChild(locked);
+  }
+}
 
 export function showPreparationScreen(options: {
   levelId: number;
@@ -133,11 +154,10 @@ export function showPreparationScreen(options: {
     function buildPrepConditionParam(rule: Rule, conditionIndex: number, condition: Rule['condition'], charId: string): HTMLElement | null {
       const { subject, predicate, param } = condition;
       if (subject === 'skill' && predicate === 'is_ready') {
-        const skills = CHAR_SKILL_DEFS[charId] ?? [];
         const sel = document.createElement('select');
         sel.style.cssText = SEL_P();
         const e = document.createElement('option'); e.value = ''; e.textContent = '— скилл —'; e.selected = !param; sel.appendChild(e);
-        skills.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.icon} ${s.name}`; o.selected = param?.type === 'skill_id' && param.value === s.id; sel.appendChild(o); });
+        appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
         sel.addEventListener('change', () => { condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null; setPrepCondition(rule, conditionIndex, condition); });
         return sel;
       }
@@ -159,9 +179,29 @@ export function showPreparationScreen(options: {
         sel.addEventListener('change', () => { condition.param = { type: 'skill_tag', value: sel.value as SkillTag }; setPrepCondition(rule, conditionIndex, condition); });
         return sel;
       }
-      if (predicate === 'has_status' || predicate === 'applies_status') {
+      if (predicate === 'applies_status') {
         const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        STATUS_EFFECT_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'status_effect' && param.value === opt.value; sel.appendChild(o); });
+        APPLIED_STATUS_OPTIONS.forEach(opt => {
+          const option = document.createElement('option');
+          option.value = opt.value;
+          option.textContent = opt.label;
+          option.selected = param?.type === 'status_effect' && param.value === opt.value;
+          sel.appendChild(option);
+        });
+        sel.addEventListener('change', () => { condition.param = { type: 'status_effect', value: sel.value as StatusEffect }; setPrepCondition(rule, conditionIndex, condition); });
+        return sel;
+      }
+      if (predicate === 'has_status') {
+        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
+        getConditionStatusOptions(charId, subject).forEach(opt => {
+          const option = document.createElement('option');
+          option.value = opt.value;
+          option.textContent = opt.disabled ? `${opt.label} 🔒` : opt.label;
+          option.selected = param?.type === 'status_effect' && param.value === opt.value;
+          option.disabled = opt.disabled;
+          if (opt.title) option.title = opt.title;
+          sel.appendChild(option);
+        });
         sel.addEventListener('change', () => { condition.param = { type: 'status_effect', value: sel.value as StatusEffect }; setPrepCondition(rule, conditionIndex, condition); });
         return sel;
       }
@@ -177,10 +217,9 @@ export function showPreparationScreen(options: {
     function buildPrepActionParam(rule: Rule, charId: string): HTMLElement | null {
       const { type, param } = rule.action;
       if (type === 'use_skill') {
-        const skills = CHAR_SKILL_DEFS[charId] ?? [];
         const sel = document.createElement('select'); sel.style.cssText = SEL_P();
         const e = document.createElement('option'); e.value = ''; e.textContent = '— скилл —'; e.selected = !param; sel.appendChild(e);
-        skills.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.icon} ${s.name}`; o.selected = param?.type === 'skill_id' && param.value === s.id; sel.appendChild(o); });
+        appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
         sel.addEventListener('change', () => { rule.action.param = sel.value ? { type: 'skill_id', value: sel.value } : null; });
         return sel;
       }
@@ -283,6 +322,7 @@ export function showPreparationScreen(options: {
 
       rules.forEach((rule, idx) => {
         const row = document.createElement('div');
+        row.className = 'rule-row';
         row.style.cssText = [
           'display:flex', 'flex-wrap:wrap', 'align-items:center', 'gap:4px', 'padding:6px 8px',
           'background:#252525', 'border-radius:6px', 'border:1.5px solid #3d3d3d',

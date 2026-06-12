@@ -16,6 +16,7 @@ import { combatStats } from './combatStats';
 import type { LevelObjective } from './combatStats';
 import { showBattleStatsScreen } from '../ui/battleStatsScreen';
 import type { BiomeId } from '../render/battleBackground';
+import { getUnlockedSkills } from './skillTree';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -368,6 +369,7 @@ class LevelManager {
 
   private createHero(charState: CharacterState, x: number, y: number): string {
     const charDef = roster.getDef(charState.id);
+    const unlockedSkills = getUnlockedSkills(charState.id);
     const entity = ecs.createEntity();
     ecs.addComponent<TransformComponent>(entity, 'transform', {
       x, y, width: 100, height: 100, color: charDef?.color ?? 0x3498db
@@ -396,7 +398,24 @@ class LevelManager {
         skills: [
           { id: 'precise_shot', name: 'Точный выстрел', icon: '🎯', cooldown: 8, currentCd: 0 },
           { id: 'volley',       name: 'Залп',           icon: '💥', cooldown: 12, currentCd: 0 },
+          ...unlockedSkills.map(skill => ({
+            id: skill.id,
+            name: skill.name,
+            icon: skill.icon,
+            cooldown: skill.cooldown,
+            currentCd: 0,
+          })),
         ]
+      });
+    } else if (unlockedSkills.length > 0) {
+      ecs.addComponent<ActiveSkillsComponent>(entity, 'activeSkills', {
+        skills: unlockedSkills.map(skill => ({
+          id: skill.id,
+          name: skill.name,
+          icon: skill.icon,
+          cooldown: skill.cooldown,
+          currentCd: 0,
+        })),
       });
     }
 
@@ -534,6 +553,7 @@ class LevelManager {
   }
 
   private updateLevelDisplay(name: string) {
+    if (typeof document === 'undefined') return;
     const el = document.getElementById('level-display');
     if (el) el.textContent = name;
   }
