@@ -80,7 +80,7 @@ function extractProblem(body: string): string {
   return '';
 }
 
-function readCards(dirs: string[]): Card[] {
+function readCards(dirs: string[], forceDone = false): Card[] {
   const cards: Card[] = [];
   for (const dir of dirs) {
     let files: string[];
@@ -93,8 +93,9 @@ function readCards(dirs: string[]): Card[] {
       const content = readFileSync(join(dir, file), 'utf-8');
       const { meta, body } = parseFrontmatter(content);
       const priority = (meta.priority as string) || 'P3';
-      const status = (meta.status as string) || 'draft';
-      const column = status === 'in-progress' ? 'in-progress' : priority;
+      const rawStatus = (meta.status as string) || 'draft';
+      const status = forceDone ? 'done' : rawStatus;
+      const column = forceDone ? 'done' : (rawStatus === 'in-progress' ? 'in-progress' : priority);
       cards.push({
         filename: basename(file, '.md'),
         title: extractTitle(body),
@@ -121,7 +122,7 @@ interface BoardData {
 }
 
 function renderColumns(cards: Card[]): string {
-  const columns = ['P1', 'P2', 'P3', 'in-progress'];
+  const columns = ['P1', 'P2', 'P3', 'in-progress', 'done'];
   return columns.map(col => {
     const colCards = cards.filter(c => c.column === col);
     const cardsHtml = colCards.map(card => {
@@ -137,8 +138,10 @@ function renderColumns(cards: Card[]): string {
       </div>`;
     }).join('\n');
 
-    return `    <div class="column">
-      <h2 class="col-title">${esc(col)}</h2>
+    const colTitle = col === 'done' ? '✓ Done' : col;
+    const colClass = col === 'done' ? 'column col-done' : 'column';
+    return `    <div class="${colClass}" data-col="${esc(col)}">
+      <h2 class="col-title">${esc(colTitle)}</h2>
       <div class="col-count">${colCards.length}</div>
       <div class="cards">
 ${cardsHtml}
@@ -240,6 +243,12 @@ ${renderColumns(b.cards)}
 
     .board.active { display: flex; }
 
+    .column.col-done { display: none; }
+    body.show-done .column.col-done { display: block; }
+
+    .done-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #a0aec0; cursor: pointer; user-select: none; }
+    .done-toggle input { cursor: pointer; }
+
     .column {
       flex: 0 0 260px;
       background: #1a1f2e;
@@ -330,6 +339,7 @@ ${renderColumns(b.cards)}
       ${tabsHtml}
     </div>
     <div class="filters">
+      <label class="done-toggle"><input type="checkbox" id="show-done" onchange="toggleDone()"> Готовые</label>
       <select id="filter-tag" onchange="applyFilters()">
         <option value="">все теги</option>
       </select>
@@ -346,6 +356,10 @@ ${boardsHtml}
     function toggleCard(header) {
       var body = header.parentElement.querySelector('.card-body');
       if (body) body.classList.toggle('open');
+    }
+
+    function toggleDone() {
+      document.body.classList.toggle('show-done', document.getElementById('show-done').checked);
     }
 
     function populateFilters(boardId) {
@@ -395,14 +409,17 @@ ${boardsHtml}
 }
 
 const BOARDS = [
-  { id: 'tech', label: 'Технический', dirs: ['docs/design/active', 'docs/design/backlog'] },
-  { id: 'growth', label: 'Рост', dirs: ['docs/growth/backlog'] },
+  { id: 'tech', label: 'Технический', dirs: ['docs/design/active', 'docs/design/backlog'], doneDirs: ['docs/design/reference'] },
+  { id: 'growth', label: 'Рост', dirs: ['docs/growth/backlog'], doneDirs: ['docs/growth/done'] },
 ];
 
 const boardData: BoardData[] = BOARDS.map(b => ({
   id: b.id,
   label: b.label,
-  cards: readCards(b.dirs.map(d => join(rootDir, d))),
+  cards: [
+    ...readCards(b.dirs.map(d => join(rootDir, d))),
+    ...readCards(b.doneDirs.map(d => join(rootDir, d)), true),
+  ],
 }));
 
 const html = generateHtml(boardData);
