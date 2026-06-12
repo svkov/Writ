@@ -20,6 +20,10 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-12 · Процесс: параллельные агенты
+
+- **[other]** разработка и PM-реорганизация в одном рабочем дереве мешают приёмке: git status смешивает продуктовый diff, PM-перемещения дизайн-доков и записи friction-log, из-за чего возрастает риск случайно закоммитить чужой контекст · воспроизв.: всегда при параллельной работе dev/pm в одном checkout · где: root worktree `/Users/svkov42/Documents/html_prototypes/automate_rpg` · проверено: да · статус: fixed · действие: дальнейшую разработку спринтов вести в отдельном git worktree; PM-агент остаётся в основном checkout
+
 ## 2026-06-12 · Спринт 19
 
 - **[env/auth]** read-only sandbox у dev-субагента блокировал Vite/Vitest temp files и staging/commit, хотя те же команды проходят у тимлида с escalated permissions · воспроизв.: всегда у dev-субагента · где: `npm test`, `npm run build`, `npm run dev`, `npm run test:e2e`, `git add` · проверено: да · статус: fixed · действие: приёмка и коммит выполнены тимлидом с явными staged-файлами; unit/build/e2e прошли
