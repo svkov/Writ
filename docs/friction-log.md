@@ -20,6 +20,11 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-12 · Спринт 19
+
+- **[env/auth]** read-only sandbox у dev-субагента блокировал Vite/Vitest temp files и staging/commit, хотя те же команды проходят у тимлида с escalated permissions · воспроизв.: всегда у dev-субагента · где: `npm test`, `npm run build`, `npm run dev`, `npm run test:e2e`, `git add` · проверено: да · статус: fixed · действие: приёмка и коммит выполнены тимлидом с явными staged-файлами; unit/build/e2e прошли
+- **[other]** тест материализации `levelManager` вызвал браузерное обновление `#level-display` в node-среде · воспроизв.: всегда · где: `src/core/levelManager.ts:updateLevelDisplay` · проверено: да · статус: fixed · действие: добавлен no-op guard `typeof document === 'undefined'`
+
 ## 2026-06-12 · Спринт 18
 
 - **[other]** E2E спринта 16 ждал удалённую кнопку `.levelup-bonus-btn` после изменения level-up UI в спринте 17 · воспроизв.: всегда · где: `src/tests/e2e/sprint16.spec.ts` · проверено: да · статус: fixed · действие: селектор обновлён с fallback в коммите `3fd4587`
