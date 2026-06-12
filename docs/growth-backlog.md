@@ -1,60 +1,50 @@
 # Нетехнический бэклог — рост и go-to-market
 
-Маркетинг, дистрибуция, комьюнити, контент, аналитика, локализация, бизнес. Технические фичи и дизайн-доки — в [backlog.md](backlog.md) (идут на доску `npm run board`). Стратегия запуска и метод валидации — [launch-plan.md](launch-plan.md).
+Маркетинг, дистрибуция, комьюнити, контент, аналитика, локализация, бизнес. Технические фичи и дизайн-доки — в [backlog.md](backlog.md). Стратегия запуска и метод валидации — [launch-plan.md](launch-plan.md).
 
 **Название проекта: Writ.**
 
-> Фокус сейчас — блок «Запуск и валидация». Остальное берётся **после** того, как хук подтверждён на ~20 RU-игроках (см. критерии успеха/стопа в launch-plan).
+## Как устроено (зеркало техсистемы)
+
+- Карточки — по одной на инициативу в [`docs/growth/backlog/`](growth/backlog/) с frontmatter.
+- Доска: **`npm run board:growth`** → `docs/growth-board.html` (канбан P1/P2/P3/in-progress, фильтр по тегу).
+- Завершённое уезжает в [`docs/growth/done/`](growth/done/) (уходит с доски — как `design/reference/` у техбэклога).
+
+```yaml
+---
+priority: P1            # P1 сейчас | P2 скоро | P3 позже
+tags: [distribution]    # validation | distribution | marketing | community | content | analytics | localization | business
+size: S                 # S | M | L
+status: ready           # draft | ready | in-progress | done
+---
+```
+
+> Фокус сейчас — карточки тега `validation` и P1. Остальное берётся **после** того, как хук подтверждён на ~20 RU-игроках (критерии успеха/стопа — в launch-plan).
 
 ---
 
-## 🎯 Запуск и валидация (сейчас)
+## 🎯 Сейчас (P1)
 
-- [ ] Собрать 30-мин вертикальный срез (чеклист готовности — в launch-plan) — гейтит всё остальное
-- [ ] Зафиксировать критерии успеха/стопа **до** показа игрокам
-- [ ] Найти ~20 RU-игроков (TG-инди-геймдев, DTF, VK-геймдев, знакомые в нише)
-- [ ] Провести 3–5 живых сессий-наблюдений (где морщатся, где бросают)
-- [ ] Свести результаты → решение «строить дальше / пивотить хук»
+- **[Вертикальный срез (30 мин)](growth/backlog/vertical-slice.md)** `validation` — гейтит всё остальное
+- **[Плейтест на 20 RU-игроках](growth/backlog/playtest-20.md)** `validation` — живые сессии + критерии
+- **[Хостинг: itch / домен+HTTPS](growth/backlog/hosting.md)** `distribution` — уйти с голого IP
+- **[Кнопка «Фидбек»](growth/backlog/feedback-button.md)** `community` — канал качественного фидбека
+- **[Аналитика и воронка](growth/backlog/analytics-funnel.md)** `analytics` — измеримая половина критериев
 
-## 📦 Дистрибуция и хостинг
+## 🔜 Скоро (P2)
 
-- [ ] Хостинг: **itch.io** (реком.) или домен + HTTPS вместо голого `http://51.250.89.126`
-- [ ] itch-страница: описание, теги (automation, programming, roguelike), скриншоты, GIF, обложка
-- [ ] (позже, если растёт) Steam-страница + сбор вишлистов
+- **[itch-страница](growth/backlog/itch-page.md)** `distribution`
+- **[Девлог-пост на DTF](growth/backlog/devlog-dtf.md)** `marketing` — первый RU-канал
+- **[GIF победной авто-петли](growth/backlog/victory-gif.md)** `content` — главный вирусный актив
+- **[Шаринг стратегий как канал роста](growth/backlog/strategy-sharing-growth.md)** `content` — вытащить `#s=` из Горизонта
+- **[Канал комьюнити (TG→Discord)](growth/backlog/community-channel.md)** `community`
+- **[Пресс-кит](growth/backlog/press-kit.md)** `business`
 
-## 📣 Маркетинг и каналы
+## 🕓 Позже (P3)
 
-- [ ] Девлог-пост на DTF: «делаю игру, где ты программируешь пати — потыкайте»
-- [ ] GIF/клип победной авто-петли (~15 сек) для соцсетей — главный вирусный актив
-- [ ] (после EN-локализации) Show HN, r/incremental_games, r/playmygame, r/WebGames, Discord zachlike/incremental
-- [ ] Девлог-каденция (регулярный прогресс/инсайты — RU сейчас, EN потом)
-
-## 💬 Комьюнити и фидбек
-
-- [ ] In-game кнопка «Фидбек» → форма/TG (чтобы 20 игроков сказали, где отвалились)
-- [ ] Канал комьюнити: TG сейчас → Discord при EN-заходе
-- [ ] Шаблон быстрого ответа на фидбек/баг-репорты
-
-## 🔁 Контент-маркетинг и вирусность
-
-- [ ] Вытащить «Шаринг стратегий» (`#s=…`) из Горизонта ближе к запуску — это канал роста, не просто фича → [backlog.md](backlog.md) / [strategy-sharing](design/backlog/strategy-sharing.md)
-- [ ] Экспорт GIF победного боя прямо из игры (топливо для TikTok/Reddit)
-- [ ] (позже) Галерея «крутых скриптов» от игроков
-
-## 📊 Аналитика и метрики
-
-- [ ] Лёгкая privacy-friendly аналитика (Plausible/Umami/свой эндпоинт)
-- [ ] Воронка: открыл → дошёл до редактора → первая авто-победа → закончил Гл.1
-- [ ] Простой дашборд критериев успеха
-
-## 🌍 Локализация
-
-- [ ] EN-локализация UI — **после** RU-валидации хука
-- [ ] i18n-инфраструктура (вынести строки из кода) — техзадача, но триггерится этим треком → завести в [backlog.md](backlog.md) тег `tech-debt`, когда дойдём
-
-## 💼 Бизнес и ops
-
-- [x] Имя/бренд: **Writ**
-- [ ] Решение по монетизации — после валидации (web-first, free на старте)
-- [ ] Пресс-кит: скриншоты, GIF, описание, контакты
-- [ ] (если монетизация) юридическое/платежи
+- **[Экспорт GIF боя из игры](growth/backlog/gif-export.md)** `content`
+- **[EN-локализация UI](growth/backlog/en-localization.md)** `localization` — после RU-валидации
+- **[EN-запуск: Show HN / Reddit / Discord](growth/backlog/en-launch-channels.md)** `marketing`
+- **[Регулярный девлог](growth/backlog/devlog-cadence.md)** `marketing`
+- **[Steam-страница + вишлисты](growth/backlog/steam-page.md)** `distribution`
+- **[Решение по монетизации](growth/backlog/monetization.md)** `business`
