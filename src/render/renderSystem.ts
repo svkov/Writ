@@ -13,11 +13,13 @@ import { battleSystem } from '../core/battleSystem';
 import { DamageNumbers } from './damageNumbers';
 import { CharacterRenderer, CharType } from './characterRenderer';
 import { BattleBackground, BiomeId } from './battleBackground';
+import { BATTLE_GROUND_TOP_Y, getContactShadowShape } from './sceneLayout';
 
 export class RenderSystem {
   private app: Application;
   private entityRenderers: Map<string, CharacterRenderer> = new Map();
   private entityGraphics: Map<string, Graphics> = new Map(); // selection/target overlays only
+  private entityShadows: Map<string, Graphics> = new Map();
   private healthBars: Map<string, Graphics> = new Map();
   private nameTexts: Map<string, Text> = new Map();
   private damageNumbers: DamageNumbers;
@@ -33,8 +35,8 @@ export class RenderSystem {
     this.app.stage.addChildAt(this.background.container, 0);
   }
 
-  setBackground(biome: BiomeId, seed: number) {
-    this.background.generate(biome, seed);
+  setBackground(biome: BiomeId, seed: number, groundTopY = BATTLE_GROUND_TOP_Y) {
+    this.background.generate(biome, seed, groundTopY);
   }
 
   reset() {
@@ -44,9 +46,11 @@ export class RenderSystem {
     }
     this.entityRenderers.clear();
 
+    for (const shadow of this.entityShadows.values()) this.app.stage.removeChild(shadow);
     for (const gfx of this.entityGraphics.values()) this.app.stage.removeChild(gfx);
     for (const hb of this.healthBars.values()) this.app.stage.removeChild(hb);
     for (const nt of this.nameTexts.values()) this.app.stage.removeChild(nt);
+    this.entityShadows.clear();
     this.entityGraphics.clear();
     this.healthBars.clear();
     this.nameTexts.clear();
@@ -94,6 +98,12 @@ export class RenderSystem {
       if (!ecs.getEntity(id)) {
         this.app.stage.removeChild(gfx);
         this.entityGraphics.delete(id);
+
+        const shadow = this.entityShadows.get(id);
+        if (shadow) {
+          this.app.stage.removeChild(shadow);
+          this.entityShadows.delete(id);
+        }
 
         const renderer = this.entityRenderers.get(id);
         if (renderer) {
@@ -149,6 +159,22 @@ export class RenderSystem {
         this.app.stage.addChild(renderer.container);
         this.entityRenderers.set(entity.id, renderer);
       }
+
+      let shadow = this.entityShadows.get(entity.id);
+      if (!shadow) {
+        shadow = new Graphics();
+        this.app.stage.addChildAt(shadow, 1);
+        this.entityShadows.set(entity.id, shadow);
+      }
+      shadow.clear();
+      const shadowShape = getContactShadowShape(transform);
+      shadow.ellipse(
+        shadowShape.centerX,
+        shadowShape.centerY,
+        shadowShape.radiusX,
+        shadowShape.radiusY,
+      ).fill({ color: 0x000000, alpha: shadowShape.alpha });
+
       renderer.container.x = transform.x;
       renderer.container.y = transform.y;
       renderer.setHitFlash(isFlashing);
