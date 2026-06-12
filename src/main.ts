@@ -20,6 +20,7 @@ import { showSandboxScreen } from './ui/sandboxScreen';
 import { scriptLibrary } from './core/scriptLibrary';
 import { objectiveTracker } from './ui/objectiveTracker';
 import { combatStats } from './core/combatStats';
+import { showWorkshopScreen } from './ui/workshopScreen';
 
 const app = new Application();
 
@@ -101,6 +102,11 @@ async function init() {
 
   async function goToWorldMap() {
     const selection = await showWorldMap();
+    if (selection === 'workshop') {
+      await showWorkshopScreen();
+      await goToWorldMap();
+      return;
+    }
     if (selection === 'sandbox') {
       const config = await showSandboxScreen();
       if (!config) { await goToWorldMap(); return; }

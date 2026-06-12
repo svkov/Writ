@@ -475,16 +475,13 @@ class LevelManager {
       const result = roster.levelUp(charId);
       if (!result) continue;
       const charDef = roster.getDef(charId)!;
-      const bonuses = roster.generateBonuses();
-      const chosen = await showLevelUpScreen({
+      await showLevelUpScreen({
         characterName: charDef.name,
         newLevel: result.newLevel,
         hpGain: Math.round(result.hpGain * 10) / 10,
         atkGain: Math.round(result.atkGain * 10) / 10,
         defGain: Math.round(result.defGain * 10) / 10,
-        bonuses,
       });
-      roster.applyBonus(charId, chosen);
     }
 
     // Разблокировка новых персонажей

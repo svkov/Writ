@@ -21,7 +21,7 @@ const STATE_COLOR: Record<NodeState, string> = {
   failed:    '#e74c3c',
 };
 
-export function showWorldMap(): Promise<string | 'sandbox'> {
+export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
   return new Promise<string>((resolve) => {
     let selectedNodeId: string | null = null;
 
@@ -43,12 +43,25 @@ export function showWorldMap(): Promise<string | 'sandbox'> {
     h2.style.cssText = 'font-size:13px;color:#555;margin-top:3px;';
     h2.textContent = 'Выбери миссию';
     header.appendChild(h2);
+    const btnGroup = document.createElement('div');
+    btnGroup.style.cssText = 'position:absolute;right:24px;top:14px;display:flex;gap:8px;';
+
+    const workshopBtn = document.createElement('button');
+    workshopBtn.textContent = '🔨 Мастерская';
+    workshopBtn.style.cssText =
+      'background:#1a5276;color:#fff;border:0;border-radius:7px;padding:9px 14px;font-weight:bold;cursor:pointer;';
+    workshopBtn.addEventListener('click', () => { overlay.remove(); resolve('workshop'); });
+    btnGroup.appendChild(workshopBtn);
+
     const sandboxBtn = document.createElement('button');
     sandboxBtn.textContent = '🧪 Тест-стенд';
-    sandboxBtn.style.cssText = 'position:absolute;right:24px;top:18px;background:#8e44ad;color:#fff;border:0;border-radius:7px;padding:9px 14px;font-weight:bold;cursor:pointer;';
+    sandboxBtn.style.cssText =
+      'background:#8e44ad;color:#fff;border:0;border-radius:7px;padding:9px 14px;font-weight:bold;cursor:pointer;';
     sandboxBtn.addEventListener('click', () => { overlay.remove(); resolve('sandbox'); });
+    btnGroup.appendChild(sandboxBtn);
+
     header.style.position = 'relative';
-    header.appendChild(sandboxBtn);
+    header.appendChild(btnGroup);
     overlay.appendChild(header);
 
     // ── Body: map + detail panel ──────────────────────────────────────────

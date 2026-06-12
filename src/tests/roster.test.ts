@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { roster, CHARACTER_DEFS, LevelUpBonus } from '../core/roster';
+import { roster, CHARACTER_DEFS } from '../core/roster';
 
 beforeEach(() => {
   roster.reset();
@@ -31,6 +31,12 @@ describe('Начальное состояние', () => {
     expect(s.atk).toBe(def.baseAtk);
     expect(s.def).toBe(def.baseDef);
     expect(s.cd).toBe(def.baseCd);
+  });
+
+  it('skillPoints и unlockedNodes начинаются с 0 / []', () => {
+    const s = roster.getState('archer')!;
+    expect(s.skillPoints).toBe(0);
+    expect(s.unlockedNodes).toEqual([]);
   });
 });
 
@@ -77,6 +83,12 @@ describe('Повышение уровня', () => {
     expect(roster.getState('archer')?.xp).toBe(0);
   });
 
+  it('levelUp начисляет 1 очко скиллов', () => {
+    roster.addXp('archer', 100);
+    roster.levelUp('archer');
+    expect(roster.getState('archer')?.skillPoints).toBe(1);
+  });
+
   it('levelUp увеличивает статы согласно CHARACTER_DEFS', () => {
     const def = CHARACTER_DEFS.find(d => d.id === 'archer')!;
     const before = { ...roster.getState('archer')! };
@@ -95,23 +107,47 @@ describe('Повышение уровня', () => {
   });
 });
 
-describe('Применение бонусов', () => {
-  it('applyBonus hp', () => {
-    const before = roster.getState('archer')!.maxHp;
-    roster.applyBonus('archer', { type: 'hp', value: 20, label: '+20 HP' });
-    expect(roster.getState('archer')!.maxHp).toBe(before + 20);
+describe('Скилл-дерево', () => {
+  it('unlockSkillNode без очков возвращает false', () => {
+    expect(roster.unlockSkillNode('archer', 'archer_accuracy_1')).toBe(false);
   });
 
-  it('applyBonus atk', () => {
+  it('unlockSkillNode с очком разблокирует узел T1 и применяет бонус', () => {
+    roster.addXp('archer', 100);
+    roster.levelUp('archer'); // +1 skillPoint
     const before = roster.getState('archer')!.atk;
-    roster.applyBonus('archer', { type: 'atk', value: 2, label: '+2 ATK' });
-    expect(roster.getState('archer')!.atk).toBe(before + 2);
+    const ok = roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    expect(ok).toBe(true);
+    expect(roster.getState('archer')?.skillPoints).toBe(0);
+    expect(roster.getState('archer')?.unlockedNodes).toContain('archer_accuracy_1');
+    expect(roster.getState('archer')!.atk).toBeCloseTo(before + 2);
   });
 
-  it('applyBonus cd не уходит ниже 0.5', () => {
-    const bonus: LevelUpBonus = { type: 'cd', value: -100, label: '−100с' };
-    roster.applyBonus('archer', bonus);
-    expect(roster.getState('archer')!.cd).toBe(0.5);
+  it('unlockSkillNode T2 без T1 возвращает false', () => {
+    roster.addXp('archer', 100);
+    roster.levelUp('archer');
+    expect(roster.unlockSkillNode('archer', 'archer_accuracy_2')).toBe(false);
+  });
+
+  it('unlockSkillNode T2 после T1 работает', () => {
+    roster.addXp('archer', 100);
+    roster.levelUp('archer');
+    roster.addXp('archer', 282); // level 3
+    roster.levelUp('archer');
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    const ok = roster.unlockSkillNode('archer', 'archer_accuracy_2');
+    expect(ok).toBe(true);
+    expect(roster.getState('archer')?.unlockedNodes).toContain('archer_accuracy_2');
+  });
+
+  it('нельзя разблокировать один и тот же узел дважды', () => {
+    roster.addXp('archer', 100);
+    roster.levelUp('archer');
+    roster.addXp('archer', 282);
+    roster.levelUp('archer');
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    const second = roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    expect(second).toBe(false);
   });
 });
 
@@ -133,18 +169,8 @@ describe('Разблокировка персонажей', () => {
   });
 });
 
-describe('Генерация бонусов', () => {
-  it('generateBonuses возвращает 3 уникальных бонуса', () => {
-    const bonuses = roster.generateBonuses();
-    expect(bonuses).toHaveLength(3);
-    const types = bonuses.map(b => b.type);
-    const unique = new Set(types);
-    expect(unique.size).toBe(3);
-  });
-});
-
 describe('reset', () => {
-  it('сбрасывает XP, уровни и разблокировки', () => {
+  it('сбрасывает XP, уровни, разблокировки и скилл-очки', () => {
     roster.addXp('archer', 150);
     roster.levelUp('archer');
     roster.unlock('healer');
@@ -153,5 +179,7 @@ describe('reset', () => {
     expect(roster.getState('archer')?.level).toBe(1);
     expect(roster.getState('archer')?.xp).toBe(0);
     expect(roster.getState('healer')?.unlocked).toBe(false);
+    expect(roster.getState('archer')?.skillPoints).toBe(0);
+    expect(roster.getState('archer')?.unlockedNodes).toEqual([]);
   });
 });

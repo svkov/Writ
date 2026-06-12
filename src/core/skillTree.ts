@@ -1,0 +1,148 @@
+import { CharacterState } from './roster';
+
+export interface SkillNodeBonus {
+  hp?: number;
+  atk?: number;
+  def?: number;
+  cd?: number; // negative = reduce cooldown
+}
+
+export interface SkillNode {
+  id: string;
+  name: string;
+  description: string;
+  tier: number; // 1 or 2
+  branch: string;
+  bonus: SkillNodeBonus;
+}
+
+export interface SkillBranch {
+  id: string;
+  name: string;
+  nodes: SkillNode[]; // ordered by tier
+}
+
+export interface CharacterSkillTree {
+  charId: string;
+  branches: SkillBranch[];
+}
+
+const TREES: CharacterSkillTree[] = [
+  {
+    charId: 'archer',
+    branches: [
+      {
+        id: 'accuracy', name: 'Точность',
+        nodes: [
+          { id: 'archer_accuracy_1', name: 'Острый глаз',         description: '+2 ATK',        tier: 1, branch: 'accuracy', bonus: { atk: 2 } },
+          { id: 'archer_accuracy_2', name: 'Снайперский прицел',  description: '−0.2с КД атаки', tier: 2, branch: 'accuracy', bonus: { cd: -0.2 } },
+        ],
+      },
+      {
+        id: 'volley', name: 'Залп',
+        nodes: [
+          { id: 'archer_volley_1', name: 'Широкий залп',  description: '+2 ATK',        tier: 1, branch: 'volley', bonus: { atk: 2 } },
+          { id: 'archer_volley_2', name: 'Скорострел',    description: '−0.2с КД атаки', tier: 2, branch: 'volley', bonus: { cd: -0.2 } },
+        ],
+      },
+      {
+        id: 'shadow', name: 'Тень',
+        nodes: [
+          { id: 'archer_shadow_1', name: 'Быстрые ноги', description: '+2 DEF',  tier: 1, branch: 'shadow', bonus: { def: 2 } },
+          { id: 'archer_shadow_2', name: 'Закалённость',  description: '+25 HP',  tier: 2, branch: 'shadow', bonus: { hp: 25 } },
+        ],
+      },
+    ],
+  },
+  {
+    charId: 'healer',
+    branches: [
+      {
+        id: 'light', name: 'Свет',
+        nodes: [
+          { id: 'healer_light_1', name: 'Прилив сил',    description: '+2 ATK', tier: 1, branch: 'light', bonus: { atk: 2 } },
+          { id: 'healer_light_2', name: 'Защитная аура', description: '+20 HP', tier: 2, branch: 'light', bonus: { hp: 20 } },
+        ],
+      },
+      {
+        id: 'nature', name: 'Природа',
+        nodes: [
+          { id: 'healer_nature_1', name: 'Групповой настрой', description: '+15 HP', tier: 1, branch: 'nature', bonus: { hp: 15 } },
+          { id: 'healer_nature_2', name: 'Живучесть',          description: '+1 DEF', tier: 2, branch: 'nature', bonus: { def: 1 } },
+        ],
+      },
+      {
+        id: 'dark', name: 'Тьма',
+        nodes: [
+          { id: 'healer_dark_1', name: 'Тёмное касание', description: '+2 ATK',        tier: 1, branch: 'dark', bonus: { atk: 2 } },
+          { id: 'healer_dark_2', name: 'Истощение',       description: '−0.3с КД атаки', tier: 2, branch: 'dark', bonus: { cd: -0.3 } },
+        ],
+      },
+    ],
+  },
+  {
+    charId: 'paladin',
+    branches: [
+      {
+        id: 'shield', name: 'Защита',
+        nodes: [
+          { id: 'paladin_shield_1', name: 'Железная шкура', description: '+5 DEF', tier: 1, branch: 'shield', bonus: { def: 5 } },
+          { id: 'paladin_shield_2', name: 'Несокрушимый',   description: '+40 HP', tier: 2, branch: 'shield', bonus: { hp: 40 } },
+        ],
+      },
+      {
+        id: 'wrath', name: 'Кара',
+        nodes: [
+          { id: 'paladin_wrath_1', name: 'Контрудар', description: '+2 ATK', tier: 1, branch: 'wrath', bonus: { atk: 2 } },
+          { id: 'paladin_wrath_2', name: 'Отражение', description: '+3 ATK', tier: 2, branch: 'wrath', bonus: { atk: 3 } },
+        ],
+      },
+      {
+        id: 'command', name: 'Командование',
+        nodes: [
+          { id: 'paladin_command_1', name: 'Боевой клич',  description: '+3 ATK',        tier: 1, branch: 'command', bonus: { atk: 3 } },
+          { id: 'paladin_command_2', name: 'Вдохновение',  description: '−0.2с КД атаки', tier: 2, branch: 'command', bonus: { cd: -0.2 } },
+        ],
+      },
+    ],
+  },
+];
+
+const NODE_MAP = new Map<string, SkillNode>(
+  TREES.flatMap(t => t.branches.flatMap(b => b.nodes)).map(n => [n.id, n])
+);
+
+export function getTree(charId: string): CharacterSkillTree | undefined {
+  return TREES.find(t => t.charId === charId);
+}
+
+export function getNode(nodeId: string): SkillNode | undefined {
+  return NODE_MAP.get(nodeId);
+}
+
+export function canUnlock(charState: CharacterState, nodeId: string): boolean {
+  if (charState.skillPoints <= 0) return false;
+  if (charState.unlockedNodes.includes(nodeId)) return false;
+
+  const node = NODE_MAP.get(nodeId);
+  if (!node) return false;
+
+  if (node.tier === 1) return true;
+
+  // Tier 2: require same-branch tier 1 to be unlocked
+  const tree = TREES.find(t => t.charId === charState.id);
+  if (!tree) return false;
+  const branch = tree.branches.find(b => b.id === node.branch);
+  if (!branch) return false;
+  const tier1 = branch.nodes.find(n => n.tier === 1);
+  return tier1 ? charState.unlockedNodes.includes(tier1.id) : false;
+}
+
+export function applyNodeBonus(charState: CharacterState, nodeId: string): void {
+  const node = NODE_MAP.get(nodeId);
+  if (!node) return;
+  if (node.bonus.hp)  charState.maxHp += node.bonus.hp;
+  if (node.bonus.atk) charState.atk   += node.bonus.atk;
+  if (node.bonus.def) charState.def   += node.bonus.def;
+  if (node.bonus.cd)  charState.cd     = Math.max(0.4, charState.cd + node.bonus.cd);
+}

@@ -1,4 +1,5 @@
 import { CharacterClass } from './components';
+import { canUnlock, applyNodeBonus } from './skillTree';
 
 export interface CharacterDef {
   id: string;
@@ -27,14 +28,8 @@ export interface CharacterState {
   def: number;
   cd: number;
   unlocked: boolean;
-}
-
-export type BonusType = 'hp' | 'atk' | 'def' | 'cd';
-
-export interface LevelUpBonus {
-  type: BonusType;
-  value: number;
-  label: string;
+  skillPoints: number;
+  unlockedNodes: string[];
 }
 
 export const CHARACTER_DEFS: CharacterDef[] = [
@@ -91,13 +86,6 @@ export const CHARACTER_DEFS: CharacterDef[] = [
   },
 ];
 
-const BONUS_POOL: LevelUpBonus[] = [
-  { type: 'hp', value: 20, label: '+20 макс. HP' },
-  { type: 'atk', value: 2, label: '+2 ATK' },
-  { type: 'def', value: 2, label: '+2 DEF' },
-  { type: 'cd', value: -0.2, label: '−0.2с КД атаки' },
-];
-
 class Roster {
   private states: Map<string, CharacterState> = new Map();
 
@@ -117,6 +105,8 @@ class Roster {
         def: def.baseDef,
         cd: def.baseCd,
         unlocked: def.unlockAfterLevel === 0,
+        skillPoints: 0,
+        unlockedNodes: [],
       });
     }
   }
@@ -158,7 +148,7 @@ class Roster {
     return state.xp >= this.xpThreshold(state.level);
   }
 
-  // Повышает уровень и возвращает информацию о прибавке статов
+  // Повышает уровень, применяет базовые прибавки статов, начисляет 1 очко скиллов
   levelUp(id: string): { newLevel: number; hpGain: number; atkGain: number; defGain: number } | null {
     const state = this.states.get(id);
     const def = CHARACTER_DEFS.find(d => d.id === id);
@@ -166,6 +156,7 @@ class Roster {
 
     state.xp -= this.xpThreshold(state.level);
     state.level++;
+    state.skillPoints++;
 
     const hpGain = def.hpPerLevel;
     const atkGain = def.atkPerLevel;
@@ -177,26 +168,24 @@ class Roster {
     return { newLevel: state.level, hpGain, atkGain, defGain };
   }
 
-  applyBonus(id: string, bonus: LevelUpBonus): void {
-    const state = this.states.get(id);
-    if (!state) return;
-    switch (bonus.type) {
-      case 'hp': state.maxHp += bonus.value; break;
-      case 'atk': state.atk += bonus.value; break;
-      case 'def': state.def += bonus.value; break;
-      case 'cd': state.cd = Math.max(0.5, state.cd + bonus.value); break;
-    }
+  // Тратит очко скилла на узел дерева; возвращает true при успехе
+  unlockSkillNode(charId: string, nodeId: string): boolean {
+    const state = this.states.get(charId);
+    if (!state) return false;
+    if (!canUnlock(state, nodeId)) return false;
+    state.skillPoints--;
+    state.unlockedNodes.push(nodeId);
+    applyNodeBonus(state, nodeId);
+    return true;
   }
 
-  // 3 случайных бонуса из пула без повторений
-  generateBonuses(): LevelUpBonus[] {
-    const pool = [...BONUS_POOL];
-    const result: LevelUpBonus[] = [];
-    while (result.length < 3 && pool.length > 0) {
-      const idx = Math.floor(Math.random() * pool.length);
-      result.push(pool.splice(idx, 1)[0]);
+  // Суммарное кол-во непотраченных очков по всем разблокированным персонажам
+  totalPendingSkillPoints(): number {
+    let total = 0;
+    for (const s of this.states.values()) {
+      if (s.unlocked) total += s.skillPoints;
     }
-    return result;
+    return total;
   }
 }
 
