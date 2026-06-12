@@ -9,8 +9,9 @@
 | [docs/active-sprint.md](docs/active-sprint.md) | **Текущие задачи** + тест-кейсы |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | ECS, компоненты, паттерны, ScriptEngine, статус-эффекты |
 | [docs/product-vision.md](docs/product-vision.md) | Суть игры, механика обучения, UX-принципы |
-| [docs/backlog.md](docs/backlog.md) | Все идеи вне активного спринта |
-| [docs/launch-plan.md](docs/launch-plan.md) | **Запуск и go-to-market**: RU-валидация → EN, вертикальный срез |
+| [docs/backlog.md](docs/backlog.md) | **Технический бэклог**: фичи и дизайн-доки вне спринта |
+| [docs/growth-backlog.md](docs/growth-backlog.md) | **Нетехнический бэклог**: маркетинг, дистрибуция, комьюнити, рост |
+| [docs/launch-plan.md](docs/launch-plan.md) | Стратегия запуска: RU-валидация → EN, вертикальный срез |
 | [docs/completed-phases.md](docs/completed-phases.md) | Архив фаз 1–11: что и почему сделано так |
 | [docs/agent-workflow.md](docs/agent-workflow.md) | Наполнение спринта, frontmatter, триггеры обновления доков, обработка трения |
 | [docs/friction-log.md](docs/friction-log.md) | Лог трения: проблемы среды/тестов/доков, найденные агентами |
