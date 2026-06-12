@@ -2,7 +2,7 @@
 priority: P2
 tags: [graphics, ux-feedback]
 size: S
-status: ready
+status: done
 ---
 
 # guard-redesign — Переработка Стража: меч + щит и своя анимация

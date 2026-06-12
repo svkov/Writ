@@ -2,7 +2,7 @@
 priority: P1
 tags: [editor, gameplay, ux-feedback]
 size: M
-status: ready
+status: done
 ---
 
 # targeting-tactics — Расширение тактики выбора цели

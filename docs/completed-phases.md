@@ -72,3 +72,14 @@
 - `setState('idle' | 'attack' | 'spell')`: idle — дыхание, attack — замах + рывок, spell — вспышка + частицы
 - Интеграция с battleSystem: `pendingAnimations[]`, триггер при ударе и скилле
 - **Бэклог**: Экипировка в визуале (overlay-слои) → [reference/character-art.md](design/reference/character-art.md)
+
+---
+
+## Спринт 18 — Багфикс и полиш
+
+- Тактика выбора цели: селекторы `enemy_name / applies_status / attack_type / status_effect` и зеркальный предикат `applies_status` для скриптов
+  → [reference/targeting-tactics.md](design/reference/targeting-tactics.md)
+- Земля привязана к боевой зоне: контактные тени, поднятый горизонт и многослойный фон с деталями биомов
+  → [reference/battle-scene-grounding.md](design/reference/battle-scene-grounding.md)
+- Страж получил меч во вторую руку и отдельную анимацию атаки, где щит держит блок
+  → [reference/guard-redesign.md](design/reference/guard-redesign.md)

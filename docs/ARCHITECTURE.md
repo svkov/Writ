@@ -18,7 +18,12 @@ src/
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы; синглтон `roster`
   render/
-    renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, HP-бары, имена
+    battleBackground.ts # процедурный фон боя по biome/seed; многослойная сцена и детали глубины
+    characterAnimation.ts # чистые хелперы поз атаки; guard получает отдельную кинематику меча/щита
+    characterRenderer.ts # Pixi-силуэты персонажей и локальные idle/attack/spell-анимации по `charType`
+    damageNumbers.ts    # всплывающие числа урона/лечения
+    renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, фон, контактные тени, HP-бары, имена
+    sceneLayout.ts      # чистые константы и геометрия сцены: земля, горизонт, тени под ногами
   ui/
     uiManager.ts        # DOM-интерфейс: скорость времени, вкладки Q/W/E, слоты кулдаунов
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
@@ -118,7 +123,7 @@ const y = (e.clientY - rect.top) * scaleY;
 - `ScriptAction { type, param, ruleId }` — возвращается из `evaluateScript`
 
 `ConditionSubject`: `skill | current_enemy | any_enemy | ally | self`  
-`ConditionPredicate`: `is_ready | exists | has_class | hp_below | hp_above | has_skill_tag | has_status | has_attack_type`  
+`ConditionPredicate`: `is_ready | exists | has_class | hp_below | hp_above | has_skill_tag | has_status | has_attack_type | applies_status`
 `ActionType`: `attack | use_skill | switch_target | wait`
 
 **Двухпроходная логика `evaluateScript`**: pass 1 — все switch-правила, применяет `applyTargetSwitch`, кэширует результаты. Pass 2 — строит `path[]`, возвращает первое сработавшее action-правило.
@@ -163,7 +168,13 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 |------|-----------------|
 | `ecs.test.ts` | Создание/удаление сущностей, компоненты, `reset` |
 | `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
+| `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
+| `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
+| `ruleTemplates.test.ts` | Стартовые шаблоны правил и их состав |
 | `scriptEngine.test.ts` | Все условия, evaluateScript, двухпроходная логика, activeRuleId |
+| `scriptLibrary.test.ts` | Пресеты скриптов в localStorage и операции над ними |
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
+| `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
+| `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
 
-Не тестируется (зависят от Canvas/Pixi): `RenderSystem`, `InputSystem`.
+Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.

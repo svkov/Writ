@@ -2,7 +2,7 @@
 priority: P1
 tags: [tooling]
 size: M
-status: ready
+status: done
 ---
 
 # backlog-board — Визуальная доска бэклога

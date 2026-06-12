@@ -2,7 +2,7 @@
 priority: P1
 tags: [graphics, ux-feedback]
 size: M
-status: ready
+status: done
 ---
 
 # battle-scene-grounding — Земля под ногами + проработанный фон
