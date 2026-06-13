@@ -2,7 +2,7 @@ import type { CharType } from './characterRenderer';
 
 export const GUARD_SWORD_IDLE_ROTATION = 0.35;
 
-export interface AttackAnimationPose {
+interface AttackAnimationPose {
   innerX: number;
   armRotation: number;
   offArmRotation: number;

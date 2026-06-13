@@ -49,6 +49,7 @@ npm run build      # tsc + vite build
 npm run preview    # превью production-сборки
 npm test           # запуск тестов (vitest)
 npm run test:watch # тесты в watch-режиме
+npm run lint:exports # неиспользуемые named exports в src/
 npm run test:e2e   # Playwright E2E — браузерные тесты (нужен запущенный dev-сервер)
 npm run test:e2e -- --grep "pattern"  # запустить конкретный тест
 ```

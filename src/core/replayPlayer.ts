@@ -1,6 +1,6 @@
 import type { ReplayData, ReplayEvent } from './replayRecorder';
 
-export interface ReplayParticipantState {
+interface ReplayParticipantState {
   entityId: string;
   name: string;
   side: 'player' | 'enemy';
@@ -11,13 +11,13 @@ export interface ReplayParticipantState {
   charId?: string;
 }
 
-export interface ReplayTimelineMark {
+interface ReplayTimelineMark {
   t: number;
   label: string;
   kind: 'death' | 'skill' | 'rule' | 'wave';
 }
 
-export interface ReplayState {
+interface ReplayState {
   currentTimeMs: number;
   participants: ReplayParticipantState[];
   latestEvent: ReplayEvent | null;

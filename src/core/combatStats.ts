@@ -1,4 +1,4 @@
-export type ObjectiveCriterion =
+type ObjectiveCriterion =
   | { type: 'no_ally_deaths' }
   | { type: 'first_enemy_kill'; enemyName: string }
   | { type: 'time_limit'; seconds: number }
@@ -6,7 +6,7 @@ export type ObjectiveCriterion =
   | { type: 'no_healing' }
   | { type: 'exclude_character'; charId: string };
 
-export interface ObjectiveReward {
+interface ObjectiveReward {
   xpBonus?: number;
   essence?: number;
   gold?: number;
@@ -22,7 +22,7 @@ export interface LevelObjective {
 
 export type ObjectiveStatus = 'pending' | 'completed' | 'failed';
 
-export interface ObjectiveState {
+interface ObjectiveState {
   objective: LevelObjective;
   status: ObjectiveStatus;
 }

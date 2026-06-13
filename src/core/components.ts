@@ -36,7 +36,7 @@ export type SkillTag = 'heal' | 'buff' | 'debuff' | 'aoe' | 'taunt' | 'dot' | 's
 
 export type StatusEffect = 'stun' | 'shield' | 'burn' | 'poison' | 'marked' | 'rallied' | 'regeneration' | 'weakened';
 
-export interface StatusEffectInstance {
+interface StatusEffectInstance {
   type: StatusEffect;
   duration: number; // секунды до конца
   power?: number;   // для burn/poison/regeneration — сила тика; для shield — оставшийся HP щита
@@ -60,7 +60,7 @@ export interface SummonUnitConfig {
   height?: number;
 }
 
-export interface SummonSkillConfig {
+interface SummonSkillConfig {
   limit: number;
   template: SummonUnitConfig;
 }
@@ -85,7 +85,7 @@ export interface HitFlashComponent {
   timeLeft: number; // секунды до конца белой вспышки
 }
 
-export interface ActiveSkillEntry {
+interface ActiveSkillEntry {
   id: string;
   name: string;
   icon: string;

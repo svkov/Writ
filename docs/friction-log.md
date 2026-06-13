@@ -22,6 +22,7 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ## 2026-06-13 · Обработка трения после merge 18–22
 
+- **[code-smell]** TypeScript/ESLint ловили unused imports/locals, но не ловили лишние named exports, из-за чего внутренние DTO/helper symbols выглядели как публичный контракт модулей · воспроизв.: всегда · где: `src/**/*.ts`, pre-commit · проверено: да · статус: fixed · действие: добавлен `scripts/check-unused-exports.mjs`, `npm run lint:exports`, pre-commit hook `exports`; лишние exports сняты
 - **[other]** правило worktree уточнено: отдельный `git worktree` нужен не только при параллельном PM-агенте, а для каждого автономного прогона спринтов тимлидом · воспроизв.: всегда как процессный риск · где: `AGENTS.md`, `CLAUDE.md`, `docs/agents/tech-lead.md`, `docs/agent-workflow.md` · проверено: да · статус: fixed · действие: зафиксировано правило «один тимлид-прогон — один worktree»
 - **[env/auth]** повторяющиеся sandbox-ограничения для `npm test/build/dev/e2e` и `git add/commit` теперь описаны как постоянный подводный камень для агентов · воспроизв.: всегда в managed/read-only sandbox · где: `AGENTS.md`, `CLAUDE.md` · проверено: да · статус: fixed · действие: добавлен раздел «Подводные камни для агентов»
 - **[test-flaky]** риск stale Vite при E2E переведён из знания тимлида в постоянное правило · воспроизв.: иногда · где: `AGENTS.md`, `CLAUDE.md`, `docs/agent-workflow.md` · проверено: да · статус: fixed · действие: зафиксирована последовательность `pkill -f vite` → `npm run dev` → `npm run test:e2e`

@@ -1,36 +1,36 @@
 import { CharacterClass, StatusEffect } from './components';
 
 export type EquipmentSlot = 'weapon' | 'armor' | 'relic';
-export type EquipmentRarity = 'common' | 'uncommon' | 'rare';
-export type ArmorWeight = 'light' | 'medium' | 'heavy';
-export type WeaponVisualKind = 'bow' | 'crossbow' | 'wand' | 'staff' | 'blade' | 'shield_blade';
+type EquipmentRarity = 'common' | 'uncommon' | 'rare';
+type ArmorWeight = 'light' | 'medium' | 'heavy';
+type WeaponVisualKind = 'bow' | 'crossbow' | 'wand' | 'staff' | 'blade' | 'shield_blade';
 
-export interface EquipmentStatsBonus {
+interface EquipmentStatsBonus {
   atk?: number;
   def?: number;
   hp?: number;
   attackCooldownDelta?: number;
 }
 
-export interface EquipmentConditionUnlock {
+interface EquipmentConditionUnlock {
   key: string;
   scope: 'self' | 'party';
 }
 
-export interface EquipmentStartStatus {
+interface EquipmentStartStatus {
   target: 'self';
   type: StatusEffect;
   duration: number;
   power?: number;
 }
 
-export interface EquipmentAttackStatusEffect {
+interface EquipmentAttackStatusEffect {
   type: StatusEffect;
   duration: number;
   power?: number;
 }
 
-export interface EquipmentRelicEffect {
+interface EquipmentRelicEffect {
   killHeal?: number;
   bonusDamageVsStatuses?: {
     statuses: StatusEffect[];
@@ -63,19 +63,19 @@ export interface EquipmentLoadout {
   relic: string | null;
 }
 
-export interface EffectiveEquipmentStats {
+interface EffectiveEquipmentStats {
   atk: number;
   def: number;
   maxHp: number;
   attackCooldown: number;
 }
 
-export interface CharacterLoadoutState {
+interface CharacterLoadoutState {
   id: string;
   equipment: EquipmentLoadout;
 }
 
-export interface LootRollParams {
+interface LootRollParams {
   nodeType?: 'story' | 'side' | 'boss' | 'farm';
   levelId: number;
   ownedItemIds: string[];
@@ -86,7 +86,7 @@ export interface LootRollParams {
 const LIGHT_CLASSES: CharacterClass[] = ['archer', 'support', 'mage'];
 const ALL_CLASSES: CharacterClass[] = ['archer', 'support', 'mage', 'warrior'];
 
-export const EQUIPMENT_ITEMS: EquipmentItem[] = [
+const EQUIPMENT_ITEMS: EquipmentItem[] = [
   {
     id: 'hunter_bow',
     name: 'Охотничий лук',
@@ -207,7 +207,7 @@ export const EQUIPMENT_ITEMS: EquipmentItem[] = [
   },
 ];
 
-export const EQUIPMENT_BY_ID = new Map(EQUIPMENT_ITEMS.map(item => [item.id, item]));
+const EQUIPMENT_BY_ID = new Map(EQUIPMENT_ITEMS.map(item => [item.id, item]));
 
 const RARITY_PRIORITY: Record<EquipmentRarity, number> = {
   common: 0,
@@ -248,7 +248,7 @@ export function canEquipItem(item: EquipmentItem, characterClass: CharacterClass
   return item.allowedClasses.includes(characterClass);
 }
 
-export function getEquippedItemIds(loadout: EquipmentLoadout): string[] {
+function getEquippedItemIds(loadout: EquipmentLoadout): string[] {
   return [loadout.weapon, loadout.armor, loadout.relic].filter((itemId): itemId is string => !!itemId);
 }
 
@@ -304,7 +304,7 @@ export function getConditionUnlockKeys(
   );
 }
 
-export function compareEquipmentItems(a: EquipmentItem, b: EquipmentItem): number {
+function compareEquipmentItems(a: EquipmentItem, b: EquipmentItem): number {
   return RARITY_PRIORITY[b.rarity] - RARITY_PRIORITY[a.rarity] || a.name.localeCompare(b.name, 'ru');
 }
 

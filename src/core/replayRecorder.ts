@@ -8,7 +8,7 @@ export type ReplayEvent =
   | { t: number; type: 'hp_change'; who: string; hp: number; maxHp: number; delta: number; change: 'damage' | 'heal' }
   | { t: number; type: 'wave_start'; wave: number };
 
-export type ReplayEventPayload = ReplayEvent extends infer Event
+type ReplayEventPayload = ReplayEvent extends infer Event
   ? Event extends { t: number }
     ? Omit<Event, 't'>
     : never
@@ -35,7 +35,7 @@ export interface ReplayData {
   events: ReplayEvent[];
 }
 
-export interface ReplayStartPayload {
+interface ReplayStartPayload {
   mode: ReplayData['mode'];
   battleLabel: string;
   participants: ReplayParticipant[];
@@ -43,7 +43,7 @@ export interface ReplayStartPayload {
   partyOrder: string[];
 }
 
-export interface ReplayFinishPayload {
+interface ReplayFinishPayload {
   resultLabel: string;
 }
 

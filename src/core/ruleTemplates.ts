@@ -3,7 +3,7 @@ import type { Rule } from './scriptEngine';
 
 export type RuleTemplateId = 'skill_rotation' | 'focus_weakest' | 'anti_healer';
 
-export interface RuleTemplateDef {
+interface RuleTemplateDef {
   id: RuleTemplateId;
   name: string;
   description: string;

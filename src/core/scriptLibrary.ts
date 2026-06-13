@@ -1,17 +1,17 @@
 import { Rule } from './scriptEngine';
 
-export interface ScriptPreset {
+interface ScriptPreset {
   id: string;
   name: string;
   rules: Rule[];
 }
 
-export interface CharacterScriptLibrary {
+interface CharacterScriptLibrary {
   active: string;
   presets: ScriptPreset[];
 }
 
-export type ScriptLibraryData = Record<string, CharacterScriptLibrary>;
+type ScriptLibraryData = Record<string, CharacterScriptLibrary>;
 
 interface StorageLike {
   getItem(key: string): string | null;

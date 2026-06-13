@@ -10,7 +10,7 @@ export type EndlessArchetypeId =
   | 'armor_breaker'
   | 'chapter2_boss';
 
-export interface EndlessWavePlan {
+interface EndlessWavePlan {
   wave: number;
   biome: BiomeId;
   archetypes: EndlessArchetypeId[];
@@ -18,18 +18,18 @@ export interface EndlessWavePlan {
   pauseSec: number;
 }
 
-export interface EndlessPartyRecord {
+interface EndlessPartyRecord {
   key: string;
   label: string;
   bestWave: number;
 }
 
-export interface EndlessRecords {
+interface EndlessRecords {
   personalBestWave: number;
   byParty: EndlessPartyRecord[];
 }
 
-export interface EndlessRunRecordResult {
+interface EndlessRunRecordResult {
   personalBestWave: number;
   partyBestWave: number;
   isNewPersonalBest: boolean;

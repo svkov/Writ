@@ -4,7 +4,7 @@ import { ecs } from '../core/ecs';
 import { TransformComponent, TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 
-export class InputSystem {
+class InputSystem {
   private playerEntityId: string | null = null;
   private selectedEntityId: string | null = null;
   private listenersAttached: boolean = false;

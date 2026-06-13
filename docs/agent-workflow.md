@@ -24,6 +24,7 @@
 
 - [ ] Чистая логика покрыта тестами; `npm test` зелёный
 - [ ] `npm run lint:docs` зелёный — нет дублей design-doc между `active/backlog/reference`, `status: done` не остался вне `reference`
+- [ ] `npm run lint:exports` зелёный — нет неиспользуемых named exports в `src/`
 - [ ] `pkill -f vite; npm run dev`, затем `npm run test:e2e` — зелёный
 - [ ] `/code-review` пройден, правки внесены
 - [ ] **Коммит** по конкретным файлам, задача отмечена `[x]` в `active-sprint.md`
@@ -76,6 +77,8 @@ status: ready  # draft | ready | in-progress | done
 | Завершена фаза | Переместить `design/active/*.md` → `reference/`, обновить `completed-phases.md` |
 
 `npm run lint:docs` ловит самые частые промахи гигиены: доставленный док со `status: done` вне `reference/`, а также одинаковый slug design-doc в нескольких дорожках (`active/backlog/reference`).
+
+`npm run lint:exports` ловит внутренние типы/константы/функции, случайно оставленные как публичные named exports. Динамические импорты `import('/src/...')` считаются консервативно: весь модуль считается используемым, чтобы не ломать браузерные E2E-сценарии ложными срабатываниями.
 
 ---
 

@@ -1,6 +1,6 @@
 export const BATTLE_GROUND_TOP_Y = 120;
 
-export interface BattleBackgroundLayout {
+interface BattleBackgroundLayout {
   groundTopY: number;
   groundNearY: number;
   skyBottomY: number;
@@ -10,7 +10,7 @@ export interface BattleBackgroundLayout {
   fogBaseY: number;
 }
 
-export interface ContactShadowShape {
+interface ContactShadowShape {
   centerX: number;
   centerY: number;
   radiusX: number;

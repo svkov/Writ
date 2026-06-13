@@ -13,6 +13,7 @@
     "lint:agent-env": "node scripts/check-agent-docs.mjs",
     "lint:agent-docs": "npm run lint:agent-env",
     "lint:docs": "node scripts/check-design-docs.mjs",
+    "lint:exports": "node scripts/check-unused-exports.mjs",
     "lint:links": "find . -name '*.md' -not -path './node_modules/*' -not -path './.claude/*' -print0 | xargs -0 npx markdown-link-check --config .mlc_config.json --quiet",
     "lint:types": "tsc --noEmit",
     "lint:md": "npx markdownlint-cli2 'docs/**/*.md' '*.md' '#node_modules'",

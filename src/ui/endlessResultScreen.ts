@@ -1,4 +1,4 @@
-export interface EndlessResultScreenData {
+interface EndlessResultScreenData {
   wavesCleared: number;
   currentWave: number;
   elapsedSec: number;

@@ -1,4 +1,4 @@
-export interface EndlessHudState {
+interface EndlessHudState {
   wave: number;
   clearedWaves: number;
   partyHpText: string;

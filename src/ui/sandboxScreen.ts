@@ -1,6 +1,6 @@
 import { roster } from '../core/roster';
 
-export interface SandboxConfig {
+interface SandboxConfig {
   selectedCharIds: string[];
   enemySetup: number;
   speed: 1 | 2 | 8;
