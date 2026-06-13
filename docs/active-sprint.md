@@ -17,8 +17,8 @@
 
 **Тема:** После упрощения боевого потока разгружаем хабовые экраны: подготовка снова становится коротким pre-flight перед боем, а долгие действия с предметами и персонажами переезжают в Мастерскую с более читаемым инвентарём.
 
-- [ ] **Разгрузить экран подготовки** — убрать инвентарь/деревья/рекрутов из основного pre-fight flow, оставить состав, угрозы, цели, пресеты и CTA
-  → [docs/design/backlog/preparation-screen-simplification.md](design/backlog/preparation-screen-simplification.md)
+- [x] **Разгрузить экран подготовки** — убрать инвентарь/деревья/рекрутов из основного pre-fight flow, оставить состав, угрозы, цели, пресеты и CTA
+  → [docs/design/reference/preparation-screen-simplification.md](design/reference/preparation-screen-simplification.md)
 - [ ] **Приятный инвентарь в Мастерской** — карточки предметов, фильтры, owner badge, понятное надевание/снятие
   → [docs/design/backlog/inventory-ui-redesign.md](design/backlog/inventory-ui-redesign.md)
 - [ ] **Мастерская как дом настройки** — вкладки/разделы для персонажей, навыков, экипировки и рекрутов без полной переделки summon/glossary систем

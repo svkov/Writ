@@ -2,7 +2,7 @@
 priority: P1
 tags: [ux, ui, editor]
 size: L
-status: ready
+status: done
 ---
 
 # preparation-screen-simplification — Разгрузить экран подготовки

@@ -13,7 +13,6 @@ import { getLevelEnemyNames, type LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
 import { createTemplateRules, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
-import { createEquipmentPanel } from './equipmentScreen';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -52,6 +51,11 @@ export interface PrepResult {
   cancelled?: boolean;
 }
 
+interface PreparationWorkshopOptions {
+  initialSection?: 'characters' | 'skills' | 'equipment' | 'recruits';
+  initialCharId?: string;
+}
+
 const SBTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
 
@@ -86,6 +90,7 @@ export function showPreparationScreen(options: {
   automationUnlocked?: boolean;
   defaultAutoMode?: boolean;
   automationLockReason?: string;
+  openWorkshop?: (options?: PreparationWorkshopOptions) => Promise<void>;
 }): Promise<PrepResult> {
   return new Promise<PrepResult>((resolve) => {
     const {
@@ -98,6 +103,7 @@ export function showPreparationScreen(options: {
       automationUnlocked = true,
       defaultAutoMode = true,
       automationLockReason = 'Сначала пройди этот бой вручную. После победы откроются скрипты и авто-режим.',
+      openWorkshop,
     } = options;
     const base = LEVEL_INFO[levelId] ?? { name: `Уровень ${levelId}`, enemies: '?' };
     const levelInfo = {
@@ -126,10 +132,9 @@ export function showPreparationScreen(options: {
       }
     }
 
-    const unlockedIds = new Set<string>(roster.getUnlocked().map(c => c.id));
-    const selectedIds = new Set<string>(unlockedIds);
-    let viewingCharId: string = [...unlockedIds][0] ?? 'archer';
-    let equipmentCharId: string = [...unlockedIds][0] ?? 'archer';
+    let unlockedStates = roster.getUnlocked();
+    const selectedIds = new Set<string>(unlockedStates.map(c => c.id));
+    let viewingCharId: string = unlockedStates[0]?.id ?? 'archer';
     let autoMode = automationUnlocked ? defaultAutoMode : false;
     let scriptViewMode: 'list' | 'flow' = 'list';
     let dragSourceRuleId: string | null = null;
@@ -150,6 +155,37 @@ export function showPreparationScreen(options: {
     function doCancel() {
       overlay.remove();
       resolve({ selectedCharIds: [...selectedIds], scripts: localScripts, autoMode, cancelled: true });
+    }
+
+    function syncUnlockedState() {
+      unlockedStates = roster.getUnlocked();
+      for (const state of unlockedStates) {
+        if (!localScripts.has(state.id)) {
+          localScripts.set(state.id, state.id === 'archer' ? makeDefaultArcherRules() : []);
+        }
+      }
+
+      if (!unlockedStates.some(state => state.id === viewingCharId)) {
+        viewingCharId = unlockedStates[0]?.id ?? 'archer';
+      }
+      if (selectedIds.size === 0 && unlockedStates[0]) {
+        selectedIds.add(unlockedStates[0].id);
+      }
+    }
+
+    function getPreviewCharId(): string | null {
+      if (selectedIds.has(viewingCharId)) return viewingCharId;
+      return [...selectedIds][0] ?? unlockedStates[0]?.id ?? null;
+    }
+
+    function getCharacterEquipmentSummary(charId: string): string {
+      const equipped = roster.getEquippedItems(charId);
+      if (equipped.length === 0) return 'Без экипировки';
+      return equipped.map(item => item.name).join(' · ');
+    }
+
+    function getThreatSummary(enemy: LevelEnemyCard): string {
+      return enemy.tactics[0] ?? `${enemy.name} давит фронт.`;
     }
 
     // ── Script editor list view (editable) ──────────────────────────────
@@ -518,11 +554,12 @@ export function showPreparationScreen(options: {
 
     // ── Full overlay re-render ────────────────────────────────────────────
     function render() {
+      syncUnlockedState();
       overlay.innerHTML = '';
       const box = document.createElement('div');
       box.style.cssText = [
         'background:#1e1e2e', 'border:2px solid #3498db', 'border-radius:14px',
-        'padding:28px 32px', 'max-width:640px', 'width:95%', 'max-height:88vh',
+        'padding:28px 32px', 'max-width:860px', 'width:95%', 'max-height:88vh',
         'overflow-y:auto', 'box-sizing:border-box', 'color:#fff',
       ].join(';');
 
@@ -546,66 +583,71 @@ export function showPreparationScreen(options: {
       header.appendChild(headerTop);
 
       const enemyDesc = document.createElement('div');
-      enemyDesc.style.cssText = 'font-size:13px;color:#888;';
-      enemyDesc.textContent = `Враги: ${levelInfo.enemies}`;
+      enemyDesc.style.cssText = 'font-size:13px;color:#8fa4bf;line-height:1.45;';
+      enemyDesc.textContent = `Сценарий боя: ${levelInfo.enemies}`;
       header.appendChild(enemyDesc);
+
+      if (openWorkshop) {
+        const workshopRow = document.createElement('div');
+        workshopRow.style.cssText = 'display:flex;justify-content:flex-start;margin-top:12px;';
+        const workshopBtn = document.createElement('button');
+        workshopBtn.dataset.openWorkshop = 'true';
+        workshopBtn.textContent = 'Настроить в Мастерской';
+        workshopBtn.style.cssText = SBTN('background:#213752;color:#cfe7ff;border:1px solid #43617f;padding:8px 12px;font-size:12px;');
+        workshopBtn.addEventListener('click', async () => {
+          workshopBtn.disabled = true;
+          workshopBtn.style.opacity = '0.6';
+          overlay.style.visibility = 'hidden';
+          await openWorkshop({ initialSection: 'characters', initialCharId: getPreviewCharId() ?? undefined });
+          overlay.style.visibility = 'visible';
+          render();
+        });
+        workshopRow.appendChild(workshopBtn);
+        header.appendChild(workshopRow);
+      }
       box.appendChild(header);
 
+      const preflightGrid = document.createElement('div');
+      preflightGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:20px;';
+
+      const threatBox = document.createElement('section');
+      threatBox.dataset.prepThreats = 'true';
+      threatBox.style.cssText = 'background:#20202f;border:1px solid #3b3b4f;border-radius:10px;padding:12px 14px;';
+      const threatTitle = document.createElement('div');
+      threatTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#8ab4d8;letter-spacing:.05em;margin-bottom:10px;';
+      threatTitle.textContent = 'УГРОЗЫ И ЦЕЛИ';
+      threatBox.appendChild(threatTitle);
+
+      const threatLead = document.createElement('div');
+      threatLead.style.cssText = 'font-size:12px;color:#d9e1f0;line-height:1.5;margin-bottom:8px;';
+      threatLead.textContent = levelInfo.enemies;
+      threatBox.appendChild(threatLead);
+
       if (enemyCards.length > 0) {
-        const tacticsLabel = document.createElement('div');
-        tacticsLabel.style.cssText = 'font-size:12px;font-weight:bold;color:#aaa;letter-spacing:.05em;margin-bottom:10px;';
-        tacticsLabel.textContent = 'ТАКТИКА ПРОТИВНИКА:';
-        box.appendChild(tacticsLabel);
-
-        const tacticsRow = document.createElement('div');
-        tacticsRow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;';
-        for (const enemy of enemyCards) {
-          const card = document.createElement('section');
-          card.dataset.enemyAiCard = enemy.name;
-          card.style.cssText = [
-            'flex:1', 'min-width:240px', 'padding:12px', 'border-radius:8px',
-            `border:1px solid ${enemy.rank === 'boss' ? '#e74c3c' : '#f39c12'}`,
-            'background:#252535', 'box-sizing:border-box',
-          ].join(';');
-
-          const name = document.createElement('div');
-          name.style.cssText = 'display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:bold;margin-bottom:6px;';
-          name.innerHTML = `<span>${enemy.name}</span><span style="color:${enemy.rank === 'boss' ? '#e74c3c' : '#f39c12'}">${enemy.rank === 'boss' ? 'БОСС' : 'ЭЛИТА'}</span>`;
-          card.appendChild(name);
-
-          const stats = document.createElement('div');
-          stats.style.cssText = 'font-size:11px;color:#999;margin-bottom:9px;';
-          stats.textContent = `HP ${enemy.hp} · ATK ${enemy.atk} · DEF ${enemy.def}${enemy.characterClass ? ` · ${enemy.characterClass}` : ''}${enemy.attackType ? ` · ${enemy.attackType}` : ''}`;
-          card.appendChild(stats);
-
-          const tactics = document.createElement('ul');
-          tactics.style.cssText = 'margin:0 0 8px;padding-left:18px;color:#ddd;font-size:12px;line-height:1.45;';
-          for (const tactic of enemy.tactics) {
-            const item = document.createElement('li');
-            item.textContent = tactic;
-            tactics.appendChild(item);
-          }
-          card.appendChild(tactics);
-
-          if (enemy.weaknesses?.length) {
-            const weaknesses = document.createElement('div');
-            weaknesses.style.cssText = 'font-size:11px;color:#7fcf9a;';
-            weaknesses.textContent = `Слабости: ${enemy.weaknesses.join(', ')}`;
-            card.appendChild(weaknesses);
-          }
-          tacticsRow.appendChild(card);
-        }
-        box.appendChild(tacticsRow);
+        const threatList = document.createElement('div');
+        threatList.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+        enemyCards.forEach(enemy => {
+          const row = document.createElement('div');
+          row.dataset.enemyAiCard = enemy.name;
+          row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:8px 10px;border-radius:8px;background:#26293a;';
+          const name = document.createElement('span');
+          name.style.cssText = 'font-weight:bold;color:#fff;';
+          name.textContent = enemy.name;
+          const summary = document.createElement('span');
+          summary.style.cssText = 'color:#aeb9cf;text-align:right;';
+          summary.textContent = getThreatSummary(enemy);
+          row.append(name, summary);
+          threatList.appendChild(row);
+        });
+        threatBox.appendChild(threatList);
       }
 
       if (objectives.length > 0) {
-        const objectiveBox = document.createElement('section');
-        objectiveBox.style.cssText = 'background:#20202f;border:1px solid #3b3b4f;border-radius:8px;padding:10px 12px;margin-bottom:20px;';
         const objectiveTitle = document.createElement('div');
-        objectiveTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#aaa;letter-spacing:.05em;margin-bottom:7px;';
-        objectiveTitle.textContent = 'ЗАДАЧИ (НЕОБЯЗАТЕЛЬНО):';
-        objectiveBox.appendChild(objectiveTitle);
-        for (const objective of objectives) {
+        objectiveTitle.style.cssText = 'font-size:11px;font-weight:bold;color:#f1c40f;letter-spacing:.05em;margin:12px 0 6px;';
+        objectiveTitle.textContent = 'ДОП. ЦЕЛИ';
+        threatBox.appendChild(objectiveTitle);
+        objectives.forEach(objective => {
           const row = document.createElement('div');
           row.dataset.objectiveId = objective.id;
           row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#ddd;margin:5px 0;';
@@ -615,10 +657,73 @@ export function showPreparationScreen(options: {
           reward.style.cssText = 'color:#f1c40f;white-space:nowrap;';
           reward.textContent = `+${objective.reward.xpBonus ?? 0} XP`;
           row.append(description, reward);
-          objectiveBox.appendChild(row);
-        }
-        box.appendChild(objectiveBox);
+          threatBox.appendChild(row);
+        });
       }
+      preflightGrid.appendChild(threatBox);
+
+      const previewCharId = getPreviewCharId();
+      const previewState = previewCharId ? roster.getState(previewCharId) : null;
+      const previewDef = previewCharId ? roster.getDef(previewCharId) : null;
+      const previewStats = previewCharId ? roster.getEffectiveStats(previewCharId) : null;
+      const previewBox = document.createElement('section');
+      previewBox.dataset.prepHeroPreview = 'true';
+      previewBox.style.cssText = 'background:#171e2b;border:1px solid #2f4d68;border-radius:10px;padding:12px 14px;';
+      const previewTitle = document.createElement('div');
+      previewTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#8ab4d8;letter-spacing:.05em;margin-bottom:10px;';
+      previewTitle.textContent = 'ФОКУС ГЕРОЯ';
+      previewBox.appendChild(previewTitle);
+
+      if (previewCharId && previewState && previewDef && previewStats) {
+        const heroName = document.createElement('div');
+        heroName.style.cssText = 'font-size:17px;font-weight:bold;color:#fff;';
+        heroName.textContent = previewDef.name;
+        previewBox.appendChild(heroName);
+
+        const heroMeta = document.createElement('div');
+        heroMeta.style.cssText = 'font-size:12px;color:#8fa4bf;margin:4px 0 10px;';
+        heroMeta.textContent = `${previewDef.characterClass.toUpperCase()} · ур. ${previewState.level}`;
+        previewBox.appendChild(heroMeta);
+
+        const statGrid = document.createElement('div');
+        statGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;';
+        [
+          ['HP', String(Math.round(previewStats.maxHp))],
+          ['ATK', String(Math.round(previewStats.atk * 10) / 10)],
+          ['DEF', String(Math.round(previewStats.def * 10) / 10)],
+          ['КД', `${Math.round(previewStats.attackCooldown * 10) / 10}с`],
+        ].forEach(([labelText, valueText]) => {
+          const cell = document.createElement('div');
+          cell.style.cssText = 'background:#101724;border:1px solid #28364a;border-radius:8px;padding:8px;';
+          const label = document.createElement('div');
+          label.style.cssText = 'font-size:10px;color:#7084a2;font-weight:bold;';
+          label.textContent = labelText;
+          const value = document.createElement('div');
+          value.style.cssText = 'font-size:13px;color:#fff;margin-top:2px;';
+          value.textContent = valueText;
+          cell.append(label, value);
+          statGrid.appendChild(cell);
+        });
+        previewBox.appendChild(statGrid);
+
+        const equipLine = document.createElement('div');
+        equipLine.style.cssText = 'font-size:12px;color:#d4dced;line-height:1.45;margin-bottom:8px;';
+        equipLine.textContent = `Экипировка: ${getCharacterEquipmentSummary(previewCharId)}`;
+        previewBox.appendChild(equipLine);
+
+        const passiveLine = document.createElement('div');
+        passiveLine.style.cssText = 'font-size:12px;color:#f0c36a;line-height:1.45;';
+        passiveLine.innerHTML = `<strong>${previewDef.passiveName}</strong><br><span style="color:#aeb9cf">${previewDef.passiveDesc}</span>`;
+        previewBox.appendChild(passiveLine);
+      } else {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'font-size:12px;color:#8fa4bf;';
+        empty.textContent = 'Выбери героя, чтобы быстро проверить состав.';
+        previewBox.appendChild(empty);
+      }
+      preflightGrid.appendChild(previewBox);
+
+      box.appendChild(preflightGrid);
 
       // ── Выбор пачки ────────────────────────────────────────────────────
       const partyLabel = document.createElement('div');
@@ -629,6 +734,7 @@ export function showPreparationScreen(options: {
       const cardsRow = document.createElement('div');
       cardsRow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;';
 
+      const unlockedIds = new Set(unlockedStates.map(state => state.id));
       for (const def of CHARACTER_DEFS) {
         const isUnlocked = unlockedIds.has(def.id);
         const isSelected = selectedIds.has(def.id);
@@ -872,15 +978,6 @@ export function showPreparationScreen(options: {
         }
       }
 
-      box.appendChild(createEquipmentPanel({
-        activeCharId: equipmentCharId,
-        onActiveCharChange: (charId) => {
-          equipmentCharId = charId;
-          render();
-        },
-        onEquipmentChanged: () => render(),
-      }));
-
       // ── Кнопка старта ──────────────────────────────────────────────────
       const footer = document.createElement('div');
       footer.style.cssText = 'display:flex;flex-direction:column;align-items:center;margin-top:20px;gap:8px;';
@@ -907,6 +1004,21 @@ export function showPreparationScreen(options: {
         hint.style.cssText = 'color:#e74c3c;font-size:12px;';
         hint.textContent = 'Выбери хотя бы 1 персонажа';
         footer.appendChild(hint);
+      }
+
+      if (openWorkshop) {
+        const workshopHint = document.createElement('button');
+        workshopHint.textContent = 'Экипировка, навыки и рекруты — в Мастерской';
+        workshopHint.style.cssText = SBTN('background:transparent;color:#87a8c6;border:1px solid #38516d;padding:8px 12px;font-size:12px;');
+        workshopHint.addEventListener('click', async () => {
+          footer.style.pointerEvents = 'none';
+          overlay.style.visibility = 'hidden';
+          await openWorkshop({ initialSection: 'equipment', initialCharId: getPreviewCharId() ?? undefined });
+          overlay.style.visibility = 'visible';
+          footer.style.pointerEvents = '';
+          render();
+        });
+        footer.appendChild(workshopHint);
       }
 
       box.appendChild(footer);

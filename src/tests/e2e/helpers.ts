@@ -142,10 +142,11 @@ export async function navigateToBattle(
   // НАЧАТЬ на сайд-панели карты мира (resolves showWorldMap)
   await page.evaluate(() => {
     const btn = [...document.querySelectorAll('button')]
-      .find(b => b.textContent?.toUpperCase().includes('НАЧАТЬ'));
+      .find(b => b.textContent?.trim() === 'НАЧАТЬ');
     (btn as HTMLElement)?.click();
   });
   await page.waitForTimeout(1500);
+  await page.waitForSelector('[data-prep-threats="true"]');
 
   // Экран подготовки — если нужно, добавить правило
   if (ensureRules) {
@@ -166,7 +167,7 @@ export async function navigateToBattle(
       autoBtn?.click();
     }
     const btn = [...document.querySelectorAll('button')]
-      .find(b => b.textContent?.toUpperCase().includes('НАЧАТЬ'));
+      .find(b => b.textContent?.includes('НАЧАТЬ БОЙ'));
     (btn as HTMLElement)?.click();
   }, autoMode);
   await page.waitForTimeout(2000);

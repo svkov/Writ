@@ -108,6 +108,10 @@ async function init() {
       automationUnlocked: !isTutorialAutomationLocked(node.levelId),
       defaultAutoMode: roster.isAutomationUnlocked() && node.levelId !== 1,
       automationLockReason: 'Первый бой проходит вручную: прожми атаку и навыки сам, чтобы почувствовать, что именно потом стоит автоматизировать.',
+      openWorkshop: (workshopOptions) => showWorkshopScreen({
+        closeLabel: '← К подготовке',
+        initialCharId: workshopOptions?.initialCharId,
+      }),
     });
     if (result.cancelled) { await goToWorldMap(); return; }
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));

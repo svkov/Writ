@@ -1,8 +1,18 @@
 import { roster } from '../core/roster';
 import { renderSkillTree } from './skillTreeScreen';
+import { createEquipmentPanel } from './equipmentScreen';
 
-export function showWorkshopScreen(): Promise<void> {
+export interface WorkshopScreenOptions {
+  closeLabel?: string;
+  initialCharId?: string;
+}
+
+export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
   return new Promise(resolve => {
+    const {
+      closeLabel = '← На карту',
+      initialCharId,
+    } = options;
     const overlay = document.createElement('div');
     overlay.style.cssText = [
       'position:fixed', 'inset:0', 'background:#0d0d1a', 'z-index:500',
@@ -26,7 +36,7 @@ export function showWorkshopScreen(): Promise<void> {
     header.appendChild(essenceBadge);
 
     const backBtn = document.createElement('button');
-    backBtn.textContent = '← На карту';
+    backBtn.textContent = closeLabel;
     backBtn.style.cssText = [
       'background:transparent;color:#aaa;border:1px solid #333;',
       'border-radius:7px;padding:8px 14px;font-size:13px;cursor:pointer;',
@@ -183,6 +193,21 @@ export function showWorkshopScreen(): Promise<void> {
         }
       });
 
+      const equipmentDivider = document.createElement('div');
+      equipmentDivider.style.cssText = 'height:1px;background:#1e1e2e;margin:22px 0 16px;';
+      rightPanel.appendChild(equipmentDivider);
+
+      const equipmentTitle = document.createElement('div');
+      equipmentTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#555;letter-spacing:.08em;margin-bottom:12px;';
+      equipmentTitle.textContent = 'ЭКИПИРОВКА';
+      rightPanel.appendChild(equipmentTitle);
+
+      rightPanel.appendChild(createEquipmentPanel({
+        activeCharId: selectedCharId,
+        onActiveCharChange: (charId) => selectChar(charId),
+        onEquipmentChanged: () => renderRight(),
+      }));
+
       const recruitDivider = document.createElement('div');
       recruitDivider.style.cssText = 'height:1px;background:#1e1e2e;margin:22px 0 16px;';
       rightPanel.appendChild(recruitDivider);
@@ -262,7 +287,11 @@ export function showWorkshopScreen(): Promise<void> {
 
     // Initial selection
     const first = roster.getUnlocked()[0];
-    if (first) selectedCharId = first.id;
+    if (initialCharId && roster.getState(initialCharId)?.unlocked) {
+      selectedCharId = initialCharId;
+    } else if (first) {
+      selectedCharId = first.id;
+    }
 
     renderRoster();
     refreshEssence();

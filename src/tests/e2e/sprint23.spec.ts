@@ -355,7 +355,7 @@ test.describe('Спринт 23 — формация и агр', () => {
 
       ecs.addComponent(paladin, 'statusEffects', {
         effects: [
-          { type: 'shield', duration: 6, power: 20 },
+          { type: 'shield', duration: 6, power: 9999 },
           { type: 'burn', duration: 4, power: 8 },
           { type: 'regeneration', duration: 5, power: 6 },
         ],

@@ -21,16 +21,16 @@ type RuleLike = {
   };
 };
 
-async function openPreparation(page: Page, setup: PrepSetup) {
+async function openWorkshop(page: Page, setup: PrepSetup) {
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
 
   await page.evaluate(async ({ reset, unlockHealer, items, equipment }) => {
-    const [{ roster }, { showPreparationScreen }] = await Promise.all([
+    const [{ roster }, { showWorkshopScreen }] = await Promise.all([
       // @ts-expect-error browser-side Vite source import
       import('/src/core/roster.ts'),
       // @ts-expect-error browser-side Vite source import
-      import('/src/ui/preparationScreen.ts'),
+      import('/src/ui/workshopScreen.ts'),
     ]);
 
     if (reset !== false) roster.reset();
@@ -44,12 +44,7 @@ async function openPreparation(page: Page, setup: PrepSetup) {
     );
     worldOverlay?.remove();
 
-    void showPreparationScreen({
-      levelId: 1,
-      scripts: new Map([['archer', []], ['healer', []]]),
-      missionName: 'Тест экипировки',
-      missionEnemies: '1 Громила',
-    });
+    void showWorkshopScreen();
   }, setup);
 
   await page.waitForSelector('[data-prep-equipment-section="true"]');
@@ -105,7 +100,7 @@ test.describe('Спринт 20 — Equipment and loot', () => {
   test.setTimeout(180000);
 
   test('экипировка меняет статы, один предмет нельзя надеть на двоих, состояние переживает reload', async ({ page }) => {
-    await openPreparation(page, {
+    await openWorkshop(page, {
       reset: true,
       unlockHealer: true,
       items: ['hunter_bow', 'leather_jerkin', 'bloodstone'],
@@ -131,7 +126,7 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     expect(healerRelicOptionsAfter).toContain('Камень крови');
     await page.locator('[data-slot-select="relic"]').selectOption('bloodstone');
 
-    await openPreparation(page, { reset: false, unlockHealer: true });
+    await openWorkshop(page, { reset: false, unlockHealer: true });
     await expect(page.locator('[data-slot-select="weapon"]')).toHaveValue('hunter_bow');
     await expect(page.locator('[data-slot-select="armor"]')).toHaveValue('leather_jerkin');
     await page.locator('[data-equipment-char="healer"]').click();
@@ -166,7 +161,7 @@ test.describe('Спринт 20 — Equipment and loot', () => {
       });
     }, { timeout: 10000 }).toContain(pickedItemId!);
 
-    await openPreparation(page, { reset: false });
+    await openWorkshop(page, { reset: false });
     const optionValues = await page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLOptionElement>('[data-slot-select] option'))
         .map(option => option.value)
