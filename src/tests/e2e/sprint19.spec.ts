@@ -22,7 +22,7 @@ async function showPrepOverlay(
   },
 ) {
   await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
 
   await page.evaluate(async ({ archerRules, unlockNodes }) => {
     const [{ roster }, { showPreparationScreen }] = await Promise.all([
@@ -32,6 +32,7 @@ async function showPrepOverlay(
       import('/src/ui/preparationScreen.ts'),
     ]);
 
+    roster.reset();
     if (unlockNodes?.length) {
       const archer = roster.getState('archer');
       if (archer) archer.skillPoints = unlockNodes.length;
@@ -53,10 +54,10 @@ async function showPrepOverlay(
 
 async function loadBattleWithArcher(page: Page, options: { unlockNodes?: string[]; rules: RuleLike[] }) {
   await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
 
   await page.evaluate(async ({ unlockNodes, rules }) => {
-    const [{ roster }, { levelManager }, { nodeEditor }, { scriptEngine }] = await Promise.all([
+    const [{ roster }, { levelManager }, { nodeEditor }, { scriptEngine }, { uiManager }, { ecs }] = await Promise.all([
       // @ts-expect-error browser-side Vite source import
       import('/src/core/roster.ts'),
       // @ts-expect-error browser-side Vite source import
@@ -65,8 +66,13 @@ async function loadBattleWithArcher(page: Page, options: { unlockNodes?: string[
       import('/src/ui/nodeEditor.ts'),
       // @ts-expect-error browser-side Vite source import
       import('/src/core/scriptEngine.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/uiManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/ecs.ts'),
     ]);
 
+    roster.reset();
     if (unlockNodes?.length) {
       const archer = roster.getState('archer');
       if (archer) archer.skillPoints = unlockNodes.length;
@@ -83,8 +89,17 @@ async function loadBattleWithArcher(page: Page, options: { unlockNodes?: string[
     worldOverlay?.remove();
 
     levelManager.loadLevel(1, ['archer'], 'Тренировка', 's19');
-    nodeEditor.setCharScripts(new Map([['archer', rules]]));
-    scriptEngine.start();
+
+    const archer = ecs.getEntities()
+      .find((entity: any) => (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId === 'archer');
+    if (archer) {
+      nodeEditor.setParty([{ entityId: archer.id, charId: 'archer', name: 'Лира' }]);
+      nodeEditor.setCharScripts(new Map([['archer', rules]]));
+      scriptEngine.start();
+      uiManager.initPartyTab([{ entityId: archer.id, charId: 'archer', name: 'Лира' }]);
+      uiManager.enterBattleMode(() => {}, () => {});
+      uiManager.switchToCharacter('archer', archer.id);
+    }
   }, options);
 
   await page.waitForFunction(
