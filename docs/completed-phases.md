@@ -114,3 +114,14 @@
   → [reference/chapter-2.md](design/reference/chapter-2.md)
 - В ростер добавлены Зара, Кайос и Грим с MVP-деревьями, Эссенцией за победы/цели и секцией найма в Мастерской; авто-анлок Главы 1 сохранён
   → [reference/chapter-2.md](design/reference/chapter-2.md)
+
+---
+
+## Спринт 22 — Реиграбельность
+
+- После `s8` история больше не сбрасывает ростер/карту, а открывает repeatable-узел `Натиск` с бесконечными волнами, ростом сложности, HUD серии и локальными рекордами без мутации прогрессии
+  → [reference/endless-mode.md](design/reference/endless-mode.md)
+- Последний завершённый бой теперь записывается в память как событийный replay и открывается из result screen обычных боёв и Натиска
+  → [reference/battle-replay.md](design/reference/battle-replay.md)
+- MVP replay восстанавливает таймлайн, HP/смерти и подсветку правил скрипта без полной реконструкции Pixi-сцены; это осознанное ограничение первой версии
+  → [reference/battle-replay.md](design/reference/battle-replay.md)

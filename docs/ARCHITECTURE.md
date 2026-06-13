@@ -10,14 +10,18 @@ src/
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
                         #   интеграция scriptEngine; onAllyDefeated callback;
                         #   статусные/пассивные эффекты снаряжения
-                        #   и механики врагов Главы 2 (buff / summon / boss phases)
-                        #   (не сбрасывается в reset — устанавливается один раз в main.ts)
+                        #   механики врагов Главы 2 (buff / summon / boss phases)
+                        #   и hooks записи replay / endless wave clear
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
+    endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
-                        #   материализация снаряжения/новых рекрутов, Эссенция и экран «Трофей»
+                        #   материализация снаряжения/новых рекрутов, Эссенция, экран «Трофей»,
+                        #   endless run, result-entrypoints для replay
+    replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
+    replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
@@ -31,6 +35,8 @@ src/
     renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, фон, контактные тени, HP-бары, имена
     sceneLayout.ts      # чистые константы и геометрия сцены: земля, горизонт, тени под ногами
   ui/
+    endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
+    endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
     equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
     uiManager.ts        # DOM-интерфейс: скорость времени, вкладки Q/W/E, слоты кулдаунов
     lootScreen.ts       # оверлей «Трофей» после победы: выбор одного предмета или skip
@@ -41,6 +47,7 @@ src/
                         #   nodeEditor и preparationScreen; charId нужен для имён скиллов
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
     objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
+    replayScreen.ts     # таймлайн последнего боя: play/pause/seek, события, flow-вид правила
     levelUpScreen.ts    # оверлей выбора бонуса при level-up
     unlockScreen.ts     # оверлей разблокировки нового персонажа
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
@@ -96,6 +103,10 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 Спринт 21 добавил:
 - `essence` в общем прогрессе
 - новых покупаемых рекрутов; авто-анлок по уровню остался только у героев Главы 1
+
+Спринт 22 не меняет ростер во время Натиска:
+- рекорды endless mode живут отдельно в `endlessModeManager`
+- replay хранится только в памяти и очищается при старте следующего боя
 
 Материализация идёт в два шага:
 - `roster.getEffectiveStats(charId)` считает базовые статы + бонусы предметов
@@ -198,6 +209,8 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
+| `endlessModeManager.test.ts` | Генерация волн Натиска и localStorage-рекорды |
+| `replayPlayer.test.ts` | Восстановление replay-state и timeline marks |
 | `ruleTemplates.test.ts` | Стартовые шаблоны правил и их состав |
 | `scriptEngine.test.ts` | Все условия, evaluateScript, двухпроходная логика, activeRuleId |
 | `scriptLibrary.test.ts` | Пресеты скриптов в localStorage и операции над ними |
