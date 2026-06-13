@@ -20,6 +20,12 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-13 · Спринт 21
+
+- **[env/auth]** `vitest` и `vite build` в read-only sandbox не являются надёжным способом проверки, потому что Vite/Vitest пишут временные файлы в `node_modules/.vite-temp` и смежные cache-директории · воспроизв.: всегда · где: `npm test`, `npm run build` · проверено: да · статус: fixed · действие: независимая приёмка запускала unit/build/e2e с escalated permissions
+- **[test-flaky]** E2E чувствителен к stale dev-server state после правок и может проверять не тот bundle, если не поднять свежий Vite · воспроизв.: иногда · где: `npm run test:e2e` после активной разработки · проверено: да · статус: fixed · действие: перед e2e использовать последовательность `pkill -f vite` → `npm run dev` → `npm run test:e2e`
+- **[code-smell]** после спринта 21 Vite chunk warning сохраняется и основной chunk вырос до ~555 kB minified · воспроизв.: всегда · где: `npm run build` · проверено: да · статус: backlog · действие: не блокирует спринт; при следующих UI/контентных итерациях оценить code splitting
+
 ## 2026-06-13 · Спринт 20
 
 - **[env/auth]** sandboxed git-команды продолжают печатать предупреждения о невозможности создать `/tmp/xcrun_db-*`, не влияя на результат команд · воспроизв.: всегда · где: `git status/log/diff` в managed sandbox · проверено: да · статус: wontfix · действие: приёмка и коммиты выполняются в отдельном worktree с escalated permissions при необходимости
