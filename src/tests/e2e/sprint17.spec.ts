@@ -14,23 +14,21 @@ async function waitForWorldMap(page: import('playwright/test').Page) {
 test.describe('Спринт 17 — Прогрессионный хаб', () => {
   test.setTimeout(180000);
 
-  test('экран level-up показывает очко скиллов (не бонус-кнопки)', async ({ page }) => {
+  test('итоговый экран роста показывает очко скиллов без старого bonus-overlay', async ({ page }) => {
     await navigateToBattle(page, { autoMode: true, nodeName: 'Дорога', ensureRules: false });
 
-    // Ждём levelup overlay
+    // Ждём итоговый overlay после победы и открываем вкладку роста
     await page.waitForFunction(() => {
-      const el = document.getElementById('levelup-overlay');
+      const el = document.getElementById('result-overlay');
       return el ? window.getComputedStyle(el).display !== 'none' : false;
     }, { timeout: 120000 });
+    await page.getByRole('button', { name: 'Рост' }).click();
 
-    // Должно быть очко скиллов, а не бонус-кнопки
-    const skillpointText = await page.locator('#levelup-skillpoint').textContent();
-    expect(skillpointText).toContain('очко скиллов');
+    await expect(page.locator('#result-detail')).toContainText('очко скиллов');
+    await expect(page.locator('#levelup-bonuses')).toHaveCount(0);
 
-    // Кнопка OK закрывает оверлей
-    await page.locator('#levelup-ok-btn').click();
-    const overlay = page.locator('#levelup-overlay');
-    await expect(overlay).toBeHidden();
+    await page.locator('#result-btn').click();
+    await expect(page.locator('#result-overlay')).toBeHidden();
   });
 
   test('кнопка Мастерская открывает workshop со списком персонажей', async ({ page }) => {

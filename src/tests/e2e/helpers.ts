@@ -1,5 +1,90 @@
 import { Page } from 'playwright/test';
 
+const unlockedProfileSave = {
+  states: [
+    {
+      id: 'archer',
+      level: 1,
+      xp: 50,
+      maxHp: 200,
+      atk: 12,
+      def: 8,
+      cd: 1.2,
+      unlocked: true,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'healer',
+      level: 1,
+      xp: 0,
+      maxHp: 80,
+      atk: 5,
+      def: 3,
+      cd: 2,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'paladin',
+      level: 1,
+      xp: 0,
+      maxHp: 300,
+      atk: 8,
+      def: 20,
+      cd: 1.8,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'zara',
+      level: 1,
+      xp: 0,
+      maxHp: 110,
+      atk: 18,
+      def: 4,
+      cd: 1.9,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'kaios',
+      level: 1,
+      xp: 0,
+      maxHp: 240,
+      atk: 20,
+      def: 6,
+      cd: 1.4,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'grim',
+      level: 1,
+      xp: 0,
+      maxHp: 140,
+      atk: 11,
+      def: 8,
+      cd: 1.8,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+  ],
+  inventory: [],
+  essence: 0,
+};
+
 /**
  * Закрывает диалоговые оверлеи (#dialogue-overlay).
  */
@@ -29,6 +114,13 @@ export async function navigateToBattle(
   page: Page,
   { autoMode = true, nodeName = 'Дорога', ensureRules = false } = {},
 ) {
+  await page.addInitScript((saveData) => {
+    localStorage.clear();
+    if (saveData) {
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }
+  }, autoMode ? unlockedProfileSave : null);
+
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
 
@@ -69,9 +161,9 @@ export async function navigateToBattle(
   // Экран подготовки — включить авторежим, нажать «НАЧАТЬ БОЙ»
   await page.evaluate((auto: boolean) => {
     if (auto) {
-      document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(cb => {
-        if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
-      });
+      const autoBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
+        .find(b => b.textContent?.includes('⚡ Скрипты'));
+      autoBtn?.click();
     }
     const btn = [...document.querySelectorAll('button')]
       .find(b => b.textContent?.toUpperCase().includes('НАЧАТЬ'));
