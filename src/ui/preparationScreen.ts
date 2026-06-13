@@ -13,6 +13,7 @@ import { getLevelEnemyNames, type LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
 import { createTemplateRules, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
+import { createEquipmentPanel } from './equipmentScreen';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -115,6 +116,7 @@ export function showPreparationScreen(options: {
     const unlockedIds = new Set<string>(roster.getUnlocked().map(c => c.id));
     const selectedIds = new Set<string>(unlockedIds);
     let viewingCharId: string = [...unlockedIds][0] ?? 'archer';
+    let equipmentCharId: string = [...unlockedIds][0] ?? 'archer';
     let autoMode = true;
     let scriptViewMode: 'list' | 'flow' = 'list';
     let dragSourceRuleId: string | null = null;
@@ -650,11 +652,27 @@ export function showPreparationScreen(options: {
 
           card.appendChild(nameRow);
 
-          for (const text of [`Уровень ${charState.level}`, `HP ${charState.maxHp}`, `ATK ${charState.atk.toFixed(1)}`]) {
+          const effectiveStats = roster.getEffectiveStats(def.id);
+          for (const text of [
+            `Уровень ${charState.level}`,
+            `HP ${effectiveStats?.maxHp ?? charState.maxHp}`,
+            `ATK ${(effectiveStats?.atk ?? charState.atk).toFixed(1)}`,
+          ]) {
             const el = document.createElement('div');
             el.style.cssText = 'font-size:11px;color:#888;';
             el.textContent = text;
             card.appendChild(el);
+          }
+
+          if (
+            charState.equipment.weapon ||
+            charState.equipment.armor ||
+            charState.equipment.relic
+          ) {
+            const equipLine = document.createElement('div');
+            equipLine.style.cssText = 'font-size:10px;color:#6fb4ff;margin-top:6px;';
+            equipLine.textContent = 'Экипировка активна';
+            card.appendChild(equipLine);
           }
 
           const passiveLine = document.createElement('div');
@@ -813,6 +831,15 @@ export function showPreparationScreen(options: {
           renderScriptEditor(activeCharId, scriptContainer);
         }
       }
+
+      box.appendChild(createEquipmentPanel({
+        activeCharId: equipmentCharId,
+        onActiveCharChange: (charId) => {
+          equipmentCharId = charId;
+          render();
+        },
+        onEquipmentChanged: () => render(),
+      }));
 
       // ── Кнопка старта ──────────────────────────────────────────────────
       const footer = document.createElement('div');

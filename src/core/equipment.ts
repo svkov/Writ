@@ -1,0 +1,346 @@
+import { CharacterClass, StatusEffect } from './components';
+
+export type EquipmentSlot = 'weapon' | 'armor' | 'relic';
+export type EquipmentRarity = 'common' | 'uncommon' | 'rare';
+export type ArmorWeight = 'light' | 'medium' | 'heavy';
+export type WeaponVisualKind = 'bow' | 'crossbow' | 'wand' | 'staff' | 'blade' | 'shield_blade';
+
+export interface EquipmentStatsBonus {
+  atk?: number;
+  def?: number;
+  hp?: number;
+  attackCooldownDelta?: number;
+}
+
+export interface EquipmentConditionUnlock {
+  key: string;
+  scope: 'self' | 'party';
+}
+
+export interface EquipmentStartStatus {
+  target: 'self';
+  type: StatusEffect;
+  duration: number;
+  power?: number;
+}
+
+export interface EquipmentAttackStatusEffect {
+  type: StatusEffect;
+  duration: number;
+  power?: number;
+}
+
+export interface EquipmentRelicEffect {
+  killHeal?: number;
+  bonusDamageVsStatuses?: {
+    statuses: StatusEffect[];
+    multiplier: number;
+  };
+  selfHealOnSkillUse?: number;
+}
+
+export interface EquipmentItem {
+  id: string;
+  name: string;
+  slot: EquipmentSlot;
+  rarity: EquipmentRarity;
+  allowedClasses: CharacterClass[];
+  stats: EquipmentStatsBonus;
+  description: string[];
+  armorWeight?: ArmorWeight;
+  weaponVisual?: WeaponVisualKind;
+  startStatus?: EquipmentStartStatus;
+  onHitStatus?: EquipmentAttackStatusEffect;
+  skillCooldownDelta?: number;
+  maxIncomingDamage?: number;
+  conditionUnlocks?: EquipmentConditionUnlock[];
+  relicEffect?: EquipmentRelicEffect;
+}
+
+export interface EquipmentLoadout {
+  weapon: string | null;
+  armor: string | null;
+  relic: string | null;
+}
+
+export interface EffectiveEquipmentStats {
+  atk: number;
+  def: number;
+  maxHp: number;
+  attackCooldown: number;
+}
+
+export interface CharacterLoadoutState {
+  id: string;
+  equipment: EquipmentLoadout;
+}
+
+export interface LootRollParams {
+  nodeType?: 'story' | 'side' | 'boss' | 'farm';
+  levelId: number;
+  ownedItemIds: string[];
+  rosterClasses: CharacterClass[];
+  random?: () => number;
+}
+
+const LIGHT_CLASSES: CharacterClass[] = ['archer', 'support', 'mage'];
+const ALL_CLASSES: CharacterClass[] = ['archer', 'support', 'mage', 'warrior'];
+
+export const EQUIPMENT_ITEMS: EquipmentItem[] = [
+  {
+    id: 'hunter_bow',
+    name: 'Охотничий лук',
+    slot: 'weapon',
+    rarity: 'common',
+    allowedClasses: ['archer'],
+    stats: { atk: 4 },
+    weaponVisual: 'bow',
+    description: ['+4 ATK'],
+  },
+  {
+    id: 'pathfinder_bow',
+    name: 'Лук следопыта',
+    slot: 'weapon',
+    rarity: 'uncommon',
+    allowedClasses: ['archer'],
+    stats: { atk: 5, attackCooldownDelta: -0.1 },
+    weaponVisual: 'crossbow',
+    description: ['+5 ATK', '-0.1с КД атаки'],
+  },
+  {
+    id: 'demon_hunter_bow',
+    name: 'Лук охотника на демонов',
+    slot: 'weapon',
+    rarity: 'rare',
+    allowedClasses: ['archer'],
+    stats: { atk: 6 },
+    weaponVisual: 'bow',
+    onHitStatus: { type: 'marked', duration: 4 },
+    conditionUnlocks: [{ key: 'condition:marked', scope: 'self' }],
+    description: ['+6 ATK', 'Атаки накладывают marked на 4с'],
+  },
+  {
+    id: 'restoration_wand',
+    name: 'Жезл восстановления',
+    slot: 'weapon',
+    rarity: 'uncommon',
+    allowedClasses: ['support'],
+    stats: { atk: 3, attackCooldownDelta: -0.1 },
+    weaponVisual: 'wand',
+    description: ['+3 ATK', '-0.1с КД атаки'],
+  },
+  {
+    id: 'wasteland_shield',
+    name: 'Щит пустоши',
+    slot: 'weapon',
+    rarity: 'rare',
+    allowedClasses: ['warrior'],
+    stats: { atk: 4, def: 15 },
+    weaponVisual: 'shield_blade',
+    startStatus: { target: 'self', type: 'shield', duration: 30, power: 9999 },
+    conditionUnlocks: [{ key: 'condition:shielded_ally', scope: 'party' }],
+    description: ['+4 ATK', '+15 DEF', 'Старт боя: shield на носителе'],
+  },
+  {
+    id: 'leather_jerkin',
+    name: 'Кожаный нагрудник',
+    slot: 'armor',
+    rarity: 'common',
+    allowedClasses: [...LIGHT_CLASSES],
+    armorWeight: 'light',
+    stats: { hp: 15, def: 2, attackCooldownDelta: -0.1 },
+    description: ['+15 HP', '+2 DEF', '-0.1с КД атаки'],
+  },
+  {
+    id: 'scale_mail',
+    name: 'Чешуйчатая броня',
+    slot: 'armor',
+    rarity: 'uncommon',
+    allowedClasses: [...ALL_CLASSES],
+    armorWeight: 'medium',
+    stats: { hp: 25, def: 6 },
+    maxIncomingDamage: 15,
+    description: ['+25 HP', '+6 DEF', 'Макс. 15 урона за удар'],
+  },
+  {
+    id: 'sage_cloak',
+    name: 'Мантия мудреца',
+    slot: 'armor',
+    rarity: 'uncommon',
+    allowedClasses: ['support', 'mage'],
+    armorWeight: 'light',
+    stats: { hp: 20, def: 4 },
+    relicEffect: { selfHealOnSkillUse: 5 },
+    description: ['+20 HP', '+4 DEF', 'Применение скилла лечит носителя на 5 HP'],
+  },
+  {
+    id: 'bloodstone',
+    name: 'Камень крови',
+    slot: 'relic',
+    rarity: 'uncommon',
+    allowedClasses: [...ALL_CLASSES],
+    stats: {},
+    relicEffect: { killHeal: 10 },
+    description: ['Убийство лечит носителя на 10 HP'],
+  },
+  {
+    id: 'speed_rune',
+    name: 'Руна скорости',
+    slot: 'relic',
+    rarity: 'uncommon',
+    allowedClasses: [...ALL_CLASSES],
+    stats: {},
+    skillCooldownDelta: -1,
+    description: ['КД скиллов -1с (минимум 1с)'],
+  },
+  {
+    id: 'hunter_sigil',
+    name: 'Знак охотника',
+    slot: 'relic',
+    rarity: 'rare',
+    allowedClasses: [...ALL_CLASSES],
+    stats: {},
+    relicEffect: {
+      bonusDamageVsStatuses: { statuses: ['marked', 'poison'], multiplier: 1.1 },
+    },
+    description: ['+10% урона по целям с marked или poison'],
+  },
+];
+
+export const EQUIPMENT_BY_ID = new Map(EQUIPMENT_ITEMS.map(item => [item.id, item]));
+
+const RARITY_PRIORITY: Record<EquipmentRarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+};
+
+const NODE_RARITY_POOLS: Record<'story' | 'side' | 'boss' | 'farm', EquipmentRarity[]> = {
+  story: ['common', 'uncommon', 'rare'],
+  side: ['common', 'uncommon'],
+  boss: ['uncommon', 'rare'],
+  farm: ['common', 'uncommon'],
+};
+
+const NODE_LOOT_COUNTS: Record<'story' | 'side' | 'boss' | 'farm', number> = {
+  story: 2,
+  side: 2,
+  boss: 3,
+  farm: 1,
+};
+
+export function createEmptyLoadout(): EquipmentLoadout {
+  return { weapon: null, armor: null, relic: null };
+}
+
+export function getEquipmentItem(itemId: string | null | undefined): EquipmentItem | null {
+  if (!itemId) return null;
+  return EQUIPMENT_BY_ID.get(itemId) ?? null;
+}
+
+export function getEquipmentItems(itemIds: Array<string | null | undefined>): EquipmentItem[] {
+  return itemIds
+    .map(itemId => getEquipmentItem(itemId))
+    .filter((item): item is EquipmentItem => !!item);
+}
+
+export function canEquipItem(item: EquipmentItem, characterClass: CharacterClass): boolean {
+  return item.allowedClasses.includes(characterClass);
+}
+
+export function getEquippedItemIds(loadout: EquipmentLoadout): string[] {
+  return [loadout.weapon, loadout.armor, loadout.relic].filter((itemId): itemId is string => !!itemId);
+}
+
+export function applyEquipmentStats(
+  base: EffectiveEquipmentStats,
+  items: EquipmentItem[],
+): EffectiveEquipmentStats {
+  return items.reduce<EffectiveEquipmentStats>((acc, item) => ({
+    atk: acc.atk + (item.stats.atk ?? 0),
+    def: acc.def + (item.stats.def ?? 0),
+    maxHp: acc.maxHp + (item.stats.hp ?? 0),
+    attackCooldown: Math.max(0.4, acc.attackCooldown + (item.stats.attackCooldownDelta ?? 0)),
+  }), { ...base });
+}
+
+export function findItemOwner(states: CharacterLoadoutState[], itemId: string): string | null {
+  for (const state of states) {
+    if (getEquippedItemIds(state.equipment).includes(itemId)) {
+      return state.id;
+    }
+  }
+  return null;
+}
+
+export function listCompatibleItems(
+  slot: EquipmentSlot,
+  characterClass: CharacterClass,
+  ownedItemIds: string[],
+  states: CharacterLoadoutState[],
+  currentCharId: string,
+): EquipmentItem[] {
+  const currentState = states.find(state => state.id === currentCharId);
+  return ownedItemIds
+    .map(itemId => EQUIPMENT_BY_ID.get(itemId))
+    .filter((item): item is EquipmentItem => !!item)
+    .filter(item => item.slot === slot && canEquipItem(item, characterClass))
+    .filter(item => {
+      const owner = findItemOwner(states, item.id);
+      if (!owner) return true;
+      return owner === currentCharId && currentState !== undefined;
+    })
+    .sort(compareEquipmentItems);
+}
+
+export function getConditionUnlockKeys(
+  items: EquipmentItem[],
+  scope: EquipmentConditionUnlock['scope'] | 'any' = 'any',
+): string[] {
+  return items.flatMap(item =>
+    (item.conditionUnlocks ?? [])
+      .filter(unlock => scope === 'any' || unlock.scope === scope)
+      .map(unlock => unlock.key),
+  );
+}
+
+export function compareEquipmentItems(a: EquipmentItem, b: EquipmentItem): number {
+  return RARITY_PRIORITY[b.rarity] - RARITY_PRIORITY[a.rarity] || a.name.localeCompare(b.name, 'ru');
+}
+
+export function rollLootItems(params: LootRollParams): EquipmentItem[] {
+  const random = params.random ?? Math.random;
+  const nodeType = params.nodeType ?? 'story';
+  const count = NODE_LOOT_COUNTS[nodeType];
+  const rarityPool = NODE_RARITY_POOLS[nodeType];
+  const guaranteed = nodeType === 'boss';
+  if (!guaranteed && random() >= 0.3) return [];
+
+  const ownedIds = new Set(params.ownedItemIds);
+  const compatiblePool = EQUIPMENT_ITEMS
+    .filter(item => !ownedIds.has(item.id))
+    .filter(item => item.allowedClasses.some(charClass => params.rosterClasses.includes(charClass)))
+    .filter(item => rarityPool.includes(item.rarity));
+
+  if (compatiblePool.length === 0) return [];
+
+  const rankedPool = [...compatiblePool].sort(compareEquipmentItems);
+  const result: EquipmentItem[] = [];
+  const mutablePool = [...rankedPool];
+  while (result.length < count && mutablePool.length > 0) {
+    const rarityIndex = Math.min(
+      Math.floor(random() * rarityPool.length),
+      rarityPool.length - 1,
+    );
+    const wantedRarity = rarityPool[rarityIndex];
+    const poolIndex = mutablePool.findIndex(item => item.rarity === wantedRarity);
+    const actualIndex = poolIndex >= 0 ? poolIndex : 0;
+    result.push(mutablePool.splice(actualIndex, 1)[0]);
+  }
+
+  return result;
+}
+
+export function getItemStatSummary(item: EquipmentItem): string[] {
+  return [...item.description];
+}

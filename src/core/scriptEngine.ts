@@ -9,6 +9,7 @@ import {
 import { combatLog } from './combatLog';
 import { combatStats } from './combatStats';
 import { getUnlockHint, getUnlockedSkills, isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
+import { roster } from './roster';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
@@ -317,7 +318,11 @@ export function getConditionStatusOptions(charId: string, subject: ConditionSubj
       candidate.status === option.value &&
       candidate.subjects.includes(subject),
     );
-    if (!requirement || isUnlocked(charId, requirement.key)) {
+    if (
+      !requirement ||
+      isUnlocked(charId, requirement.key) ||
+      roster.hasEquipmentConditionUnlock(charId, requirement.key)
+    ) {
       return { value: option.value, label: option.label, disabled: false };
     }
     return {
