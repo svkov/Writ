@@ -60,8 +60,10 @@
 
 ## Баланс и шлифовка
 
-- **Сквозной баланс Глав 1–3** — sandbox как инструмент метрик, проход по кривой, регресс-якоря на seed, мелкий UX-полиш  
+- **Сквозной баланс Глав 1–3** — sandbox как инструмент метрик, проход по кривой, регресс-якоря на seed, мелкий UX-полиш + **debug-API `window.__gameDebug` для агентной проверки решаемости/достижимости** (раздел E)  
   → [design/backlog/balance-pass.md](design/backlog/balance-pass.md)
+- **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — расширить e2e от навигации до сквозного прохода Гл.1 с фиксацией момента «ага»; без скриншот-диффов. Дёшево, ловит поломки кор-петли  
+  → [design/backlog/e2e-smoke-chapter1.md](design/backlog/e2e-smoke-chapter1.md)
 
 ---
 
@@ -80,6 +82,13 @@
 - **Экипировка в визуале** — Tier 3 — overlay-слои на CharacterRenderer (оружие/броня/шлем); тестируется заодно со снаряжением (спринт 20)  
   → [design/reference/graphics.md](design/reference/graphics.md)
 - Спеки новых героев/врагов Гл.2–3 (через skill `design_character`) · Фоны новых биомов · Web Worker для логики боя
+
+---
+
+## Дистрибуция и упаковка
+
+- **Electron-обёртка для Steam** `P3` — нативная оболочка вокруг существующего web-билда для релиза в Steam. Тот же код, что и в браузере (демо на itch), без форка кодовой базы. **Electron, не Tauri**: бандлит свой Chromium → WebGL/Pixi рендерится одинаково на всех машинах; системный webview Tauri рискует «глючит у каждого десятого». `electron-builder` собирает Win/macOS/Linux. Интеграция Steam (ачивки, облачные сейвы, плейтайм) через `steamworks.js`. Подводные камни: подпись кода (macOS обязательна, Apple Developer $99/год; Windows опц., иначе SmartScreen), Steam Direct $100/игра. Делать только после решения по монетизации  
+  → модель и обоснование: [growth/backlog/monetization.md](growth/backlog/monetization.md)
 
 ---
 
