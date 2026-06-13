@@ -21,7 +21,7 @@
 3. pkill -f vite; npm run dev; npm run test:e2e — зелёный
 4. Шаг ревью кода (Claude Code: /code-review; Codex: ревью диффа на корректность/качество) → исправить замечания → git commit (конкретные файлы)
 5. Отметить задачу [x] в docs/active-sprint.md
-6. Переместить дизайн-doc design/active/ → design/reference/
+6. Переместить дизайн-doc из текущей дорожки (`design/active/` или `design/backlog/`) → `design/reference/`
 7. Обновить документацию — только при наличии триггера (см. docs/agent-workflow.md)
 ```
 

@@ -28,7 +28,7 @@
 - [ ] `pkill -f vite; npm run dev`, затем `npm run test:e2e` — зелёный
 - [ ] `/code-review` пройден, правки внесены
 - [ ] **Коммит** по конкретным файлам, задача отмечена `[x]` в `active-sprint.md`
-- [ ] Дизайн-doc реализованной фичи перемещён `design/active/ → design/reference/`
+- [ ] Дизайн-doc реализованной фичи перемещён из `design/active/` или `design/backlog/` → `design/reference/`
 
 Спринт закрыт, когда все его задачи `[x]` **и** все тест-кейсы спринта пройдены. Тогда: пометить спринт «Завершённый», обновить `completed-phases.md`, сделать текущим следующий по роадмапу (только с явного разрешения пользователя).
 
@@ -82,7 +82,7 @@ status: ready  # draft | ready | in-progress | done
 | Новый файл в `src/` | `docs/ARCHITECTURE.md` — добавить в структуру |
 | Удалён файл из `src/` | `docs/ARCHITECTURE.md` — убрать упоминание |
 | Изменения в `src/systems/` или `src/components/` | Соответствующий `docs/design/reference/*.md` |
-| Завершена фаза | Переместить `design/active/*.md` → `reference/`, обновить `completed-phases.md` |
+| Завершена фаза | Переместить реализованные дизайн-доки из `design/active/` или `design/backlog/` → `reference/`, обновить `completed-phases.md` |
 
 `npm run lint:docs` ловит самые частые промахи гигиены: доставленный док со `status: done` вне `reference/`, а также одинаковый slug design-doc в нескольких дорожках (`active/backlog/reference`).
 

@@ -42,6 +42,10 @@ status: done
 - `src/core/battleSystem.ts` — подстановка имён вместо `skill.id` в строки `combatLog.add`
 - проверить `src/core/combatStats.ts`, `src/core/replayRecorder.ts`, `src/ui/replayScreen.ts` на остаточные slug-и
 
+## Исход
+
+Сработало: лог открыт по умолчанию, objective tracker вынесен из колонки отряда, а пользовательские строки лога/replay используют display names вместо известных skill slug-ов.
+
 ## Тест-кейсы
 
 - [ ] При старте боя лог виден и развёрнут.

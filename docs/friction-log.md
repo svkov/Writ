@@ -20,6 +20,11 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-13 · Спринт 23
+
+- **[other]** новый sprint-worktree стартовал без `node_modules`, из-за чего первый `npm test` у dev-субагента падал на `vitest: command not found` до `npm install` · воспроизв.: раз · где: старт dev-сессии в `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprints_23_27` · проверено: да · статус: wontfix · действие: разовый шум worktree; постоянные инструкции не менялись
+- **[doc-inaccuracy]** dev-инструкция требовала переносить дизайн-доки только `design/active/ -> design/reference/`, хотя спринт 23 брал ready-доки из `design/backlog/` · воспроизв.: всегда для backlog-ready задач · где: `docs/agents/dev.md`, `docs/active-sprint.md` · проверено: да · статус: fixed · действие: формулировка DoD уточнена до `design/active|backlog/ -> design/reference/`
+
 ## 2026-06-13 · Обработка трения после merge 18–22
 
 - **[code-smell]** TypeScript/ESLint ловили unused imports/locals, но не ловили лишние named exports, из-за чего внутренние DTO/helper symbols выглядели как публичный контракт модулей · воспроизв.: всегда · где: `src/**/*.ts`, pre-commit · проверено: да · статус: fixed · действие: добавлен `scripts/check-unused-exports.mjs`, `npm run lint:exports`, pre-commit hook `exports`; лишние exports сняты
