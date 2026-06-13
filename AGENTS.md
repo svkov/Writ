@@ -59,7 +59,7 @@ npm run test:e2e -- --grep "pattern"  # запустить конкретный 
 
 ## Подводные камни для агентов
 
-- **Параллельная работа dev/PM:** если другой агент параллельно двигает документы или PM-бэклог, разработку вести в отдельном `git worktree`, а не в том же checkout. Иначе `git status` смешивает продуктовый diff, PM-перемещения и friction-log.
+- **Спринтовая разработка в worktree:** каждый автономный прогон тимлида по спринтам вести в отдельном `git worktree`. Правило: один тимлид-прогон — один worktree и одна dev-ветка. Основной checkout остаётся для PM-документов, приёмки и финального merge в `main`.
 - **Fresh Vite для E2E:** перед `npm run test:e2e` всегда делать `pkill -f vite; npm run dev`. Playwright чувствителен к stale dev-server state и может проверять старый bundle.
 - **Sandbox и проверки:** `npm test`, `npm run build`, `npm run dev`, `npm run test:e2e`, `git add/commit` могут требовать escalated permissions, потому Vite/Vitest пишут cache/temp-файлы. Это нормальный путь, а не повод обходить проверки.
 - **Шум Node/Vitest:** `ExperimentalWarning: localStorage is not available because --localstorage-file was not provided` сейчас неблокирующий; тесты должны оставаться зелёными.
