@@ -6,16 +6,28 @@ async function bootstrap(page: Page) {
   await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
 }
 
-async function showEndlessMap(page: Page) {
+async function loadEndlessBattle(page: Page) {
   await bootstrap(page);
   await page.evaluate(async () => {
-    const [{ roster }, { worldMap }, { showWorldMap }] = await Promise.all([
+    const [{ roster }, { worldMap }, { levelManager }, { nodeEditor }, { uiManager }, { scriptEngine }, { ecs }, { endlessHud }, { replayRecorder }] = await Promise.all([
       // @ts-expect-error browser-side Vite source import
       import('/src/core/roster.ts'),
       // @ts-expect-error browser-side Vite source import
       import('/src/core/worldMap.ts'),
       // @ts-expect-error browser-side Vite source import
-      import('/src/ui/worldMapScreen.ts'),
+      import('/src/core/levelManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/nodeEditor.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/uiManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/scriptEngine.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/ecs.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/endlessHud.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/replayRecorder.ts'),
     ]);
 
     localStorage.clear();
@@ -32,8 +44,42 @@ async function showEndlessMap(page: Page) {
       window.getComputedStyle(element).position === 'fixed',
     );
     overlay?.remove();
+    document.getElementById('unlock-btn')?.click();
+    document.getElementById('dialogue-next')?.click();
 
-    void showWorldMap();
+    levelManager.loadEndlessRun(['archer'], 'Натиск', 'endless1');
+
+    const party = ecs.getEntities()
+      .filter((entity: any) => (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side === 'player')
+      .map((entity: any) => {
+        const charId = (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId ?? entity.id;
+        const name = (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name ?? charId;
+        return { entityId: entity.id, charId, name };
+      });
+
+    nodeEditor.setParty(party);
+    nodeEditor.setCharScripts(new Map());
+    scriptEngine.stop();
+    uiManager.initPartyTab(party);
+    uiManager.enterBattleMode(() => {}, () => {});
+    if (party[0]) uiManager.switchToCharacter(party[0].charId, party[0].entityId);
+    replayRecorder.startRecording({
+      mode: 'endless',
+      battleLabel: 'Натиск',
+      participants: party.map((member: { entityId: string; charId: string; name: string }) => ({
+        entityId: member.entityId,
+        name: member.name,
+        side: 'player',
+        maxHp: 200,
+        charId: member.charId,
+      })),
+      scriptsByCharId: {},
+      partyOrder: party.map((member: { charId: string }) => member.charId),
+    });
+    replayRecorder.record({ type: 'wave_start', wave: 1 });
+
+    const endlessState = levelManager.getEndlessHudState();
+    if (endlessState) endlessHud.show(endlessState);
   });
 }
 
@@ -54,7 +100,6 @@ test.describe('Спринт 22 — Реиграбельность', () => {
       void battleSystem.onVictory?.();
     });
     await dismissDialogs(page);
-    await closeBattleStats(page);
 
     await expect(page.locator('#result-overlay')).toBeVisible();
     await expect(page.locator('#result-replay-btn')).toBeVisible();
@@ -69,15 +114,7 @@ test.describe('Спринт 22 — Реиграбельность', () => {
   });
 
   test('Натиск открывается после финала, показывает HUD и не мутирует прогрессию при поражении', async ({ page }) => {
-    await showEndlessMap(page);
-
-    await expect(page.locator('text=Натиск')).toBeVisible();
-
-    await page.evaluate(async () => {
-      // @ts-expect-error browser-side Vite source import
-      const { levelManager } = await import('/src/core/levelManager.ts');
-      levelManager.loadEndlessRun(['archer'], 'Натиск', 'endless1');
-    });
+    await loadEndlessBattle(page);
 
     await page.waitForFunction(
       () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),

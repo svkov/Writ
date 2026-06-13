@@ -10,8 +10,6 @@ import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
 import { inputSystem } from './inputSystem';
 import { roster, CharacterState, CHARACTER_DEFS } from './roster';
-import { showLevelUpScreen } from '../ui/levelUpScreen';
-import { showUnlockScreen } from '../ui/unlockScreen';
 import { narrativeManager } from './narrativeManager';
 import { tooltipSystem } from '../ui/tooltipSystem';
 import { combatStats } from './combatStats';
@@ -20,13 +18,13 @@ import { showBattleStatsScreen } from '../ui/battleStatsScreen';
 import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
 import { rollLootItems } from './equipment';
-import { showLootScreen } from '../ui/lootScreen';
 import { worldMap } from './worldMap';
 import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import { showEndlessResultScreen } from '../ui/endlessResultScreen';
 import { showReplayScreen } from '../ui/replayScreen';
-import { showAutomationUnlockScreen } from '../ui/automationUnlockScreen';
+import { type LevelUpArgs } from '../ui/levelUpScreen';
+import { showPostBattleOverlay } from '../ui/postBattleOverlay';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -1157,24 +1155,16 @@ class LevelManager {
         rosterClasses: CHARACTER_DEFS.map(charDef => charDef.characterClass),
       })
       : [];
-    if (lootItems.length > 0) {
-      const pickedItemId = await showLootScreen(lootItems);
-      if (pickedItemId) {
-        roster.addItem(pickedItemId);
-      }
-    }
 
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
     const objectiveStates = combatStats.getStates();
     const objectiveBonus = combatStats.getEarnedXpBonus();
     const objectiveEssenceBonus = combatStats.getEarnedEssenceBonus();
-    await this.processVictoryProgression(
+    const growth = this.processVictoryProgression(
       levelId,
       def.xpReward + objectiveBonus,
       def.essenceReward + objectiveEssenceBonus,
     );
-
-    try { await narrativeManager.playEvent(this.currentNodeId, 'after_win'); } catch { /* skip narrative on error */ }
 
     if (levelId === 1 && !scriptEngine.isRunning()) {
       tooltipSystem.show(
@@ -1183,15 +1173,47 @@ class LevelManager {
       );
     }
 
-    await showBattleStatsScreen({ elapsedSec: timeSec, stats: combatStats.getEntityBattleStats() });
     replayRecorder.finishRecording({ resultLabel: 'Победа' });
-
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
-    const objectiveSummary = `Задачи: ${completedObjectives}/${objectiveStates.length}${objectiveBonus > 0 ? ` · +${objectiveBonus} XP` : ''}${objectiveEssenceBonus > 0 ? ` · +${objectiveEssenceBonus} эссенции` : ''}`;
-    this.showVictoryOverlay(levelId, timeSec, heroStats, [objectiveSummary, def.victoryHint].filter(Boolean).join('\n'));
+    const pickedItem = await showPostBattleOverlay({
+      outcome: 'victory',
+      battleLabel: this.currentNodeName,
+      elapsedSec: timeSec,
+      partyHp: heroStats,
+      primaryLabel: 'На карту мира →',
+      summaryLines: [
+        `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
+        ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
+        ...(def.victoryHint ? [def.victoryHint] : []),
+      ],
+      objectives: objectiveStates.map((state) => ({
+        id: state.objective.id,
+        description: state.objective.description,
+        status: state.status,
+        xpBonus: state.objective.reward.xpBonus ?? 0,
+        essenceBonus: state.objective.reward.essence ?? 0,
+      })),
+      rewards: {
+        xp: def.xpReward,
+        xpBonus: objectiveBonus,
+        essence: def.essenceReward,
+        essenceBonus: objectiveEssenceBonus,
+      },
+      stats: combatStats.getEntityBattleStats(),
+      lootItems,
+      growth,
+      replayAvailable: !!replayRecorder.getLastBattle(),
+      onReplay: async () => {
+        await showReplayScreen();
+      },
+    });
+    if (pickedItem.lootChoice) {
+      roster.addItem(pickedItem.lootChoice);
+    }
+    this.callbacks?.onNextLevel?.(levelId);
   }
 
-  private async processVictoryProgression(levelId: number, xpReward: number, essenceReward: number) {
+  private processVictoryProgression(levelId: number, xpReward: number, essenceReward: number) {
     roster.addEssence(essenceReward);
 
     // Начисляем XP всем участникам боя
@@ -1204,11 +1226,12 @@ class LevelManager {
     }
 
     // Показываем экраны level-up последовательно
+    const levelUps: LevelUpArgs[] = [];
     for (const charId of leveledUpIds) {
       const result = roster.levelUp(charId);
       if (!result) continue;
       const charDef = roster.getDef(charId)!;
-      await showLevelUpScreen({
+      levelUps.push({
         characterName: charDef.name,
         newLevel: result.newLevel,
         hpGain: Math.round(result.hpGain * 10) / 10,
@@ -1217,27 +1240,19 @@ class LevelManager {
       });
     }
 
-    if (levelId === 1 && roster.unlockAutomation()) {
-      await showAutomationUnlockScreen();
-    }
+    const automationUnlocked = levelId === 1 && roster.unlockAutomation();
 
     // Разблокировка новых персонажей
     const toUnlock = roster.getToUnlock(levelId);
     for (const charDef of toUnlock) {
       roster.unlock(charDef.id);
-      await showUnlockScreen(charDef);
-      if (charDef.id === 'healer') {
-        tooltipSystem.show(
-          'healer_unlock',
-          'Лекарь умеет лечить. Напиши ему: «если союзник HP < 50% → лечить слабейшего».',
-        );
-      } else if (charDef.id === 'paladin') {
-        tooltipSystem.show(
-          'paladin_unlock',
-          'Паладин — живой щит. Используй «провокацию» чтобы враги атаковали его, а не Лекаря.',
-        );
-      }
     }
+
+    return {
+      automationUnlocked,
+      levelUps,
+      unlockedChars: toUnlock,
+    };
   }
 
   private getPartyHpSummary(): { current: number; max: number } {
@@ -1294,10 +1309,37 @@ class LevelManager {
     }
     const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
     const def = LEVELS.find(l => l.id === this.currentLevel);
-    try { await narrativeManager.playEvent(this.currentNodeId, 'after_loss'); } catch { /* skip narrative on error */ }
-    await showBattleStatsScreen({ elapsedSec: defeatTimeSec, stats: combatStats.getEntityBattleStats() });
     replayRecorder.finishRecording({ resultLabel: 'Поражение' });
-    this.showDefeatOverlay(this.currentLevel, def?.defeatHint ?? '');
+    await showPostBattleOverlay({
+      outcome: 'defeat',
+      battleLabel: this.currentNodeName,
+      elapsedSec: defeatTimeSec,
+      partyHp: this.getPartyHpSummary(),
+      primaryLabel: 'Попробовать снова',
+      summaryLines: [
+        ...(def?.defeatHint ? [`Подсказка: ${def.defeatHint}`] : []),
+        ...narrativeManager.getEventLines(this.currentNodeId, 'after_loss').map((line) => line.text),
+      ],
+      objectives: combatStats.getStates().map((state) => ({
+        id: state.objective.id,
+        description: state.objective.description,
+        status: state.status,
+        xpBonus: state.objective.reward.xpBonus ?? 0,
+        essenceBonus: state.objective.reward.essence ?? 0,
+      })),
+      rewards: {
+        xp: 0,
+        xpBonus: 0,
+        essence: 0,
+        essenceBonus: 0,
+      },
+      stats: combatStats.getEntityBattleStats(),
+      replayAvailable: !!replayRecorder.getLastBattle(),
+      onReplay: async () => {
+        await showReplayScreen();
+      },
+    });
+    this.callbacks?.onRetry?.(this.currentLevel);
   }
 
   private updateLevelDisplay(name: string) {

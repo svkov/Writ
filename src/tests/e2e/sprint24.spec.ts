@@ -87,8 +87,9 @@ test.describe('Спринт 24 — онбординг и поток сессии
       void battleSystem.onVictory?.();
     });
 
-    await expect(page.locator('[data-automation-unlock="true"]')).toContainText('Автоматизация открыта');
-    await page.locator('[data-automation-unlock="true"] button').click();
+    await expect(page.locator('#result-overlay')).toBeVisible();
+    await page.getByRole('button', { name: 'Рост' }).click();
+    await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
 
     const automationUnlocked = await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import

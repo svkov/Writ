@@ -92,8 +92,12 @@ const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueLine[]>>> = {
 };
 
 class NarrativeManager {
+  getEventLines(nodeId: string, trigger: Trigger): DialogueLine[] {
+    return [...(NARRATIVES[nodeId]?.[trigger] ?? [])];
+  }
+
   async playEvent(nodeId: string, trigger: Trigger): Promise<void> {
-    const lines = NARRATIVES[nodeId]?.[trigger];
+    const lines = this.getEventLines(nodeId, trigger);
     if (!lines || lines.length === 0) return;
     await showDialogue(lines);
   }
