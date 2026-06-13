@@ -23,4 +23,12 @@ describe('worldMap chapter 2 progression', () => {
     expect(worldMap.getState('s8')).toBe('available');
     expect(worldMap.currentChapter).toBe(2);
   });
+
+  it('открывает Натиск только после финального узла истории', () => {
+    expect(worldMap.getState('endless1')).toBe('locked');
+
+    worldMap.markCompleted('s8');
+
+    expect(worldMap.getState('endless1')).toBe('available');
+  });
 });

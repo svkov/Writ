@@ -11,7 +11,6 @@ import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
 import { worldMap } from './core/worldMap';
 import { showWorldMap } from './ui/worldMapScreen';
-import { roster } from './core/roster';
 import { narrativeManager } from './core/narrativeManager';
 import { tooltipSystem } from './ui/tooltipSystem';
 import { combatLog } from './core/combatLog';
@@ -21,6 +20,8 @@ import { scriptLibrary } from './core/scriptLibrary';
 import { objectiveTracker } from './ui/objectiveTracker';
 import { combatStats } from './core/combatStats';
 import { showWorkshopScreen } from './ui/workshopScreen';
+import { endlessHud } from './ui/endlessHud';
+import { replayRecorder } from './core/replayRecorder';
 
 const app = new Application();
 
@@ -100,6 +101,10 @@ async function init() {
     nodeEditor.setCharScripts(result.scripts);
     for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
     pendingAutoMode = result.autoMode;
+    if (node.levelId === 999) {
+      levelManager.loadEndlessRun(result.selectedCharIds, node.name, nodeId);
+      return;
+    }
     await narrativeManager.playEvent(nodeId, 'before_level');
     levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
   }
@@ -142,6 +147,7 @@ async function init() {
       combatLog.clear();
       combatLogPanel.hide();
       objectiveTracker.hide();
+      endlessHud.hide();
     },
     onHeroCreated: (_id) => {
       // heroId теперь не нужен отдельно — используем onPartyCreated
@@ -168,6 +174,19 @@ async function init() {
       combatLogPanel.show();
       objectiveTracker.show(combatStats.getStates().map(state => state.objective));
 
+      replayRecorder.startRecording({
+        mode: levelManager.getReplayMode(),
+        battleLabel: levelManager.getCurrentBattleLabel(),
+        participants: levelManager.getReplayParticipants(),
+        scriptsByCharId: Object.fromEntries(
+          Array.from(nodeEditor.getCharScripts().entries()).map(([charId, rules]) => [charId, rules]),
+        ),
+        partyOrder: party.map(member => member.charId),
+      });
+      if (levelManager.isEndlessMode) {
+        replayRecorder.record({ type: 'wave_start', wave: 1 });
+      }
+
       uiManager.enterBattleMode(
         async () => {
           if (levelManager.battleEnded) return;
@@ -187,6 +206,9 @@ async function init() {
         uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(primary.charId), primary.charId);
       }
 
+      const endlessState = levelManager.getEndlessHudState();
+      if (endlessState) endlessHud.show(endlessState);
+
       if (levelManager.currentLevel === 1 && !pendingAutoMode) {
         tooltipSystem.show(
           'first_battle',
@@ -197,10 +219,6 @@ async function init() {
     onNextLevel: (_levelId) => {
       if (currentNodeId) {
         worldMap.markCompleted(currentNodeId);
-        if (worldMap.isLastNode(currentNodeId)) {
-          worldMap.reset();
-          roster.reset();
-        }
       }
       goToWorldMap().catch(console.error);
     },
@@ -220,12 +238,15 @@ async function init() {
     const currentTime = performance.now() / 1000;
 
     battleSystem.update(deltaTime, currentTime);
+    levelManager.update();
     renderSystem.update(deltaTime);
     updateSkillUI();
     updatePartyTab();
     nodeEditor.update();
     combatLogPanel.update();
     objectiveTracker.update();
+    const endlessState = levelManager.getEndlessHudState();
+    if (endlessState) endlessHud.update(endlessState);
     if (uiManager.currentEntityId) {
       uiManager.tickBattleScriptHighlights(uiManager.currentEntityId);
     }

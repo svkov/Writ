@@ -115,6 +115,13 @@ const WORLD_NODES: WorldNode[] = [
     unlockCondition: { type: 'complete', nodeId: 's7' },
     repeatable: false,
   },
+  {
+    id: 'endless1', type: 'farm', name: 'Натиск',
+    enemies: 'Бесконечные волны знакомых врагов', levelId: 999,
+    col: 1, row: 8,
+    unlockCondition: { type: 'complete', nodeId: 's8' },
+    repeatable: true,
+  },
 ];
 
 class WorldMapManager {
@@ -125,7 +132,7 @@ class WorldMapManager {
   }
 
   get currentChapter(): 1 | 2 {
-    const chapter2Unlocked = ['s5', 'side2', 's6', 's7', 's8'].some(nodeId => {
+    const chapter2Unlocked = ['s5', 'side2', 's6', 's7', 's8', 'endless1'].some(nodeId => {
       const state = this.nodeStates.get(nodeId);
       return state === 'available' || state === 'completed' || state === 'failed';
     });
