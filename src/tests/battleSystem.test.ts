@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ecs } from '../core/ecs';
 import { battleSystem, hasLivingPlayerHeroes } from '../core/battleSystem';
+import { combatLog } from '../core/combatLog';
 import {
   StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, FactionComponent, SkillComponent,
@@ -49,6 +50,7 @@ function makeUnit(opts: {
 beforeEach(() => {
   ecs.reset();
   roster.reset();
+  combatLog.clear();
   battleSystem['lastTick'] = 0;
 });
 
@@ -109,6 +111,27 @@ describe('BattleSystem — фильтр поражения и агр', () => {
     expect(battleSystem.activateEntitySkill(backlinePaladin.id)).toBe(true);
 
     expect(ecs.getComponent<TargetComponent>(enemy, 'target')?.targetId).toBe(backlinePaladin.id);
+  });
+
+  it('лог навыка врага использует читаемое имя вместо slug', () => {
+    const hero = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 12, def: 0 });
+    const enemy = makeUnit({ name: 'Колдун', side: 'enemy', hp: 100, atk: 12, def: 0 });
+    ecs.addComponent<SkillComponent>(enemy, 'skill', {
+      id: 'status_burn',
+      type: 'attack',
+      value: 18,
+      cooldown: 5,
+      currentCd: 0,
+      targetType: 'enemy',
+      appliesStatus: { type: 'burn', duration: 3, power: 8 },
+    });
+    ecs.getComponent<TargetComponent>(enemy, 'target')!.targetId = hero.id;
+
+    expect(battleSystem.activateEntitySkill(enemy.id)).toBe(true);
+
+    const latestText = combatLog.getRecent(1)[0]?.text ?? '';
+    expect(latestText).toContain('Огненный удар');
+    expect(latestText).not.toContain('status_burn');
   });
 });
 

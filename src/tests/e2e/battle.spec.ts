@@ -2,31 +2,11 @@ import { test, expect } from 'playwright/test';
 import { navigateToBattle, dismissDialogs } from './helpers';
 
 test.describe('Combat log', () => {
-  test('panel is visible and shows attack entries in collapsed view', async ({ page }) => {
+  test('panel is visible and expanded by default', async ({ page }) => {
     await navigateToBattle(page);
-    await page.waitForTimeout(3000);
 
     const panel = page.locator('#combat-log-panel');
     await expect(panel).toBeVisible();
-
-    const items = page.locator('#combat-log-list > div');
-    const count = await items.count();
-    expect(count).toBeGreaterThan(0);
-
-    // Свёрнутый вид не показывает скрипт-записи (цвет #555 = rgb(85,85,85))
-    const colors = await items.evaluateAll(els =>
-      els.map(el => window.getComputedStyle(el).color),
-    );
-    expect(colors.some(c => c === 'rgb(85, 85, 85)')).toBe(false);
-  });
-
-  test('expands to 160px and shows timestamps + script entries', async ({ page }) => {
-    await navigateToBattle(page);
-
-    // Используем evaluate чтобы не блокироваться на возможных оверлеях
-    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click());
-
-    const panel = page.locator('#combat-log-panel');
     await expect(panel).toHaveCSS('height', '160px');
 
     await page.waitForFunction(
@@ -43,26 +23,38 @@ test.describe('Combat log', () => {
     const count = await items.count();
     expect(count).toBeGreaterThan(4);
 
-    // Временны́е метки [M:SS]
     const first = await items.first().textContent();
     expect(first).toMatch(/\[\d+:\d{2}\]/);
 
-    // Есть хотя бы одна скрипт-запись (серый)
     const colors = await items.evaluateAll(els =>
       els.map(el => window.getComputedStyle(el).color),
     );
     expect(colors.some(c => c === 'rgb(85, 85, 85)')).toBe(true);
   });
 
-  test('collapses back to 46px', async ({ page }) => {
+  test('collapses to 46px and hides script entries from compact view', async ({ page }) => {
     await navigateToBattle(page);
-    await page.waitForTimeout(2000);
 
-    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click()); // expand
-    await page.waitForTimeout(200);
+    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click());
+
+    const panel = page.locator('#combat-log-panel');
+    await expect(panel).toHaveCSS('height', '46px');
+
+    const items = page.locator('#combat-log-list > div');
+    const colors = await items.evaluateAll(els =>
+      els.map(el => window.getComputedStyle(el).color),
+    );
+    expect(colors.some(c => c === 'rgb(85, 85, 85)')).toBe(false);
+  });
+
+  test('expands back to 160px after manual toggle', async ({ page }) => {
+    await navigateToBattle(page);
+
     await page.evaluate(() => document.getElementById('combat-log-toggle')?.click()); // collapse
+    await page.waitForTimeout(200);
+    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click()); // expand
 
-    await expect(page.locator('#combat-log-panel')).toHaveCSS('height', '46px');
+    await expect(page.locator('#combat-log-panel')).toHaveCSS('height', '160px');
   });
 
   test('death entry appears in red when enemy dies', async ({ page }) => {
@@ -85,10 +77,6 @@ test.describe('Combat log', () => {
       document.getElementById('result-btn')?.click();
       document.getElementById('levelup-bonuses')?.querySelector('button')?.click();
     });
-    await page.waitForTimeout(300);
-
-    // Используем evaluate — обходит блокировку оверлея
-    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click());
     await page.waitForTimeout(300);
 
     const items = page.locator('#combat-log-list > div');

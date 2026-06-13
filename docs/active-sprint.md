@@ -19,8 +19,8 @@
 
 - [x] **Раскладка отряда, ряды и агр** — раскладка на 4–6 бойцов без наложения, передний/задний ряд по классу, агр на передний ряд, саммон не держит проигранный бой
   → [docs/design/reference/party-formation-aggro.md](design/reference/party-formation-aggro.md)
-- [ ] **Читаемость боя, лога и целей** — лог развёрнут по умолчанию, трекер задач не перекрывает отряд, slug-и скиллов заменены русскими именами через общий словарь
-  → [docs/design/backlog/combat-readability.md](design/backlog/combat-readability.md)
+- [x] **Читаемость боя, лога и целей** — лог развёрнут по умолчанию, трекер задач не перекрывает отряд, slug-и скиллов заменены русскими именами через общий словарь
+  → [docs/design/reference/combat-readability.md](design/reference/combat-readability.md)
 - [ ] **Визуализация статусов** — бэйджи над HP-баром + ауры на теле для marked/shield/burn/rallied/regeneration/stun; визуальный отладчик скрипта
   → [docs/design/backlog/status-visualization.md](design/backlog/status-visualization.md)
 

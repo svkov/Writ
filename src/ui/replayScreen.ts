@@ -1,5 +1,6 @@
 import { buildReplayMarks, buildReplayState } from '../core/replayPlayer';
 import { ReplayEvent, replayRecorder } from '../core/replayRecorder';
+import { getSkillDisplayName } from '../core/scriptEngine';
 import { renderFlowDiagram } from './flowRenderer';
 
 function formatTime(ms: number): string {
@@ -14,7 +15,7 @@ function eventLabel(event: ReplayEvent, names: Map<string, string>): string {
     case 'attack':
       return `${names.get(event.from) ?? event.from} → ${names.get(event.to) ?? event.to}: ${event.dmg}`;
     case 'skill':
-      return `${names.get(event.who) ?? event.who}: ${event.skill}${event.target ? ` → ${names.get(event.target) ?? event.target}` : ''}`;
+      return `${names.get(event.who) ?? event.who}: ${getSkillDisplayName(event.skill)}${event.target ? ` → ${names.get(event.target) ?? event.target}` : ''}`;
     case 'death':
       return `${names.get(event.who) ?? event.who} погиб`;
     case 'rule_fired':

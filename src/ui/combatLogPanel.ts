@@ -14,7 +14,7 @@ class CombatLogPanel {
   private panel: HTMLElement | null = null;
   private logList: HTMLElement | null = null;
   private toggleBtn: HTMLElement | null = null;
-  private expanded = false;
+  private expanded = true;
   private lastCount = -1;
 
   init() {
@@ -32,27 +32,36 @@ class CombatLogPanel {
     this.logList = document.getElementById('combat-log-list');
     this.toggleBtn = document.getElementById('combat-log-toggle');
     this.toggleBtn?.addEventListener('click', () => this.toggle());
+    this.applyExpandedState();
   }
 
   show() {
-    if (this.panel) this.panel.style.display = 'flex';
+    if (!this.panel) return;
+    this.expanded = true;
+    this.lastCount = -1;
+    this.panel.style.display = 'flex';
+    this.applyExpandedState();
+    this.render();
   }
 
   hide() {
     if (!this.panel) return;
     this.panel.style.display = 'none';
-    this.expanded = false;
-    this.panel.style.height = '46px';
-    if (this.toggleBtn) this.toggleBtn.textContent = '▲ развернуть';
+    this.expanded = true;
+    this.applyExpandedState();
     this.lastCount = -1;
   }
 
   private toggle() {
     this.expanded = !this.expanded;
-    if (this.panel) this.panel.style.height = this.expanded ? '160px' : '46px';
-    if (this.toggleBtn) this.toggleBtn.textContent = this.expanded ? '▼ свернуть' : '▲ развернуть';
+    this.applyExpandedState();
     this.lastCount = -1;
     this.render();
+  }
+
+  private applyExpandedState() {
+    if (this.panel) this.panel.style.height = this.expanded ? '160px' : '46px';
+    if (this.toggleBtn) this.toggleBtn.textContent = this.expanded ? '▼ свернуть' : '▲ развернуть';
   }
 
   update() {

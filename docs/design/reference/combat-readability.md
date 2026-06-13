@@ -2,7 +2,7 @@
 priority: P1
 tags: [ui, combat, bugfix]
 size: M
-status: ready
+status: done
 ---
 
 # combat-readability — Читаемость боя, лога и целей

@@ -111,6 +111,53 @@ export const BASE_CHAR_SKILL_DEFS: Record<string, SkillDef[]> = {
   ],
 };
 
+export const SKILL_DISPLAY_NAMES: Record<string, string> = {
+  precise_shot: 'Точный выстрел',
+  volley: 'Залп',
+  ally_heal: 'Лечение',
+  taunt: 'Провокация',
+  ember_bolt: 'Ядовитый болт',
+  frenzy_strike: 'Яростный удар',
+  bone_guard: 'Костяной страж',
+  mark: 'Отметить цель',
+  shrapnel: 'Осколки',
+  faith_shield: 'Щит веры',
+  cover_ally: 'Прикрыть',
+  firestorm: 'Огненный ливень',
+  blood_cleave: 'Кровавый разлом',
+  weakening_hex: 'Печать упадка',
+  heal_ally: 'Лечение союзника',
+  status_stun: 'Оглушающий удар',
+  status_burn: 'Огненный удар',
+  rally_swamp: 'Болотный клич',
+  cave_summon: 'Призыв миньона',
+  lava_shield: 'Лавовый щит',
+  boss_burn: 'Пламя маршала',
+  boss_summon: 'Костяной призыв',
+  boss_poison: 'Ядовитый выброс',
+};
+
+function humanizeSkillId(skillId: string): string {
+  return skillId
+    .split('_')
+    .filter(Boolean)
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+export function getSkillDisplayName(skillId: string, charId?: string): string {
+  const charSkillName = charId
+    ? getCharacterSkillDefs(charId).find(skill => skill.id === skillId)?.name
+    : undefined;
+
+  return charSkillName
+    ?? SKILL_DISPLAY_NAMES[skillId]
+    ?? Object.values(BASE_CHAR_SKILL_DEFS)
+      .flat()
+      .find(skill => skill.id === skillId)?.name
+    ?? humanizeSkillId(skillId);
+}
+
 export function getCharacterSkillDefs(charId: string): SkillDef[] {
   return [
     ...(BASE_CHAR_SKILL_DEFS[charId] ?? []),

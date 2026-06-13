@@ -14,9 +14,10 @@ class ObjectiveTracker {
     const panel = document.createElement('aside');
     panel.id = 'objective-tracker';
     panel.style.cssText = [
-      'position:fixed', 'top:62px', 'left:12px', 'z-index:9', 'width:270px',
+      'position:fixed', 'top:58px', 'left:50%', 'transform:translateX(-50%)', 'z-index:9', 'width:min(360px, calc(100vw - 32px))',
       'background:rgba(14,14,22,.92)', 'border:1px solid #3a3a4a', 'border-radius:7px',
       'padding:9px 11px', 'box-sizing:border-box', 'pointer-events:none',
+      'max-width:calc(100vw - 32px)', 'text-align:left',
     ].join(';');
     document.body.appendChild(panel);
     this.panel = panel;

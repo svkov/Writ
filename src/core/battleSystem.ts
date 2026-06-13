@@ -23,7 +23,7 @@ import {
   SummonUnitConfig,
   BattlePositionComponent,
 } from './components';
-import { scriptEngine, ScriptAction, getRuleLabel } from './scriptEngine';
+import { scriptEngine, ScriptAction, getRuleLabel, getSkillDisplayName } from './scriptEngine';
 import { combatLog } from './combatLog';
 import { combatStats } from './combatStats';
 import { isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
@@ -247,6 +247,7 @@ export class BattleSystem {
       const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
       const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
       const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
+      const skillName = this.getEntitySkillDisplayName(caster, skill.id);
 
       if (targetHealth && targetStats) {
         let damage = Math.floor((skill.value * 100) / (100 + targetStats.def));
@@ -257,8 +258,8 @@ export class BattleSystem {
 
         if (damage > 0) {
           targetHealth.current = Math.max(0, targetHealth.current - damage);
-          console.log(`✨ [${casterName}] использует ${skill.id} → [${targetName}]: ${damage} урона`);
-          combatLog.add('skill', `${casterName} → ${targetName}: ${damage} (${skill.id})`);
+          console.log(`✨ [${casterName}] использует ${skillName} → [${targetName}]: ${damage} урона`);
+          combatLog.add('skill', `${casterName}: ${skillName} → ${targetName}: ${damage} урона`);
           this.emitDamage(actualTarget, damage, 'damage');
           combatStats.recordDamageDealt(caster.id, damage);
           combatStats.recordDamageReceived(actualTarget.id, damage);
@@ -362,7 +363,7 @@ export class BattleSystem {
       const targetNames = targets
         .map(target => ecs.getComponent<NameComponent>(target, 'name')?.name ?? 'цель')
         .join(', ');
-      combatLog.add('skill', `${casterName}: ${skill.id} → ${targetNames}`);
+      combatLog.add('skill', `${casterName}: ${this.getEntitySkillDisplayName(caster, skill.id)} → ${targetNames}`);
       this.recordSkillEvent(caster, skill.id, targets[0]);
       this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -378,7 +379,7 @@ export class BattleSystem {
 
       const summoned = this.createSummonedUnit(caster, skill.summon.template);
       const targetName = ecs.getComponent<NameComponent>(summoned, 'name')?.name ?? 'Миньон';
-      combatLog.add('skill', `${casterName} призывает ${targetName}`);
+      combatLog.add('skill', `${casterName}: ${this.getEntitySkillDisplayName(caster, skill.id)} → ${targetName}`);
       this.recordSkillEvent(caster, skill.id, summoned);
       this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -907,7 +908,7 @@ export class BattleSystem {
     const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
     if (!skill) return false;
     if (skill.currentCd > 0) {
-      console.log(`⏳ [${skill.id}] ещё на кулдауне: ${skill.currentCd.toFixed(1)}с`);
+      console.log(`⏳ [${this.getEntitySkillDisplayName(entity, skill.id)}] ещё на кулдауне: ${skill.currentCd.toFixed(1)}с`);
       return false;
     }
     const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? 'Unknown';
@@ -1221,6 +1222,11 @@ export class BattleSystem {
 
   private isSummonedUnit(entity: Entity): boolean {
     return ecs.getComponent<BattlePositionComponent>(entity, 'battlePosition')?.summoned ?? false;
+  }
+
+  private getEntitySkillDisplayName(entity: Entity, skillId: string): string {
+    const charId = ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId;
+    return getSkillDisplayName(skillId, charId);
   }
 
   private acquireTarget(attacker: Entity, targetComp: TargetComponent, targetSide: 'player' | 'enemy'): Entity | null {

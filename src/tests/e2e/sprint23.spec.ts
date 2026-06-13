@@ -166,4 +166,92 @@ test.describe('Спринт 23 — формация и агр', () => {
     await expect(page.locator('#result-overlay')).toBeVisible();
     await expect(page.locator('#result-title')).toHaveText('ПОРАЖЕНИЕ');
   });
+
+  test('трекер задач не перекрывает колонку отряда на обычном и широком окне', async ({ page }) => {
+    for (const width of [1280, 1600]) {
+      await page.setViewportSize({ width, height: 820 });
+      await loadBattle(page, {
+        levelId: 3,
+        selectedCharIds: ['archer', 'healer', 'paladin'],
+        label: `Спринт 23 · tracker ${width}`,
+      });
+
+      const { overlapsPartyColumn } = await page.evaluate(async () => {
+        const [{ ecs }] = await Promise.all([
+          // @ts-expect-error browser-side Vite source import
+          import('/src/core/ecs.ts'),
+        ]);
+
+        const tracker = document.getElementById('objective-tracker');
+        const canvas = document.querySelector('canvas');
+        if (!tracker || !canvas) return { overlapsPartyColumn: true };
+
+        const trackerRect = tracker.getBoundingClientRect();
+        const canvasRect = canvas.getBoundingClientRect();
+        const scaleX = canvasRect.width / window.innerWidth;
+        const scaleY = canvasRect.height / window.innerHeight;
+
+        const heroRects = ecs.getEntities()
+          .filter((entity: any) => (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side === 'player')
+          .map((entity: any) => ecs.getComponent(entity, 'transform') as { x: number; y: number; width: number; height: number } | undefined)
+          .filter((transform: { x: number; y: number; width: number; height: number } | undefined): transform is { x: number; y: number; width: number; height: number } => !!transform)
+          .map((transform: { x: number; y: number; width: number; height: number }) => ({
+            left: canvasRect.left + transform.x * scaleX,
+            right: canvasRect.left + (transform.x + transform.width) * scaleX,
+            top: canvasRect.top + transform.y * scaleY,
+            bottom: canvasRect.top + (transform.y + transform.height) * scaleY,
+          }));
+
+        const overlapsPartyColumn = heroRects.some((heroRect: { left: number; right: number; top: number; bottom: number }) => !(
+          trackerRect.right <= heroRect.left ||
+          trackerRect.left >= heroRect.right ||
+          trackerRect.bottom <= heroRect.top ||
+          trackerRect.top >= heroRect.bottom
+        ));
+
+        return { overlapsPartyColumn };
+      });
+
+      expect(overlapsPartyColumn).toBe(false);
+    }
+  });
+
+  test('лог показывает имена скиллов вместо slug-ов', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 820 });
+    await loadBattle(page, {
+      levelId: 4,
+      selectedCharIds: ['archer', 'healer', 'paladin'],
+      label: 'Спринт 23 · skill names',
+    });
+
+    const texts = await page.evaluate(async () => {
+      const [{ ecs }, { battleSystem }, { combatLog }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/battleSystem.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/combatLog.ts'),
+      ]);
+
+      const archer = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId === 'archer');
+      const mage = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Колдун');
+      if (!archer || !mage) return [];
+
+      combatLog.clear();
+      const enemySkill = ecs.getComponent(mage, 'skill') as { currentCd?: number } | undefined;
+      if (enemySkill) enemySkill.currentCd = 0;
+      battleSystem.activateSkill(archer.id, 0);
+      battleSystem.activateEntitySkill(mage.id);
+      return combatLog.getAll().map((entry: { text: string }) => entry.text);
+    });
+
+    const joined = texts.join('\n');
+    expect(joined).toContain('Точный выстрел');
+    expect(joined).toContain('Огненный удар');
+    expect(joined).not.toContain('precise_shot');
+    expect(joined).not.toContain('status_burn');
+  });
 });

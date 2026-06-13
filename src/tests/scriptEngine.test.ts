@@ -8,6 +8,7 @@ import {
   getActionLabel,
   getCharacterSkillDefs,
   getConditionStatusOptions,
+  getSkillDisplayName,
   getRuleLabel,
 } from '../core/scriptEngine';
 import {
@@ -108,6 +109,18 @@ describe('Rule labels', () => {
 
     expect(getActionLabel(act('use_skill', { type: 'skill_id', value: 'mark' }), 'archer'))
       .toBe('🏹 Отметить цель');
+  });
+});
+
+describe('Skill display names', () => {
+  it('возвращает русские имена для известных player skill id', () => {
+    expect(getSkillDisplayName('precise_shot', 'archer')).toBe('Точный выстрел');
+    expect(getSkillDisplayName('volley', 'archer')).toBe('Залп');
+  });
+
+  it('не возвращает сырой slug для enemy skill и делает fallback человекочитаемым', () => {
+    expect(getSkillDisplayName('status_burn')).toBe('Огненный удар');
+    expect(getSkillDisplayName('mystery_skill')).toBe('Mystery Skill');
   });
 });
 
