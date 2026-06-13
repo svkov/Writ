@@ -103,3 +103,14 @@
   → [reference/equipment.md](design/reference/equipment.md)
 - После победы с дропом показывается экран «Трофей» с выбором или пропуском предмета, а в бою видны минимальные визуальные оверлеи оружия/брони без поломки силуэтов
   → [reference/equipment.md](design/reference/equipment.md)
+
+---
+
+## Спринт 21 — Глава 2
+
+- Карта мира продолжена до узлов `s5–s8`: болота, пещеры и вулкан открываются по цепочке после `boss1`, а новые элиты/босс получили `aiCard`
+  → [reference/chapter-2.md](design/reference/chapter-2.md)
+- `battleSystem` и `levelManager` получили механики `rallied`-баффера, `summon`, вражеский `shield`, фазового босса и новую уязвимость по `attackType`
+  → [reference/chapter-2.md](design/reference/chapter-2.md)
+- В ростер добавлены Зара, Кайос и Грим с MVP-деревьями, Эссенцией за победы/цели и секцией найма в Мастерской; авто-анлок Главы 1 сохранён
+  → [reference/chapter-2.md](design/reference/chapter-2.md)

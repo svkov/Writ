@@ -10,18 +10,19 @@ src/
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
                         #   интеграция scriptEngine; onAllyDefeated callback;
                         #   статусные/пассивные эффекты снаряжения
+                        #   и механики врагов Главы 2 (buff / summon / boss phases)
                         #   (не сбрасывается в reset — устанавливается один раз в main.ts)
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
-                        #   материализация снаряжения и экран «Трофей»
+                        #   материализация снаряжения/новых рекрутов, Эссенция и экран «Трофей»
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
-                        #   equipment per hero; синглтон `roster`
+                        #   equipment per hero, Эссенция и покупка рекрутов; синглтон `roster`
   render/
     battleBackground.ts # процедурный фон боя по biome/seed; многослойная сцена и детали глубины
     characterAnimation.ts # чистые хелперы поз атаки; guard получает отдельную кинематику меча/щита
@@ -42,6 +43,7 @@ src/
     objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
     levelUpScreen.ts    # оверлей выбора бонуса при level-up
     unlockScreen.ts     # оверлей разблокировки нового персонажа
+    workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
   main.ts               # точка входа: инициализирует системы, запускает game loop
@@ -81,12 +83,19 @@ DMG = ATK * 100 / (100 + DEF)
 | Лира (Стрелок) | 200 | 12 | 8 | 1.2с | Точный выстрел, Залп | с начала |
 | Фрея (Лекарь) | 80 | 5 | 3 | 2.0с | Лечение 20% HP союзника, КД 4с | после ур.2 |
 | Эйтан (Паладин) | 300 | 8 | 20 | 1.8с | Провокация (все враги на него), КД 6с | после ур.3 |
+| Зара (Маг) | 110 | 18 | 4 | 1.9с | Ядовитый болт; дерево открывает `firestorm` | за Эссенцию |
+| Кайос (Берсерк) | 240 | 20 | 6 | 1.4с | Яростный удар; лечится ударами на низком HP | за Эссенцию |
+| Грим (Некромант) | 140 | 11 | 8 | 1.8с | Костяной страж; дерево открывает `weakening_hex` | за Эссенцию |
 
 XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу: уровень × 50.
 
 Спринт 20 добавил в `CharacterState`:
 - `equipment: { weapon, armor, relic }`
 - общий `ownedItems[]` в ростере, который сохраняется вместе с прогрессом в `localStorage`
+
+Спринт 21 добавил:
+- `essence` в общем прогрессе
+- новых покупаемых рекрутов; авто-анлок по уровню остался только у героев Главы 1
 
 Материализация идёт в два шага:
 - `roster.getEffectiveStats(charId)` считает базовые статы + бонусы предметов
@@ -151,12 +160,13 @@ const y = (e.clientY - rect.top) * scaleY;
 
 ## Статус-эффекты
 
-`stun | shield | burn | poison | marked | rallied | regeneration` — компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }`.
+`stun | shield | burn | poison | marked | rallied | regeneration | weakened` — компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }`.
 
 - `appliesStatus?: {type, duration, power?}` на `SkillComponent` — накладывает статус при попадании (только при `damage > 0`)
 - Stun блокирует ВСЕ атаки: авто, ручные
 - Shield поглощает урон через `applyShieldAbsorb()` — вызывается во всех путях нанесения урона
 - DoT (burn/poison): `power` = урон/тик, тикает в `processActions()`
+- `weakened` снижает исходящий урон носителя и повышает входящий
 - Эффекты снаряжения используют те же статусы: стартовый `shield`, on-hit `marked`, бонусы к урону по дебаффам, лечение на skill-use/kill, cap входящего урона
 
 ## Теги скиллов
@@ -195,5 +205,6 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
+| `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
 
 Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.
