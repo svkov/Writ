@@ -161,8 +161,6 @@ test.describe('Спринт 23 — формация и агр', () => {
       battleSystem['onEntityDefeated'](grim);
     });
 
-    await expect(page.locator('text=СТАТИСТИКА БОЯ')).toBeVisible();
-    await page.getByRole('button', { name: 'Далее →' }).click();
     await expect(page.locator('#result-overlay')).toBeVisible();
     await expect(page.locator('#result-title')).toHaveText('ПОРАЖЕНИЕ');
   });
