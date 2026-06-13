@@ -43,11 +43,11 @@
 - **★-узлы и древесные скиллы** — механика: ★-узлы открывают условия/действия редактора и новые активные скиллы (Глава 1)  
   → [design/backlog/skill-unlocks.md](design/backlog/skill-unlocks.md)
 - **Снаряжение и инвентарь** — 3 слота (оружие/броня/реликвия), дропы после боёв, экран «Трофей»  
-  → [design/backlog/equipment.md](design/backlog/equipment.md)
+  → [design/reference/equipment.md](design/reference/equipment.md)
 - **Мастерская** — постоянный экран с карты мира: ростер, скилл-деревья, снаряжение, скрипты в одном месте  
   → [design/backlog/workshop.md](design/backlog/workshop.md)
 - **Глава 2** — уровни 5+, новые механики врагов, новые персонажи (Зара/Кайос/Грим), валюта и покупка героев  
-  → [design/backlog/chapter-2.md](design/backlog/chapter-2.md)
+  → [design/active/chapter-2.md](design/active/chapter-2.md)
 - Костюмы персонажей
 - Мобильный адаптив
 

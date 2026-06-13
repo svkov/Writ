@@ -8,15 +8,20 @@ src/
     ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
     components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
-                        #   интеграция scriptEngine; onAllyDefeated callback
+                        #   интеграция scriptEngine; onAllyDefeated callback;
+                        #   статусные/пассивные эффекты снаряжения
                         #   (не сбрасывается в reset — устанавливается один раз в main.ts)
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
+    equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
+                        #   бонусы статов, condition unlocks, rollLootItems()
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
-    levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
+    levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
+                        #   материализация снаряжения и экран «Трофей»
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
-    roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы; синглтон `roster`
+    roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
+                        #   equipment per hero; синглтон `roster`
   render/
     battleBackground.ts # процедурный фон боя по biome/seed; многослойная сцена и детали глубины
     characterAnimation.ts # чистые хелперы поз атаки; guard получает отдельную кинематику меча/щита
@@ -25,7 +30,9 @@ src/
     renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, фон, контактные тени, HP-бары, имена
     sceneLayout.ts      # чистые константы и геометрия сцены: земля, горизонт, тени под ногами
   ui/
+    equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
     uiManager.ts        # DOM-интерфейс: скорость времени, вкладки Q/W/E, слоты кулдаунов
+    lootScreen.ts       # оверлей «Трофей» после победы: выбор одного предмета или skip
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
                         #   подсветка ноды; два вида: «≡ Список» / «⤷ Поток»;
                         #   в бою read-only, по умолчанию Поток
@@ -67,7 +74,7 @@ DMG = ATK * 100 / (100 + DEF)
 
 Тик логики боя: 0.1с (10 Hz). Рендер: 60 FPS через Pixi.js ticker.
 
-## Ростер персонажей
+## Ростер персонажей и снаряжение
 
 | Персонаж | HP | ATK | DEF | КД | Скилл | Разблокировка |
 |----------|----|-----|-----|----|-------|---------------|
@@ -76,6 +83,14 @@ DMG = ATK * 100 / (100 + DEF)
 | Эйтан (Паладин) | 300 | 8 | 20 | 1.8с | Провокация (все враги на него), КД 6с | после ур.3 |
 
 XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу: уровень × 50.
+
+Спринт 20 добавил в `CharacterState`:
+- `equipment: { weapon, armor, relic }`
+- общий `ownedItems[]` в ростере, который сохраняется вместе с прогрессом в `localStorage`
+
+Материализация идёт в два шага:
+- `roster.getEffectiveStats(charId)` считает базовые статы + бонусы предметов
+- `levelManager` переносит их в ECS при создании партии и добавляет `equipmentVisual`
 
 Только Стрелок имеет `activeSkills` и управляется игроком/scriptEngine.
 Лекарь и Паладин действуют автономно через компонент `skill`.
@@ -130,16 +145,19 @@ const y = (e.clientY - rect.top) * scaleY;
 
 **CHAR_SKILL_DEFS**: `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
 
+Некоторые условия могут открываться не только деревом навыков, но и экипировкой. `scriptEngine` читает это через `roster.hasEquipmentConditionUnlock(...)`, поэтому статусы вроде `marked`/`shield` могут становиться валидными условиями редактора от предмета.
+
 **SWITCH_TARGET_PARAM_OPTIONS**: поле `key` на каждом варианте — используется как `<option value>` вместо индекса, чтобы перестановка не портила сохранённые правила.
 
 ## Статус-эффекты
 
-`stun | shield | burn | poison` — компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }`.
+`stun | shield | burn | poison | marked | rallied | regeneration` — компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }`.
 
 - `appliesStatus?: {type, duration, power?}` на `SkillComponent` — накладывает статус при попадании (только при `damage > 0`)
 - Stun блокирует ВСЕ атаки: авто, ручные
 - Shield поглощает урон через `applyShieldAbsorb()` — вызывается во всех путях нанесения урона
 - DoT (burn/poison): `power` = урон/тик, тикает в `processActions()`
+- Эффекты снаряжения используют те же статусы: стартовый `shield`, on-hit `marked`, бонусы к урону по дебаффам, лечение на skill-use/kill, cap входящего урона
 
 ## Теги скиллов
 
@@ -173,6 +191,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `ruleTemplates.test.ts` | Стартовые шаблоны правил и их состав |
 | `scriptEngine.test.ts` | Все условия, evaluateScript, двухпроходная логика, activeRuleId |
 | `scriptLibrary.test.ts` | Пресеты скриптов в localStorage и операции над ними |
+| `equipment.test.ts` | Чистая логика предметов: ограничения, занятость, бонусы, rollLootItems |
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |

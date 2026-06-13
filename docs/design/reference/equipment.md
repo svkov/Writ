@@ -2,7 +2,7 @@
 priority: P2
 tags: [gameplay, progression]
 size: L
-status: draft
+status: done
 ---
 
 # equipment — Снаряжение и инвентарь

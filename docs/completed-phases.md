@@ -92,3 +92,14 @@
   → [reference/skill-unlocks.md](design/reference/skill-unlocks.md)
 - Древесные скиллы `mark / shrapnel / faith_shield / cover_ally` материализованы в бою, а `marked / shield / rallied / regeneration` проходят через `battleSystem` и сценарии Главы 1
   → [reference/skill-unlocks.md](design/reference/skill-unlocks.md)
+
+---
+
+## Спринт 20 — Снаряжение и трофеи
+
+- Появилось MVP-снаряжение: 3 слота (`weapon / armor / relic`), ограничения по классам, занятость предмета только одним героем и сохранение инвентаря/экипировки в общем roster-прогрессе
+  → [reference/equipment.md](design/reference/equipment.md)
+- Боевые статы и эффекты предметов материализуются в `levelManager`/`battleSystem`: бонусы к ATK/DEF/HP/кулдаунам, стартовые статусы, on-hit эффекты и синергии со статусами
+  → [reference/equipment.md](design/reference/equipment.md)
+- После победы с дропом показывается экран «Трофей» с выбором или пропуском предмета, а в бою видны минимальные визуальные оверлеи оружия/брони без поломки силуэтов
+  → [reference/equipment.md](design/reference/equipment.md)
