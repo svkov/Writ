@@ -173,4 +173,29 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     );
     expect(optionValues).toContain(pickedItemId!);
   });
+
+  test('экран трофея можно пропустить без добавления предмета в roster', async ({ page }) => {
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+      (window as Window & { __AUTO_RPG_TEST_FORCE_LOOT__?: boolean }).__AUTO_RPG_TEST_FORCE_LOOT__ = true;
+      if (!sessionStorage.getItem('__s20_loot_skip_bootstrap__')) {
+        localStorage.clear();
+        sessionStorage.setItem('__s20_loot_skip_bootstrap__', '1');
+      }
+    });
+
+    await loadBattleForLoot(page);
+    await page.waitForSelector('[data-loot-overlay="true"]', { timeout: 30000 });
+    await page.locator('[data-loot-skip="true"]').click();
+
+    await expect(page.locator('[data-loot-overlay="true"]')).toHaveCount(0);
+
+    await expect.poll(async () => {
+      return page.evaluate(async () => {
+        // @ts-expect-error browser-side Vite source import
+        const { roster } = await import('/src/core/roster.ts');
+        return roster.getOwnedItemIds().length;
+      });
+    }, { timeout: 10000 }).toBe(0);
+  });
 });
