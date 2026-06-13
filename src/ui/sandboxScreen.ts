@@ -3,7 +3,7 @@ import { roster } from '../core/roster';
 interface SandboxConfig {
   selectedCharIds: string[];
   enemySetup: number;
-  speed: 1 | 2 | 8;
+  speed: 1 | 2 | 4 | 8;
   autoRestart: boolean;
 }
 
@@ -66,7 +66,7 @@ export function showSandboxScreen(): Promise<SandboxConfig | null> {
     const controls = document.createElement('div');
     controls.style.cssText = 'display:flex;gap:18px;align-items:center;margin-bottom:22px;';
     controls.innerHTML =
-      '<label style="font-size:13px">Скорость: <select id="sandbox-speed" style="background:#2d2d3d;color:#fff;padding:5px"><option value="1">1x</option><option value="2">2x</option><option value="8">Макс</option></select></label>' +
+      '<label style="font-size:13px">Скорость: <select id="sandbox-speed" style="background:#2d2d3d;color:#fff;padding:5px"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option></select></label>' +
       '<label style="font-size:13px"><input id="sandbox-restart" type="checkbox" checked> авто-рестарт</label>';
     box.appendChild(controls);
 
@@ -80,7 +80,7 @@ export function showSandboxScreen(): Promise<SandboxConfig | null> {
     start.textContent = '▶ Запустить';
     start.style.cssText = 'padding:10px 18px;background:#8e44ad;color:#fff;border:0;border-radius:7px;font-weight:bold;cursor:pointer;';
     start.onclick = () => {
-      const speed = Number((controls.querySelector('#sandbox-speed') as HTMLSelectElement).value) as 1 | 2 | 8;
+      const speed = Number((controls.querySelector('#sandbox-speed') as HTMLSelectElement).value) as 1 | 2 | 4 | 8;
       const autoRestart = (controls.querySelector('#sandbox-restart') as HTMLInputElement).checked;
       overlay.remove();
       resolve({ selectedCharIds: [...selected], enemySetup: Number(enemySelect.value), speed, autoRestart });

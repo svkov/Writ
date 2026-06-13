@@ -215,6 +215,12 @@ async function init() {
           levelManager.abortBattle();
           levelManager.restartLevel();
         },
+        levelManager.canSkipBattle()
+          ? () => {
+            if (levelManager.battleEnded) return;
+            levelManager.skipCurrentBattle();
+          }
+          : null,
       );
 
       if (primary) {

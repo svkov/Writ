@@ -3,7 +3,7 @@
 import { renderFlowDiagram } from './flowRenderer';
 import { scriptEngine, Rule, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
 
-export type TimeScale = 0 | 1 | 2 | 8;
+export type TimeScale = 0 | 1 | 2 | 4 | 8;
 
 interface SkillDef {
   id: string;
@@ -183,7 +183,7 @@ export class UIManager {
 
   // ── Режим боя ─────────────────────────────────────────────────────────
 
-  public enterBattleMode(onBack: () => void, onRestart: () => void) {
+  public enterBattleMode(onBack: () => void, onRestart: () => void, onSkip?: (() => void) | null) {
     this.inBattleMode = true;
     this.battleScriptFlow = document.getElementById('battle-script-flow');
     this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
@@ -196,8 +196,13 @@ export class UIManager {
 
     const backBtn = document.getElementById('battle-back-btn');
     const restartBtn = document.getElementById('battle-restart-btn');
+    const skipBtn = document.getElementById('battle-skip-btn') as HTMLButtonElement | null;
     if (backBtn) backBtn.onclick = onBack;
     if (restartBtn) restartBtn.onclick = onRestart;
+    if (skipBtn) {
+      skipBtn.onclick = onSkip ?? null;
+      skipBtn.style.display = onSkip ? 'inline-flex' : 'none';
+    }
 
     const panel = document.getElementById('battle-script-panel');
     panel?.classList.add('visible');
@@ -216,8 +221,13 @@ export class UIManager {
 
     const backBtn = document.getElementById('battle-back-btn');
     const restartBtn = document.getElementById('battle-restart-btn');
+    const skipBtn = document.getElementById('battle-skip-btn') as HTMLButtonElement | null;
     if (backBtn) backBtn.onclick = null;
     if (restartBtn) restartBtn.onclick = null;
+    if (skipBtn) {
+      skipBtn.onclick = null;
+      skipBtn.style.display = 'none';
+    }
 
     const panel = document.getElementById('battle-script-panel');
     panel?.classList.remove('visible');

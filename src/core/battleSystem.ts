@@ -49,6 +49,12 @@ export interface BattleEndUnitState {
   summoned?: boolean;
 }
 
+export interface BattleSimulationResult {
+  outcome: 'victory' | 'defeat' | 'timeout';
+  elapsedSec: number;
+  ticks: number;
+}
+
 export function hasLivingPlayerHeroes(units: BattleEndUnitState[]): boolean {
   return units.some(unit => unit.side === 'player' && !unit.summoned);
 }
@@ -63,6 +69,7 @@ export class BattleSystem {
   public onDefeat?: () => void;
   public onAllyDefeated?: () => void;
   public onAllEnemiesDefeated?: () => boolean;
+  private resolvedOutcome: 'victory' | 'defeat' | null = null;
 
   reset() {
     this.lastTick = performance.now() / 1000;
@@ -72,28 +79,61 @@ export class BattleSystem {
     this.onVictory = undefined;
     this.onDefeat = undefined;
     this.onAllEnemiesDefeated = undefined;
+    this.resolvedOutcome = null;
     combatStats.reset();
     scriptEngine.clearAll();
   }
 
   update(deltaTime: number, currentTime: number) {
+    this.advanceTimers(deltaTime);
+
+    // Логика боя (срабатывает раз в тик)
+    if (currentTime - this.lastTick >= this.tickRate) {
+      this.lastTick = currentTime;
+      this.processActions();
+    }
+  }
+
+  simulateToEnd(maxTicks = 2400, maxSeconds = 240): BattleSimulationResult {
+    this.resolvedOutcome = null;
+    let elapsedSec = 0;
+    let ticks = 0;
+
+    while (!this.resolvedOutcome && ticks < maxTicks && elapsedSec < maxSeconds) {
+      this.advanceTimers(this.tickRate);
+      this.processActions();
+      elapsedSec += this.tickRate;
+      ticks += 1;
+    }
+
+    if (this.resolvedOutcome) {
+      return { outcome: this.resolvedOutcome, elapsedSec, ticks };
+    }
+
+    return { outcome: 'timeout', elapsedSec, ticks };
+  }
+
+  forceDefeat() {
+    if (this.resolvedOutcome) return;
+    this.resolvedOutcome = 'defeat';
+    combatStats.finish(false);
+    this.onDefeat?.();
+  }
+
+  private advanceTimers(deltaTime: number) {
     combatStats.tick(deltaTime);
-    // Обновляем кулдауны
     const entities = ecs.getEntities();
     for (const entity of entities) {
-      // Базовый кулдаун атаки
       const cd = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
       if (cd && cd.current > 0) {
         cd.current = Math.max(0, cd.current - deltaTime);
       }
 
-      // Кулдауны навыков врагов
       const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
       if (skill && skill.currentCd > 0) {
         skill.currentCd = Math.max(0, skill.currentCd - deltaTime);
       }
 
-      // Кулдауны активных скиллов игрока
       const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
       if (activeSkills) {
         for (const s of activeSkills.skills) {
@@ -103,7 +143,6 @@ export class BattleSystem {
         }
       }
 
-      // Тикаем длительность статус-эффектов
       const statusEffects = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
       if (statusEffects) {
         for (const eff of statusEffects.effects) {
@@ -111,12 +150,6 @@ export class BattleSystem {
         }
         statusEffects.effects = statusEffects.effects.filter(e => e.duration > 0);
       }
-    }
-
-    // Логика боя (срабатывает раз в тик)
-    if (currentTime - this.lastTick >= this.tickRate) {
-      this.lastTick = currentTime;
-      this.processActions();
     }
   }
 
@@ -1279,6 +1312,7 @@ export class BattleSystem {
   }
 
   private checkBattleEnd() {
+    if (this.resolvedOutcome) return;
     const entities = ecs.getEntities();
     const players: BattleEndUnitState[] = entities.flatMap(entity => {
       const side = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
@@ -1289,11 +1323,13 @@ export class BattleSystem {
 
     if (!hasLivingPlayerHeroes(players)) {
       console.log('💀 ПОРАЖЕНИЕ: Все герои погибли.');
+      this.resolvedOutcome = 'defeat';
       combatStats.finish(false);
       this.onDefeat?.();
     } else if (enemies.length === 0) {
       if (this.onAllEnemiesDefeated?.()) return;
       console.log('🎉 ПОБЕДА: Все враги повержены!');
+      this.resolvedOutcome = 'victory';
       combatStats.finish(true);
       this.onVictory?.();
     }

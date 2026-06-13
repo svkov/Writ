@@ -533,11 +533,30 @@ class LevelManager {
   private sandboxMode = false;
   private sandboxAutoRestart = false;
   private endlessRun: EndlessRunState | null = null;
+  private pendingResultNotes: string[] = [];
 
   get battleEnded(): boolean { return this._battleEnded; }
   get isEndlessMode(): boolean { return this.runMode === 'endless'; }
 
   abortBattle() { this._battleEnded = true; }
+
+  canSkipBattle(): boolean {
+    return !this._battleEnded && this.runMode !== 'endless' && !(this.runMode === 'story' && this.currentLevel === 1 && !roster.isAutomationUnlocked());
+  }
+
+  skipCurrentBattle(): boolean {
+    if (!this.canSkipBattle()) return false;
+    this.pendingResultNotes = ['Бой завершён через skip-симуляцию без рендера.'];
+    const simulation = battleSystem.simulateToEnd(3200, 320);
+    if (simulation.outcome === 'timeout') {
+      this.pendingResultNotes = [
+        'Бой завершён через skip-симуляцию без рендера.',
+        'Симуляция упёрлась в лимит и засчитала поражение по таймауту.',
+      ];
+      battleSystem.forceDefeat();
+    }
+    return true;
+  }
 
   restartLevel() {
     if (this.runMode === 'endless') {
@@ -624,6 +643,7 @@ class LevelManager {
       intermissionEndsAt: null,
       partyLabel: this.getPartyLabel(selectedCharIds ?? []),
     };
+    this.pendingResultNotes = [];
 
     this.callbacks?.onBeforeLoad();
     ecs.reset();
@@ -706,6 +726,7 @@ class LevelManager {
     this.startTime = performance.now();
     this.runMode = this.sandboxMode ? 'sandbox' : 'story';
     this.endlessRun = null;
+    this.pendingResultNotes = [];
     this.heroIds = [];
     this.heroCharMap.clear();
 
@@ -1182,6 +1203,7 @@ class LevelManager {
       partyHp: heroStats,
       primaryLabel: 'На карту мира →',
       summaryLines: [
+        ...this.consumePendingResultNotes(),
         `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
         ...(def.victoryHint ? [def.victoryHint] : []),
@@ -1317,6 +1339,7 @@ class LevelManager {
       partyHp: this.getPartyHpSummary(),
       primaryLabel: 'Попробовать снова',
       summaryLines: [
+        ...this.consumePendingResultNotes(),
         ...(def?.defeatHint ? [`Подсказка: ${def.defeatHint}`] : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_loss').map((line) => line.text),
       ],
@@ -1340,6 +1363,12 @@ class LevelManager {
       },
     });
     this.callbacks?.onRetry?.(this.currentLevel);
+  }
+
+  private consumePendingResultNotes(): string[] {
+    const notes = [...this.pendingResultNotes];
+    this.pendingResultNotes = [];
+    return notes;
   }
 
   private updateLevelDisplay(name: string) {

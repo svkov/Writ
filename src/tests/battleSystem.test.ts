@@ -251,6 +251,36 @@ describe('BattleSystem — смерть врага и авто-цель', () => 
   });
 });
 
+describe('BattleSystem — bounded simulation', () => {
+  it('simulateToEnd доводит обычный бой до победы через тот же combat loop', () => {
+    const hero = makeUnit({ name: 'Герой', side: 'player', hp: 100, atk: 100, def: 0 });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 20, atk: 1, def: 0 });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+
+    let outcome: 'victory' | 'defeat' | null = null;
+    battleSystem.onVictory = () => { outcome = 'victory'; };
+    battleSystem.onDefeat = () => { outcome = 'defeat'; };
+
+    const result = battleSystem.simulateToEnd(40, 10);
+
+    expect(result.outcome).toBe('victory');
+    expect(outcome).toBe('victory');
+    expect(ecs.getEntity(enemy.id)).toBeUndefined();
+  });
+
+  it('simulateToEnd возвращает timeout, если бой не может закончиться в лимите', () => {
+    const hero = makeUnit({ name: 'Герой', side: 'player', hp: 100, atk: 0, def: 999 });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 100, atk: 0, def: 999 });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+
+    const result = battleSystem.simulateToEnd(12, 1);
+
+    expect(result.outcome).toBe('timeout');
+    expect(ecs.getEntity(hero.id)).toBeDefined();
+    expect(ecs.getEntity(enemy.id)).toBeDefined();
+  });
+});
+
 describe('BattleSystem — activateSkill', () => {
   function makePlayer(atk = 20) {
     const e = makeUnit({ name: 'Стрелок', side: 'player', hp: 200, atk, def: 0 });

@@ -1,6 +1,91 @@
 import { expect, Page, test } from 'playwright/test';
 import { dismissDialogs } from './helpers';
 
+const unlockedProfileSave = {
+  states: [
+    {
+      id: 'archer',
+      level: 1,
+      xp: 50,
+      maxHp: 200,
+      atk: 12,
+      def: 8,
+      cd: 1.2,
+      unlocked: true,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'healer',
+      level: 1,
+      xp: 0,
+      maxHp: 80,
+      atk: 5,
+      def: 3,
+      cd: 2,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'paladin',
+      level: 1,
+      xp: 0,
+      maxHp: 300,
+      atk: 8,
+      def: 20,
+      cd: 1.8,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'zara',
+      level: 1,
+      xp: 0,
+      maxHp: 110,
+      atk: 18,
+      def: 4,
+      cd: 1.9,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'kaios',
+      level: 1,
+      xp: 0,
+      maxHp: 240,
+      atk: 20,
+      def: 6,
+      cd: 1.4,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+    {
+      id: 'grim',
+      level: 1,
+      xp: 0,
+      maxHp: 140,
+      atk: 11,
+      def: 8,
+      cd: 1.8,
+      unlocked: false,
+      skillPoints: 0,
+      unlockedNodes: [],
+      equipment: { weapon: null, armor: null, relic: null },
+    },
+  ],
+  inventory: [],
+  essence: 0,
+};
+
 async function waitForApp(page: Page) {
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
@@ -54,6 +139,10 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await startBattleFromPreparation(page);
 
     await expect(page.locator('#battle-script-panel')).toContainText('Скрипты откроются после этой победы');
+    await expect(page.locator('#battle-skip-btn')).toBeHidden();
+    await page.locator('.speed-btn[data-speed="4"]').click();
+    await page.locator('.speed-btn[data-speed="8"]').click();
+    await expect(page.locator('.speed-btn[data-speed="8"]')).toHaveClass(/active/);
 
     const beforeAttack = await page.evaluate(async () => {
       const [{ ecs }] = await Promise.all([
@@ -88,6 +177,10 @@ test.describe('Спринт 24 — онбординг и поток сессии
     });
 
     await expect(page.locator('#result-overlay')).toBeVisible();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll<HTMLButtonElement>('#result-box button')]
+        .some((button) => button.textContent?.trim() === 'Рост'),
+    );
     await page.getByRole('button', { name: 'Рост' }).click();
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
 
@@ -100,93 +193,10 @@ test.describe('Спринт 24 — онбординг и поток сессии
   });
 
   test('старый сейв с прогрессом не получает tutorial-lock на первом уровне', async ({ page }) => {
-    await page.addInitScript(() => {
+    await page.addInitScript((saveData) => {
       localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
-        states: [
-          {
-            id: 'archer',
-            level: 1,
-            xp: 50,
-            maxHp: 200,
-            atk: 12,
-            def: 8,
-            cd: 1.2,
-            unlocked: true,
-            skillPoints: 0,
-            unlockedNodes: [],
-            equipment: { weapon: null, armor: null, relic: null },
-          },
-          {
-            id: 'healer',
-            level: 1,
-            xp: 0,
-            maxHp: 80,
-            atk: 5,
-            def: 3,
-            cd: 2,
-            unlocked: false,
-            skillPoints: 0,
-            unlockedNodes: [],
-            equipment: { weapon: null, armor: null, relic: null },
-          },
-          {
-            id: 'paladin',
-            level: 1,
-            xp: 0,
-            maxHp: 300,
-            atk: 8,
-            def: 20,
-            cd: 1.8,
-            unlocked: false,
-            skillPoints: 0,
-            unlockedNodes: [],
-            equipment: { weapon: null, armor: null, relic: null },
-          },
-          {
-            id: 'zara',
-            level: 1,
-            xp: 0,
-            maxHp: 110,
-            atk: 18,
-            def: 4,
-            cd: 1.9,
-            unlocked: false,
-            skillPoints: 0,
-            unlockedNodes: [],
-            equipment: { weapon: null, armor: null, relic: null },
-          },
-          {
-            id: 'kaios',
-            level: 1,
-            xp: 0,
-            maxHp: 240,
-            atk: 20,
-            def: 6,
-            cd: 1.4,
-            unlocked: false,
-            skillPoints: 0,
-            unlockedNodes: [],
-            equipment: { weapon: null, armor: null, relic: null },
-          },
-          {
-            id: 'grim',
-            level: 1,
-            xp: 0,
-            maxHp: 140,
-            atk: 11,
-            def: 8,
-            cd: 1.8,
-            unlocked: false,
-            skillPoints: 0,
-            unlockedNodes: [],
-            equipment: { weapon: null, armor: null, relic: null },
-          },
-        ],
-        inventory: [],
-        essence: 0,
-      }));
-    });
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
 
     await waitForApp(page);
     await openPreparation(page);
@@ -196,5 +206,34 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
     await expect(page.locator('text=СКРИПТЫ:')).toBeVisible();
     await expect(page.locator('.rule-row')).toHaveCount(3);
+  });
+
+  test('skip на unlocked-профиле использует тот же result overlay и начисляет прогресс', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForApp(page);
+    await openPreparation(page);
+    await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
+    await startBattleFromPreparation(page);
+
+    await expect(page.locator('#battle-skip-btn')).toBeVisible();
+    await page.locator('#battle-skip-btn').click();
+
+    await expect(page.locator('#result-overlay')).toBeVisible();
+    await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
+    await expect(page.locator('#result-detail')).toContainText('skip-симуляцию');
+
+    const progress = await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { roster } = await import('/src/core/roster.ts');
+      return {
+        xp: roster.getState('archer')?.xp ?? 0,
+        essence: roster.getEssence(),
+      };
+    });
+    expect(progress).toEqual({ xp: 50, essence: 10 });
   });
 });
