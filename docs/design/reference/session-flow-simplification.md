@@ -2,7 +2,7 @@
 priority: P1
 tags: [ux, onboarding]
 size: M
-status: ready
+status: done
 ---
 
 # session-flow-simplification — Один клик на вход и выход из боя

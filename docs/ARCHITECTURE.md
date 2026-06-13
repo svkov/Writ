@@ -18,8 +18,8 @@ src/
                         #   бонусы статов, condition unlocks, rollLootItems()
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
-                        #   материализация снаряжения/новых рекрутов, Эссенция, экран «Трофей»,
-                        #   endless run, result-entrypoints для replay
+                        #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
+                        #   endless run, bounded skip-simulation, result-entrypoints для replay
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
@@ -38,8 +38,9 @@ src/
     endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
     endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
     equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
-    uiManager.ts        # DOM-интерфейс: скорость времени, вкладки Q/W/E, слоты кулдаунов
-    lootScreen.ts       # оверлей «Трофей» после победы: выбор одного предмета или skip
+    uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, вкладки Q/W/E, слоты кулдаунов
+    postBattleOverlay.ts # единый post-battle overlay: итоги, статистика, трофеи, рост, replay
+    lootScreen.ts       # рендер выбора трофея внутри post-battle overlay
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
                         #   подсветка ноды; два вида: «≡ Список» / «⤷ Поток»;
                         #   в бою read-only, по умолчанию Поток
@@ -48,8 +49,8 @@ src/
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
     objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
     replayScreen.ts     # таймлайн последнего боя: play/pause/seek, события, flow-вид правила
-    levelUpScreen.ts    # оверлей выбора бонуса при level-up
-    unlockScreen.ts     # оверлей разблокировки нового персонажа
+    levelUpScreen.ts    # форматтеры и summary level-up внутри post-battle overlay
+    unlockScreen.ts     # форматтеры summary разблокировки нового персонажа
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
@@ -147,7 +148,7 @@ const y = (e.clientY - rect.top) * scaleY;
 
 ## Управление временем
 
-`uiManager.timeScale` — множитель (0 = пауза, 1x, 2x). `deltaTime` в game loop умножен на него. При `timeScale === 0` тик пропускается целиком.
+`uiManager.timeScale` — множитель (0 = пауза, 1x, 2x, 4x, 8x). `deltaTime` в game loop умножен на него. При `timeScale === 0` тик пропускается целиком.
 
 ## ScriptEngine — блочная грамматика
 

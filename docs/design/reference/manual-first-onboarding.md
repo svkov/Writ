@@ -2,7 +2,7 @@
 priority: P1
 tags: [onboarding, gameplay, editor]
 size: M
-status: ready
+status: done
 ---
 
 # manual-first-onboarding — Сначала ручной бой, потом автоматизация

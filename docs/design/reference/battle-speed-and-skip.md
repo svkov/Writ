@@ -2,7 +2,7 @@
 priority: P1
 tags: [combat, ux]
 size: M
-status: ready
+status: done
 ---
 
 # battle-speed-and-skip — Ускорение и пропуск боя
