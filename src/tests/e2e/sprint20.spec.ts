@@ -149,13 +149,14 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     });
 
     await loadBattleForLoot(page);
-    await page.waitForSelector('[data-loot-overlay="true"]', { timeout: 30000 });
+    await page.waitForSelector('#result-overlay', { state: 'visible', timeout: 30000 });
+    await page.getByRole('button', { name: 'Трофей *' }).click();
 
     const pickedItemId = await page.locator('[data-loot-card]').first().getAttribute('data-loot-card');
     expect(pickedItemId).toBeTruthy();
     await page.locator('[data-loot-card]').first().click();
-
-    await expect(page.locator('[data-loot-overlay="true"]')).toHaveCount(0);
+    await page.locator('#result-btn').click();
+    await expect(page.locator('#result-overlay')).toBeHidden();
 
     await expect.poll(async () => {
       return page.evaluate(async () => {
@@ -185,10 +186,11 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     });
 
     await loadBattleForLoot(page);
-    await page.waitForSelector('[data-loot-overlay="true"]', { timeout: 30000 });
-    await page.locator('[data-loot-skip="true"]').click();
-
-    await expect(page.locator('[data-loot-overlay="true"]')).toHaveCount(0);
+    await page.waitForSelector('#result-overlay', { state: 'visible', timeout: 30000 });
+    await page.getByRole('button', { name: 'Трофей *' }).click();
+    await page.getByRole('button', { name: 'Пропустить трофей' }).click();
+    await page.locator('#result-btn').click();
+    await expect(page.locator('#result-overlay')).toBeHidden();
 
     await expect.poll(async () => {
       return page.evaluate(async () => {
