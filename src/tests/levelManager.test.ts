@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ecs } from '../core/ecs';
-import { ActiveSkillsComponent, CharIdComponent, EquipmentVisualComponent, FactionComponent, SkillComponent, StatsComponent, HealthComponent } from '../core/components';
-import { getLevelEnemyCards, levelManager } from '../core/levelManager';
+import {
+  ActiveSkillsComponent,
+  BattlePositionComponent,
+  CharIdComponent,
+  EquipmentVisualComponent,
+  FactionComponent,
+  SkillComponent,
+  StatsComponent,
+  HealthComponent,
+} from '../core/components';
+import { getLevelEnemyCards, layoutParty, levelManager } from '../core/levelManager';
 import { roster } from '../core/roster';
 
 beforeEach(() => {
@@ -39,6 +48,37 @@ describe('getLevelEnemyCards', () => {
   it('раскрывает карточки новых элит и босса главы 2', () => {
     expect(getLevelEnemyCards(5)[0]).toMatchObject({ name: 'Шаман', rank: 'elite' });
     expect(getLevelEnemyCards(8)[0]).toMatchObject({ name: 'Маршал бездны', rank: 'boss' });
+  });
+});
+
+describe('layoutParty', () => {
+  it('раскладывает 6 бойцов по двум рядам без наложения внутри ряда', () => {
+    const slots = layoutParty([
+      { characterClass: 'archer' },
+      { characterClass: 'support' },
+      { characterClass: 'warrior' },
+      { characterClass: 'mage' },
+      { characterClass: 'warrior' },
+      { characterClass: 'support' },
+    ], 760);
+
+    expect(slots[2].row).toBe('front');
+    expect(slots[4].row).toBe('front');
+    expect(slots[0].row).toBe('back');
+    expect(slots[3].row).toBe('back');
+    expect(slots[2].x).toBeGreaterThan(slots[0].x);
+
+    const rowYs = new Map<'front' | 'back', number[]>();
+    slots.forEach(slot => {
+      rowYs.set(slot.row, [...(rowYs.get(slot.row) ?? []), slot.y]);
+    });
+
+    for (const yValues of rowYs.values()) {
+      const sorted = [...yValues].sort((left, right) => left - right);
+      for (let index = 1; index < sorted.length; index += 1) {
+        expect(sorted[index] - sorted[index - 1]).toBeGreaterThanOrEqual(100);
+      }
+    }
   });
 });
 
@@ -153,5 +193,33 @@ describe('levelManager sprint 19 materialization', () => {
       .toContain('blood_cleave');
     expect(ecs.getComponent<ActiveSkillsComponent>(grimEntity!, 'activeSkills')?.skills.map(skill => skill.id))
       .toContain('weakening_hex');
+  });
+
+  it('назначает ряды по классу при создании пачки', () => {
+    roster.unlock('healer');
+    roster.unlock('paladin');
+    roster.addEssence(400);
+    expect(roster.recruit('zara')).toBe(true);
+    expect(roster.recruit('kaios')).toBe(true);
+    expect(roster.recruit('grim')).toBe(true);
+
+    levelManager.loadLevel(5, ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'], 'Тест', 'chapter2');
+
+    const entities = ecs.getEntities().filter(entity =>
+      ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'player',
+    );
+
+    const rowByCharId = new Map(
+      entities.map(entity => [
+        ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId,
+        ecs.getComponent<BattlePositionComponent>(entity, 'battlePosition')?.row,
+      ]),
+    );
+
+    expect(rowByCharId.get('paladin')).toBe('front');
+    expect(rowByCharId.get('kaios')).toBe('front');
+    expect(rowByCharId.get('archer')).toBe('back');
+    expect(rowByCharId.get('healer')).toBe('back');
+    expect(rowByCharId.get('zara')).toBe('back');
   });
 });

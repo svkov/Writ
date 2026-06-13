@@ -21,6 +21,7 @@ import {
   DamageAffinityComponent,
   BossPhaseComponent,
   SummonUnitConfig,
+  BattlePositionComponent,
 } from './components';
 import { scriptEngine, ScriptAction, getRuleLabel } from './scriptEngine';
 import { combatLog } from './combatLog';
@@ -41,6 +42,15 @@ export interface DamageEvent {
 export interface AnimationEvent {
   entityId: string;
   state: 'attack' | 'spell';
+}
+
+export interface BattleEndUnitState {
+  side: 'player' | 'enemy';
+  summoned?: boolean;
+}
+
+export function hasLivingPlayerHeroes(units: BattleEndUnitState[]): boolean {
+  return units.some(unit => unit.side === 'player' && !unit.summoned);
 }
 
 export class BattleSystem {
@@ -226,14 +236,9 @@ export class BattleSystem {
   ) {
     if (skill.type === 'attack') {
       const targetComp = ecs.getComponent<TargetComponent>(caster, 'target');
-      if (!targetComp || !targetComp.targetId) {
-        skill.currentCd = skill.cooldown;
-        return;
-      }
-
-      const target = ecs.getEntity(targetComp.targetId);
-      if (!target) {
-        targetComp.targetId = null;
+      const targetSide = faction?.side === 'player' ? 'enemy' : 'player';
+      const target = targetComp && targetSide ? this.acquireTarget(caster, targetComp, targetSide) : null;
+      if (!targetComp || !target) {
         skill.currentCd = skill.cooldown;
         return;
       }
@@ -481,20 +486,16 @@ export class BattleSystem {
 
   private createSummonedUnit(caster: Entity, template: SummonUnitConfig): Entity {
     const transform = ecs.getComponent<TransformComponent>(caster, 'transform');
+    const position = ecs.getComponent<BattlePositionComponent>(caster, 'battlePosition');
     const faction = ecs.getComponent<FactionComponent>(caster, 'faction')?.side ?? 'enemy';
     const summoned = ecs.createEntity();
     const baseX = transform?.x ?? 0;
     const baseY = transform?.y ?? 0;
-    const offsetX = faction === 'player' ? 75 : -75;
-    const opposingTarget = ecs.getEntities().find(entity => {
-      const entityFaction = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
-      const health = ecs.getComponent<HealthComponent>(entity, 'health');
-      return entityFaction !== faction && !!health && health.current > 0;
-    });
+    const offsetX = faction === 'player' ? 100 : -100;
 
     ecs.addComponent<TransformComponent>(summoned, 'transform', {
       x: baseX + offsetX,
-      y: baseY + 35,
+      y: baseY + 20,
       width: template.width ?? 86,
       height: template.height ?? 86,
       color: template.color,
@@ -508,13 +509,18 @@ export class BattleSystem {
     ecs.addComponent<CooldownComponent>(summoned, 'cooldown', { current: 0, max: template.attackCooldown });
     ecs.addComponent<NameComponent>(summoned, 'name', { name: template.name });
     ecs.addComponent<FactionComponent>(summoned, 'faction', { side: faction });
-    ecs.addComponent<TargetComponent>(summoned, 'target', { targetId: opposingTarget?.id ?? null });
+    ecs.addComponent<BattlePositionComponent>(summoned, 'battlePosition', {
+      row: position?.row ?? 'front',
+      summoned: true,
+    });
+    ecs.addComponent<TargetComponent>(summoned, 'target', { targetId: null });
     if (template.characterClass) {
       ecs.addComponent<CharacterClassComponent>(summoned, 'characterClass', {
         characterClass: template.characterClass,
         attackType: template.attackType,
       });
     }
+    this.assignPreferredTarget(summoned.id);
     replayRecorder.registerParticipants([{
       entityId: summoned.id,
       name: template.name,
@@ -736,21 +742,20 @@ export class BattleSystem {
   private processBasicAttack(
     attacker: Entity,
     attackerName: string,
-    _faction: FactionComponent | undefined
+    faction: FactionComponent | undefined
   ) {
     const stats = ecs.getComponent<StatsComponent>(attacker, 'stats');
     const cd = ecs.getComponent<CooldownComponent>(attacker, 'cooldown');
     const targetComp = ecs.getComponent<TargetComponent>(attacker, 'target');
 
-    if (!stats || !cd || !targetComp || !targetComp.targetId) return;
+    const targetSide = faction?.side === 'player' ? 'enemy' : 'player';
+    const target = stats && cd && targetComp && targetSide
+      ? this.acquireTarget(attacker, targetComp, targetSide)
+      : null;
+
+    if (!stats || !cd || !targetComp || !target) return;
 
     if (cd.current <= 0) {
-      const target = ecs.getEntity(targetComp.targetId);
-      if (!target) {
-        targetComp.targetId = null;
-        return;
-      }
-
       const actualTarget = this.resolveGuardedTarget(target);
       const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
       const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
@@ -860,9 +865,7 @@ export class BattleSystem {
 
       const eFaction = ecs.getComponent<FactionComponent>(e, 'faction');
       const targetSide = eFaction?.side === 'player' ? 'enemy' : 'player';
-      const newTarget = ecs.getEntities().find(
-        x => x.id !== entity.id && ecs.getComponent<FactionComponent>(x, 'faction')?.side === targetSide
-      );
+      const newTarget = targetSide ? this.findPreferredTarget(e, targetSide, entity.id) : null;
       tc.targetId = newTarget?.id ?? null;
 
       if (newTarget) {
@@ -885,6 +888,17 @@ export class BattleSystem {
     const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
     this.processBasicAttack(entity, name, faction);
     return true;
+  }
+
+  public assignPreferredTarget(entityId: string): string | null {
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return null;
+    const targetComp = ecs.getComponent<TargetComponent>(entity, 'target');
+    const targetSide = this.getOpposingSide(entity);
+    if (!targetComp || !targetSide) return null;
+    const target = this.findPreferredTarget(entity, targetSide);
+    targetComp.targetId = target?.id ?? null;
+    return target?.id ?? null;
   }
 
   activateEntitySkill(entityId: string): boolean {
@@ -1199,12 +1213,66 @@ export class BattleSystem {
     return best;
   }
 
+  private getOpposingSide(entity: Entity): 'player' | 'enemy' | null {
+    const side = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
+    if (!side) return null;
+    return side === 'player' ? 'enemy' : 'player';
+  }
+
+  private isSummonedUnit(entity: Entity): boolean {
+    return ecs.getComponent<BattlePositionComponent>(entity, 'battlePosition')?.summoned ?? false;
+  }
+
+  private acquireTarget(attacker: Entity, targetComp: TargetComponent, targetSide: 'player' | 'enemy'): Entity | null {
+    const currentTarget = targetComp.targetId ? ecs.getEntity(targetComp.targetId) : null;
+    const currentHealth = currentTarget ? ecs.getComponent<HealthComponent>(currentTarget, 'health') : null;
+    if (currentTarget && currentHealth && currentHealth.current > 0) {
+      return currentTarget;
+    }
+
+    const nextTarget = this.findPreferredTarget(attacker, targetSide);
+    targetComp.targetId = nextTarget?.id ?? null;
+    return nextTarget;
+  }
+
+  private findPreferredTarget(
+    attacker: Entity,
+    targetSide: 'player' | 'enemy',
+    excludedEntityId?: string,
+  ): Entity | null {
+    const attackerY = ecs.getComponent<TransformComponent>(attacker, 'transform')?.y ?? 0;
+    const candidates = ecs.getEntities().filter(entity => {
+      if (entity.id === excludedEntityId) return false;
+      const side = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
+      const health = ecs.getComponent<HealthComponent>(entity, 'health');
+      return side === targetSide && !!health && health.current > 0;
+    });
+
+    if (candidates.length === 0) return null;
+    if (targetSide !== 'player') return candidates[0];
+
+    const frontX = Math.max(
+      ...candidates.map(entity => ecs.getComponent<TransformComponent>(entity, 'transform')?.x ?? -Infinity),
+    );
+    return candidates
+      .filter(entity => (ecs.getComponent<TransformComponent>(entity, 'transform')?.x ?? -Infinity) === frontX)
+      .sort((left, right) => {
+        const leftY = ecs.getComponent<TransformComponent>(left, 'transform')?.y ?? 0;
+        const rightY = ecs.getComponent<TransformComponent>(right, 'transform')?.y ?? 0;
+        return Math.abs(leftY - attackerY) - Math.abs(rightY - attackerY);
+      })[0] ?? candidates[0];
+  }
+
   private checkBattleEnd() {
     const entities = ecs.getEntities();
-    const players = entities.filter(e => ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'player');
+    const players: BattleEndUnitState[] = entities.flatMap(entity => {
+      const side = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
+      if (!side) return [];
+      return [{ side, summoned: this.isSummonedUnit(entity) }];
+    });
     const enemies = entities.filter(e => ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'enemy');
 
-    if (players.length === 0) {
+    if (!hasLivingPlayerHeroes(players)) {
       console.log('💀 ПОРАЖЕНИЕ: Все герои погибли.');
       combatStats.finish(false);
       this.onDefeat?.();

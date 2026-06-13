@@ -2,7 +2,7 @@
 priority: P1
 tags: [combat, gameplay, bugfix]
 size: L
-status: ready
+status: done
 ---
 
 # party-formation-aggro — Раскладка отряда, ряды и агр

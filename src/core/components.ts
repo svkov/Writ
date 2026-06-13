@@ -81,6 +81,13 @@ export interface FactionComponent {
   side: 'player' | 'enemy';
 }
 
+export type BattleRow = 'front' | 'back';
+
+export interface BattlePositionComponent {
+  row: BattleRow;
+  summoned?: boolean;
+}
+
 export interface HitFlashComponent {
   timeLeft: number; // секунды до конца белой вспышки
 }

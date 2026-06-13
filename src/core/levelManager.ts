@@ -4,6 +4,7 @@ import {
   TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
   CharIdComponent, PassiveStateComponent, CharacterClassComponent, CharacterClass, StatusEffect, AttackType,
   EquipmentVisualComponent, StatusEffectsComponent, DamageAffinityComponent, BossPhaseComponent, BossPhaseDef,
+  BattlePositionComponent, BattleRow,
 } from './components';
 import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
@@ -160,15 +161,12 @@ const CHAPTER2_BOSS_PHASES: BossPhaseDef[] = [
   },
 ];
 
-// Позиции игровых персонажей по количеству бойцов в пачке (100×100)
-const HERO_POSITIONS: { x: number; y: number }[][] = [
-  // 1 персонаж
-  [{ x: 70, y: 240 }],
-  // 2 персонажа
-  [{ x: 70, y: 150 }, { x: 70, y: 320 }],
-  // 3 персонажа
-  [{ x: 60, y: 100 }, { x: 60, y: 260 }, { x: 60, y: 420 }],
-];
+const PARTY_FRONT_X = 150;
+const PARTY_BACK_X = 40;
+const PARTY_UNIT_SIZE = 100;
+const PARTY_TOP_Y = 80;
+const PARTY_BOTTOM_PADDING = 110;
+const PARTY_PREFERRED_STEP = 118;
 
 const LEVELS: LevelDef[] = [
   {
@@ -442,6 +440,70 @@ export function getLevelObjectives(levelId: number): LevelObjective[] {
   return LEVELS.find(level => level.id === levelId)?.objectives ?? [];
 }
 
+export interface PartyLayoutMember {
+  characterClass: CharacterClass;
+}
+
+export interface PartyLayoutSlot {
+  x: number;
+  y: number;
+  row: BattleRow;
+}
+
+export function getPartyRowForClass(characterClass: CharacterClass): BattleRow {
+  return characterClass === 'warrior' ? 'front' : 'back';
+}
+
+function computeRowYPositions(count: number, viewportHeight: number): number[] {
+  if (count <= 0) return [];
+
+  const safeBottomY = Math.max(
+    PARTY_TOP_Y + PARTY_UNIT_SIZE,
+    viewportHeight - PARTY_BOTTOM_PADDING - PARTY_UNIT_SIZE,
+  );
+  const safeRange = Math.max(0, safeBottomY - PARTY_TOP_Y);
+  const preferredSpan = Math.max(0, PARTY_PREFERRED_STEP * (count - 1));
+  const step = preferredSpan <= safeRange
+    ? PARTY_PREFERRED_STEP
+    : Math.max(PARTY_UNIT_SIZE, Math.floor(safeRange / Math.max(1, count - 1)));
+  const totalSpan = step * Math.max(0, count - 1);
+  const startY = Math.max(36, PARTY_TOP_Y + Math.floor((safeRange - totalSpan) / 2));
+
+  return Array.from({ length: count }, (_, index) => startY + index * step);
+}
+
+export function layoutParty(
+  members: PartyLayoutMember[],
+  viewportHeight = 760,
+): PartyLayoutSlot[] {
+  const slots: PartyLayoutSlot[] = Array.from({ length: members.length }, () => ({
+    x: PARTY_FRONT_X,
+    y: PARTY_TOP_Y,
+    row: 'front',
+  }));
+  const frontIndexes: number[] = [];
+  const backIndexes: number[] = [];
+
+  members.forEach((member, index) => {
+    const row = getPartyRowForClass(member.characterClass);
+    slots[index].row = row;
+    if (row === 'front') frontIndexes.push(index);
+    else backIndexes.push(index);
+  });
+
+  const frontY = computeRowYPositions(frontIndexes.length, viewportHeight);
+  const backY = computeRowYPositions(backIndexes.length, viewportHeight);
+
+  frontIndexes.forEach((memberIndex, index) => {
+    slots[memberIndex] = { x: PARTY_FRONT_X, y: frontY[index], row: 'front' };
+  });
+  backIndexes.forEach((memberIndex, index) => {
+    slots[memberIndex] = { x: PARTY_BACK_X, y: backY[index], row: 'back' };
+  });
+
+  return slots;
+}
+
 export interface PartyInfo {
   entityId: string;
   charId: string;
@@ -587,12 +649,19 @@ class LevelManager {
   }
 
   private materializeParty(charsToUse: CharacterState[]) {
-    const positions = HERO_POSITIONS[Math.min(charsToUse.length, 3) - 1];
+    const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 760;
+    const positions = layoutParty(
+      charsToUse.map(charState => ({
+        characterClass: roster.getDef(charState.id)?.characterClass ?? 'warrior',
+      })),
+      viewportHeight,
+    );
     let primaryHeroId: string | null = null;
 
     charsToUse.forEach((charState, index) => {
-      const pos = positions[index] ?? positions[positions.length - 1];
-      const entityId = this.createHero(charState, pos.x, pos.y);
+      const pos = positions[index];
+      if (!pos) return;
+      const entityId = this.createHero(charState, pos.x, pos.y, pos.row);
       this.heroIds.push(entityId);
       this.heroCharMap.set(entityId, charState.id);
       combatStats.registerPartyEntity(entityId, roster.getDef(charState.id)?.name ?? charState.id);
@@ -749,7 +818,6 @@ class LevelManager {
 
   private assignTargetsForWave(enemyEntities: Entity[]) {
     const firstEnemy = enemyEntities[0];
-    const firstHero = this.heroIds[0] ? ecs.getEntity(this.heroIds[0]) : null;
 
     for (const entityId of this.heroIds) {
       const entity = ecs.getEntity(entityId);
@@ -764,7 +832,10 @@ class LevelManager {
     for (const enemy of enemyEntities) {
       const cc = ecs.getComponent<CharacterClassComponent>(enemy, 'characterClass');
       const isSupport = cc?.characterClass === 'support';
-      ecs.addComponent<TargetComponent>(enemy, 'target', { targetId: isSupport ? null : (firstHero?.id ?? null) });
+      ecs.addComponent<TargetComponent>(enemy, 'target', { targetId: null });
+      if (!isSupport) {
+        battleSystem.assignPreferredTarget(enemy.id);
+      }
     }
   }
 
@@ -887,7 +958,7 @@ class LevelManager {
     });
   }
 
-  private createHero(charState: CharacterState, x: number, y: number): string {
+  private createHero(charState: CharacterState, x: number, y: number, row: BattleRow): string {
     const charDef = roster.getDef(charState.id);
     const unlockedSkills = getUnlockedSkills(charState.id);
     const equippedItems = roster.getEquippedItems(charState.id);
@@ -913,6 +984,7 @@ class LevelManager {
     ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: effectiveStats.attackCooldown });
     ecs.addComponent<NameComponent>(entity, 'name', { name: charDef?.name ?? charState.id });
     ecs.addComponent<FactionComponent>(entity, 'faction', { side: 'player' });
+    ecs.addComponent<BattlePositionComponent>(entity, 'battlePosition', { row });
     ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: charState.id });
 
     if (charDef?.characterClass) {

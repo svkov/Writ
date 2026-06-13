@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ecs } from '../core/ecs';
-import { battleSystem } from '../core/battleSystem';
+import { battleSystem, hasLivingPlayerHeroes } from '../core/battleSystem';
 import {
   StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, FactionComponent, SkillComponent,
   ActiveSkillsComponent, CharIdComponent, StatusEffectsComponent,
   CharacterClassComponent, DamageAffinityComponent, BossPhaseComponent,
+  TransformComponent, BattlePositionComponent,
 } from '../core/components';
 import { roster } from '../core/roster';
 
@@ -17,14 +18,31 @@ function makeUnit(opts: {
   atk: number;
   def: number;
   attackCooldown?: number;
+  x?: number;
+  y?: number;
+  row?: 'front' | 'back';
+  summoned?: boolean;
 }) {
   const e = ecs.createEntity();
   ecs.addComponent<NameComponent>(e, 'name', { name: opts.name });
   ecs.addComponent<FactionComponent>(e, 'faction', { side: opts.side });
+  ecs.addComponent<TransformComponent>(e, 'transform', {
+    x: opts.x ?? (opts.side === 'player' ? 60 : 520),
+    y: opts.y ?? 200,
+    width: 100,
+    height: 100,
+    color: 0,
+  });
   ecs.addComponent<HealthComponent>(e, 'health', { current: opts.hp, max: opts.hp });
   ecs.addComponent<StatsComponent>(e, 'stats', { atk: opts.atk, def: opts.def, attackCooldown: opts.attackCooldown ?? 1.0 });
   ecs.addComponent<CooldownComponent>(e, 'cooldown', { current: 0, max: opts.attackCooldown ?? 1.0 });
   ecs.addComponent<TargetComponent>(e, 'target', { targetId: null });
+  if (opts.row || opts.summoned) {
+    ecs.addComponent<BattlePositionComponent>(e, 'battlePosition', {
+      row: opts.row ?? 'front',
+      summoned: opts.summoned,
+    });
+  }
   return e;
 }
 
@@ -48,6 +66,49 @@ describe('Формула урона', () => {
     const dmg = Math.floor((10 * 100) / (100 + 200));
     expect(dmg).toBeGreaterThan(0);
     expect(dmg).toBeLessThan(10);
+  });
+});
+
+describe('BattleSystem — фильтр поражения и агр', () => {
+  it('поражение определяется по живым героям без саммонов', () => {
+    expect(hasLivingPlayerHeroes([
+      { side: 'enemy' },
+      { side: 'player', summoned: true },
+    ])).toBe(false);
+    expect(hasLivingPlayerHeroes([
+      { side: 'player', summoned: false },
+      { side: 'player', summoned: true },
+    ])).toBe(true);
+  });
+
+  it('враг без taunt выбирает передний ряд по x', () => {
+    const tank = makeUnit({ name: 'Эйтан', side: 'player', hp: 120, atk: 8, def: 10, x: 150, y: 140, row: 'front' });
+    const healer = makeUnit({ name: 'Фрея', side: 'player', hp: 80, atk: 5, def: 3, x: 40, y: 145, row: 'back' });
+    const enemy = makeUnit({ name: 'Громила', side: 'enemy', hp: 100, atk: 30, def: 0, x: 520, y: 150 });
+
+    battleSystem.update(1, 1);
+
+    expect(ecs.getComponent<TargetComponent>(enemy, 'target')?.targetId).toBe(tank.id);
+    expect(ecs.getComponent<HealthComponent>(tank, 'health')!.current).toBeLessThan(120);
+    expect(ecs.getComponent<HealthComponent>(healer, 'health')!.current).toBe(80);
+  });
+
+  it('taunt продолжает переопределять агр независимо от ряда', () => {
+    const backlinePaladin = makeUnit({ name: 'Эйтан', side: 'player', hp: 150, atk: 8, def: 10, x: 40, y: 280, row: 'back' });
+    ecs.addComponent<SkillComponent>(backlinePaladin, 'skill', {
+      id: 'taunt',
+      type: 'taunt',
+      value: 0,
+      cooldown: 6,
+      currentCd: 0,
+      targetType: 'all_enemies',
+    });
+    makeUnit({ name: 'Лира', side: 'player', hp: 90, atk: 12, def: 0, x: 150, y: 140, row: 'front' });
+    const enemy = makeUnit({ name: 'Громила', side: 'enemy', hp: 100, atk: 20, def: 0, x: 520, y: 250 });
+
+    expect(battleSystem.activateEntitySkill(backlinePaladin.id)).toBe(true);
+
+    expect(ecs.getComponent<TargetComponent>(enemy, 'target')?.targetId).toBe(backlinePaladin.id);
   });
 });
 

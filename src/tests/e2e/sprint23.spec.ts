@@ -1,0 +1,169 @@
+import { expect, Page, test } from 'playwright/test';
+
+async function waitForApp(page: Page) {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+}
+
+async function loadBattle(page: Page, options: { levelId: number; selectedCharIds: string[]; label: string }) {
+  await waitForApp(page);
+
+  await page.evaluate(async ({ levelId, selectedCharIds, label }) => {
+    const [{ roster }, { levelManager }, { nodeEditor }, { uiManager }, { scriptEngine }, { ecs }] = await Promise.all([
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/roster.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/levelManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/nodeEditor.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/uiManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/scriptEngine.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/ecs.ts'),
+    ]);
+
+    roster.reset();
+    roster.unlock('healer');
+    roster.unlock('paladin');
+    roster.addEssence(400);
+    roster.recruit('zara');
+    roster.recruit('kaios');
+    roster.recruit('grim');
+
+    document.getElementById('unlock-overlay')?.querySelector('button')?.click();
+    document.getElementById('dialogue-overlay')?.querySelector('button')?.click();
+    Array.from(document.body.children)
+      .filter((element) => window.getComputedStyle(element).position === 'fixed')
+      .forEach((element) => {
+        if (element.textContent?.includes('ГЛАВА 1')) element.remove();
+      });
+
+    levelManager.loadLevel(levelId, selectedCharIds, label, 's23');
+
+    const party = ecs.getEntities()
+      .filter((entity: any) => (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side === 'player')
+      .map((entity: any) => {
+        const charId = (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId ?? entity.id;
+        const name = (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name ?? charId;
+        return { entityId: entity.id, charId, name };
+      });
+
+    nodeEditor.setParty(party);
+    nodeEditor.setCharScripts(new Map());
+    scriptEngine.stop();
+    uiManager.initPartyTab(party);
+    uiManager.enterBattleMode(() => {}, () => {});
+    if (party[0]) uiManager.switchToCharacter(party[0].charId, party[0].entityId);
+  }, options);
+
+  await page.waitForFunction(
+    () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
+    { timeout: 15000 },
+  );
+}
+
+test.describe('Спринт 23 — формация и агр', () => {
+  test('раскладывает шестерых героев без наложения на низком и высоком окне', async ({ page }) => {
+    for (const height of [720, 980]) {
+      await page.setViewportSize({ width: 1400, height });
+      await loadBattle(page, {
+        levelId: 5,
+        selectedCharIds: ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'],
+        label: `Спринт 23 · ${height}`,
+      });
+
+      const heroes = await page.evaluate(async () => {
+        const [{ ecs }] = await Promise.all([
+          // @ts-expect-error browser-side Vite source import
+          import('/src/core/ecs.ts'),
+        ]);
+
+        return ecs.getEntities()
+          .filter((entity: any) => (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side === 'player')
+          .map((entity: any) => ({
+            charId: (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId ?? entity.id,
+            transform: ecs.getComponent(entity, 'transform') as { x: number; y: number; width: number; height: number },
+            row: (ecs.getComponent(entity, 'battlePosition') as { row: 'front' | 'back' } | undefined)?.row ?? 'front',
+          }));
+      });
+
+      expect(heroes).toHaveLength(6);
+      const byRow = new Map<'front' | 'back', Array<{ charId: string; transform: { x: number; y: number; width: number; height: number } }>>();
+      for (const hero of heroes) {
+        byRow.set(hero.row, [...(byRow.get(hero.row) ?? []), hero]);
+      }
+
+      for (const rowHeroes of byRow.values()) {
+        const sorted = [...rowHeroes].sort((left, right) => left.transform.y - right.transform.y);
+        for (let index = 1; index < sorted.length; index += 1) {
+          expect(sorted[index].transform.y - sorted[index - 1].transform.y).toBeGreaterThanOrEqual(100);
+        }
+      }
+    }
+  });
+
+  test('враги без taunt целятся в передний ряд', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 820 });
+    await loadBattle(page, {
+      levelId: 3,
+      selectedCharIds: ['archer', 'healer', 'paladin'],
+      label: 'Спринт 23 · агр',
+    });
+
+    const targets = await page.evaluate(async () => {
+      const [{ ecs }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+      ]);
+
+      return ecs.getEntities()
+        .filter((entity: any) => (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side === 'enemy')
+        .map((entity: any) => {
+          const skill = ecs.getComponent(entity, 'skill') as { type?: string } | undefined;
+          const targetId = (ecs.getComponent(entity, 'target') as { targetId: string | null } | undefined)?.targetId;
+          const target = targetId ? ecs.getEntity(targetId) : null;
+          return {
+            enemy: (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name ?? entity.id,
+            skillType: skill?.type ?? null,
+            targetCharId: target ? (ecs.getComponent(target, 'charId') as { charId: string } | undefined)?.charId ?? null : null,
+          };
+        });
+    });
+
+    const attackers = targets.filter((target: { skillType: string | null; targetCharId: string | null }) => target.skillType !== 'heal');
+    expect(attackers.length).toBeGreaterThan(0);
+    expect(attackers.every((target: { skillType: string | null; targetCharId: string | null }) => target.targetCharId === 'paladin')).toBe(true);
+  });
+
+  test('живой только саммон не удерживает бой от поражения', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await loadBattle(page, {
+      levelId: 1,
+      selectedCharIds: ['grim'],
+      label: 'Спринт 23 · summon defeat',
+    });
+
+    await page.evaluate(async () => {
+      const [{ ecs }, { battleSystem }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/battleSystem.ts'),
+      ]);
+
+      const grim = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId === 'grim');
+      if (!grim) return;
+
+      battleSystem.activateEntitySkill(grim.id);
+      battleSystem['onEntityDefeated'](grim);
+    });
+
+    await expect(page.locator('text=СТАТИСТИКА БОЯ')).toBeVisible();
+    await page.getByRole('button', { name: 'Далее →' }).click();
+    await expect(page.locator('#result-overlay')).toBeVisible();
+    await expect(page.locator('#result-title')).toHaveText('ПОРАЖЕНИЕ');
+  });
+});
