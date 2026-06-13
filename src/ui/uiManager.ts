@@ -20,12 +20,20 @@ const BASIC_ATTACK_SKILL: SkillDef = {
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
   healer: { id: 'passive_healer', icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
   paladin: { id: 'passive_paladin', icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
+  zara: { id: 'passive_zara', icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · КД 5с' },
+  kaios: { id: 'passive_kaios', icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком HP · КД 5с' },
+  grim: { id: 'passive_grim', icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · КД 9с' },
 };
 
 const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
   healer:  { id: 'basic_attack_healer',  icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · КД 2.0с' },
   paladin: { id: 'basic_attack_paladin', icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · КД 1.8с' },
+  zara:    { id: 'basic_attack_zara',    icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · КД 1.9с' },
+  kaios:   { id: 'basic_attack_kaios',   icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · КД 1.4с' },
+  grim:    { id: 'basic_attack_grim',    icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · КД 1.8с' },
 };
+
+const PASSIVE_SKILL_IDS = new Set(['ally_heal', 'taunt', 'ember_bolt', 'frenzy_strike', 'bone_guard']);
 
 export interface PartyMemberInfo {
   entityId: string;
@@ -282,7 +290,7 @@ export class UIManager {
         this.passiveSlotKey = passive.id;
       }
       const extraSkills = getCharacterSkillDefs(charId).filter(skill =>
-        skill.id !== 'ally_heal' && skill.id !== 'taunt',
+        !PASSIVE_SKILL_IDS.has(skill.id),
       );
       extraSkills.forEach((skill, index) => {
         this.initActiveSlot({

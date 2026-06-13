@@ -145,6 +145,25 @@ describe('ScriptEngine — dynamic skill defs', () => {
     expect(markedAfter).toMatchObject({ disabled: false });
   });
 
+  it('разблокирует "Отметка" от экипированного лука без ★-узла', () => {
+    expect(roster.addItem('demon_hunter_bow')).toBe(true);
+    expect(roster.setEquipment('archer', 'weapon', 'demon_hunter_bow')).toBe(true);
+
+    const marked = getConditionStatusOptions('archer', 'current_enemy')
+      .find(option => option.value === 'marked');
+    expect(marked).toMatchObject({ disabled: false });
+  });
+
+  it('разблокирует "Союзник под щитом" от экипированного щита пустоши', () => {
+    roster.unlock('paladin');
+    expect(roster.addItem('wasteland_shield')).toBe(true);
+    expect(roster.setEquipment('paladin', 'weapon', 'wasteland_shield')).toBe(true);
+
+    const shielded = getConditionStatusOptions('healer', 'ally')
+      .find(option => option.value === 'shield');
+    expect(shielded).toMatchObject({ disabled: false });
+  });
+
   it('в mixed-наборе activeSkills + SkillComponent видит и base, и unlocked skill', () => {
     const healer = ecs.createEntity();
     ecs.addComponent<FactionComponent>(healer, 'faction', { side: 'player' });

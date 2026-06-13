@@ -20,6 +20,11 @@ export function showWorkshopScreen(): Promise<void> {
     title.textContent = 'МАСТЕРСКАЯ';
     header.appendChild(title);
 
+    const essenceBadge = document.createElement('div');
+    essenceBadge.dataset.workshopEssence = 'true';
+    essenceBadge.style.cssText = 'padding:8px 12px;border-radius:999px;background:#1b2434;color:#8fd3ff;font-size:12px;font-weight:bold;';
+    header.appendChild(essenceBadge);
+
     const backBtn = document.createElement('button');
     backBtn.textContent = '← На карту';
     backBtn.style.cssText = [
@@ -53,6 +58,10 @@ export function showWorkshopScreen(): Promise<void> {
     body.appendChild(rightPanel);
 
     let selectedCharId = '';
+
+    function refreshEssence() {
+      essenceBadge.textContent = `Эссенция: ${roster.getEssence()}`;
+    }
 
     function selectChar(charId: string) {
       selectedCharId = charId;
@@ -165,6 +174,7 @@ export function showWorkshopScreen(): Promise<void> {
       renderSkillTree(treeContainer, selectedCharId, () => {
         // Refresh left panel badges after purchase
         renderRoster();
+        refreshEssence();
         // Refresh stats line
         const newState = roster.getState(selectedCharId);
         if (newState) {
@@ -172,6 +182,82 @@ export function showWorkshopScreen(): Promise<void> {
             `Ур. ${newState.level}  ·  HP ${Math.round(newState.maxHp)}  ·  ATK ${Math.round(newState.atk * 10) / 10}  ·  DEF ${Math.round(newState.def * 10) / 10}  ·  КД ${Math.round(newState.cd * 10) / 10}с`;
         }
       });
+
+      const recruitDivider = document.createElement('div');
+      recruitDivider.style.cssText = 'height:1px;background:#1e1e2e;margin:22px 0 16px;';
+      rightPanel.appendChild(recruitDivider);
+
+      const recruitTitle = document.createElement('div');
+      recruitTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#555;letter-spacing:.08em;margin-bottom:12px;';
+      recruitTitle.textContent = 'РЕКРУТЫ';
+      rightPanel.appendChild(recruitTitle);
+
+      const recruitList = document.createElement('div');
+      recruitList.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;';
+      rightPanel.appendChild(recruitList);
+
+      for (const recruit of roster.getRecruitable()) {
+        const recruitState = roster.getState(recruit.id);
+        if (!recruitState) continue;
+
+        const card = document.createElement('section');
+        card.dataset.recruitCard = recruit.id;
+        card.style.cssText = 'border:1px solid #253044;border-radius:10px;background:#131b28;padding:14px;display:flex;flex-direction:column;gap:8px;';
+
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;';
+
+        const nameWrap = document.createElement('div');
+        const name = document.createElement('div');
+        name.style.cssText = 'font-size:16px;font-weight:bold;';
+        name.textContent = recruit.name;
+        const role = document.createElement('div');
+        role.style.cssText = 'font-size:11px;color:#7f96b2;';
+        role.textContent = `${recruit.characterClass.toUpperCase()} · ${recruit.passiveName}`;
+        nameWrap.append(name, role);
+        top.appendChild(nameWrap);
+
+        const price = document.createElement('div');
+        price.style.cssText = 'font-size:12px;color:#8fd3ff;font-weight:bold;';
+        price.textContent = `${recruit.recruitCost ?? 0} эсс.`;
+        top.appendChild(price);
+        card.appendChild(top);
+
+        const desc = document.createElement('div');
+        desc.style.cssText = 'font-size:12px;color:#c0c8d5;line-height:1.5;min-height:54px;';
+        desc.textContent = recruit.passiveDesc;
+        card.appendChild(desc);
+
+        const actionRow = document.createElement('div');
+        actionRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+
+        const stateLabel = document.createElement('div');
+        stateLabel.style.cssText = `font-size:12px;color:${recruitState.unlocked ? '#6ed18d' : '#7f96b2'};`;
+        stateLabel.textContent = recruitState.unlocked ? 'Уже в ростере' : 'Требует найма';
+        actionRow.appendChild(stateLabel);
+
+        const hireBtn = document.createElement('button');
+        hireBtn.dataset.recruitHire = recruit.id;
+        hireBtn.textContent = recruitState.unlocked ? 'Нанят' : 'Нанять';
+        hireBtn.disabled = recruitState.unlocked || roster.getEssence() < (recruit.recruitCost ?? 0);
+        hireBtn.style.cssText = [
+          'border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:bold;',
+          `background:${hireBtn.disabled ? '#2a3340' : '#1f8f55'}`,
+          `color:${hireBtn.disabled ? '#6b7686' : '#fff'}`,
+          `cursor:${hireBtn.disabled ? 'default' : 'pointer'}`,
+        ].join(';');
+        hireBtn.addEventListener('click', () => {
+          if (!roster.recruit(recruit.id)) return;
+          selectedCharId = recruit.id;
+          refreshEssence();
+          renderRoster();
+          renderRight();
+        });
+        actionRow.appendChild(hireBtn);
+
+        card.appendChild(actionRow);
+        recruitList.appendChild(card);
+      }
     }
 
     // Initial selection
@@ -179,6 +265,7 @@ export function showWorkshopScreen(): Promise<void> {
     if (first) selectedCharId = first.id;
 
     renderRoster();
+    refreshEssence();
     renderRight();
 
     document.body.appendChild(overlay);

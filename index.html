@@ -103,6 +103,12 @@
       margin-bottom: 28px;
       white-space: pre-line;
     }
+    #result-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     #result-btn {
       background: #3498db;
       color: #fff;
@@ -114,6 +120,18 @@
       cursor: pointer;
     }
     #result-btn:hover { background: #2980b9; }
+    #result-replay-btn {
+      display: none;
+      background: #1d2a3b;
+      color: #eef5ff;
+      border: 1px solid rgba(123, 188, 255, 0.32);
+      padding: 13px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #result-replay-btn:hover { background: #223246; }
 
     /* Игровое поле */
     #game-container {
@@ -613,7 +631,10 @@
       <div id="result-title" class="result-title"></div>
       <div id="result-subtitle"></div>
       <div id="result-hint"></div>
-      <button id="result-btn"></button>
+      <div id="result-actions">
+        <button id="result-replay-btn">Повтор боя</button>
+        <button id="result-btn"></button>
+      </div>
     </div>
   </div>
 

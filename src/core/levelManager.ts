@@ -1,13 +1,14 @@
-import { ecs } from './ecs';
+import { ecs, Entity } from './ecs';
 import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
   CharIdComponent, PassiveStateComponent, CharacterClassComponent, CharacterClass, StatusEffect, AttackType,
+  EquipmentVisualComponent, StatusEffectsComponent, DamageAffinityComponent, BossPhaseComponent, BossPhaseDef,
 } from './components';
 import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
 import { inputSystem } from './inputSystem';
-import { roster, CharacterState } from './roster';
+import { roster, CharacterState, CHARACTER_DEFS } from './roster';
 import { showLevelUpScreen } from '../ui/levelUpScreen';
 import { showUnlockScreen } from '../ui/unlockScreen';
 import { narrativeManager } from './narrativeManager';
@@ -17,6 +18,13 @@ import type { LevelObjective } from './combatStats';
 import { showBattleStatsScreen } from '../ui/battleStatsScreen';
 import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
+import { rollLootItems } from './equipment';
+import { showLootScreen } from '../ui/lootScreen';
+import { worldMap } from './worldMap';
+import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
+import { replayRecorder, ReplayParticipant } from './replayRecorder';
+import { showEndlessResultScreen } from '../ui/endlessResultScreen';
+import { showReplayScreen } from '../ui/replayScreen';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -40,6 +48,10 @@ interface EnemyConfig {
   charKind?: string;
   heal?: { value: number; cooldown: number };
   statusSkill?: { type: StatusEffect; duration: number; power?: number; cooldown: number };
+  skill?: Omit<SkillComponent, 'currentCd'> & { initialCooldown?: number };
+  startStatuses?: Array<{ type: StatusEffect; duration: number; power?: number }>;
+  damageAffinity?: DamageAffinityComponent;
+  bossPhases?: BossPhaseDef[];
   aiCard?: EnemyAiCard;
 }
 
@@ -49,9 +61,104 @@ interface LevelDef {
   defeatHint: string;
   victoryHint?: string;
   xpReward: number;
+  essenceReward: number;
   objectives: LevelObjective[];
   biome: BiomeId;
 }
+
+interface EndlessRunState {
+  wave: number;
+  clearedWaves: number;
+  intermissionEndsAt: number | null;
+  partyLabel: string;
+}
+
+const ENDLESS_LEVEL_ID = 999;
+
+const CHAPTER2_SUMMON = {
+  limit: 2,
+  template: {
+    name: 'Пещерный миньон',
+    charId: 'cave_minion',
+    color: 0x7f8c8d,
+    hp: 55,
+    atk: 10,
+    def: 4,
+    attackCooldown: 1.4,
+    characterClass: 'warrior' as CharacterClass,
+    attackType: 'melee' as AttackType,
+  },
+};
+
+const GRIM_SUMMON = {
+  limit: 1,
+  template: {
+    name: 'Костяной страж',
+    charId: 'bone_guard_minion',
+    color: 0xc7d2db,
+    hp: 95,
+    atk: 9,
+    def: 14,
+    attackCooldown: 1.7,
+    characterClass: 'warrior' as CharacterClass,
+    attackType: 'melee' as AttackType,
+  },
+};
+
+const CHAPTER2_BOSS_PHASES: BossPhaseDef[] = [
+  {
+    thresholdHpRatio: 1,
+    label: 'Огненная стойка',
+    attackType: 'magic',
+    vulnerableTo: 'ranged',
+    vulnerabilityMultiplier: 1.6,
+    fallbackMultiplier: 0.75,
+    skill: {
+      id: 'boss_burn',
+      type: 'attack',
+      value: 22,
+      cooldown: 5,
+      targetType: 'enemy',
+      appliesStatus: { type: 'burn', duration: 3, power: 8 },
+      tags: ['debuff', 'dot'],
+    },
+  },
+  {
+    thresholdHpRatio: 0.7,
+    label: 'Костяная стойка',
+    attackType: 'melee',
+    vulnerableTo: 'melee',
+    vulnerabilityMultiplier: 1.55,
+    fallbackMultiplier: 0.8,
+    skill: {
+      id: 'boss_summon',
+      type: 'summon',
+      value: 0,
+      cooldown: 7,
+      targetType: 'self',
+      summon: { ...CHAPTER2_SUMMON, limit: 1 },
+      tags: ['summon'],
+    },
+    grantStatuses: [{ type: 'shield', duration: 18, power: 28 }],
+  },
+  {
+    thresholdHpRatio: 0.4,
+    label: 'Ядовитая стойка',
+    attackType: 'magic',
+    vulnerableTo: 'magic',
+    vulnerabilityMultiplier: 1.7,
+    fallbackMultiplier: 0.7,
+    skill: {
+      id: 'boss_poison',
+      type: 'attack',
+      value: 20,
+      cooldown: 4,
+      targetType: 'enemy',
+      appliesStatus: { type: 'poison', duration: 4, power: 6 },
+      tags: ['debuff', 'dot'],
+    },
+  },
+];
 
 // Позиции игровых персонажей по количеству бойцов в пачке (100×100)
 const HERO_POSITIONS: { x: number; y: number }[][] = [
@@ -68,6 +175,7 @@ const LEVELS: LevelDef[] = [
     id: 1,
     biome: 'meadow',
     xpReward: 50,
+    essenceReward: 10,
     objectives: [
       { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 25 }, criterion: { type: 'no_ally_deaths' } },
       { id: 'swift_win', description: 'Победи за 20 секунд', reward: { xpBonus: 25 }, criterion: { type: 'time_limit', seconds: 20 } },
@@ -82,6 +190,7 @@ const LEVELS: LevelDef[] = [
     id: 2,
     biome: 'dark_forest',
     xpReward: 100,
+    essenceReward: 14,
     objectives: [
       { id: 'healer_first', description: 'Убей Лекаря первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Лекарь' } },
       { id: 'precise_twice', description: 'Используй Точный выстрел 2 раза', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'precise_shot', count: 2 } },
@@ -100,6 +209,7 @@ const LEVELS: LevelDef[] = [
     id: 3,
     biome: 'ruins',
     xpReward: 150,
+    essenceReward: 18,
     objectives: [
       { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 50 }, criterion: { type: 'no_ally_deaths' } },
       { id: 'guard_first', description: 'Убей Стража первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Страж' } },
@@ -127,6 +237,7 @@ const LEVELS: LevelDef[] = [
     id: 4,
     biome: 'fortress',
     xpReward: 200,
+    essenceReward: 22,
     objectives: [
       { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
       { id: 'no_healing', description: 'Никого не лечи', reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
@@ -154,6 +265,147 @@ const LEVELS: LevelDef[] = [
     ],
     defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
     victoryHint: 'Ты прошёл все уровни! Настоящий автоматизатор.',
+  },
+  {
+    id: 5,
+    biome: 'swamp',
+    xpReward: 260,
+    essenceReward: 30,
+    objectives: [
+      { id: 'shaman_first', description: 'Убей Шамана первым', reward: { xpBonus: 50, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: 'Шаман' } },
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 45, essence: 8 }, criterion: { type: 'no_ally_deaths' } },
+    ],
+    enemies: [
+      { name: 'Болотник', x: 330, y: 145, width: 100, height: 100, color: 0x5d7c45,
+        hp: 170, atk: 20, def: 10, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Болотник 2', x: 505, y: 150, width: 100, height: 100, color: 0x4f6b39,
+        hp: 165, atk: 20, def: 9, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Шаман', x: 585, y: 305, width: 100, height: 100, color: 0x6b8f5f,
+        hp: 120, atk: 16, def: 6, cdSec: 1.9, characterClass: 'support', attackType: 'magic', charKind: 'swamp_shaman',
+        skill: {
+          id: 'rally_swamp',
+          type: 'buff',
+          value: 0,
+          cooldown: 6,
+          initialCooldown: 0,
+          targetType: 'all_allies',
+          tags: ['buff'],
+          appliesStatus: { type: 'rallied', duration: 6 },
+        },
+        aiCard: {
+          rank: 'elite',
+          tactics: ['Каждые 6с даёт союзникам rallied', 'После смерти бафф шамана с союзников спадает'],
+          weaknesses: ['Фокусный урон по шаману', 'Быстрый вход в бой'],
+        } },
+    ],
+    defeatHint: 'Шаман усиливает всю стаю. Забери его первым.',
+    victoryHint: 'Воодушевлённые цели бьют сильнее. Фокус по саппортам становится критичен.',
+  },
+  {
+    id: 6,
+    biome: 'cave',
+    xpReward: 320,
+    essenceReward: 36,
+    objectives: [
+      { id: 'summoner_first', description: 'Убей Призывателя первым', reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'first_enemy_kill', enemyName: 'Призыватель' } },
+      { id: 'swift_win', description: 'Победи за 40 секунд', reward: { xpBonus: 50, essence: 8 }, criterion: { type: 'time_limit', seconds: 40 } },
+    ],
+    enemies: [
+      { name: 'Камнеспин', x: 350, y: 130, width: 100, height: 100, color: 0x5e5b58,
+        hp: 185, atk: 21, def: 12, cdSec: 1.6, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Призыватель', x: 565, y: 205, width: 100, height: 100, color: 0x7f6a57,
+        hp: 145, atk: 18, def: 7, cdSec: 1.8, characterClass: 'mage', attackType: 'magic', charKind: 'cave_summoner',
+        skill: {
+          id: 'cave_summon',
+          type: 'summon',
+          value: 0,
+          cooldown: 7,
+          initialCooldown: 1.5,
+          targetType: 'self',
+          tags: ['summon'],
+          summon: CHAPTER2_SUMMON,
+        },
+        aiCard: {
+          rank: 'elite',
+          tactics: ['Пока жив, подпирает фронт новыми миньонами', 'Если дать ему время, поле завалит телами'],
+          weaknesses: ['Приоритетный фокус', 'Ускоренный бурст'],
+        } },
+    ],
+    defeatHint: 'Не давай Призывателю разрастись.',
+    victoryHint: 'Навыки с тегом summon теперь встречаются и у врагов.',
+  },
+  {
+    id: 7,
+    biome: 'volcano',
+    xpReward: 380,
+    essenceReward: 44,
+    objectives: [
+      { id: 'shield_break', description: 'Сними щит с Щитовика и добей его', reward: { xpBonus: 60, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: 'Щитовик' } },
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'no_ally_deaths' } },
+    ],
+    enemies: [
+      { name: 'Бронебойщик', x: 315, y: 155, width: 100, height: 100, color: 0xd35400,
+        hp: 170, atk: 26, def: 8, cdSec: 1.3, characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker' },
+      { name: 'Щитовик', x: 520, y: 170, width: 100, height: 100, color: 0xe67e22,
+        hp: 210, atk: 18, def: 14, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
+        skill: {
+          id: 'lava_shield',
+          type: 'buff',
+          value: 0,
+          cooldown: 9,
+          initialCooldown: 0,
+          targetType: 'self',
+          tags: ['buff'],
+          appliesStatus: { type: 'shield', duration: 18, power: 38 },
+        },
+        aiCard: {
+          rank: 'elite',
+          tactics: ['Открывает бой личным щитом', 'Пока щит держится, принимает удар за фронт'],
+          weaknesses: ['Снять shield до бурста', 'Фокус по одной цели'],
+        } },
+    ],
+    defeatHint: 'Щит нужно сначала сорвать, а уже потом вливать урон.',
+    victoryHint: 'У врагов тоже есть окно уязвимости после снятия защиты.',
+  },
+  {
+    id: 8,
+    biome: 'fortress',
+    xpReward: 460,
+    essenceReward: 60,
+    objectives: [
+      { id: 'swift_win', description: 'Победи босса за 70 секунд', reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'time_limit', seconds: 70 } },
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'no_ally_deaths' } },
+    ],
+    enemies: [
+      { name: 'Пламенный вестник', x: 315, y: 125, width: 100, height: 100, color: 0x9b2d30,
+        hp: 220, atk: 24, def: 10, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug',
+        startStatuses: [{ type: 'rallied', duration: 5 }] },
+      { name: 'Маршал бездны', x: 530, y: 115, width: 110, height: 110, color: 0x4b3b6b,
+        hp: 430, atk: 24, def: 14, cdSec: 1.8, characterClass: 'mage', attackType: 'magic', charKind: 'chapter2_boss',
+        skill: {
+          id: CHAPTER2_BOSS_PHASES[0].skill.id,
+          type: CHAPTER2_BOSS_PHASES[0].skill.type,
+          value: CHAPTER2_BOSS_PHASES[0].skill.value,
+          cooldown: CHAPTER2_BOSS_PHASES[0].skill.cooldown,
+          targetType: CHAPTER2_BOSS_PHASES[0].skill.targetType,
+          tags: CHAPTER2_BOSS_PHASES[0].skill.tags,
+          appliesStatus: CHAPTER2_BOSS_PHASES[0].skill.appliesStatus,
+          summon: CHAPTER2_BOSS_PHASES[0].skill.summon,
+        },
+        damageAffinity: {
+          vulnerableTo: CHAPTER2_BOSS_PHASES[0].vulnerableTo,
+          multiplier: CHAPTER2_BOSS_PHASES[0].vulnerabilityMultiplier,
+          fallbackMultiplier: CHAPTER2_BOSS_PHASES[0].fallbackMultiplier,
+        },
+        bossPhases: CHAPTER2_BOSS_PHASES,
+        aiCard: {
+          rank: 'boss',
+          tactics: ['Меняет стойку по HP: burn → summon+shield → poison', 'В каждой фазе уязвим к своему типу контр-атаки'],
+          weaknesses: ['Подстраивать фокус по фазе', 'Срывать щит до бурста'],
+        } },
+    ],
+    defeatHint: 'Следи за фазой босса: дальний бой, ближний бой и магия нужны в разное время.',
+    victoryHint: 'Глава 2 пройдена. Мастерская теперь реально нужна для подбора состава.',
   },
 ];
 
@@ -208,6 +460,7 @@ interface LevelManagerCallbacks {
 class LevelManager {
   public currentLevel: number = 1;
   private _battleEnded: boolean = false;
+  private runMode: 'story' | 'sandbox' | 'endless' = 'story';
   private startTime: number = 0;
   private primaryHeroId: string | null = null;
   private heroIds: string[] = [];
@@ -218,12 +471,18 @@ class LevelManager {
   private currentSelectedCharIds: string[] = [];
   private sandboxMode = false;
   private sandboxAutoRestart = false;
+  private endlessRun: EndlessRunState | null = null;
 
   get battleEnded(): boolean { return this._battleEnded; }
+  get isEndlessMode(): boolean { return this.runMode === 'endless'; }
 
   abortBattle() { this._battleEnded = true; }
 
   restartLevel() {
+    if (this.runMode === 'endless') {
+      this.loadEndlessRun(this.currentSelectedCharIds, this.currentNodeName, this.currentNodeId);
+      return;
+    }
     this.loadLevel(this.currentLevel, this.currentSelectedCharIds, this.currentNodeName, this.currentNodeId);
   }
 
@@ -240,40 +499,99 @@ class LevelManager {
     this.callbacks = callbacks;
   }
 
-  loadLevel(levelId: number, selectedCharIds?: string[], displayName?: string, nodeId?: string) {
-    const def = LEVELS.find(l => l.id === levelId);
-    if (!def) {
-      console.error(`Уровень ${levelId} не найден`);
-      return;
-    }
+  update() {
+    if (!this.endlessRun?.intermissionEndsAt) return;
+    if (performance.now() < this.endlessRun.intermissionEndsAt) return;
+    this.endlessRun.intermissionEndsAt = null;
+    this.endlessRun.wave += 1;
+    this.spawnEndlessWave(this.endlessRun.wave);
+  }
 
+  getReplayParticipants(): ReplayParticipant[] {
+    return ecs.getEntities().flatMap(entity => {
+      const faction = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
+      const health = ecs.getComponent<HealthComponent>(entity, 'health');
+      const name = ecs.getComponent<NameComponent>(entity, 'name')?.name;
+      if (!faction || !health || !name) return [];
+      return [{
+        entityId: entity.id,
+        name,
+        side: faction,
+        maxHp: health.max,
+        charId: ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId,
+      }];
+    });
+  }
+
+  getReplayMode(): 'story' | 'sandbox' | 'endless' {
+    return this.runMode;
+  }
+
+  getCurrentBattleLabel(): string {
+    return this.currentNodeName || (this.runMode === 'endless' ? 'Натиск' : `Уровень ${this.currentLevel}`);
+  }
+
+  getEndlessHudState() {
+    if (!this.endlessRun) return null;
+    const intermissionMs = this.endlessRun.intermissionEndsAt
+      ? Math.max(0, this.endlessRun.intermissionEndsAt - performance.now())
+      : null;
+    return {
+      wave: this.endlessRun.wave,
+      clearedWaves: this.endlessRun.clearedWaves,
+      partyHpText: `${this.getPartyHpSummary().current}/${this.getPartyHpSummary().max}`,
+      personalBestWave: endlessModeManager.getPersonalBestWave(),
+      partyBestWave: endlessModeManager.getPartyBestWave(this.currentSelectedCharIds),
+      intermissionSec: intermissionMs !== null ? intermissionMs / 1000 : null,
+    };
+  }
+
+  loadEndlessRun(selectedCharIds?: string[], displayName = 'Натиск', nodeId = 'endless1') {
     this._battleEnded = false;
-    this.currentLevel = levelId;
-    this.currentNodeName = displayName ?? `Уровень ${levelId}`;
-    this.currentNodeId = nodeId ?? '';
+    this.currentLevel = ENDLESS_LEVEL_ID;
+    this.currentNodeName = displayName;
+    this.currentNodeId = nodeId;
     this.currentSelectedCharIds = selectedCharIds ?? [];
     this.startTime = performance.now();
+    this.runMode = 'endless';
+    this.sandboxMode = false;
     this.heroIds = [];
     this.heroCharMap.clear();
+    this.endlessRun = {
+      wave: 1,
+      clearedWaves: 0,
+      intermissionEndsAt: null,
+      partyLabel: this.getPartyLabel(selectedCharIds ?? []),
+    };
 
     this.callbacks?.onBeforeLoad();
     ecs.reset();
 
+    const charsToUse = this.getSelectedCharacters(selectedCharIds);
+    combatStats.start([], charsToUse.map(char => char.id));
+    this.materializeParty(charsToUse);
+    this.spawnEndlessWave(1);
+    this.finalizeBattleLoad(charsToUse);
+  }
+
+  private getSelectedCharacters(selectedCharIds?: string[]): CharacterState[] {
     const unlockedChars = roster.getUnlocked();
-    const charsToUse = selectedCharIds && selectedCharIds.length > 0
-      ? unlockedChars.filter(c => selectedCharIds.includes(c.id))
-      : unlockedChars;
-    combatStats.start(this.sandboxMode ? [] : def.objectives, charsToUse.map(char => char.id));
+    if (!selectedCharIds || selectedCharIds.length === 0) return unlockedChars;
+    return unlockedChars.filter(candidate => selectedCharIds.includes(candidate.id));
+  }
 
-    const bgSeed = (levelId * 1000 + Date.now()) & 0xffffffff;
-    this.callbacks?.onSetBackground?.(def.biome ?? 'meadow', bgSeed);
+  private getPartyLabel(selectedCharIds: string[]): string {
+    return this.getSelectedCharacters(selectedCharIds)
+      .map(candidate => roster.getDef(candidate.id)?.name ?? candidate.id)
+      .join(' + ');
+  }
 
+  private materializeParty(charsToUse: CharacterState[]) {
     const positions = HERO_POSITIONS[Math.min(charsToUse.length, 3) - 1];
-
     let primaryHeroId: string | null = null;
 
-    charsToUse.forEach((charState, i) => {
-      const pos = positions[i] ?? positions[positions.length - 1];
+    charsToUse.forEach((charState, index) => {
+      const pos = positions[index] ?? positions[positions.length - 1];
       const entityId = this.createHero(charState, pos.x, pos.y);
       this.heroIds.push(entityId);
       this.heroCharMap.set(entityId, charState.id);
@@ -282,74 +600,12 @@ class LevelManager {
     });
 
     this.primaryHeroId = primaryHeroId ?? this.heroIds[0] ?? null;
+  }
 
-    const enemyEntities = def.enemies.map(cfg => {
-      const e = ecs.createEntity();
-      ecs.addComponent<TransformComponent>(e, 'transform', { x: cfg.x, y: cfg.y, width: cfg.width, height: cfg.height, color: cfg.color });
-      ecs.addComponent<StatsComponent>(e, 'stats', { atk: cfg.atk, def: cfg.def, attackCooldown: cfg.cdSec });
-      ecs.addComponent<HealthComponent>(e, 'health', { current: cfg.hp, max: cfg.hp });
-      ecs.addComponent<CooldownComponent>(e, 'cooldown', { current: 0, max: cfg.cdSec });
-      ecs.addComponent<NameComponent>(e, 'name', { name: cfg.name });
-      ecs.addComponent<FactionComponent>(e, 'faction', { side: 'enemy' });
-      if (cfg.charKind) {
-        ecs.addComponent<CharIdComponent>(e, 'charId', { charId: cfg.charKind });
-      }
-      if (cfg.characterClass) {
-        ecs.addComponent<CharacterClassComponent>(e, 'characterClass', {
-          characterClass: cfg.characterClass,
-          attackType: cfg.attackType,
-        });
-      } else if (cfg.attackType) {
-        console.warn(`[levelManager] enemy "${cfg.name}" has attackType but no characterClass — attackType will be ignored`);
-      }
-      if (cfg.heal) {
-        ecs.addComponent<SkillComponent>(e, 'skill', {
-          id: 'heal_ally',
-          type: 'heal',
-          value: cfg.heal.value,
-          cooldown: cfg.heal.cooldown,
-          currentCd: 0,
-          targetType: 'lowest_hp_ally',
-          tags: ['heal'],
-        });
-      }
-      if (cfg.statusSkill) {
-        ecs.addComponent<SkillComponent>(e, 'skill', {
-          id: `status_${cfg.statusSkill.type}`,
-          type: 'attack',
-          value: cfg.atk * 0.8,
-          cooldown: cfg.statusSkill.cooldown,
-          currentCd: Math.random() * cfg.statusSkill.cooldown,
-          targetType: 'enemy',
-          appliesStatus: {
-            type: cfg.statusSkill.type,
-            duration: cfg.statusSkill.duration,
-            power: cfg.statusSkill.power,
-          },
-        });
-      }
-      return e;
-    });
-
-    // Цели: все герои атакуют первого врага, враги атакуют первого героя
-    const firstEnemy = enemyEntities[0];
-    const firstHero = this.heroIds[0] ? ecs.getEntity(this.heroIds[0]) : null;
-
-    for (const entityId of this.heroIds) {
-      const entity = ecs.getEntity(entityId);
-      if (entity && !ecs.getComponent<TargetComponent>(entity, 'target')) {
-        ecs.addComponent<TargetComponent>(entity, 'target', { targetId: firstEnemy?.id ?? null });
-      }
-    }
-
-    for (const e of enemyEntities) {
-      const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
-      const isSupport = cc?.characterClass === 'support';
-      ecs.addComponent<TargetComponent>(e, 'target', { targetId: isSupport ? null : (firstHero?.id ?? null) });
-    }
-
+  private finalizeBattleLoad(charsToUse: CharacterState[]) {
     battleSystem.onVictory = () => this.handleVictory();
     battleSystem.onDefeat = () => this.handleDefeat();
+    battleSystem.onAllEnemiesDefeated = () => this.runMode === 'endless' ? this.beginEndlessIntermission() : false;
 
     this.updateLevelDisplay(this.currentNodeName);
     if (this.primaryHeroId) {
@@ -364,29 +620,309 @@ class LevelManager {
     }));
     this.callbacks?.onPartyCreated?.(partyInfo);
 
-    console.log(`Уровень ${levelId} загружен. Пачка: ${unlockedChars.map(c => c.id).join(', ')} vs ${def.enemies.map(e => e.name).join(', ')}`);
+    console.log(`${this.currentNodeName} загружен. Пачка: ${charsToUse.map(char => char.id).join(', ')}`);
+  }
+
+  loadLevel(levelId: number, selectedCharIds?: string[], displayName?: string, nodeId?: string) {
+    const def = LEVELS.find(l => l.id === levelId);
+    if (!def) {
+      console.error(`Уровень ${levelId} не найден`);
+      return;
+    }
+
+    this._battleEnded = false;
+    this.currentLevel = levelId;
+    this.currentNodeName = displayName ?? `Уровень ${levelId}`;
+    this.currentNodeId = nodeId ?? '';
+    this.currentSelectedCharIds = selectedCharIds ?? [];
+    this.startTime = performance.now();
+    this.runMode = this.sandboxMode ? 'sandbox' : 'story';
+    this.endlessRun = null;
+    this.heroIds = [];
+    this.heroCharMap.clear();
+
+    this.callbacks?.onBeforeLoad();
+    ecs.reset();
+
+    const charsToUse = this.getSelectedCharacters(selectedCharIds);
+    combatStats.start(this.sandboxMode ? [] : def.objectives, charsToUse.map(char => char.id));
+
+    const bgSeed = (levelId * 1000 + Date.now()) & 0xffffffff;
+    this.callbacks?.onSetBackground?.(def.biome ?? 'meadow', bgSeed);
+    this.materializeParty(charsToUse);
+    this.spawnEnemyGroup(def.enemies);
+    this.finalizeBattleLoad(charsToUse);
+    console.log(`Уровень ${levelId} загружен. Пачка: ${charsToUse.map(char => char.id).join(', ')} vs ${def.enemies.map(enemy => enemy.name).join(', ')}`);
+  }
+
+  private spawnEnemyGroup(enemyConfigs: EnemyConfig[]): Entity[] {
+    const enemies = enemyConfigs.map(cfg => {
+      const entity = ecs.createEntity();
+      ecs.addComponent<TransformComponent>(entity, 'transform', { x: cfg.x, y: cfg.y, width: cfg.width, height: cfg.height, color: cfg.color });
+      ecs.addComponent<StatsComponent>(entity, 'stats', { atk: cfg.atk, def: cfg.def, attackCooldown: cfg.cdSec });
+      ecs.addComponent<HealthComponent>(entity, 'health', { current: cfg.hp, max: cfg.hp });
+      ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: cfg.cdSec });
+      ecs.addComponent<NameComponent>(entity, 'name', { name: cfg.name });
+      ecs.addComponent<FactionComponent>(entity, 'faction', { side: 'enemy' });
+      if (cfg.charKind) {
+        ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: cfg.charKind });
+      }
+      if (cfg.characterClass) {
+        ecs.addComponent<CharacterClassComponent>(entity, 'characterClass', {
+          characterClass: cfg.characterClass,
+          attackType: cfg.attackType,
+        });
+      } else if (cfg.attackType) {
+        console.warn(`[levelManager] enemy "${cfg.name}" has attackType but no characterClass — attackType will be ignored`);
+      }
+      if (cfg.heal) {
+        ecs.addComponent<SkillComponent>(entity, 'skill', {
+          id: 'heal_ally',
+          type: 'heal',
+          value: cfg.heal.value,
+          cooldown: cfg.heal.cooldown,
+          currentCd: 0,
+          targetType: 'lowest_hp_ally',
+          tags: ['heal'],
+        });
+      }
+      if (cfg.statusSkill) {
+        ecs.addComponent<SkillComponent>(entity, 'skill', {
+          id: `status_${cfg.statusSkill.type}`,
+          type: 'attack',
+          value: cfg.atk * 0.8,
+          cooldown: cfg.statusSkill.cooldown,
+          currentCd: Math.random() * cfg.statusSkill.cooldown,
+          targetType: 'enemy',
+          appliesStatus: {
+            type: cfg.statusSkill.type,
+            duration: cfg.statusSkill.duration,
+            power: cfg.statusSkill.power,
+          },
+        });
+      }
+      if (cfg.skill) {
+        ecs.addComponent<SkillComponent>(entity, 'skill', {
+          ...cfg.skill,
+          currentCd: cfg.skill.initialCooldown ?? 0,
+        });
+      }
+      if (cfg.startStatuses?.length) {
+        ecs.addComponent<StatusEffectsComponent>(entity, 'statusEffects', {
+          effects: cfg.startStatuses.map(status => ({ ...status })),
+        });
+      }
+      if (cfg.damageAffinity) {
+        ecs.addComponent<DamageAffinityComponent>(entity, 'damageAffinity', { ...cfg.damageAffinity });
+      }
+      if (cfg.bossPhases?.length) {
+        ecs.addComponent<BossPhaseComponent>(entity, 'bossPhase', {
+          currentPhaseIndex: 0,
+          phases: cfg.bossPhases.map(phase => ({
+            ...phase,
+            skill: {
+              ...phase.skill,
+              tags: phase.skill.tags ? [...phase.skill.tags] : undefined,
+              appliesStatus: phase.skill.appliesStatus ? { ...phase.skill.appliesStatus } : undefined,
+              summon: phase.skill.summon ? {
+                ...phase.skill.summon,
+                template: { ...phase.skill.summon.template },
+              } : undefined,
+            },
+            grantStatuses: phase.grantStatuses?.map(status => ({ ...status })),
+          })),
+        });
+      }
+      return entity;
+    });
+
+    this.assignTargetsForWave(enemies);
+    replayRecorder.registerParticipants(enemies.map(entity => ({
+      entityId: entity.id,
+      name: ecs.getComponent<NameComponent>(entity, 'name')?.name ?? entity.id,
+      side: 'enemy' as const,
+      maxHp: ecs.getComponent<HealthComponent>(entity, 'health')?.max ?? 0,
+      charId: ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId,
+    })));
+    return enemies;
+  }
+
+  private assignTargetsForWave(enemyEntities: Entity[]) {
+    const firstEnemy = enemyEntities[0];
+    const firstHero = this.heroIds[0] ? ecs.getEntity(this.heroIds[0]) : null;
+
+    for (const entityId of this.heroIds) {
+      const entity = ecs.getEntity(entityId);
+      if (entity && !ecs.getComponent<TargetComponent>(entity, 'target')) {
+        ecs.addComponent<TargetComponent>(entity, 'target', { targetId: firstEnemy?.id ?? null });
+      } else if (entity) {
+        const target = ecs.getComponent<TargetComponent>(entity, 'target');
+        if (target && !target.targetId) target.targetId = firstEnemy?.id ?? null;
+      }
+    }
+
+    for (const enemy of enemyEntities) {
+      const cc = ecs.getComponent<CharacterClassComponent>(enemy, 'characterClass');
+      const isSupport = cc?.characterClass === 'support';
+      ecs.addComponent<TargetComponent>(enemy, 'target', { targetId: isSupport ? null : (firstHero?.id ?? null) });
+    }
+  }
+
+  private beginEndlessIntermission(): boolean {
+    if (!this.endlessRun) return false;
+    if (this.endlessRun.intermissionEndsAt) return true;
+    this.endlessRun.clearedWaves = this.endlessRun.wave;
+    this.endlessRun.intermissionEndsAt = performance.now() + endlessModeManager.getWavePlan(this.endlessRun.wave).pauseSec * 1000;
+    return true;
+  }
+
+  private spawnEndlessWave(wave: number) {
+    const plan = endlessModeManager.getWavePlan(wave);
+    const bgSeed = (wave * 1000 + Date.now()) & 0xffffffff;
+    this.callbacks?.onSetBackground?.(plan.biome, bgSeed);
+    replayRecorder.record({ type: 'wave_start', wave });
+    this.spawnEnemyGroup(this.buildEndlessEnemyConfigs(plan.archetypes, plan.difficultyMultiplier));
+  }
+
+  private buildEndlessEnemyConfigs(archetypes: EndlessArchetypeId[], multiplier: number): EnemyConfig[] {
+    const positions = [
+      { x: 540, y: 150 },
+      { x: 670, y: 270 },
+      { x: 420, y: 300 },
+      { x: 560, y: 80 },
+    ];
+    const baseConfigs: Record<EndlessArchetypeId, Omit<EnemyConfig, 'x' | 'y'>> = {
+      thug: {
+        name: 'Громила', width: 100, height: 100, color: 0xe74c3c, hp: 120, atk: 14, def: 6, cdSec: 1.5,
+        characterClass: 'warrior', attackType: 'melee', charKind: 'thug',
+      },
+      enemy_healer: {
+        name: 'Лекарь', width: 100, height: 100, color: 0x9b59b6, hp: 80, atk: 5, def: 3, cdSec: 2.0,
+        characterClass: 'support', attackType: 'magic', charKind: 'enemy_healer', heal: { value: 0.20, cooldown: 4.0 },
+      },
+      guard: {
+        name: 'Страж', width: 100, height: 100, color: 0xc0392b, hp: 130, atk: 12, def: 8, cdSec: 1.8,
+        characterClass: 'warrior', attackType: 'melee', charKind: 'guard',
+        statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 },
+      },
+      swamp_shaman: {
+        name: 'Шаман', width: 100, height: 100, color: 0x6b8f5f, hp: 120, atk: 16, def: 6, cdSec: 1.9,
+        characterClass: 'support', attackType: 'magic', charKind: 'swamp_shaman',
+        skill: {
+          id: 'rally_swamp',
+          type: 'buff',
+          value: 0,
+          cooldown: 6,
+          initialCooldown: 0,
+          targetType: 'all_allies',
+          tags: ['buff'],
+          appliesStatus: { type: 'rallied', duration: 6 },
+        },
+      },
+      cave_summoner: {
+        name: 'Призыватель', width: 100, height: 100, color: 0x7f6a57, hp: 145, atk: 18, def: 7, cdSec: 1.8,
+        characterClass: 'mage', attackType: 'magic', charKind: 'cave_summoner',
+        skill: {
+          id: 'cave_summon',
+          type: 'summon',
+          value: 0,
+          cooldown: 7,
+          initialCooldown: 1.5,
+          targetType: 'self',
+          tags: ['summon'],
+          summon: CHAPTER2_SUMMON,
+        },
+      },
+      shield_bearer: {
+        name: 'Щитовик', width: 100, height: 100, color: 0xe67e22, hp: 210, atk: 18, def: 14, cdSec: 1.8,
+        characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
+        skill: {
+          id: 'lava_shield',
+          type: 'buff',
+          value: 0,
+          cooldown: 9,
+          initialCooldown: 0,
+          targetType: 'self',
+          tags: ['buff'],
+          appliesStatus: { type: 'shield', duration: 18, power: 38 },
+        },
+      },
+      armor_breaker: {
+        name: 'Бронебойщик', width: 100, height: 100, color: 0xd35400, hp: 170, atk: 26, def: 8, cdSec: 1.3,
+        characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker',
+      },
+      chapter2_boss: {
+        name: 'Маршал натиска', width: 110, height: 110, color: 0x4b3b6b, hp: 360, atk: 22, def: 12, cdSec: 1.8,
+        characterClass: 'mage', attackType: 'magic', charKind: 'chapter2_boss',
+        skill: {
+          id: CHAPTER2_BOSS_PHASES[0].skill.id,
+          type: CHAPTER2_BOSS_PHASES[0].skill.type,
+          value: CHAPTER2_BOSS_PHASES[0].skill.value,
+          cooldown: CHAPTER2_BOSS_PHASES[0].skill.cooldown,
+          targetType: CHAPTER2_BOSS_PHASES[0].skill.targetType,
+          tags: CHAPTER2_BOSS_PHASES[0].skill.tags,
+          appliesStatus: CHAPTER2_BOSS_PHASES[0].skill.appliesStatus,
+          summon: CHAPTER2_BOSS_PHASES[0].skill.summon,
+        },
+        damageAffinity: {
+          vulnerableTo: CHAPTER2_BOSS_PHASES[0].vulnerableTo,
+          multiplier: CHAPTER2_BOSS_PHASES[0].vulnerabilityMultiplier,
+          fallbackMultiplier: CHAPTER2_BOSS_PHASES[0].fallbackMultiplier,
+        },
+        bossPhases: CHAPTER2_BOSS_PHASES,
+      },
+    };
+
+    return archetypes.map((archetype, index) => {
+      const base = baseConfigs[archetype];
+      const position = positions[index] ?? positions[positions.length - 1];
+      return {
+        ...base,
+        x: position.x,
+        y: position.y,
+        hp: Math.round(base.hp * multiplier),
+        atk: Math.round(base.atk * multiplier),
+        def: Math.max(0, Math.round(base.def * (1 + (multiplier - 1) * 0.6))),
+      };
+    });
   }
 
   private createHero(charState: CharacterState, x: number, y: number): string {
     const charDef = roster.getDef(charState.id);
     const unlockedSkills = getUnlockedSkills(charState.id);
+    const equippedItems = roster.getEquippedItems(charState.id);
+    const effectiveStats = roster.getEffectiveStats(charState.id) ?? {
+      atk: charState.atk,
+      def: charState.def,
+      maxHp: charState.maxHp,
+      attackCooldown: charState.cd,
+    };
+    const skillCooldownDelta = equippedItems.reduce((total, item) => total + (item.skillCooldownDelta ?? 0), 0);
+    const weaponStyle = equippedItems.find(item => item.slot === 'weapon')?.weaponVisual;
+    const armorWeight = equippedItems.find(item => item.slot === 'armor')?.armorWeight;
     const entity = ecs.createEntity();
     ecs.addComponent<TransformComponent>(entity, 'transform', {
       x, y, width: 100, height: 100, color: charDef?.color ?? 0x3498db
     });
     ecs.addComponent<StatsComponent>(entity, 'stats', {
-      atk: charState.atk,
-      def: charState.def,
-      attackCooldown: charState.cd,
+      atk: effectiveStats.atk,
+      def: effectiveStats.def,
+      attackCooldown: effectiveStats.attackCooldown,
     });
-    ecs.addComponent<HealthComponent>(entity, 'health', { current: charState.maxHp, max: charState.maxHp });
-    ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: charState.cd });
+    ecs.addComponent<HealthComponent>(entity, 'health', { current: effectiveStats.maxHp, max: effectiveStats.maxHp });
+    ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: effectiveStats.attackCooldown });
     ecs.addComponent<NameComponent>(entity, 'name', { name: charDef?.name ?? charState.id });
     ecs.addComponent<FactionComponent>(entity, 'faction', { side: 'player' });
     ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: charState.id });
 
     if (charDef?.characterClass) {
-      ecs.addComponent<CharacterClassComponent>(entity, 'characterClass', { characterClass: charDef.characterClass });
+      ecs.addComponent<CharacterClassComponent>(entity, 'characterClass', {
+        characterClass: charDef.characterClass,
+        attackType: charDef.attackType,
+      });
+    }
+    if (weaponStyle || armorWeight) {
+      ecs.addComponent<EquipmentVisualComponent>(entity, 'equipmentVisual', { weaponStyle, armorWeight });
     }
 
     if (charState.id === 'archer') {
@@ -442,12 +978,90 @@ class LevelManager {
       });
     }
 
+    if (charState.id === 'zara') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'ember_bolt',
+        type: 'attack',
+        value: effectiveStats.atk * 1.2,
+        cooldown: 5,
+        currentCd: 0,
+        targetType: 'enemy',
+        tags: ['debuff', 'dot'],
+        appliesStatus: { type: 'poison', duration: 4, power: 6 },
+      });
+    }
+
+    if (charState.id === 'kaios') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'frenzy_strike',
+        type: 'attack',
+        value: effectiveStats.atk * 1.35,
+        cooldown: 5,
+        currentCd: 0,
+        targetType: 'enemy',
+        tags: ['buff'],
+      });
+    }
+
+    if (charState.id === 'grim') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'bone_guard',
+        type: 'summon',
+        value: 0,
+        cooldown: 9,
+        currentCd: 0,
+        targetType: 'self',
+        tags: ['summon'],
+        summon: GRIM_SUMMON,
+      });
+    }
+
+    if (skillCooldownDelta !== 0) {
+      const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+      if (activeSkills) {
+        activeSkills.skills.forEach(skill => {
+          skill.cooldown = Math.max(1, skill.cooldown + skillCooldownDelta);
+        });
+      }
+      const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+      if (skill) {
+        skill.cooldown = Math.max(1, skill.cooldown + skillCooldownDelta);
+      }
+    }
+
+    const startStatuses = equippedItems
+      .map(item => item.startStatus)
+      .filter((status): status is { target: 'self'; type: StatusEffect; duration: number; power?: number } => !!status);
+    if (startStatuses.length > 0) {
+      ecs.addComponent<StatusEffectsComponent>(entity, 'statusEffects', {
+        effects: startStatuses.map(status => ({
+          type: status.type,
+          duration: status.duration,
+          power: status.power,
+        })),
+      });
+    }
+
     return entity.id;
+  }
+
+  private shouldShowLootInCurrentRun(): boolean {
+    if (typeof window === 'undefined') return true;
+    const testWindow = window as Window & {
+      __AUTO_RPG_TEST_FORCE_LOOT__?: boolean;
+      __AUTO_RPG_TEST_DISABLE_LOOT__?: boolean;
+    };
+    if (testWindow.__AUTO_RPG_TEST_FORCE_LOOT__) return true;
+    if (testWindow.__AUTO_RPG_TEST_DISABLE_LOOT__) return false;
+    if (typeof navigator !== 'undefined' && navigator.webdriver) return false;
+    return true;
   }
 
   private async handleVictory() {
     if (this._battleEnded) return;
     this._battleEnded = true;
+
+    if (this.runMode === 'endless') return;
 
     const levelId = this.currentLevel;
     const timeSec = Math.round((performance.now() - this.startTime) / 1000);
@@ -461,11 +1075,31 @@ class LevelManager {
 
     // Собираем HP всех героев для статистики
     const heroStats = this.getPartyHpSummary();
+    const nodeType = this.currentNodeId ? worldMap.getNodeById(this.currentNodeId)?.type : undefined;
+    const lootItems = this.shouldShowLootInCurrentRun()
+      ? rollLootItems({
+        nodeType,
+        levelId,
+        ownedItemIds: roster.getOwnedItemIds(),
+        rosterClasses: CHARACTER_DEFS.map(charDef => charDef.characterClass),
+      })
+      : [];
+    if (lootItems.length > 0) {
+      const pickedItemId = await showLootScreen(lootItems);
+      if (pickedItemId) {
+        roster.addItem(pickedItemId);
+      }
+    }
 
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
     const objectiveStates = combatStats.getStates();
     const objectiveBonus = combatStats.getEarnedXpBonus();
-    await this.processVictoryProgression(levelId, def.xpReward + objectiveBonus);
+    const objectiveEssenceBonus = combatStats.getEarnedEssenceBonus();
+    await this.processVictoryProgression(
+      levelId,
+      def.xpReward + objectiveBonus,
+      def.essenceReward + objectiveEssenceBonus,
+    );
 
     try { await narrativeManager.playEvent(this.currentNodeId, 'after_win'); } catch { /* skip narrative on error */ }
 
@@ -477,13 +1111,16 @@ class LevelManager {
     }
 
     await showBattleStatsScreen({ elapsedSec: timeSec, stats: combatStats.getEntityBattleStats() });
+    replayRecorder.finishRecording({ resultLabel: 'Победа' });
 
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
-    const objectiveSummary = `Задачи: ${completedObjectives}/${objectiveStates.length}${objectiveBonus > 0 ? ` · +${objectiveBonus} XP` : ''}`;
+    const objectiveSummary = `Задачи: ${completedObjectives}/${objectiveStates.length}${objectiveBonus > 0 ? ` · +${objectiveBonus} XP` : ''}${objectiveEssenceBonus > 0 ? ` · +${objectiveEssenceBonus} эссенции` : ''}`;
     this.showVictoryOverlay(levelId, timeSec, heroStats, [objectiveSummary, def.victoryHint].filter(Boolean).join('\n'));
   }
 
-  private async processVictoryProgression(levelId: number, xpReward: number) {
+  private async processVictoryProgression(levelId: number, xpReward: number, essenceReward: number) {
+    roster.addEssence(essenceReward);
+
     // Начисляем XP всем участникам боя
     const leveledUpIds: string[] = [];
     for (const entityId of this.heroIds) {
@@ -545,10 +1182,44 @@ class LevelManager {
       else this.showDefeatOverlay(this.currentLevel, 'Тестовый бой: прогресс не изменён.');
       return;
     }
+    if (this.runMode === 'endless' && this.endlessRun) {
+      const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
+      replayRecorder.finishRecording({ resultLabel: `Натиск · поражение на волне ${this.endlessRun.wave}` });
+      await showBattleStatsScreen({ elapsedSec: defeatTimeSec, stats: combatStats.getEntityBattleStats() });
+
+      const topPerformer = combatStats.getEntityBattleStats()
+        .sort((left, right) => right.damageDealt - left.damageDealt)[0];
+      const recordResult = endlessModeManager.recordRun(
+        this.currentSelectedCharIds,
+        this.endlessRun.partyLabel,
+        this.endlessRun.clearedWaves,
+      );
+
+      while (true) {
+        const action = await showEndlessResultScreen({
+          wavesCleared: this.endlessRun.clearedWaves,
+          currentWave: this.endlessRun.wave,
+          elapsedSec: defeatTimeSec,
+          partyLabel: this.endlessRun.partyLabel,
+          personalBestWave: recordResult.personalBestWave,
+          partyBestWave: recordResult.partyBestWave,
+          isNewPersonalBest: recordResult.isNewPersonalBest,
+          isNewPartyBest: recordResult.isNewPartyBest,
+          topPerformer: topPerformer ? { name: topPerformer.displayName, damage: topPerformer.damageDealt } : null,
+        }, !!replayRecorder.getLastBattle());
+        if (action === 'replay') {
+          await showReplayScreen();
+          continue;
+        }
+        this.callbacks?.onNextLevel?.(ENDLESS_LEVEL_ID);
+        return;
+      }
+    }
     const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
     const def = LEVELS.find(l => l.id === this.currentLevel);
     try { await narrativeManager.playEvent(this.currentNodeId, 'after_loss'); } catch { /* skip narrative on error */ }
     await showBattleStatsScreen({ elapsedSec: defeatTimeSec, stats: combatStats.getEntityBattleStats() });
+    replayRecorder.finishRecording({ resultLabel: 'Поражение' });
     this.showDefeatOverlay(this.currentLevel, def?.defeatHint ?? '');
   }
 
@@ -569,6 +1240,7 @@ class LevelManager {
     const subtitleEl = document.getElementById('result-subtitle');
     const hintEl = document.getElementById('result-hint');
     const btnEl = document.getElementById('result-btn') as HTMLButtonElement | null;
+    const replayBtn = document.getElementById('result-replay-btn') as HTMLButtonElement | null;
     if (!overlay || !titleEl || !subtitleEl || !hintEl || !btnEl) return;
 
     titleEl.textContent = 'ПОБЕДА';
@@ -579,6 +1251,7 @@ class LevelManager {
 
     btnEl.textContent = 'На карту мира →';
     btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onNextLevel?.(levelId); };
+    this.configureReplayButton(overlay, replayBtn);
 
     overlay.style.display = 'flex';
   }
@@ -589,6 +1262,7 @@ class LevelManager {
     const subtitleEl = document.getElementById('result-subtitle');
     const hintEl = document.getElementById('result-hint');
     const btnEl = document.getElementById('result-btn') as HTMLButtonElement | null;
+    const replayBtn = document.getElementById('result-replay-btn') as HTMLButtonElement | null;
     if (!overlay || !titleEl || !subtitleEl || !hintEl || !btnEl) return;
 
     titleEl.textContent = 'ПОРАЖЕНИЕ';
@@ -599,8 +1273,26 @@ class LevelManager {
 
     btnEl.textContent = 'Попробовать снова';
     btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onRetry?.(levelId); };
+    this.configureReplayButton(overlay, replayBtn);
 
     overlay.style.display = 'flex';
+  }
+
+  private configureReplayButton(overlay: HTMLElement, replayBtn: HTMLButtonElement | null) {
+    if (!replayBtn) return;
+    const replay = replayRecorder.getLastBattle();
+    if (!replay) {
+      replayBtn.style.display = 'none';
+      replayBtn.onclick = null;
+      return;
+    }
+
+    replayBtn.style.display = 'inline-flex';
+    replayBtn.onclick = async () => {
+      overlay.style.display = 'none';
+      await showReplayScreen(replay);
+      overlay.style.display = 'flex';
+    };
   }
 
   private hideOverlay() {

@@ -16,6 +16,7 @@ describe('Начальное состояние', () => {
   it('Лекарь и Паладин заблокированы', () => {
     expect(roster.getState('healer')?.unlocked).toBe(false);
     expect(roster.getState('paladin')?.unlocked).toBe(false);
+    expect(roster.getState('zara')?.unlocked).toBe(false);
   });
 
   it('getUnlocked возвращает только Стрелка', () => {
@@ -166,6 +167,29 @@ describe('Разблокировка персонажей', () => {
   it('getToUnlock не возвращает уже разблокированного персонажа', () => {
     roster.unlock('healer');
     expect(roster.getToUnlock(2)).toHaveLength(0);
+  });
+
+  it('герои главы 2 не разблокируются автоматически по уровню', () => {
+    expect(roster.getToUnlock(5)).toHaveLength(0);
+    expect(roster.getState('zara')?.unlocked).toBe(false);
+    expect(roster.getState('kaios')?.unlocked).toBe(false);
+    expect(roster.getState('grim')?.unlocked).toBe(false);
+  });
+});
+
+describe('Эссенция и найм', () => {
+  it('копит эссенцию и тратит её на найм', () => {
+    expect(roster.getEssence()).toBe(0);
+    roster.addEssence(120);
+    expect(roster.getEssence()).toBe(120);
+    expect(roster.recruit('zara')).toBe(true);
+    expect(roster.getState('zara')?.unlocked).toBe(true);
+    expect(roster.getEssence()).toBe(40);
+  });
+
+  it('не даёт нанять героя без эссенции', () => {
+    expect(roster.recruit('grim')).toBe(false);
+    expect(roster.getState('grim')?.unlocked).toBe(false);
   });
 });
 

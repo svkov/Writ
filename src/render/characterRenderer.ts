@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { getAttackAnimationPose, GUARD_SWORD_IDLE_ROTATION } from './characterAnimation';
+import type { EquipmentVisualComponent } from '../core/components';
 
 type AnimState = 'idle' | 'attack' | 'spell';
 
@@ -39,7 +40,8 @@ export class CharacterRenderer {
     private w: number,
     private h: number,
     private charType: CharType,
-    faction: 'player' | 'enemy'
+    faction: 'player' | 'enemy',
+    private equipmentVisual?: EquipmentVisualComponent,
   ) {
     this.facing = faction === 'player' ? 1 : -1;
 
@@ -92,6 +94,68 @@ export class CharacterRenderer {
 
   private outline = { color: 0x222222, width: 1.5 };
 
+  private drawArmorOverlay(cx: number, h: number, flash: boolean) {
+    const armorWeight = this.equipmentVisual?.armorWeight;
+    if (!armorWeight) return;
+
+    const color = flash
+      ? 0xffffff
+      : armorWeight === 'heavy'
+        ? 0xaeb9cb
+        : armorWeight === 'medium'
+          ? 0x6f839d
+          : 0x6b4f2a;
+
+    if (armorWeight === 'light') {
+      this.bodyGfx.roundRect(cx - h * 0.16, h * 0.34, h * 0.06, h * 0.34, 2).fill({ color, alpha: 0.9 });
+      this.bodyGfx.roundRect(cx + h * 0.1, h * 0.34, h * 0.06, h * 0.34, 2).fill({ color, alpha: 0.9 });
+      return;
+    }
+
+    if (armorWeight === 'medium') {
+      this.bodyGfx.roundRect(cx - h * 0.16, h * 0.42, h * 0.32, h * 0.12, 4).fill({ color, alpha: 0.92 }).stroke(this.outline);
+      return;
+    }
+
+    this.bodyGfx.roundRect(cx - h * 0.24, h * 0.28, h * 0.48, h * 0.12, 5).fill({ color, alpha: 0.96 }).stroke(this.outline);
+    this.bodyGfx.roundRect(cx - h * 0.22, h * 0.42, h * 0.44, h * 0.14, 4).fill({ color: color - 0x111111, alpha: 0.96 }).stroke(this.outline);
+  }
+
+  private drawArcherWeaponOverlay(h: number, flash: boolean) {
+    const weaponStyle = this.equipmentVisual?.weaponStyle;
+    if (!weaponStyle || (weaponStyle !== 'bow' && weaponStyle !== 'crossbow')) return;
+
+    if (weaponStyle === 'bow') {
+      const bowColor = flash ? 0xffffff : 0x7b4f24;
+      this.armGfx.roundRect(h * 0.18, -h * 0.16, h * 0.04, h * 0.36, 4).fill({ color: bowColor }).stroke(this.outline);
+      this.armGfx.rect(h * 0.195, -h * 0.14, h * 0.008, h * 0.32).fill({ color: 0xd8d8d8 });
+      return;
+    }
+
+    const wood = flash ? 0xffffff : 0x5c3a18;
+    this.armGfx.roundRect(h * 0.1, h * 0.01, h * 0.18, h * 0.08, 3).fill({ color: wood }).stroke(this.outline);
+    this.armGfx.roundRect(h * 0.16, -h * 0.08, h * 0.04, h * 0.22, 2).fill({ color: wood }).stroke(this.outline);
+  }
+
+  private drawCasterWeaponOverlay(h: number, flash: boolean) {
+    const weaponStyle = this.equipmentVisual?.weaponStyle;
+    if (!weaponStyle || (weaponStyle !== 'wand' && weaponStyle !== 'staff')) return;
+
+    const crystal = flash ? 0xffffff : weaponStyle === 'staff' ? 0x93d7ff : 0x5dd1c2;
+    this.armGfx.circle(0, -h * 0.44, h * 0.06).fill({ color: crystal, alpha: 0.35 });
+    this.armGfx.circle(0, -h * 0.44, h * 0.035).fill({ color: crystal }).stroke(this.outline);
+  }
+
+  private drawPaladinWeaponOverlay(cx: number, h: number, flash: boolean) {
+    const weaponStyle = this.equipmentVisual?.weaponStyle;
+    if (!weaponStyle || (weaponStyle !== 'blade' && weaponStyle !== 'shield_blade')) return;
+
+    const blade = flash ? 0xffffff : 0x91a4ba;
+    const hilt = flash ? 0xffffff : 0x584122;
+    this.offArmGfx.roundRect(cx - h * 0.02, h * 0.14, h * 0.04, h * 0.3, 2).fill({ color: hilt }).stroke(this.outline);
+    this.offArmGfx.roundRect(cx - h * 0.012, h * 0.02, h * 0.024, h * 0.18, 2).fill({ color: blade }).stroke(this.outline);
+  }
+
   private drawArcher(flash: boolean) {
     const cx = this.w / 2;
     const h = this.h;
@@ -135,6 +199,8 @@ export class CharacterRenderer {
     const glassW = h * 0.1;
     const glassX = f > 0 ? h * 0.08 : -(h * 0.08 + glassW);
     this.armGfx.roundRect(glassX, -h * 0.01, glassW, h * 0.03, 2).fill({ color: rifleScope });
+    this.drawArcherWeaponOverlay(h, flash);
+    this.drawArmorOverlay(cx, h, flash);
 
     // Head
     this.headGfx.ellipse(cx, h * 0.18, h * 0.13, h * 0.16).fill({ color: skin }).stroke(this.outline);
@@ -183,6 +249,8 @@ export class CharacterRenderer {
     this.armGfx.circle(0, -h * 0.4, h * 0.07).fill({ color: crystal, alpha: 0.3 });
     // Crystal bright center
     this.armGfx.circle(0, -h * 0.4, h * 0.045).fill({ color: crystal }).stroke(this.outline);
+    this.drawCasterWeaponOverlay(h, flash);
+    this.drawArmorOverlay(cx, h, flash);
 
     // Head
     this.headGfx.ellipse(cx, h * 0.19, h * 0.14, h * 0.16).fill({ color: skin }).stroke(this.outline);
@@ -236,6 +304,8 @@ export class CharacterRenderer {
     // cross
     this.armGfx.rect(h * 0.09, -h * 0.24, h * 0.03, h * 0.2).fill({ color: 0xffd700 });
     this.armGfx.rect(h * 0.03, -h * 0.16, h * 0.16, h * 0.03).fill({ color: 0xffd700 });
+    this.drawPaladinWeaponOverlay(cx, h, flash);
+    this.drawArmorOverlay(cx, h, flash);
 
     // Head: helmet
     this.headGfx.roundRect(cx - h * 0.16, h * 0.04, h * 0.32, h * 0.28, 6).fill({ color: armor }).stroke(this.outline);

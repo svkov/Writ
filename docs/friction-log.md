@@ -20,6 +20,18 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-13 · Спринт 21
+
+- **[env/auth]** `vitest` и `vite build` в read-only sandbox не являются надёжным способом проверки, потому что Vite/Vitest пишут временные файлы в `node_modules/.vite-temp` и смежные cache-директории · воспроизв.: всегда · где: `npm test`, `npm run build` · проверено: да · статус: fixed · действие: независимая приёмка запускала unit/build/e2e с escalated permissions
+- **[test-flaky]** E2E чувствителен к stale dev-server state после правок и может проверять не тот bundle, если не поднять свежий Vite · воспроизв.: иногда · где: `npm run test:e2e` после активной разработки · проверено: да · статус: fixed · действие: перед e2e использовать последовательность `pkill -f vite` → `npm run dev` → `npm run test:e2e`
+- **[code-smell]** после спринта 21 Vite chunk warning сохраняется и основной chunk вырос до ~555 kB minified · воспроизв.: всегда · где: `npm run build` · проверено: да · статус: backlog · действие: не блокирует спринт; при следующих UI/контентных итерациях оценить code splitting
+
+## 2026-06-13 · Спринт 20
+
+- **[env/auth]** sandboxed git-команды продолжают печатать предупреждения о невозможности создать `/tmp/xcrun_db-*`, не влияя на результат команд · воспроизв.: всегда · где: `git status/log/diff` в managed sandbox · проверено: да · статус: wontfix · действие: приёмка и коммиты выполняются в отдельном worktree с escalated permissions при необходимости
+- **[other]** Vitest/Node печатает `ExperimentalWarning` вокруг browser-like `localStorage`, тесты при этом проходят стабильно · воспроизв.: всегда · где: `npm test` / pre-commit hook · проверено: да · статус: open · действие: оставить как неблокирующий шум среды; вернуться при росте шума или падениях тестов
+- **[code-smell]** production build после спринта 20 предупреждает о чанке больше 500 kB · воспроизв.: всегда · где: `npm run build` / Vite chunk size warning · проверено: да · статус: backlog · действие: не блокирует спринт; при следующих UI-спринтах оценить manualChunks/lazy loading
+
 ## 2026-06-12 · Процесс: параллельные агенты
 
 - **[other]** разработка и PM-реорганизация в одном рабочем дереве мешают приёмке: git status смешивает продуктовый diff, PM-перемещения дизайн-доков и записи friction-log, из-за чего возрастает риск случайно закоммитить чужой контекст · воспроизв.: всегда при параллельной работе dev/pm в одном checkout · где: root worktree `/Users/svkov42/Documents/html_prototypes/automate_rpg` · проверено: да · статус: fixed · действие: дальнейшую разработку спринтов вести в отдельном git worktree; PM-агент остаётся в основном checkout

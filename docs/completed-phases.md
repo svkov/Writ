@@ -92,3 +92,36 @@
   → [reference/skill-unlocks.md](design/reference/skill-unlocks.md)
 - Древесные скиллы `mark / shrapnel / faith_shield / cover_ally` материализованы в бою, а `marked / shield / rallied / regeneration` проходят через `battleSystem` и сценарии Главы 1
   → [reference/skill-unlocks.md](design/reference/skill-unlocks.md)
+
+---
+
+## Спринт 20 — Снаряжение и трофеи
+
+- Появилось MVP-снаряжение: 3 слота (`weapon / armor / relic`), ограничения по классам, занятость предмета только одним героем и сохранение инвентаря/экипировки в общем roster-прогрессе
+  → [reference/equipment.md](design/reference/equipment.md)
+- Боевые статы и эффекты предметов материализуются в `levelManager`/`battleSystem`: бонусы к ATK/DEF/HP/кулдаунам, стартовые статусы, on-hit эффекты и синергии со статусами
+  → [reference/equipment.md](design/reference/equipment.md)
+- После победы с дропом показывается экран «Трофей» с выбором или пропуском предмета, а в бою видны минимальные визуальные оверлеи оружия/брони без поломки силуэтов
+  → [reference/equipment.md](design/reference/equipment.md)
+
+---
+
+## Спринт 21 — Глава 2
+
+- Карта мира продолжена до узлов `s5–s8`: болота, пещеры и вулкан открываются по цепочке после `boss1`, а новые элиты/босс получили `aiCard`
+  → [reference/chapter-2.md](design/reference/chapter-2.md)
+- `battleSystem` и `levelManager` получили механики `rallied`-баффера, `summon`, вражеский `shield`, фазового босса и новую уязвимость по `attackType`
+  → [reference/chapter-2.md](design/reference/chapter-2.md)
+- В ростер добавлены Зара, Кайос и Грим с MVP-деревьями, Эссенцией за победы/цели и секцией найма в Мастерской; авто-анлок Главы 1 сохранён
+  → [reference/chapter-2.md](design/reference/chapter-2.md)
+
+---
+
+## Спринт 22 — Реиграбельность
+
+- После `s8` история больше не сбрасывает ростер/карту, а открывает repeatable-узел `Натиск` с бесконечными волнами, ростом сложности, HUD серии и локальными рекордами без мутации прогрессии
+  → [reference/endless-mode.md](design/reference/endless-mode.md)
+- Последний завершённый бой теперь записывается в память как событийный replay и открывается из result screen обычных боёв и Натиска
+  → [reference/battle-replay.md](design/reference/battle-replay.md)
+- MVP replay восстанавливает таймлайн, HP/смерти и подсветку правил скрипта без полной реконструкции Pixi-сцены; это осознанное ограничение первой версии
+  → [reference/battle-replay.md](design/reference/battle-replay.md)

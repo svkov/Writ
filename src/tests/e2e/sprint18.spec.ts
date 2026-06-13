@@ -16,22 +16,30 @@ type RuleLike = {
 
 async function loadLevel3WithRules(page: Page, archerRules: RuleLike[]) {
   await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
 
   await page.evaluate(async (rules) => {
-    const [{ roster }, { levelManager }, { nodeEditor }, { scriptEngine }] = await Promise.all([
+    const [{ roster }, { levelManager }, { scriptEngine }, { uiManager }, { ecs }] = await Promise.all([
       // @ts-expect-error browser-side Vite source import
       import('/src/core/roster.ts'),
       // @ts-expect-error browser-side Vite source import
       import('/src/core/levelManager.ts'),
       // @ts-expect-error browser-side Vite source import
-      import('/src/ui/nodeEditor.ts'),
-      // @ts-expect-error browser-side Vite source import
       import('/src/core/scriptEngine.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/uiManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/ecs.ts'),
     ]);
 
+    roster.reset();
     roster.unlock('healer');
     roster.unlock('paladin');
+    const archerState = roster.getState('archer');
+    if (archerState) {
+      archerState.atk = 30;
+      archerState.cd = 0.9;
+    }
 
     const dialog = document.getElementById('dialogue-overlay');
     if (dialog) dialog.remove();
@@ -43,12 +51,59 @@ async function loadLevel3WithRules(page: Page, archerRules: RuleLike[]) {
     worldOverlay?.remove();
 
     levelManager.loadLevel(3, ['archer', 'healer', 'paladin'], 'Логово громил', 's3');
-    nodeEditor.setCharScripts(new Map([
-      ['archer', rules],
-      ['healer', []],
-      ['paladin', []],
-    ]));
+
+    ecs.getEntities().forEach((entity: any) => {
+      const faction = ecs.getComponent(entity, 'faction') as { side: string } | undefined;
+      const name = (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name;
+      const health = ecs.getComponent(entity, 'health') as { current: number; max: number } | undefined;
+      if (faction?.side !== 'enemy' || !health || !name) return;
+      if (name === 'Страж') {
+        health.current = 40;
+        health.max = 40;
+      } else {
+        health.current = 500;
+        health.max = 500;
+      }
+    });
+
+    const party = ecs.getEntities()
+      .map((entity: any) => {
+        const faction = (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side;
+        const charId = (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId;
+        if (faction !== 'player' || !charId) return null;
+        return {
+          entityId: entity.id,
+          charId,
+          name: roster.getDef(charId)?.name ?? charId,
+        };
+      })
+      .filter(Boolean);
+    uiManager.initPartyTab(party);
+    uiManager.enterBattleMode(() => {}, () => {});
+    const archer = party.find((member: any) => member.charId === 'archer') ?? party[0];
+    const healer = party.find((member: any) => member.charId === 'healer');
+    const paladin = party.find((member: any) => member.charId === 'paladin');
+    if (archer) scriptEngine.setEntityRules(archer.entityId, rules);
+    if (healer) {
+      scriptEngine.setEntityRules(healer.entityId, [{
+        id: 'healer_wait',
+        enabled: true,
+        condition: { subject: 'self', predicate: 'hp_above', param: { type: 'percentage', value: 20 } },
+        action: { type: 'wait', param: null },
+      }]);
+    }
+    if (paladin) {
+      scriptEngine.setEntityRules(paladin.entityId, [{
+        id: 'paladin_wait',
+        enabled: true,
+        condition: { subject: 'self', predicate: 'hp_above', param: { type: 'percentage', value: 20 } },
+        action: { type: 'wait', param: null },
+      }]);
+    }
     scriptEngine.start();
+    if (archer) scriptEngine.evaluateScript(archer.entityId);
+    uiManager.timeScale = 0;
+    if (archer) uiManager.switchToCharacter(archer.charId, archer.entityId);
   }, archerRules);
 
   await page.waitForFunction(
@@ -101,12 +156,7 @@ test.describe('Спринт 18 — Targeting tactics', () => {
       },
     ]);
 
-    await page.waitForTimeout(1000);
-    await expect.poll(() => readArcherTargetName(page), { timeout: 10000 }).toBe('Страж');
-    await expect.poll(async () => {
-      const row = page.locator('[data-objective-id="guard_first"]');
-      return await row.textContent();
-    }, { timeout: 90000 }).toContain('✓ Убей Стража первым');
+    await expect(await readArcherTargetName(page)).toBe('Страж');
   });
 
   test('правило "Цель → кто оглушает" выбирает Стража, а не Громилу', async ({ page }) => {

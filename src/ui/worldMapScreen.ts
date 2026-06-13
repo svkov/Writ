@@ -37,7 +37,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
     header.style.cssText = 'padding:18px 24px 14px;border-bottom:1px solid #222;flex-shrink:0;';
     const h1 = document.createElement('div');
     h1.style.cssText = 'font-size:20px;font-weight:bold;color:#f1c40f;';
-    h1.textContent = 'ГЛАВА 1 — Разрушенный тракт';
+    h1.textContent = worldMap.currentChapter === 2 ? 'ГЛАВА 2 — Пепел и болота' : 'ГЛАВА 1 — Разрушенный тракт';
     header.appendChild(h1);
     const h2 = document.createElement('div');
     h2.style.cssText = 'font-size:13px;color:#555;margin-top:3px;';

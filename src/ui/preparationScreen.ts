@@ -13,6 +13,7 @@ import { getLevelEnemyNames, type LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
 import { createTemplateRules, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
+import { createEquipmentPanel } from './equipmentScreen';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -115,6 +116,7 @@ export function showPreparationScreen(options: {
     const unlockedIds = new Set<string>(roster.getUnlocked().map(c => c.id));
     const selectedIds = new Set<string>(unlockedIds);
     let viewingCharId: string = [...unlockedIds][0] ?? 'archer';
+    let equipmentCharId: string = [...unlockedIds][0] ?? 'archer';
     let autoMode = true;
     let scriptViewMode: 'list' | 'flow' = 'list';
     let dragSourceRuleId: string | null = null;
@@ -621,6 +623,7 @@ export function showPreparationScreen(options: {
         const colorHex   = '#' + def.color.toString(16).padStart(6, '0');
 
         const card = document.createElement('div');
+        card.dataset.prepChar = def.id;
         card.style.cssText = [
           'width:145px', 'padding:12px', 'border-radius:8px', 'box-sizing:border-box',
           `border:2px solid ${isSelected ? '#3498db' : isUnlocked ? '#555' : '#333'}`,
@@ -650,11 +653,27 @@ export function showPreparationScreen(options: {
 
           card.appendChild(nameRow);
 
-          for (const text of [`Уровень ${charState.level}`, `HP ${charState.maxHp}`, `ATK ${charState.atk.toFixed(1)}`]) {
+          const effectiveStats = roster.getEffectiveStats(def.id);
+          for (const text of [
+            `Уровень ${charState.level}`,
+            `HP ${effectiveStats?.maxHp ?? charState.maxHp}`,
+            `ATK ${(effectiveStats?.atk ?? charState.atk).toFixed(1)}`,
+          ]) {
             const el = document.createElement('div');
             el.style.cssText = 'font-size:11px;color:#888;';
             el.textContent = text;
             card.appendChild(el);
+          }
+
+          if (
+            charState.equipment.weapon ||
+            charState.equipment.armor ||
+            charState.equipment.relic
+          ) {
+            const equipLine = document.createElement('div');
+            equipLine.style.cssText = 'font-size:10px;color:#6fb4ff;margin-top:6px;';
+            equipLine.textContent = 'Экипировка активна';
+            card.appendChild(equipLine);
           }
 
           const passiveLine = document.createElement('div');
@@ -682,7 +701,10 @@ export function showPreparationScreen(options: {
           lockName.textContent = `🔒 ${def.name}`;
           card.appendChild(lockName);
 
-          for (const text of ['Открывается', `после ур. ${def.unlockAfterLevel}`]) {
+          const lockedTexts = def.recruitCost
+            ? ['Нанимается', `в Мастерской за ${def.recruitCost} эсс.`]
+            : ['Открывается', `после ур. ${def.unlockAfterLevel}`];
+          for (const text of lockedTexts) {
             const el = document.createElement('div');
             el.style.cssText = 'font-size:11px;color:#555;';
             el.textContent = text;
@@ -813,6 +835,15 @@ export function showPreparationScreen(options: {
           renderScriptEditor(activeCharId, scriptContainer);
         }
       }
+
+      box.appendChild(createEquipmentPanel({
+        activeCharId: equipmentCharId,
+        onActiveCharChange: (charId) => {
+          equipmentCharId = charId;
+          render();
+        },
+        onEquipmentChanged: () => render(),
+      }));
 
       // ── Кнопка старта ──────────────────────────────────────────────────
       const footer = document.createElement('div');

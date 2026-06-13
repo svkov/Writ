@@ -3,7 +3,7 @@ priority: P1
 epic: progression
 tags: [gameplay, progression]
 size: L
-status: ready
+status: done
 ---
 
 # equipment — Снаряжение и инвентарь

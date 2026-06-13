@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ecs } from '../core/ecs';
-import { ActiveSkillsComponent, CharIdComponent, FactionComponent, SkillComponent } from '../core/components';
+import { ActiveSkillsComponent, CharIdComponent, EquipmentVisualComponent, FactionComponent, SkillComponent, StatsComponent, HealthComponent } from '../core/components';
 import { getLevelEnemyCards, levelManager } from '../core/levelManager';
 import { roster } from '../core/roster';
 
@@ -34,6 +34,11 @@ describe('getLevelEnemyCards', () => {
       characterClass: 'mage',
       attackType: 'magic',
     });
+  });
+
+  it('раскрывает карточки новых элит и босса главы 2', () => {
+    expect(getLevelEnemyCards(5)[0]).toMatchObject({ name: 'Шаман', rank: 'elite' });
+    expect(getLevelEnemyCards(8)[0]).toMatchObject({ name: 'Маршал бездны', rank: 'boss' });
   });
 });
 
@@ -79,5 +84,74 @@ describe('levelManager sprint 19 materialization', () => {
 
     expect(ecs.getComponent<SkillComponent>(healerEntity!, 'skill')?.id).toBe('ally_heal');
     expect(ecs.getComponent<SkillComponent>(paladinEntity!, 'skill')?.id).toBe('taunt');
+  });
+
+  it('применяет статы и визуал экипировки при создании героя', () => {
+    expect(roster.addItem('hunter_bow')).toBe(true);
+    expect(roster.addItem('leather_jerkin')).toBe(true);
+    expect(roster.setEquipment('archer', 'weapon', 'hunter_bow')).toBe(true);
+    expect(roster.setEquipment('archer', 'armor', 'leather_jerkin')).toBe(true);
+
+    levelManager.loadLevel(1, ['archer'], 'Тест', 'test-node');
+
+    const archerEntity = ecs.getEntities().find(entity =>
+      ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId === 'archer',
+    );
+
+    expect(ecs.getComponent<StatsComponent>(archerEntity!, 'stats')?.atk).toBe(16);
+    expect(ecs.getComponent<StatsComponent>(archerEntity!, 'stats')?.def).toBe(10);
+    expect(ecs.getComponent<StatsComponent>(archerEntity!, 'stats')?.attackCooldown).toBeCloseTo(1.1, 5);
+    expect(ecs.getComponent<HealthComponent>(archerEntity!, 'health')).toMatchObject({
+      current: 215,
+      max: 215,
+    });
+    expect(ecs.getComponent<EquipmentVisualComponent>(archerEntity!, 'equipmentVisual')).toMatchObject({
+      weaponStyle: 'bow',
+      armorWeight: 'light',
+    });
+  });
+
+  it('материализует новых рекрутов с их базовыми скиллами и деревом', () => {
+    roster.addEssence(400);
+    expect(roster.recruit('zara')).toBe(true);
+    expect(roster.recruit('kaios')).toBe(true);
+    expect(roster.recruit('grim')).toBe(true);
+
+    const zara = roster.getState('zara')!;
+    zara.skillPoints = 2;
+    roster.unlockSkillNode('zara', 'zara_embers_1');
+    roster.unlockSkillNode('zara', 'zara_embers_2');
+
+    const kaios = roster.getState('kaios')!;
+    kaios.skillPoints = 2;
+    roster.unlockSkillNode('kaios', 'kaios_rage_1');
+    roster.unlockSkillNode('kaios', 'kaios_rage_2');
+
+    const grim = roster.getState('grim')!;
+    grim.skillPoints = 2;
+    roster.unlockSkillNode('grim', 'grim_grave_1');
+    roster.unlockSkillNode('grim', 'grim_grave_2');
+
+    levelManager.loadLevel(5, ['zara', 'kaios', 'grim'], 'Тест', 'chapter2');
+
+    const heroes = ecs.getEntities().filter(entity =>
+      ecs.getComponent<CharIdComponent>(entity, 'charId') &&
+      ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'player',
+    );
+
+    const zaraEntity = heroes.find(entity => ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId === 'zara');
+    const kaiosEntity = heroes.find(entity => ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId === 'kaios');
+    const grimEntity = heroes.find(entity => ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId === 'grim');
+
+    expect(ecs.getComponent<SkillComponent>(zaraEntity!, 'skill')?.id).toBe('ember_bolt');
+    expect(ecs.getComponent<SkillComponent>(kaiosEntity!, 'skill')?.id).toBe('frenzy_strike');
+    expect(ecs.getComponent<SkillComponent>(grimEntity!, 'skill')?.id).toBe('bone_guard');
+
+    expect(ecs.getComponent<ActiveSkillsComponent>(zaraEntity!, 'activeSkills')?.skills.map(skill => skill.id))
+      .toContain('firestorm');
+    expect(ecs.getComponent<ActiveSkillsComponent>(kaiosEntity!, 'activeSkills')?.skills.map(skill => skill.id))
+      .toContain('blood_cleave');
+    expect(ecs.getComponent<ActiveSkillsComponent>(grimEntity!, 'activeSkills')?.skills.map(skill => skill.id))
+      .toContain('weakening_hex');
   });
 });

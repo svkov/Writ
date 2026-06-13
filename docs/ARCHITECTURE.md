@@ -8,15 +8,25 @@ src/
     ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
     components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
-                        #   интеграция scriptEngine; onAllyDefeated callback
-                        #   (не сбрасывается в reset — устанавливается один раз в main.ts)
+                        #   интеграция scriptEngine; onAllyDefeated callback;
+                        #   статусные/пассивные эффекты снаряжения
+                        #   механики врагов Главы 2 (buff / summon / boss phases)
+                        #   и hooks записи replay / endless wave clear
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
+    endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
+    equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
+                        #   бонусы статов, condition unlocks, rollLootItems()
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
-    levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия
+    levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
+                        #   материализация снаряжения/новых рекрутов, Эссенция, экран «Трофей»,
+                        #   endless run, result-entrypoints для replay
+    replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
+    replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
-    roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы; синглтон `roster`
+    roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
+                        #   equipment per hero, Эссенция и покупка рекрутов; синглтон `roster`
   render/
     battleBackground.ts # процедурный фон боя по biome/seed; многослойная сцена и детали глубины
     characterAnimation.ts # чистые хелперы поз атаки; guard получает отдельную кинематику меча/щита
@@ -25,7 +35,11 @@ src/
     renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, фон, контактные тени, HP-бары, имена
     sceneLayout.ts      # чистые константы и геометрия сцены: земля, горизонт, тени под ногами
   ui/
+    endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
+    endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
+    equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
     uiManager.ts        # DOM-интерфейс: скорость времени, вкладки Q/W/E, слоты кулдаунов
+    lootScreen.ts       # оверлей «Трофей» после победы: выбор одного предмета или skip
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
                         #   подсветка ноды; два вида: «≡ Список» / «⤷ Поток»;
                         #   в бою read-only, по умолчанию Поток
@@ -33,8 +47,10 @@ src/
                         #   nodeEditor и preparationScreen; charId нужен для имён скиллов
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
     objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
+    replayScreen.ts     # таймлайн последнего боя: play/pause/seek, события, flow-вид правила
     levelUpScreen.ts    # оверлей выбора бонуса при level-up
     unlockScreen.ts     # оверлей разблокировки нового персонажа
+    workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
   main.ts               # точка входа: инициализирует системы, запускает game loop
@@ -67,15 +83,34 @@ DMG = ATK * 100 / (100 + DEF)
 
 Тик логики боя: 0.1с (10 Hz). Рендер: 60 FPS через Pixi.js ticker.
 
-## Ростер персонажей
+## Ростер персонажей и снаряжение
 
 | Персонаж | HP | ATK | DEF | КД | Скилл | Разблокировка |
 |----------|----|-----|-----|----|-------|---------------|
 | Лира (Стрелок) | 200 | 12 | 8 | 1.2с | Точный выстрел, Залп | с начала |
 | Фрея (Лекарь) | 80 | 5 | 3 | 2.0с | Лечение 20% HP союзника, КД 4с | после ур.2 |
 | Эйтан (Паладин) | 300 | 8 | 20 | 1.8с | Провокация (все враги на него), КД 6с | после ур.3 |
+| Зара (Маг) | 110 | 18 | 4 | 1.9с | Ядовитый болт; дерево открывает `firestorm` | за Эссенцию |
+| Кайос (Берсерк) | 240 | 20 | 6 | 1.4с | Яростный удар; лечится ударами на низком HP | за Эссенцию |
+| Грим (Некромант) | 140 | 11 | 8 | 1.8с | Костяной страж; дерево открывает `weakening_hex` | за Эссенцию |
 
 XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу: уровень × 50.
+
+Спринт 20 добавил в `CharacterState`:
+- `equipment: { weapon, armor, relic }`
+- общий `ownedItems[]` в ростере, который сохраняется вместе с прогрессом в `localStorage`
+
+Спринт 21 добавил:
+- `essence` в общем прогрессе
+- новых покупаемых рекрутов; авто-анлок по уровню остался только у героев Главы 1
+
+Спринт 22 не меняет ростер во время Натиска:
+- рекорды endless mode живут отдельно в `endlessModeManager`
+- replay хранится только в памяти и очищается при старте следующего боя
+
+Материализация идёт в два шага:
+- `roster.getEffectiveStats(charId)` считает базовые статы + бонусы предметов
+- `levelManager` переносит их в ECS при создании партии и добавляет `equipmentVisual`
 
 Только Стрелок имеет `activeSkills` и управляется игроком/scriptEngine.
 Лекарь и Паладин действуют автономно через компонент `skill`.
@@ -130,16 +165,20 @@ const y = (e.clientY - rect.top) * scaleY;
 
 **CHAR_SKILL_DEFS**: `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
 
+Некоторые условия могут открываться не только деревом навыков, но и экипировкой. `scriptEngine` читает это через `roster.hasEquipmentConditionUnlock(...)`, поэтому статусы вроде `marked`/`shield` могут становиться валидными условиями редактора от предмета.
+
 **SWITCH_TARGET_PARAM_OPTIONS**: поле `key` на каждом варианте — используется как `<option value>` вместо индекса, чтобы перестановка не портила сохранённые правила.
 
 ## Статус-эффекты
 
-`stun | shield | burn | poison` — компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }`.
+`stun | shield | burn | poison | marked | rallied | regeneration | weakened` — компонент `StatusEffectsComponent { effects: StatusEffectInstance[] }`.
 
 - `appliesStatus?: {type, duration, power?}` на `SkillComponent` — накладывает статус при попадании (только при `damage > 0`)
 - Stun блокирует ВСЕ атаки: авто, ручные
 - Shield поглощает урон через `applyShieldAbsorb()` — вызывается во всех путях нанесения урона
 - DoT (burn/poison): `power` = урон/тик, тикает в `processActions()`
+- `weakened` снижает исходящий урон носителя и повышает входящий
+- Эффекты снаряжения используют те же статусы: стартовый `shield`, on-hit `marked`, бонусы к урону по дебаффам, лечение на skill-use/kill, cap входящего урона
 
 ## Теги скиллов
 
@@ -170,11 +209,15 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
+| `endlessModeManager.test.ts` | Генерация волн Натиска и localStorage-рекорды |
+| `replayPlayer.test.ts` | Восстановление replay-state и timeline marks |
 | `ruleTemplates.test.ts` | Стартовые шаблоны правил и их состав |
 | `scriptEngine.test.ts` | Все условия, evaluateScript, двухпроходная логика, activeRuleId |
 | `scriptLibrary.test.ts` | Пресеты скриптов в localStorage и операции над ними |
+| `equipment.test.ts` | Чистая логика предметов: ограничения, занятость, бонусы, rollLootItems |
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
+| `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
 
 Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.

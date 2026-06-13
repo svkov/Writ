@@ -1,7 +1,7 @@
 import { Application, Graphics, Container } from 'pixi.js';
 import { BATTLE_GROUND_TOP_Y, getBattleBackgroundLayout } from './sceneLayout';
 
-export type BiomeId = 'meadow' | 'dark_forest' | 'ruins' | 'fortress' | 'cave';
+export type BiomeId = 'meadow' | 'dark_forest' | 'ruins' | 'fortress' | 'cave' | 'swamp' | 'volcano';
 
 interface BiomeConfig {
   skyTop: number;
@@ -41,6 +41,16 @@ const BIOMES: Record<BiomeId, BiomeConfig> = {
     skyTop: 0x070707, skyMid: 0x121212, skyBottom: 0x222222,
     groundBase: 0x262320, groundLight: 0x3b3631, groundDark: 0x141210,
     farColor: 0x1c1815, midColor: 0x0e0c0a, accentColor: 0x7cc2d6, fogColor: 0x2e3136,
+  },
+  swamp: {
+    skyTop: 0x304d42, skyMid: 0x4f6f5b, skyBottom: 0x809173,
+    groundBase: 0x3f4526, groundLight: 0x5d6738, groundDark: 0x212613,
+    farColor: 0x53684b, midColor: 0x33422f, accentColor: 0xc3d878, fogColor: 0x7d8f67,
+  },
+  volcano: {
+    skyTop: 0x250d09, skyMid: 0x5f1a10, skyBottom: 0xa63e1b,
+    groundBase: 0x44231a, groundLight: 0x74412c, groundDark: 0x21100b,
+    farColor: 0x5f3020, midColor: 0x30160e, accentColor: 0xffc46b, fogColor: 0x8f442a,
   },
 };
 
@@ -178,6 +188,12 @@ export class BattleBackground {
           break;
         case 'cave':
           this.drawCaveSpire(gfx, x, jitterY, scale, cfg.midColor, cfg.accentColor, alpha);
+          break;
+        case 'swamp':
+          this.drawBushCluster(gfx, x, jitterY, scale * 1.15, cfg.midColor, cfg.accentColor, alpha);
+          break;
+        case 'volcano':
+          this.drawBrokenColumn(gfx, x, jitterY, scale, cfg.midColor, cfg.accentColor, alpha);
           break;
       }
     }
@@ -340,6 +356,15 @@ export class BattleBackground {
       return;
     }
 
+    if (biome === 'swamp') {
+      gfx.ellipse(x, y, 8 * scale, 3 * scale).fill({ color: cfg.midColor, alpha: 0.85 });
+      gfx.rect(x - 1, y - 10 * scale, 2, 10 * scale).fill({ color: cfg.midColor, alpha: 0.7 });
+      if (rng() > 0.7) {
+        gfx.circle(x + 5 * scale, y - 6 * scale, 1.8 * scale).fill({ color: cfg.accentColor, alpha: 0.8 });
+      }
+      return;
+    }
+
     if (biome === 'ruins') {
       gfx.rect(x - 5 * scale, y - 2 * scale, 10 * scale, 4 * scale).fill({ color: cfg.midColor, alpha: 0.75 });
       gfx.rect(x + 6 * scale, y - 4 * scale, 7 * scale, 3 * scale).fill({ color: cfg.farColor, alpha: 0.55 });
@@ -349,6 +374,12 @@ export class BattleBackground {
     if (biome === 'fortress') {
       gfx.rect(x - 6 * scale, y - 4 * scale, 12 * scale, 4 * scale).fill({ color: cfg.midColor, alpha: 0.82 });
       gfx.rect(x - 2 * scale, y - 12 * scale, 4 * scale, 8 * scale).fill({ color: cfg.accentColor, alpha: 0.65 });
+      return;
+    }
+
+    if (biome === 'volcano') {
+      gfx.rect(x - 7 * scale, y - 3 * scale, 14 * scale, 5 * scale).fill({ color: cfg.midColor, alpha: 0.82 });
+      gfx.circle(x + 3 * scale, y - 7 * scale, 2 * scale).fill({ color: cfg.accentColor, alpha: 0.72 });
       return;
     }
 

@@ -24,45 +24,62 @@
 
 ---
 
+## UX / баги после прогона 18–22
+
+- **Один клик на вход и выход из боя** ⚠️ UX debt — уменьшить количество модалок при старте/завершении уровня, унифицировать закрытие `Space/Enter`, собрать результат боя в один экран
+  → [design/backlog/session-flow-simplification.md](design/backlog/session-flow-simplification.md)
+- **Разгрузить экран подготовки** ⚠️ UX debt — оставить перед боем только состав, краткую угрозу и старт; инвентарь/деревья/рекрутов вынести в Мастерскую
+  → [design/backlog/preparation-screen-simplification.md](design/backlog/preparation-screen-simplification.md)
+- **Сначала ручной бой, потом автоматизация** — заблокировать скрипты в начале игры и открыть автоматизацию как обучающий unlock
+  → [design/backlog/manual-first-onboarding.md](design/backlog/manual-first-onboarding.md)
+- **Читаемость боя, лога и целей** ⚠️ багфикс — лог по умолчанию развёрнут, цели не перекрывают первого героя, slug-и скиллов заменены русскими названиями
+  → [design/backlog/combat-readability.md](design/backlog/combat-readability.md)
+- **Раскладка отряда, ряды и агр** ⚠️ багфикс — 4+ персонажа не накладываются, танки стоят в первом ряду, смерть основных героев при живых саммонах считается поражением
+  → [design/backlog/party-formation-aggro.md](design/backlog/party-formation-aggro.md)
+
+---
+
 ## Редактор скриптов
 
-- **Приоритетные группы (фазы)** — правила в три фазы (Экстренная / Основная / Завершающая); swim lanes во Flow View, drag & drop между ними. Группировка приоритета, семантика «первое истинное» сохраняется  
+- **Приоритетные группы (фазы)** — правила в три фазы (Экстренная / Основная / Завершающая); swim lanes во Flow View, drag & drop между ними. Группировка приоритета, семантика «первое истинное» сохраняется
   → [design/backlog/editor-priority-groups.md](design/backlog/editor-priority-groups.md)
 
 ---
 
 ## Геймплей и контент
 
-- **Экспедиции** ⭐ мета-драйвер 10ч — освобождение мира, roguelike-забеги из узлов, скрипт-как-билд, реликвии забега, soft-fail с переносом прогрессии. Заменяет линейные главы 4–6  
+- **Экспедиции** ⭐ мета-драйвер 10ч — освобождение мира, roguelike-забеги из узлов, скрипт-как-билд, реликвии забега, soft-fail с переносом прогрессии. Заменяет линейные главы 4–6
   → [design/backlog/expeditions.md](design/backlog/expeditions.md)
-- **Глава 3** — уровни 9–12, связки механик врагов (поджигатель+лекарь, расщепляющийся, зеркальный страж, двухфазный архонт); финал обучающей спины  
+- **Глава 3** — уровни 9–12, связки механик врагов (поджигатель+лекарь, расщепляющийся, зеркальный страж, двухфазный архонт); финал обучающей спины
   → [design/backlog/chapter-3.md](design/backlog/chapter-3.md)
-- **Бесконечный режим «Натиск»** — волны без остановки, эскалация сложности, таблица рекордов  
-  → [design/backlog/endless-mode.md](design/backlog/endless-mode.md)
-- **Повтор боя** — перемотка записанного боя; шкала с отметками смертей и скиллов  
-  → [design/backlog/battle-replay.md](design/backlog/battle-replay.md)
+- **Ускорение и пропуск боя** — скорости выше текущего лимита и кнопка `Пропустить бой`, которая сразу симулирует результат
+  → [design/backlog/battle-speed-and-skip.md](design/backlog/battle-speed-and-skip.md)
+- **Продвинутая песочница** — отдельный экран выбора врагов, отряда, скриптов и быстрых симуляций без прогресса
+  → [design/backlog/advanced-sandbox.md](design/backlog/advanced-sandbox.md)
+- **Шаринг стратегий** — ссылка с hash `#s=<lz-string>`; импорт/экспорт; фундамент для async PvP
+  → [design/backlog/strategy-sharing.md](design/backlog/strategy-sharing.md)
+- **Улучшение Натиска** — чекпоинты/автопропуск ранних волн, награды и риск-награда для repeatable-режима
+  → [design/backlog/endless-mode-progression.md](design/backlog/endless-mode-progression.md)
 
 ---
 
 ## Прогрессия
 
-- **Снаряжение и инвентарь** — 3 слота (оружие/броня/реликвия), дропы после боёв, экран «Трофей», статусы от шмота в редакторе  
-  → [design/backlog/equipment.md](design/backlog/equipment.md)
-- **Глава 2** — уровни 5–8, новые механики врагов, герои (Зара/Кайос/Грим), валюта «Эссенция» и покупка героев  
-  → [design/backlog/chapter-2.md](design/backlog/chapter-2.md)
-- **Полные деревья и докачка героев** — достроить усечённые деревья Гл.2 до паритета с Гл.1 + «Возвышение» как сток Эссенции  
+- **Полные деревья и докачка героев** — достроить усечённые деревья Гл.2 до паритета с Гл.1 + «Возвышение» как сток Эссенции
   → [design/backlog/hero-progression-depth.md](design/backlog/hero-progression-depth.md)
-- **★-узлы и древесные скиллы (Глава 1)** — ★-узлы открывают условия/действия редактора и активные скиллы *(в работе — спринт 19)*  
-  → [design/backlog/skill-unlocks.md](design/backlog/skill-unlocks.md)
+- **Приятный инвентарь и экипировка** — карточки предметов, фильтры, иконки, owner badge и сравнение статов
+  → [design/backlog/inventory-ui-redesign.md](design/backlog/inventory-ui-redesign.md)
+- **Мастерская 2.0** — персонаж на экране, графичное дерево навыков, окно призывов/гача-рекрутов, глоссарий врагов
+  → [design/backlog/workshop-ux-upgrade.md](design/backlog/workshop-ux-upgrade.md)
 - Костюмы персонажей · Мобильный адаптив · Респек дерева (сброс очков)
 
 ---
 
 ## Баланс и шлифовка
 
-- **Сквозной баланс Глав 1–3** — sandbox как инструмент метрик, проход по кривой, регресс-якоря на seed, мелкий UX-полиш + **debug-API `window.__gameDebug` для агентной проверки решаемости/достижимости** (раздел E)  
+- **Сквозной баланс Глав 1–3** — sandbox как инструмент метрик, проход по кривой, регресс-якоря на seed, мелкий UX-полиш + **debug-API `window.__gameDebug` для агентной проверки решаемости/достижимости** (раздел E)
   → [design/backlog/balance-pass.md](design/backlog/balance-pass.md)
-- **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — расширить e2e от навигации до сквозного прохода Гл.1 с фиксацией момента «ага»; без скриншот-диффов. Дёшево, ловит поломки кор-петли  
+- **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — расширить e2e от навигации до сквозного прохода Гл.1 с фиксацией момента «ага»; без скриншот-диффов. Дёшево, ловит поломки кор-петли
   → [design/backlog/e2e-smoke-chapter1.md](design/backlog/e2e-smoke-chapter1.md)
 
 ---
@@ -71,23 +88,25 @@
 
 Отдельный трек, чередуется с контентом. Tier 1 — функциональная читаемость (влияет на понятность кор-петли); Tier 2 — идентичность и payoff меты. Рекомендуемый порядок — сверху вниз; `status-visualization` желательно рядом со спринтом 20 (шмот даёт статусы, которые надо видеть).
 
-- **Визуализация статусов** ⭐ Tier 1 — ауры/иконки над персонажами для marked/shield/burn/rallied/regen/stun. Визуальный отладчик скрипта; нужен всем статус-механикам роадмапа  
+- **Визуализация статусов** ⭐ Tier 1 — ауры/иконки над персонажами для marked/shield/burn/rallied/regen/stun. Визуальный отладчик скрипта; нужен всем статус-механикам роадмапа
   → [design/backlog/status-visualization.md](design/backlog/status-visualization.md)
-- **Боевой джус** — Tier 1 — телеграфы атак врага, импакт (hit-stop/shake), снаряды, VFX скиллов по архетипу  
+- **Боевой джус** — Tier 1 — телеграфы атак врага, импакт (hit-stop/shake), снаряды, VFX скиллов по архетипу
   → [design/backlog/combat-juice.md](design/backlog/combat-juice.md)
-- **Лицо меты: карта мира + карта экспедиции** — Tier 2 — регионы захвачен→освобождён, граф узлов забега; payoff глобальной цели  
+- **Лицо меты: карта мира + карта экспедиции** — Tier 2 — регионы захвачен→освобождён, граф узлов забега; payoff глобальной цели
   → [design/backlog/meta-map-visuals.md](design/backlog/meta-map-visuals.md)
-- **Арт-дирекция и идентичность** — Tier 2 — титульный экран, единая палитра (`theme.ts`), цельный стиль UI, переходы, логотип  
+- **Арт-дирекция и идентичность** — Tier 2 — титульный экран, единая палитра (`theme.ts`), цельный стиль UI, переходы, логотип
   → [design/backlog/art-direction.md](design/backlog/art-direction.md)
-- **Экипировка в визуале** — Tier 3 — overlay-слои на CharacterRenderer (оружие/броня/шлем); тестируется заодно со снаряжением (спринт 20)  
+- **Экипировка в визуале** — Tier 3 — overlay-слои на CharacterRenderer (оружие/броня/шлем); тестируется заодно со снаряжением (спринт 20)
   → [design/reference/graphics.md](design/reference/graphics.md)
+- **Отрисовать всех персонажей и выделить саммонов** — убрать серые заглушки у врагов/рекрутов, сделать костяного стража заметным
+  → [design/backlog/character-art-pass.md](design/backlog/character-art-pass.md)
 - Спеки новых героев/врагов Гл.2–3 (через skill `design_character`) · Фоны новых биомов · Web Worker для логики боя
 
 ---
 
 ## Дистрибуция и упаковка
 
-- **Electron-обёртка для Steam** `P3` — нативная оболочка вокруг существующего web-билда для релиза в Steam. Тот же код, что и в браузере (демо на itch), без форка кодовой базы. **Electron, не Tauri**: бандлит свой Chromium → WebGL/Pixi рендерится одинаково на всех машинах; системный webview Tauri рискует «глючит у каждого десятого». `electron-builder` собирает Win/macOS/Linux. Интеграция Steam (ачивки, облачные сейвы, плейтайм) через `steamworks.js`. Подводные камни: подпись кода (macOS обязательна, Apple Developer $99/год; Windows опц., иначе SmartScreen), Steam Direct $100/игра. Делать только после решения по монетизации  
+- **Electron-обёртка для Steam** `P3` — нативная оболочка вокруг существующего web-билда для релиза в Steam. Тот же код, что и в браузере (демо на itch), без форка кодовой базы. **Electron, не Tauri**: бандлит свой Chromium → WebGL/Pixi рендерится одинаково на всех машинах; системный webview Tauri рискует «глючит у каждого десятого». `electron-builder` собирает Win/macOS/Linux. Интеграция Steam (ачивки, облачные сейвы, плейтайм) через `steamworks.js`. Подводные камни: подпись кода (macOS обязательна, Apple Developer $99/год; Windows опц., иначе SmartScreen), Steam Direct $100/игра. Делать только после решения по монетизации
   → модель и обоснование: [growth/backlog/monetization.md](growth/backlog/monetization.md)
 
 ---
@@ -96,13 +115,13 @@
 
 Большая архитектурная ставка после «одиночной глубины». Строгий порядок ввода — каждый шаг переиспользует предыдущий:
 
-1. **Шаринг стратегий** — клиентский, lz-string-ссылка `#s=…` + код; фундамент сериализации для PvP  
+1. **Шаринг стратегий** — клиентский, lz-string-ссылка `#s=…` + код; фундамент сериализации для PvP
    → [design/backlog/strategy-sharing.md](design/backlog/strategy-sharing.md)
-2. **Монорепо** — вынести shared-логику (`scriptEngine`/`battleSystem`/ECS) в `packages/shared`; пререквизит серверной симуляции  
+2. **Монорепо** — вынести shared-логику (`scriptEngine`/`battleSystem`/ECS) в `packages/shared`; пререквизит серверной симуляции
    → [design/backlog/backend.md](design/backlog/backend.md)
-3. **Сервер** — Hono + Drizzle + SQLite; гость + опц. регистрация; облачный save/load  
+3. **Сервер** — Hono + Drizzle + SQLite; гость + опц. регистрация; облачный save/load
    → [design/backlog/backend.md](design/backlog/backend.md)
-4. **Async PvP** — защитная команда-снапшот = `SharedStrategy`, симуляция на сервере shared-кодом, рейтинг  
+4. **Async PvP** — защитная команда-снапшот = `SharedStrategy`, симуляция на сервере shared-кодом, рейтинг
    → [design/backlog/multiplayer.md](design/backlog/multiplayer.md)
-5. **Гильдии** — создать/вступить/чат/рейтинг/набеги на босса  
+5. **Гильдии** — создать/вступить/чат/рейтинг/набеги на босса
    → [design/backlog/multiplayer.md](design/backlog/multiplayer.md)

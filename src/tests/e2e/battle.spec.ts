@@ -22,13 +22,22 @@ test.describe('Combat log', () => {
 
   test('expands to 160px and shows timestamps + script entries', async ({ page }) => {
     await navigateToBattle(page);
-    await page.waitForTimeout(3000);
 
     // Используем evaluate чтобы не блокироваться на возможных оверлеях
     await page.evaluate(() => document.getElementById('combat-log-toggle')?.click());
 
     const panel = page.locator('#combat-log-panel');
     await expect(panel).toHaveCSS('height', '160px');
+
+    await page.waitForFunction(
+      () => {
+        const items = document.querySelectorAll('#combat-log-list > div');
+        return [...items].some(
+          el => window.getComputedStyle(el).color === 'rgb(85, 85, 85)',
+        );
+      },
+      { timeout: 8000 },
+    );
 
     const items = page.locator('#combat-log-list > div');
     const count = await items.count();
