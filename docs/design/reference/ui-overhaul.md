@@ -2,7 +2,7 @@
 priority: P2
 tags: [ui]
 size: S
-status: ready
+status: done
 ---
 
 # ui-overhaul — Единая панель управления

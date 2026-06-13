@@ -81,6 +81,8 @@
   → [design/backlog/balance-pass.md](design/backlog/balance-pass.md)
 - **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — расширить e2e от навигации до сквозного прохода Гл.1 с фиксацией момента «ага»; без скриншот-диффов. Дёшево, ловит поломки кор-петли
   → [design/backlog/e2e-smoke-chapter1.md](design/backlog/e2e-smoke-chapter1.md)
+- **Code splitting для production build** `P2` `dx/tech-debt` — убрать Vite warning про main chunk >500 kB без ухудшения первого запуска
+  → [design/backlog/build-code-splitting.md](design/backlog/build-code-splitting.md)
 
 ---
 

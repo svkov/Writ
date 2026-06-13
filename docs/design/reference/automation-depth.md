@@ -2,7 +2,7 @@
 priority: P1
 tags: [editor, gameplay]
 size: M
-status: ready
+status: done
 ---
 
 # Глубина автоматизации — бэклог идей

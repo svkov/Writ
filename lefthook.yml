@@ -2,6 +2,8 @@ pre-commit:
   commands:
     agent-environment:
       run: npm run lint:agent-env -- --staged
+    design-docs:
+      run: npm run lint:docs
     types:
       run: npm run lint:types
     tests:

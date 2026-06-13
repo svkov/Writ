@@ -20,17 +20,24 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-13 · Обработка трения после merge 18–22
+
+- **[env/auth]** повторяющиеся sandbox-ограничения для `npm test/build/dev/e2e` и `git add/commit` теперь описаны как постоянный подводный камень для агентов · воспроизв.: всегда в managed/read-only sandbox · где: `AGENTS.md`, `CLAUDE.md` · проверено: да · статус: fixed · действие: добавлен раздел «Подводные камни для агентов»
+- **[test-flaky]** риск stale Vite при E2E переведён из знания тимлида в постоянное правило · воспроизв.: иногда · где: `AGENTS.md`, `CLAUDE.md`, `docs/agent-workflow.md` · проверено: да · статус: fixed · действие: зафиксирована последовательность `pkill -f vite` → `npm run dev` → `npm run test:e2e`
+- **[doc-inaccuracy]** нет автоматического стопа на `status: done` вне `reference/` и дубли design-doc между дорожками · воспроизв.: всегда до проверки · где: `docs/design/{active,backlog,reference}` · проверено: да · статус: fixed · действие: добавлен `scripts/check-design-docs.mjs`, `npm run lint:docs`, pre-commit hook `design-docs`
+- **[code-smell]** Vite chunk warning >500 kB получил отдельную tech-debt карточку · воспроизв.: всегда · где: `npm run build` · проверено: да · статус: backlog · действие: [build-code-splitting](design/backlog/build-code-splitting.md)
+
 ## 2026-06-13 · Спринт 21
 
 - **[env/auth]** `vitest` и `vite build` в read-only sandbox не являются надёжным способом проверки, потому что Vite/Vitest пишут временные файлы в `node_modules/.vite-temp` и смежные cache-директории · воспроизв.: всегда · где: `npm test`, `npm run build` · проверено: да · статус: fixed · действие: независимая приёмка запускала unit/build/e2e с escalated permissions
 - **[test-flaky]** E2E чувствителен к stale dev-server state после правок и может проверять не тот bundle, если не поднять свежий Vite · воспроизв.: иногда · где: `npm run test:e2e` после активной разработки · проверено: да · статус: fixed · действие: перед e2e использовать последовательность `pkill -f vite` → `npm run dev` → `npm run test:e2e`
-- **[code-smell]** после спринта 21 Vite chunk warning сохраняется и основной chunk вырос до ~555 kB minified · воспроизв.: всегда · где: `npm run build` · проверено: да · статус: backlog · действие: не блокирует спринт; при следующих UI/контентных итерациях оценить code splitting
+- **[code-smell]** после спринта 21 Vite chunk warning сохраняется и основной chunk вырос до ~555 kB minified · воспроизв.: всегда · где: `npm run build` · проверено: да · статус: backlog · действие: заведена карточка [build-code-splitting](design/backlog/build-code-splitting.md)
 
 ## 2026-06-13 · Спринт 20
 
 - **[env/auth]** sandboxed git-команды продолжают печатать предупреждения о невозможности создать `/tmp/xcrun_db-*`, не влияя на результат команд · воспроизв.: всегда · где: `git status/log/diff` в managed sandbox · проверено: да · статус: wontfix · действие: приёмка и коммиты выполняются в отдельном worktree с escalated permissions при необходимости
-- **[other]** Vitest/Node печатает `ExperimentalWarning` вокруг browser-like `localStorage`, тесты при этом проходят стабильно · воспроизв.: всегда · где: `npm test` / pre-commit hook · проверено: да · статус: open · действие: оставить как неблокирующий шум среды; вернуться при росте шума или падениях тестов
-- **[code-smell]** production build после спринта 20 предупреждает о чанке больше 500 kB · воспроизв.: всегда · где: `npm run build` / Vite chunk size warning · проверено: да · статус: backlog · действие: не блокирует спринт; при следующих UI-спринтах оценить manualChunks/lazy loading
+- **[other]** Vitest/Node печатает `ExperimentalWarning` вокруг browser-like `localStorage`, тесты при этом проходят стабильно · воспроизв.: всегда · где: `npm test` / pre-commit hook · проверено: да · статус: wontfix · действие: задокументировано как неблокирующий шум в `AGENTS.md`/`CLAUDE.md`; вернуться при росте шума или падениях тестов
+- **[code-smell]** production build после спринта 20 предупреждает о чанке больше 500 kB · воспроизв.: всегда · где: `npm run build` / Vite chunk size warning · проверено: да · статус: backlog · действие: заведена карточка [build-code-splitting](design/backlog/build-code-splitting.md)
 
 ## 2026-06-12 · Процесс: параллельные агенты
 
@@ -39,7 +46,7 @@ Append-only журнал проблем, с которыми сталкиваю�
 ## 2026-06-12 · PM-сессия (роадмап после 22)
 
 - **[doc-inaccuracy]** 9 дизайн-доков доставленных фич (спринты 13–17) застряли в `design/active/`, а 5 из них дублировались в `design/backlog/` (байт-в-байт копии — артефакт реорганизации `md/ → docs/`). Доска `board.html` показывала сделанное как открытые P1/P2-задачи · воспроизв.: всегда · где: `docs/design/active/`, `docs/design/backlog/` · проверено: да · статус: fixed · действие: доставленные доки перемещены `active → reference`, дубли удалены, доска пересобрана (PM-сессия). **Корень:** шаг DoD «перенос active→reference» — единственный неавтоматизированный пункт, ничем не принуждается; спринты 13–17 шли в соло-режиме до ворот приёмки тимлида; дедупликация backlog вне маршрута workflow.
-- **[design-gap]** нет автоматического стопа на гигиену доков: ни тест, ни линт не ловят «доставленная фича всё ещё в `active/`» или «одинаковое имя в `active/` и `backlog/`» · воспроизв.: всегда · где: процесс DoD · проверено: да · статус: backlog · действие: предложен линт `lint:docs` (см. backlog тег `dx`); решение по реализации — за пользователем
+- **[design-gap]** нет автоматического стопа на гигиену доков: ни тест, ни линт не ловят «доставленная фича всё ещё в `active/`» или «одинаковое имя в `active/` и `backlog/`» · воспроизв.: всегда · где: процесс DoD · проверено: да · статус: fixed · действие: добавлен `npm run lint:docs` и pre-commit hook `design-docs`
 
 ## 2026-06-12 · Спринт 19
 
@@ -48,5 +55,5 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 - **[other]** E2E спринта 16 ждал удалённую кнопку `.levelup-bonus-btn` после изменения level-up UI в спринте 17 · воспроизв.: всегда · где: `src/tests/e2e/sprint16.spec.ts` · проверено: да · статус: fixed · действие: селектор обновлён с fallback в коммите `3fd4587`
 - **[doc-inaccuracy]** после реализации спринт 18 остался текущим, reference-доки сохранили `status: ready`, а новые render-модули не попали в архитектурную структуру · воспроизв.: всегда · где: `docs/active-sprint.md`, `docs/completed-phases.md`, `docs/ARCHITECTURE.md`, `docs/design/reference/` · проверено: да · статус: fixed · действие: спринт закрыт и документы синхронизированы в коммите `64c070a`
-- **[tooling/screenshot]** Playwright из Node REPL не смог создать временную директорию (`mkdtemp`/`EPERM`), поэтому визуальный spot-check выполнялся только штатным `npm run test:e2e` · воспроизв.: всегда · где: запуск Playwright через `mcp__node_repl` · проверено: да · статус: open · действие: визуальные кейсы оставлены в ручном долге; штатный Playwright suite прошёл 15/15
+- **[tooling/screenshot]** Playwright из Node REPL не смог создать временную директорию (`mkdtemp`/`EPERM`), поэтому визуальный spot-check выполнялся только штатным `npm run test:e2e` · воспроизв.: всегда · где: запуск Playwright через `mcp__node_repl` · проверено: да · статус: wontfix · действие: задокументировано как подводный камень; для автоматики использовать штатный `npm run test:e2e`, визуальные кейсы оставлять в ручном долге
 - **[env/auth]** sandboxed git-команды печатают предупреждения о невозможности создать `/tmp/xcrun_db-*`, не влияя на результат команд · воспроизв.: всегда · где: `git status/log/show` в managed sandbox · проверено: да · статус: wontfix · действие: неблокирующий шум среды, постоянные инструкции не менялись

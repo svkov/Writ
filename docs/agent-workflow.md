@@ -23,6 +23,7 @@
 Задача выполнена только когда **все** пункты верны:
 
 - [ ] Чистая логика покрыта тестами; `npm test` зелёный
+- [ ] `npm run lint:docs` зелёный — нет дублей design-doc между `active/backlog/reference`, `status: done` не остался вне `reference`
 - [ ] `pkill -f vite; npm run dev`, затем `npm run test:e2e` — зелёный
 - [ ] `/code-review` пройден, правки внесены
 - [ ] **Коммит** по конкретным файлам, задача отмечена `[x]` в `active-sprint.md`
@@ -73,6 +74,8 @@ status: ready  # draft | ready | in-progress | done
 | Удалён файл из `src/` | `docs/ARCHITECTURE.md` — убрать упоминание |
 | Изменения в `src/systems/` или `src/components/` | Соответствующий `docs/design/reference/*.md` |
 | Завершена фаза | Переместить `design/active/*.md` → `reference/`, обновить `completed-phases.md` |
+
+`npm run lint:docs` ловит самые частые промахи гигиены: доставленный док со `status: done` вне `reference/`, а также одинаковый slug design-doc в нескольких дорожках (`active/backlog/reference`).
 
 ---
 

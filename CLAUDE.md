@@ -57,6 +57,14 @@ npm run test:e2e -- --grep "pattern"  # запустить конкретный 
 - Добавить новый E2E-тест: создать `src/tests/e2e/<feature>.spec.ts`, использовать `navigateToBattle`
 - **Не вызывать скилл `/verifier-browser`** — он только возвращает документацию выше. Писать Playwright-тест напрямую и запускать через `npm run test:e2e`.
 
+## Подводные камни для агентов
+
+- **Параллельная работа dev/PM:** если другой агент параллельно двигает документы или PM-бэклог, разработку вести в отдельном `git worktree`, а не в том же checkout. Иначе `git status` смешивает продуктовый diff, PM-перемещения и friction-log.
+- **Fresh Vite для E2E:** перед `npm run test:e2e` всегда делать `pkill -f vite; npm run dev`. Playwright чувствителен к stale dev-server state и может проверять старый bundle.
+- **Sandbox и проверки:** `npm test`, `npm run build`, `npm run dev`, `npm run test:e2e`, `git add/commit` могут требовать escalated permissions, потому Vite/Vitest пишут cache/temp-файлы. Это нормальный путь, а не повод обходить проверки.
+- **Шум Node/Vitest:** `ExperimentalWarning: localStorage is not available because --localstorage-file was not provided` сейчас неблокирующий; тесты должны оставаться зелёными.
+- **Визуальные проверки:** не пытаться делать Playwright screenshots через Node REPL в read-only sandbox, он может падать на `mkdtemp/EPERM`. Для автоматической проверки использовать штатный `npm run test:e2e`; ручной визуал оставлять в отчёте/долге.
+
 ## Деплой
 
 Продакшн: **http://51.250.89.126** (VM `vspominashka`, id `fhmu9277irq2s7mdku3j`, Yandex Cloud). Только по явной просьбе.
