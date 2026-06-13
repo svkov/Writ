@@ -3,7 +3,7 @@ priority: P1
 epic: game-feel
 tags: [graphics, combat]
 size: M
-status: ready
+status: done
 ---
 
 # status-visualization — Визуализация статус-эффектов (визуальный отладчик скрипта)

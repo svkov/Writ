@@ -36,7 +36,7 @@ export type SkillTag = 'heal' | 'buff' | 'debuff' | 'aoe' | 'taunt' | 'dot' | 's
 
 export type StatusEffect = 'stun' | 'shield' | 'burn' | 'poison' | 'marked' | 'rallied' | 'regeneration' | 'weakened';
 
-interface StatusEffectInstance {
+export interface StatusEffectInstance {
   type: StatusEffect;
   duration: number; // секунды до конца
   power?: number;   // для burn/poison/regeneration — сила тика; для shield — оставшийся HP щита

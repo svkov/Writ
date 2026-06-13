@@ -133,6 +133,22 @@ describe('BattleSystem — фильтр поражения и агр', () => {
     expect(latestText).toContain('Огненный удар');
     expect(latestText).not.toContain('status_burn');
   });
+
+  it('возвращает копии активных статусов и сигналит о поглощении щитом', () => {
+    const hero = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 20, def: 0 });
+    const enemy = makeUnit({ name: 'Щитовик', side: 'enemy', hp: 80, atk: 0, def: 0 });
+    ecs.addComponent<StatusEffectsComponent>(enemy, 'statusEffects', {
+      effects: [{ type: 'shield', duration: 12, power: 20 }],
+    });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+
+    const snapshot = battleSystem.getStatusEffects(enemy.id);
+    snapshot[0].duration = 0;
+    expect(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects')?.effects[0]?.duration).toBe(12);
+
+    expect(battleSystem.triggerBasicAttack(hero.id)).toBe(true);
+    expect(battleSystem.pendingShieldImpacts).toContain(enemy.id);
+  });
 });
 
 describe('BattleSystem — базовая атака', () => {

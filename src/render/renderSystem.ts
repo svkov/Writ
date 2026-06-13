@@ -9,12 +9,14 @@ import {
   TargetComponent,
   CharIdComponent,
   EquipmentVisualComponent,
+  StatusEffectsComponent,
 } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 import { DamageNumbers } from './damageNumbers';
 import { CharacterRenderer, CharType } from './characterRenderer';
 import { BattleBackground, BiomeId } from './battleBackground';
 import { BATTLE_GROUND_TOP_Y, getContactShadowShape } from './sceneLayout';
+import { EntityStatusLayer } from './statusVisuals';
 
 export class RenderSystem {
   private app: Application;
@@ -23,6 +25,7 @@ export class RenderSystem {
   private entityShadows: Map<string, Graphics> = new Map();
   private healthBars: Map<string, Graphics> = new Map();
   private nameTexts: Map<string, Text> = new Map();
+  private statusLayers: Map<string, EntityStatusLayer> = new Map();
   private damageNumbers: DamageNumbers;
   private highlightTimer: number = 0;
   private highlightVisible: boolean = true;
@@ -51,10 +54,15 @@ export class RenderSystem {
     for (const gfx of this.entityGraphics.values()) this.app.stage.removeChild(gfx);
     for (const hb of this.healthBars.values()) this.app.stage.removeChild(hb);
     for (const nt of this.nameTexts.values()) this.app.stage.removeChild(nt);
+    for (const layer of this.statusLayers.values()) {
+      this.app.stage.removeChild(layer.container);
+      layer.destroy();
+    }
     this.entityShadows.clear();
     this.entityGraphics.clear();
     this.healthBars.clear();
     this.nameTexts.clear();
+    this.statusLayers.clear();
     this.highlightTimer = 0;
     this.highlightVisible = true;
     this.damageNumbers.reset();
@@ -74,6 +82,8 @@ export class RenderSystem {
       this.entityRenderers.get(anim.entityId)?.setState(anim.state);
     }
     battleSystem.pendingAnimations = [];
+    const shieldImpactIds = new Set(battleSystem.pendingShieldImpacts);
+    battleSystem.pendingShieldImpacts = [];
 
     this.damageNumbers.update(deltaTime);
 
@@ -124,6 +134,13 @@ export class RenderSystem {
           this.app.stage.removeChild(nt);
           this.nameTexts.delete(id);
         }
+
+        const statusLayer = this.statusLayers.get(id);
+        if (statusLayer) {
+          this.app.stage.removeChild(statusLayer.container);
+          statusLayer.destroy();
+          this.statusLayers.delete(id);
+        }
       }
     }
 
@@ -133,6 +150,7 @@ export class RenderSystem {
       const health = ecs.getComponent<HealthComponent>(entity, 'health');
       const name = ecs.getComponent<NameComponent>(entity, 'name');
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
+      const statusEffects = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
 
       if (!transform) continue;
 
@@ -181,7 +199,19 @@ export class RenderSystem {
       renderer.container.x = transform.x;
       renderer.container.y = transform.y;
       renderer.setHitFlash(isFlashing);
-      renderer.update(deltaTime);
+      const isStunned = statusEffects?.effects.some(effect => effect.type === 'stun') ?? false;
+      renderer.update(isStunned ? 0 : deltaTime);
+
+      let statusLayer = this.statusLayers.get(entity.id);
+      if (!statusLayer) {
+        statusLayer = new EntityStatusLayer();
+        this.app.stage.addChild(statusLayer.container);
+        this.statusLayers.set(entity.id, statusLayer);
+      }
+      statusLayer.update(transform, battleSystem.getStatusEffects(entity.id), deltaTime);
+      if (shieldImpactIds.has(entity.id)) {
+        statusLayer.flash('shield');
+      }
 
       // Overlay — только контуры выделения/цели (поверх персонажа)
       let gfx = this.entityGraphics.get(entity.id);

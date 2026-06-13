@@ -228,6 +228,15 @@ async function init() {
     },
   });
 
+  const isLocalDebugHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  if (isLocalDebugHost) {
+    (window as Window & {
+      __AUTO_RPG_READY__?: boolean;
+      __AUTO_RPG_DEBUG__?: { getRenderSystem: () => RenderSystem };
+    }).__AUTO_RPG_DEBUG__ = {
+      getRenderSystem: () => renderSystem,
+    };
+  }
   (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ = true;
 
   // Игровой цикл

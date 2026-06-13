@@ -254,4 +254,158 @@ test.describe('Спринт 23 — формация и агр', () => {
     expect(joined).not.toContain('precise_shot');
     expect(joined).not.toContain('status_burn');
   });
+
+  test('marked создаёт и снимает badge + aura одновременно', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 820 });
+    await loadBattle(page, {
+      levelId: 3,
+      selectedCharIds: ['archer', 'healer', 'paladin'],
+      label: 'Спринт 23 · marked visuals',
+    });
+
+    await page.evaluate(async () => {
+      const [{ ecs }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+      ]);
+
+      const enemy = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
+      if (!enemy) return;
+      ecs.addComponent(enemy, 'statusEffects', { effects: [{ type: 'marked', duration: 3 }] });
+    });
+
+    await page.waitForFunction(async () => {
+      const [{ ecs }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+      ]);
+      const debug = (window as Window & { __AUTO_RPG_DEBUG__?: { getRenderSystem: () => any } }).__AUTO_RPG_DEBUG__;
+      const renderSystem = debug?.getRenderSystem();
+      const enemy = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
+      const layer = enemy ? renderSystem?.statusLayers?.get?.(enemy.id) : null;
+      return !!layer?.badgeEntries?.has?.('marked') && !!layer?.auraEntries?.has?.('marked');
+    });
+
+    const visibleState = await page.evaluate(async () => {
+      const [{ ecs }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+      ]);
+      const debug = (window as Window & { __AUTO_RPG_DEBUG__?: { getRenderSystem: () => any } }).__AUTO_RPG_DEBUG__;
+      const renderSystem = debug?.getRenderSystem();
+      const enemy = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
+      const layer = enemy ? renderSystem?.statusLayers?.get?.(enemy.id) : null;
+      return {
+        badge: layer?.badgeEntries?.has?.('marked') ?? false,
+        aura: layer?.auraEntries?.has?.('marked') ?? false,
+      };
+    });
+
+    expect(visibleState).toEqual({ badge: true, aura: true });
+
+    await page.evaluate(async () => {
+      const [{ ecs }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+      ]);
+
+      const enemy = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
+      const statusEffects = enemy ? ecs.getComponent(enemy, 'statusEffects') as { effects: Array<unknown> } | undefined : undefined;
+      if (statusEffects) statusEffects.effects = [];
+    });
+
+    await page.waitForFunction(async () => {
+      const [{ ecs }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+      ]);
+      const debug = (window as Window & { __AUTO_RPG_DEBUG__?: { getRenderSystem: () => any } }).__AUTO_RPG_DEBUG__;
+      const renderSystem = debug?.getRenderSystem();
+      const enemy = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
+      const layer = enemy ? renderSystem?.statusLayers?.get?.(enemy.id) : null;
+      return !layer?.badgeEntries?.has?.('marked') && !layer?.auraEntries?.has?.('marked');
+    });
+  });
+
+  test('shield flash, все ключевые статусы и stun-freeze работают в статусном слое', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 820 });
+    await loadBattle(page, {
+      levelId: 4,
+      selectedCharIds: ['archer', 'healer', 'paladin'],
+      label: 'Спринт 23 · status visuals',
+    });
+
+    const snapshot = await page.evaluate(async () => {
+      const [{ ecs }, { battleSystem }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/battleSystem.ts'),
+      ]);
+      const debug = (window as Window & { __AUTO_RPG_DEBUG__?: { getRenderSystem: () => any } }).__AUTO_RPG_DEBUG__;
+      const renderSystem = debug?.getRenderSystem();
+      const paladin = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId === 'paladin');
+      const guard = ecs.getEntities()
+        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Громила');
+      if (!paladin || !guard) return null;
+
+      ecs.addComponent(paladin, 'statusEffects', {
+        effects: [
+          { type: 'shield', duration: 6, power: 20 },
+          { type: 'burn', duration: 4, power: 8 },
+          { type: 'regeneration', duration: 5, power: 6 },
+        ],
+      });
+      ecs.addComponent(guard, 'statusEffects', {
+        effects: [
+          { type: 'rallied', duration: 5 },
+          { type: 'stun', duration: 2 },
+        ],
+      });
+
+      battleSystem.pendingShieldImpacts.push(paladin.id);
+      const before = renderSystem.entityRenderers.get(guard.id)?.globalTime ?? 0;
+      await new Promise(resolve => setTimeout(resolve, 250));
+      const paladinLayerBefore = renderSystem.statusLayers.get(paladin.id);
+      const shieldBadge = paladinLayerBefore?.badgeEntries?.get?.('shield');
+      const shieldDurationBefore = Number(shieldBadge?.durationText?.text ?? '0');
+      const shieldFlash = (paladinLayerBefore?.auraEntries?.get?.('shield')?.flashTime ?? 0) > 0;
+      await new Promise(resolve => setTimeout(resolve, 1100));
+      const after = renderSystem.entityRenderers.get(guard.id)?.globalTime ?? 0;
+      const paladinLayer = renderSystem.statusLayers.get(paladin.id);
+      const badgeXs = Array.from(paladinLayer?.badgeEntries?.values?.() ?? [])
+        .map((entry: any) => entry.container.x)
+        .sort((left: number, right: number) => left - right);
+      return {
+        badgeCount: paladinLayer?.badgeEntries?.size ?? 0,
+        paladinHasBurn: paladinLayer?.badgeEntries?.has?.('burn') ?? false,
+        paladinHasRegeneration: paladinLayer?.badgeEntries?.has?.('regeneration') ?? false,
+        shieldFlash,
+        shieldDurationBefore,
+        shieldDurationAfter: Number(paladinLayer?.badgeEntries?.get?.('shield')?.durationText?.text ?? '0'),
+        badgeXs,
+        stunFrozen: before === after,
+        guardHasStun: renderSystem.statusLayers.get(guard.id)?.badgeEntries?.has?.('stun') ?? false,
+        guardHasRallied: renderSystem.statusLayers.get(guard.id)?.badgeEntries?.has?.('rallied') ?? false,
+      };
+    });
+
+    expect(snapshot).not.toBeNull();
+    expect(snapshot?.badgeCount).toBe(3);
+    expect(snapshot?.paladinHasBurn).toBe(true);
+    expect(snapshot?.paladinHasRegeneration).toBe(true);
+    expect(snapshot?.shieldFlash).toBe(true);
+    expect(snapshot?.shieldDurationAfter).toBeLessThan(snapshot!.shieldDurationBefore);
+    expect(snapshot?.guardHasStun).toBe(true);
+    expect(snapshot?.guardHasRallied).toBe(true);
+    expect(snapshot?.stunFrozen).toBe(true);
+    expect(snapshot?.badgeXs[1] - snapshot!.badgeXs[0]).toBeGreaterThanOrEqual(18);
+    expect(snapshot?.badgeXs[2] - snapshot!.badgeXs[1]).toBeGreaterThanOrEqual(18);
+  });
 });

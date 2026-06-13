@@ -58,6 +58,7 @@ export class BattleSystem {
   public tickRate: number = 0.1; // 0.1с тик логики (10Hz)
   public pendingEvents: DamageEvent[] = [];
   public pendingAnimations: AnimationEvent[] = [];
+  public pendingShieldImpacts: string[] = [];
   public onVictory?: () => void;
   public onDefeat?: () => void;
   public onAllyDefeated?: () => void;
@@ -67,6 +68,7 @@ export class BattleSystem {
     this.lastTick = performance.now() / 1000;
     this.pendingEvents = [];
     this.pendingAnimations = [];
+    this.pendingShieldImpacts = [];
     this.onVictory = undefined;
     this.onDefeat = undefined;
     this.onAllEnemiesDefeated = undefined;
@@ -395,6 +397,7 @@ export class BattleSystem {
     if (!shield) return damage;
     const absorbCapacity = shield.power ?? damage;
     const absorb = Math.min(damage, absorbCapacity);
+    if (absorb > 0) this.pendingShieldImpacts.push(target.id);
     const shieldConsumed = shield.power === undefined || absorbCapacity - absorb <= 0;
     shield.power = shieldConsumed ? 0 : absorbCapacity - absorb;
     if (shieldConsumed) {
@@ -1227,6 +1230,12 @@ export class BattleSystem {
   private getEntitySkillDisplayName(entity: Entity, skillId: string): string {
     const charId = ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId;
     return getSkillDisplayName(skillId, charId);
+  }
+
+  public getStatusEffects(entityId: string) {
+    const entity = ecs.getEntity(entityId);
+    const statusEffects = entity ? ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects') : null;
+    return statusEffects?.effects.map(effect => ({ ...effect })) ?? [];
   }
 
   private acquireTarget(attacker: Entity, targetComp: TargetComponent, targetSide: 'player' | 'enemy'): Entity | null {
