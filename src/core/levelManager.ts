@@ -3,11 +3,12 @@ import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
   CharIdComponent, PassiveStateComponent, CharacterClassComponent, CharacterClass, StatusEffect, AttackType,
+  EquipmentVisualComponent, StatusEffectsComponent,
 } from './components';
 import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
 import { inputSystem } from './inputSystem';
-import { roster, CharacterState } from './roster';
+import { roster, CharacterState, CHARACTER_DEFS } from './roster';
 import { showLevelUpScreen } from '../ui/levelUpScreen';
 import { showUnlockScreen } from '../ui/unlockScreen';
 import { narrativeManager } from './narrativeManager';
@@ -17,6 +18,9 @@ import type { LevelObjective } from './combatStats';
 import { showBattleStatsScreen } from '../ui/battleStatsScreen';
 import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
+import { rollLootItems } from './equipment';
+import { showLootScreen } from '../ui/lootScreen';
+import { worldMap } from './worldMap';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -370,23 +374,36 @@ class LevelManager {
   private createHero(charState: CharacterState, x: number, y: number): string {
     const charDef = roster.getDef(charState.id);
     const unlockedSkills = getUnlockedSkills(charState.id);
+    const equippedItems = roster.getEquippedItems(charState.id);
+    const effectiveStats = roster.getEffectiveStats(charState.id) ?? {
+      atk: charState.atk,
+      def: charState.def,
+      maxHp: charState.maxHp,
+      attackCooldown: charState.cd,
+    };
+    const skillCooldownDelta = equippedItems.reduce((total, item) => total + (item.skillCooldownDelta ?? 0), 0);
+    const weaponStyle = equippedItems.find(item => item.slot === 'weapon')?.weaponVisual;
+    const armorWeight = equippedItems.find(item => item.slot === 'armor')?.armorWeight;
     const entity = ecs.createEntity();
     ecs.addComponent<TransformComponent>(entity, 'transform', {
       x, y, width: 100, height: 100, color: charDef?.color ?? 0x3498db
     });
     ecs.addComponent<StatsComponent>(entity, 'stats', {
-      atk: charState.atk,
-      def: charState.def,
-      attackCooldown: charState.cd,
+      atk: effectiveStats.atk,
+      def: effectiveStats.def,
+      attackCooldown: effectiveStats.attackCooldown,
     });
-    ecs.addComponent<HealthComponent>(entity, 'health', { current: charState.maxHp, max: charState.maxHp });
-    ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: charState.cd });
+    ecs.addComponent<HealthComponent>(entity, 'health', { current: effectiveStats.maxHp, max: effectiveStats.maxHp });
+    ecs.addComponent<CooldownComponent>(entity, 'cooldown', { current: 0, max: effectiveStats.attackCooldown });
     ecs.addComponent<NameComponent>(entity, 'name', { name: charDef?.name ?? charState.id });
     ecs.addComponent<FactionComponent>(entity, 'faction', { side: 'player' });
     ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: charState.id });
 
     if (charDef?.characterClass) {
       ecs.addComponent<CharacterClassComponent>(entity, 'characterClass', { characterClass: charDef.characterClass });
+    }
+    if (weaponStyle || armorWeight) {
+      ecs.addComponent<EquipmentVisualComponent>(entity, 'equipmentVisual', { weaponStyle, armorWeight });
     }
 
     if (charState.id === 'archer') {
@@ -442,7 +459,45 @@ class LevelManager {
       });
     }
 
+    if (skillCooldownDelta !== 0) {
+      const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+      if (activeSkills) {
+        activeSkills.skills.forEach(skill => {
+          skill.cooldown = Math.max(1, skill.cooldown + skillCooldownDelta);
+        });
+      }
+      const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+      if (skill) {
+        skill.cooldown = Math.max(1, skill.cooldown + skillCooldownDelta);
+      }
+    }
+
+    const startStatuses = equippedItems
+      .map(item => item.startStatus)
+      .filter((status): status is { target: 'self'; type: StatusEffect; duration: number; power?: number } => !!status);
+    if (startStatuses.length > 0) {
+      ecs.addComponent<StatusEffectsComponent>(entity, 'statusEffects', {
+        effects: startStatuses.map(status => ({
+          type: status.type,
+          duration: status.duration,
+          power: status.power,
+        })),
+      });
+    }
+
     return entity.id;
+  }
+
+  private shouldShowLootInCurrentRun(): boolean {
+    if (typeof window === 'undefined') return true;
+    const testWindow = window as Window & {
+      __AUTO_RPG_TEST_FORCE_LOOT__?: boolean;
+      __AUTO_RPG_TEST_DISABLE_LOOT__?: boolean;
+    };
+    if (testWindow.__AUTO_RPG_TEST_FORCE_LOOT__) return true;
+    if (testWindow.__AUTO_RPG_TEST_DISABLE_LOOT__) return false;
+    if (typeof navigator !== 'undefined' && navigator.webdriver) return false;
+    return true;
   }
 
   private async handleVictory() {
@@ -461,6 +516,21 @@ class LevelManager {
 
     // Собираем HP всех героев для статистики
     const heroStats = this.getPartyHpSummary();
+    const nodeType = this.currentNodeId ? worldMap.getNodeById(this.currentNodeId)?.type : undefined;
+    const lootItems = this.shouldShowLootInCurrentRun()
+      ? rollLootItems({
+        nodeType,
+        levelId,
+        ownedItemIds: roster.getOwnedItemIds(),
+        rosterClasses: CHARACTER_DEFS.map(charDef => charDef.characterClass),
+      })
+      : [];
+    if (lootItems.length > 0) {
+      const pickedItemId = await showLootScreen(lootItems);
+      if (pickedItemId) {
+        roster.addItem(pickedItemId);
+      }
+    }
 
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
     const objectiveStates = combatStats.getStates();

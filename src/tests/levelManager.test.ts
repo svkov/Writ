@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ecs } from '../core/ecs';
-import { ActiveSkillsComponent, CharIdComponent, FactionComponent, SkillComponent } from '../core/components';
+import { ActiveSkillsComponent, CharIdComponent, EquipmentVisualComponent, FactionComponent, SkillComponent, StatsComponent, HealthComponent } from '../core/components';
 import { getLevelEnemyCards, levelManager } from '../core/levelManager';
 import { roster } from '../core/roster';
 
@@ -79,5 +79,30 @@ describe('levelManager sprint 19 materialization', () => {
 
     expect(ecs.getComponent<SkillComponent>(healerEntity!, 'skill')?.id).toBe('ally_heal');
     expect(ecs.getComponent<SkillComponent>(paladinEntity!, 'skill')?.id).toBe('taunt');
+  });
+
+  it('применяет статы и визуал экипировки при создании героя', () => {
+    expect(roster.addItem('hunter_bow')).toBe(true);
+    expect(roster.addItem('leather_jerkin')).toBe(true);
+    expect(roster.setEquipment('archer', 'weapon', 'hunter_bow')).toBe(true);
+    expect(roster.setEquipment('archer', 'armor', 'leather_jerkin')).toBe(true);
+
+    levelManager.loadLevel(1, ['archer'], 'Тест', 'test-node');
+
+    const archerEntity = ecs.getEntities().find(entity =>
+      ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId === 'archer',
+    );
+
+    expect(ecs.getComponent<StatsComponent>(archerEntity!, 'stats')?.atk).toBe(16);
+    expect(ecs.getComponent<StatsComponent>(archerEntity!, 'stats')?.def).toBe(10);
+    expect(ecs.getComponent<StatsComponent>(archerEntity!, 'stats')?.attackCooldown).toBeCloseTo(1.1, 5);
+    expect(ecs.getComponent<HealthComponent>(archerEntity!, 'health')).toMatchObject({
+      current: 215,
+      max: 215,
+    });
+    expect(ecs.getComponent<EquipmentVisualComponent>(archerEntity!, 'equipmentVisual')).toMatchObject({
+      weaponStyle: 'bow',
+      armorWeight: 'light',
+    });
   });
 });

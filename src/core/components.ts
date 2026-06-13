@@ -98,3 +98,8 @@ export interface CharacterClassComponent {
   characterClass: CharacterClass;
   attackType?: AttackType;
 }
+
+export interface EquipmentVisualComponent {
+  weaponStyle?: 'bow' | 'crossbow' | 'wand' | 'staff' | 'blade' | 'shield_blade';
+  armorWeight?: 'light' | 'medium' | 'heavy';
+}

@@ -210,6 +210,8 @@ async function init() {
     },
   });
 
+  (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ = true;
+
   // Игровой цикл
   app.ticker.add((ticker) => {
     if (uiManager.timeScale === 0 || levelManager.battleEnded) return;

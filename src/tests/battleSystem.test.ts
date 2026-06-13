@@ -253,6 +253,40 @@ describe('BattleSystem — навык лечения', () => {
   });
 });
 
+describe('BattleSystem — эффекты экипировки', () => {
+  it('лук охотника на демонов накладывает marked базовой атакой', () => {
+    expect(roster.addItem('demon_hunter_bow')).toBe(true);
+    expect(roster.setEquipment('archer', 'weapon', 'demon_hunter_bow')).toBe(true);
+
+    const hero = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 20, def: 0 });
+    ecs.addComponent<CharIdComponent>(hero, 'charId', { charId: 'archer' });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 60, def: 0, atk: 0 });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.triggerBasicAttack(hero.id)).toBe(true);
+
+    expect(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects')?.effects)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: 'marked' }),
+      ]));
+  });
+
+  it('чешуйчатая броня ограничивает входящий урон 15 HP за удар', () => {
+    roster.unlock('healer');
+    expect(roster.addItem('scale_mail')).toBe(true);
+    expect(roster.setEquipment('healer', 'armor', 'scale_mail')).toBe(true);
+
+    const attacker = makeUnit({ name: 'Враг', side: 'enemy', hp: 100, atk: 60, def: 0 });
+    const healer = makeUnit({ name: 'Фрея', side: 'player', hp: 100, atk: 0, def: 0 });
+    ecs.addComponent<CharIdComponent>(healer, 'charId', { charId: 'healer' });
+    ecs.getComponent<TargetComponent>(attacker, 'target')!.targetId = healer.id;
+
+    battleSystem.update(1.0, 1.0);
+
+    expect(ecs.getComponent<HealthComponent>(healer, 'health')!.current).toBe(85);
+  });
+});
+
 describe('BattleSystem — sprint 19 skills and statuses', () => {
   function makeHeroWithCharId(opts: {
     name: string;

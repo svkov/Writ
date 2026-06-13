@@ -8,6 +8,7 @@ import {
   HitFlashComponent,
   TargetComponent,
   CharIdComponent,
+  EquipmentVisualComponent,
 } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 import { DamageNumbers } from './damageNumbers';
@@ -149,12 +150,14 @@ export class RenderSystem {
       let renderer = this.entityRenderers.get(entity.id);
       if (!renderer) {
         const charIdComp = ecs.getComponent<CharIdComponent>(entity, 'charId');
+        const equipmentVisual = ecs.getComponent<EquipmentVisualComponent>(entity, 'equipmentVisual');
         const charType = (charIdComp?.charId ?? 'default') as CharType;
         renderer = new CharacterRenderer(
           transform.width,
           transform.height,
           charType,
-          faction?.side ?? 'enemy'
+          faction?.side ?? 'enemy',
+          equipmentVisual,
         );
         this.app.stage.addChild(renderer.container);
         this.entityRenderers.set(entity.id, renderer);
