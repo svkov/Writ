@@ -26,6 +26,7 @@ import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import { showEndlessResultScreen } from '../ui/endlessResultScreen';
 import { showReplayScreen } from '../ui/replayScreen';
+import { showAutomationUnlockScreen } from '../ui/automationUnlockScreen';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -1214,6 +1215,10 @@ class LevelManager {
         atkGain: Math.round(result.atkGain * 10) / 10,
         defGain: Math.round(result.defGain * 10) / 10,
       });
+    }
+
+    if (levelId === 1 && roster.unlockAutomation()) {
+      await showAutomationUnlockScreen();
     }
 
     // Разблокировка новых персонажей

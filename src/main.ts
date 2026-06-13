@@ -22,12 +22,18 @@ import { combatStats } from './core/combatStats';
 import { showWorkshopScreen } from './ui/workshopScreen';
 import { endlessHud } from './ui/endlessHud';
 import { replayRecorder } from './core/replayRecorder';
+import { roster } from './core/roster';
 
 const app = new Application();
 
 let renderSystem: RenderSystem;
 let currentParty: PartyMemberInfo[] = [];
 let pendingAutoMode = false;
+let battleAutomationLocked = false;
+
+function isTutorialAutomationLocked(levelId: number): boolean {
+  return levelId === 1 && !roster.isAutomationUnlocked();
+}
 
 async function init() {
   await app.init({
@@ -60,7 +66,11 @@ async function init() {
     renderSystem.selectedAllyId = entityId;
     nodeEditor.selectCharacterByEntityId(entityId);
     uiManager.switchToCharacter(charId, entityId);
-    uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(charId), charId);
+    if (battleAutomationLocked) {
+      uiManager.setBattleScriptLockedState('Сначала проживи этот бой вручную. После победы откроются скрипты и авто-режим.');
+    } else {
+      uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(charId), charId);
+    }
   };
 
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
@@ -95,6 +105,9 @@ async function init() {
       missionEnemies: node.enemies,
       enemyCards: getLevelEnemyCards(node.levelId),
       objectives: getLevelObjectives(node.levelId),
+      automationUnlocked: !isTutorialAutomationLocked(node.levelId),
+      defaultAutoMode: roster.isAutomationUnlocked() && node.levelId !== 1,
+      automationLockReason: 'Первый бой проходит вручную: прожми атаку и навыки сам, чтобы почувствовать, что именно потом стоит автоматизировать.',
     });
     if (result.cancelled) { await goToWorldMap(); return; }
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
@@ -148,6 +161,7 @@ async function init() {
       combatLogPanel.hide();
       objectiveTracker.hide();
       endlessHud.hide();
+      battleAutomationLocked = false;
     },
     onHeroCreated: (_id) => {
       // heroId теперь не нужен отдельно — используем onPartyCreated
@@ -158,6 +172,7 @@ async function init() {
       nodeEditor.setParty(party);
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
+      battleAutomationLocked = isTutorialAutomationLocked(levelManager.currentLevel) && !pendingAutoMode;
       if (pendingAutoMode) {
         scriptEngine.start();
         nodeEditor.syncUI();
@@ -203,13 +218,17 @@ async function init() {
       );
 
       if (primary) {
-        uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(primary.charId), primary.charId);
+        if (battleAutomationLocked) {
+          uiManager.setBattleScriptLockedState('Скрипты откроются после этой победы. Пока используй Space для атаки, Tab для выбора цели и 1/2 для навыков.');
+        } else {
+          uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(primary.charId), primary.charId);
+        }
       }
 
       const endlessState = levelManager.getEndlessHudState();
       if (endlessState) endlessHud.show(endlessState);
 
-      if (levelManager.currentLevel === 1 && !pendingAutoMode) {
+      if (levelManager.currentLevel === 1 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'first_battle',
           'Нажми [Пробел] для атаки. [Tab] — сменить цель, [1][2] — скиллы.',

@@ -54,6 +54,7 @@ interface RosterSaveData {
   states: CharacterState[];
   inventory: string[];
   essence: number;
+  automationUnlocked?: boolean;
 }
 
 export interface CharacterCombatStatsView {
@@ -183,6 +184,7 @@ export class Roster {
   private states: Map<string, CharacterState> = new Map();
   private inventory: string[] = [];
   private essence = 0;
+  private automationUnlocked = false;
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -193,6 +195,7 @@ export class Roster {
     this.states.clear();
     this.inventory = [];
     this.essence = 0;
+    this.automationUnlocked = false;
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
         id: def.id,
@@ -244,6 +247,17 @@ export class Roster {
 
   getEssence(): number {
     return this.essence;
+  }
+
+  isAutomationUnlocked(): boolean {
+    return this.automationUnlocked;
+  }
+
+  unlockAutomation(): boolean {
+    if (this.automationUnlocked) return false;
+    this.automationUnlocked = true;
+    this.save();
+    return true;
   }
 
   addEssence(amount: number): number {
@@ -452,9 +466,27 @@ export class Roster {
       this.states = restoredStates;
       this.inventory = parsed.inventory.filter(itemId => !!getEquipmentItem(itemId));
       this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
+      this.automationUnlocked = this.resolveAutomationUnlocked(parsed, restoredStates);
     } catch {
       this.reset();
     }
+  }
+
+  private resolveAutomationUnlocked(
+    parsed: Partial<RosterSaveData>,
+    restoredStates: Map<string, CharacterState>,
+  ): boolean {
+    if (typeof parsed.automationUnlocked === 'boolean') {
+      return parsed.automationUnlocked;
+    }
+
+    return Array.from(restoredStates.values()).some(state =>
+      (state.id !== 'archer' && state.unlocked) ||
+      state.level > 1 ||
+      state.xp > 0 ||
+      state.skillPoints > 0 ||
+      state.unlockedNodes.length > 0,
+    ) || this.inventory.length > 0 || this.essence > 0;
   }
 
   private save() {
@@ -462,6 +494,7 @@ export class Roster {
       states: Array.from(this.states.values()),
       inventory: this.inventory,
       essence: this.essence,
+      automationUnlocked: this.automationUnlocked,
     } satisfies RosterSaveData));
   }
 }

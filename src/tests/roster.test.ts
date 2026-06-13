@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { roster, CHARACTER_DEFS } from '../core/roster';
+import { roster, CHARACTER_DEFS, Roster } from '../core/roster';
 
 beforeEach(() => {
   roster.reset();
 });
 
 describe('Начальное состояние', () => {
+  it('автоматизация по умолчанию закрыта', () => {
+    expect(roster.isAutomationUnlocked()).toBe(false);
+  });
+
   it('Стрелок разблокирован с начала', () => {
     const s = roster.getState('archer');
     expect(s?.unlocked).toBe(true);
@@ -177,6 +181,69 @@ describe('Разблокировка персонажей', () => {
   });
 });
 
+describe('Автоматизация', () => {
+  it('unlockAutomation открывает авто-режим и сохраняет флаг', () => {
+    expect(roster.unlockAutomation()).toBe(true);
+    expect(roster.isAutomationUnlocked()).toBe(true);
+    expect(roster.unlockAutomation()).toBe(false);
+  });
+
+  it('мигрирует старый прогресс в automationUnlocked', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 50,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.isAutomationUnlocked()).toBe(true);
+  });
+
+  it('уважает явный automationUnlocked=false в сохранении', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 50,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: false,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.isAutomationUnlocked()).toBe(false);
+  });
+});
+
 describe('Эссенция и найм', () => {
   it('копит эссенцию и тратит её на найм', () => {
     expect(roster.getEssence()).toBe(0);
@@ -207,3 +274,15 @@ describe('reset', () => {
     expect(roster.getState('archer')?.unlockedNodes).toEqual([]);
   });
 });
+
+function createStorage(seed: Record<string, string> = {}) {
+  const store = new Map(Object.entries(seed));
+  return {
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    setItem(key: string, value: string) {
+      store.set(key, value);
+    },
+  };
+}

@@ -58,6 +58,7 @@ export class UIManager {
   private partyMemberEls: Map<string, HTMLElement> = new Map();
   private inBattleMode: boolean = false;
   private battleScriptFlow: HTMLElement | null = null;
+  private battleScriptTitleEl: HTMLElement | null = null;
 
   constructor() {
     this.createTooltip();
@@ -185,6 +186,7 @@ export class UIManager {
   public enterBattleMode(onBack: () => void, onRestart: () => void) {
     this.inBattleMode = true;
     this.battleScriptFlow = document.getElementById('battle-script-flow');
+    this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
 
     const bottomBar = document.getElementById('bottom-bar');
     bottomBar?.classList.add('battle-mode');
@@ -221,11 +223,23 @@ export class UIManager {
     panel?.classList.remove('visible');
 
     this.battleScriptFlow = null;
+    this.battleScriptTitleEl = null;
   }
 
   public setScriptPanelContent(rules: Rule[], charId: string) {
     if (!this.battleScriptFlow) return;
+    if (this.battleScriptTitleEl) this.battleScriptTitleEl.textContent = '⚡ СКРИПТ';
     renderFlowDiagram(rules, this.battleScriptFlow, charId);
+  }
+
+  public setBattleScriptLockedState(reason: string, title = '🔒 АВТОМАТИЗАЦИЯ') {
+    if (!this.battleScriptFlow) return;
+    if (this.battleScriptTitleEl) this.battleScriptTitleEl.textContent = title;
+    this.battleScriptFlow.innerHTML = `
+      <div style="margin-top:4px;padding:12px;border:1px solid #304866;border-radius:10px;background:#182235;color:#cbd7e8;line-height:1.5;font-size:12px;">
+        ${reason}
+      </div>
+    `;
   }
 
   public tickBattleScriptHighlights(entityId: string) {

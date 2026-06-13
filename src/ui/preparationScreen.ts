@@ -83,9 +83,22 @@ export function showPreparationScreen(options: {
   missionEnemies?: string;
   enemyCards?: LevelEnemyCard[];
   objectives?: LevelObjective[];
+  automationUnlocked?: boolean;
+  defaultAutoMode?: boolean;
+  automationLockReason?: string;
 }): Promise<PrepResult> {
   return new Promise<PrepResult>((resolve) => {
-    const { levelId, scripts, missionName, missionEnemies, enemyCards = [], objectives = [] } = options;
+    const {
+      levelId,
+      scripts,
+      missionName,
+      missionEnemies,
+      enemyCards = [],
+      objectives = [],
+      automationUnlocked = true,
+      defaultAutoMode = true,
+      automationLockReason = 'Сначала пройди этот бой вручную. После победы откроются скрипты и авто-режим.',
+    } = options;
     const base = LEVEL_INFO[levelId] ?? { name: `Уровень ${levelId}`, enemies: '?' };
     const levelInfo = {
       name: missionName ?? base.name,
@@ -117,7 +130,7 @@ export function showPreparationScreen(options: {
     const selectedIds = new Set<string>(unlockedIds);
     let viewingCharId: string = [...unlockedIds][0] ?? 'archer';
     let equipmentCharId: string = [...unlockedIds][0] ?? 'archer';
-    let autoMode = true;
+    let autoMode = automationUnlocked ? defaultAutoMode : false;
     let scriptViewMode: 'list' | 'flow' = 'list';
     let dragSourceRuleId: string | null = null;
     const appliedTemplates = new Map<string, RuleTemplateId>();
@@ -738,22 +751,45 @@ export function showPreparationScreen(options: {
       const autoBtn = document.createElement('button');
       autoBtn.style.cssText = [
         'flex:1', 'padding:11px 8px', 'border-radius:8px', 'font-size:13px', 'font-weight:bold',
-        'cursor:pointer', 'transition:all .15s', 'text-align:center', 'line-height:1.4',
+        `cursor:${automationUnlocked ? 'pointer' : 'not-allowed'}`,
+        'transition:all .15s', 'text-align:center', 'line-height:1.4',
         autoMode
           ? 'background:rgba(39,174,96,0.12);color:#27ae60;border:2px solid #27ae60;'
-          : 'background:#1c1c28;color:#666;border:2px solid #333;',
+          : `background:${automationUnlocked ? '#1c1c28' : '#141722'};color:${automationUnlocked ? '#666' : '#52637d'};border:2px solid ${automationUnlocked ? '#333' : '#2f415c'};`,
+        automationUnlocked ? '' : 'opacity:0.85;',
       ].join(';');
-      autoBtn.innerHTML = '⚡ Скрипты<br><span style="font-size:10px;font-weight:normal;opacity:.75;">Автоматизация</span>';
+      autoBtn.innerHTML = automationUnlocked
+        ? '⚡ Скрипты<br><span style="font-size:10px;font-weight:normal;opacity:.75;">Автоматизация</span>'
+        : '🔒 Скрипты<br><span style="font-size:10px;font-weight:normal;opacity:.75;">Откроются после первой победы</span>';
 
       manualBtn.addEventListener('click', () => { autoMode = false; scriptViewMode = 'list'; render(); });
-      autoBtn.addEventListener('click', () => { autoMode = true; render(); });
+      if (automationUnlocked) {
+        autoBtn.addEventListener('click', () => { autoMode = true; render(); });
+      }
 
       modeRow.appendChild(manualBtn);
       modeRow.appendChild(autoBtn);
       box.appendChild(modeRow);
 
+      if (!automationUnlocked) {
+        const lockBox = document.createElement('section');
+        lockBox.dataset.automationLocked = 'true';
+        lockBox.style.cssText = 'margin-bottom:18px;padding:12px 14px;border-radius:10px;background:#182235;border:1px solid #304866;color:#cbd7e8;';
+
+        const lockTitle = document.createElement('div');
+        lockTitle.style.cssText = 'font-size:12px;font-weight:bold;letter-spacing:.06em;color:#7bbcff;margin-bottom:6px;';
+        lockTitle.textContent = 'РУЧНОЙ ОБУЧАЮЩИЙ БОЙ';
+
+        const lockBody = document.createElement('div');
+        lockBody.style.cssText = 'font-size:13px;line-height:1.55;';
+        lockBody.textContent = automationLockReason;
+
+        lockBox.append(lockTitle, lockBody);
+        box.appendChild(lockBox);
+      }
+
       // ── Скрипты (только в режиме Авто) ────────────────────────────────
-      if (autoMode) {
+      if (autoMode && automationUnlocked) {
         tooltipSystem.show(
           'open_editor',
           'Правила проверяются сверху вниз. Первое сработавшее — выполняется, остальные пропускаются.',
