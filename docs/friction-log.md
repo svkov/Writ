@@ -20,6 +20,10 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-13 · Спринт 24
+
+- **[other]** старые E2E-сценарии были привязаны к pre-sprint24 UI-flow (auto на первом уровне, отдельные loot/level-up/stats overlays), поэтому фича потребовала синхронной адаптации regression suite · воспроизв.: всегда при смене post-battle/onboarding flow · где: `src/tests/e2e/helpers.ts`, `src/tests/e2e/*.spec.ts` · проверено: да · статус: fixed · действие: e2e helper и регрессии спринтов 16/17/20/22/23 обновлены, полный `npm run test:e2e` прошёл 35/35
+
 ## 2026-06-13 · Спринт 23
 
 - **[other]** новый sprint-worktree стартовал без `node_modules`, из-за чего первый `npm test` у dev-субагента падал на `vitest: command not found` до `npm install` · воспроизв.: раз · где: старт dev-сессии в `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprints_23_27` · проверено: да · статус: wontfix · действие: разовый шум worktree; постоянные инструкции не менялись
