@@ -1,5 +1,5 @@
 ---
-priority: P3
+priority: P2
 epic: endgame-10h
 tags: [gameplay, dx]
 size: M

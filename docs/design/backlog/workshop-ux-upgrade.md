@@ -1,5 +1,5 @@
 ---
-priority: P1
+priority: P2
 tags: [ui, progression, workshop]
 size: XL
 status: draft

@@ -1,5 +1,5 @@
 ---
-priority: P1
+priority: P2
 tags: [ux, onboarding]
 size: M
 status: draft

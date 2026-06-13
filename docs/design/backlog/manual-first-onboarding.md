@@ -1,5 +1,5 @@
 ---
-priority: P1
+priority: P2
 tags: [onboarding, gameplay, editor]
 size: M
 status: draft

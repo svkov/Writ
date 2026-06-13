@@ -1,5 +1,5 @@
 ---
-priority: P1
+priority: P2
 tags: [ux, ui, editor]
 size: L
 status: draft

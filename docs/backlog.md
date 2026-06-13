@@ -14,13 +14,23 @@
 
 **Цель — играбельные ~10 часов.** Контентом линейно их не набрать (нужно было бы ~14–16 глав). Решение: **3 рукотворные главы как обучающая спина (~2.5ч) + слой Экспедиций как стратегический мета-драйвер (~5ч) + Натиск как хвост.** Экспедиции **заменяют главы 4–6** — дальше мир растёт регионами/событиями, а не линейными уровнями.
 
-| Спринт | Тема | Тег | Док |
-|--------|------|-----|-----|
-| 23 | Глубина редактора — приоритетные фазы скрипта (swim lanes) | editor | [editor-priority-groups](design/backlog/editor-priority-groups.md) |
-| 24 | Глава 3 — уровни 9–12, комбинированные механики (финал обучающей спины) | gameplay | [chapter-3](design/backlog/chapter-3.md) |
-| 25–26 | **Экспедиции** — освобождение мира, roguelike-забеги, скрипт-как-билд (XL, 1–2 спринта) | gameplay, progression | [expeditions](design/backlog/expeditions.md) |
-| позже | Прогрессия в глубину — полные деревья Гл.2 + «Возвышение» (build-разнообразие для забегов) | progression | [hero-progression-depth](design/backlog/hero-progression-depth.md) |
-| позже | Сквозной баланс Глав 1–3 + экспедиций | gameplay, dx | [balance-pass](design/backlog/balance-pass.md) |
+Перед контентной спиной идёт короткий fix/полиш-блок (спринты 23–25): кор-петля, онбординг и хаб. Полный план с тест-кейсами активного спринта — в [active-sprint.md](active-sprint.md#roadmap-следующие-спринты).
+
+| Спринт | Тема | Тег | Доки |
+|--------|------|-----|------|
+| 23 *(активен)* | Корректность и читаемость боя | combat | [party-formation-aggro](design/backlog/party-formation-aggro.md) · [combat-readability](design/backlog/combat-readability.md) · [status-visualization](design/backlog/status-visualization.md) |
+| 24 | Онбординг и поток сессии | onboarding, ux | [manual-first-onboarding](design/backlog/manual-first-onboarding.md) · [session-flow-simplification](design/backlog/session-flow-simplification.md) · [battle-speed-and-skip](design/backlog/battle-speed-and-skip.md) |
+| 25 | Хаб: подготовка и инвентарь | ui, progression | [preparation-screen-simplification](design/backlog/preparation-screen-simplification.md) · [inventory-ui-redesign](design/backlog/inventory-ui-redesign.md) |
+| 26 | Глубина редактора и регресс-сеть | editor, dx | [editor-priority-groups](design/backlog/editor-priority-groups.md) · [e2e-smoke-chapter1](design/backlog/e2e-smoke-chapter1.md) · [build-code-splitting](design/backlog/build-code-splitting.md) |
+| 27 | Глава 3 (финал обучающей спины) | gameplay | [chapter-3](design/backlog/chapter-3.md) · [balance-pass](design/backlog/balance-pass.md) |
+| 28 | Боевой джус и лицо меты | graphics | [combat-juice](design/backlog/combat-juice.md) · [meta-map-visuals](design/backlog/meta-map-visuals.md) |
+| 29–30 | **Экспедиции** — roguelike-забеги, скрипт-как-билд (XL, 1–2 спринта) | gameplay, progression | [expeditions](design/backlog/expeditions.md) |
+| позже | Глубина прогрессии — полные деревья Гл.2 + «Возвышение», Мастерская 2.0 | progression | [hero-progression-depth](design/backlog/hero-progression-depth.md) · [workshop-ux-upgrade](design/backlog/workshop-ux-upgrade.md) |
+
+### Новые идеи (ещё не слотированы)
+
+- 💡 **Холодный старт сразу в бой с пошаговым гейтом** — новая игра начинается не с карты, а сразу с обучающего боя; бой не продолжается, пока игрок не нажмёт нужный навык или `Space`/«Дальше». Кандидат в спринт 24 (онбординг), дополняет [manual-first-onboarding](design/backlog/manual-first-onboarding.md); решение о слотировании — за пользователем
+  → [design/backlog/cold-open-tutorial-battle.md](design/backlog/cold-open-tutorial-battle.md)
 
 ---
 
