@@ -34,7 +34,7 @@ export interface NameComponent {
 
 export type SkillTag = 'heal' | 'buff' | 'debuff' | 'aoe' | 'taunt' | 'dot' | 'summon';
 
-export type StatusEffect = 'stun' | 'shield' | 'burn' | 'poison' | 'marked' | 'rallied' | 'regeneration';
+export type StatusEffect = 'stun' | 'shield' | 'burn' | 'poison' | 'marked' | 'rallied' | 'regeneration' | 'weakened';
 
 export interface StatusEffectInstance {
   type: StatusEffect;
@@ -46,15 +46,35 @@ export interface StatusEffectsComponent {
   effects: StatusEffectInstance[];
 }
 
+export interface SummonUnitConfig {
+  name: string;
+  charId?: string;
+  color: number;
+  hp: number;
+  atk: number;
+  def: number;
+  attackCooldown: number;
+  characterClass?: CharacterClass;
+  attackType?: AttackType;
+  width?: number;
+  height?: number;
+}
+
+export interface SummonSkillConfig {
+  limit: number;
+  template: SummonUnitConfig;
+}
+
 export interface SkillComponent {
   id: string;
-  type: 'attack' | 'heal' | 'taunt';
+  type: 'attack' | 'heal' | 'taunt' | 'buff' | 'summon';
   value: number; // урон или % лечения (для taunt не используется)
   cooldown: number;
   currentCd: number;
-  targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally' | 'all_enemies';
+  targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally' | 'all_enemies' | 'all_allies';
   tags?: SkillTag[];
   appliesStatus?: { type: StatusEffect; duration: number; power?: number };
+  summon?: SummonSkillConfig;
 }
 
 export interface FactionComponent {
@@ -97,6 +117,28 @@ export type AttackType = 'melee' | 'ranged' | 'magic';
 export interface CharacterClassComponent {
   characterClass: CharacterClass;
   attackType?: AttackType;
+}
+
+export interface DamageAffinityComponent {
+  vulnerableTo: AttackType;
+  multiplier: number;
+  fallbackMultiplier?: number;
+}
+
+export interface BossPhaseDef {
+  thresholdHpRatio: number;
+  label: string;
+  attackType: AttackType;
+  vulnerableTo: AttackType;
+  vulnerabilityMultiplier: number;
+  fallbackMultiplier?: number;
+  skill: Pick<SkillComponent, 'id' | 'type' | 'value' | 'cooldown' | 'targetType' | 'tags' | 'appliesStatus' | 'summon'>;
+  grantStatuses?: StatusEffectInstance[];
+}
+
+export interface BossPhaseComponent {
+  currentPhaseIndex: number;
+  phases: BossPhaseDef[];
 }
 
 export interface EquipmentVisualComponent {

@@ -100,6 +100,15 @@ export const BASE_CHAR_SKILL_DEFS: Record<string, SkillDef[]> = {
   paladin: [
     { id: 'taunt', name: 'Провокация', icon: '🛡️', cooldown: 6, description: 'Переводит атаки врагов на Эйтана' },
   ],
+  zara: [
+    { id: 'ember_bolt', name: 'Ядовитый болт', icon: '🧪', cooldown: 5, description: 'Накладывает poison на текущую цель' },
+  ],
+  kaios: [
+    { id: 'frenzy_strike', name: 'Яростный удар', icon: '🪓', cooldown: 5, description: 'Сильный удар с лечением при низком HP' },
+  ],
+  grim: [
+    { id: 'bone_guard', name: 'Костяной страж', icon: '💀', cooldown: 9, description: 'Призывает миньона, принимающего урон' },
+  ],
 };
 
 export function getCharacterSkillDefs(charId: string): SkillDef[] {
@@ -198,6 +207,7 @@ export const STATUS_EFFECT_OPTIONS: Array<{ value: StatusEffect; label: string }
   { value: 'marked', label: 'Отметка' },
   { value: 'rallied', label: 'Воодушевление' },
   { value: 'regeneration', label: 'Регенерация' },
+  { value: 'weakened', label: 'Ослабление' },
 ];
 
 export const APPLIED_STATUS_OPTIONS = STATUS_EFFECT_OPTIONS.filter(option =>
@@ -230,6 +240,7 @@ const STATUS_LABELS: Record<StatusEffect, string> = {
   marked: 'отметка',
   rallied: 'воодушевление',
   regeneration: 'регенерация',
+  weakened: 'ослабление',
 };
 
 const TARGET_STATUS_LABELS: Record<StatusEffect, string> = {
@@ -240,6 +251,7 @@ const TARGET_STATUS_LABELS: Record<StatusEffect, string> = {
   marked: 'отмеченный',
   rallied: 'воодушевлённый',
   regeneration: 'регенерирует',
+  weakened: 'ослаблен',
 };
 
 const ATTACK_TYPE_LABELS: Record<AttackType, string> = {

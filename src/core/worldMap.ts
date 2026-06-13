@@ -80,14 +80,56 @@ const WORLD_NODES: WorldNode[] = [
     unlockCondition: { type: 'complete', nodeId: 's4' },
     repeatable: false,
   },
+  {
+    id: 's5', type: 'story', name: 'Трясины шамана',
+    enemies: '2 Болотника + Шаман', levelId: 5,
+    col: 0, row: 5,
+    unlockCondition: { type: 'complete', nodeId: 'boss1' },
+    repeatable: false,
+  },
+  {
+    id: 'side2', type: 'side', name: 'Затонувший алтарь',
+    enemies: '2 Болотника + Шаман', levelId: 5,
+    col: 1, row: 5,
+    unlockCondition: { type: 'complete', nodeId: 's5' },
+    repeatable: false,
+  },
+  {
+    id: 's6', type: 'story', name: 'Пещера эха',
+    enemies: 'Камнеспин + Призыватель', levelId: 6,
+    col: 0, row: 6,
+    unlockCondition: { type: 'complete', nodeId: 's5' },
+    repeatable: false,
+  },
+  {
+    id: 's7', type: 'story', name: 'Вулканический пролом',
+    enemies: 'Бронебойщик + Щитовик', levelId: 7,
+    col: 0, row: 7,
+    unlockCondition: { type: 'complete', nodeId: 's6' },
+    repeatable: false,
+  },
+  {
+    id: 's8', type: 'boss', name: 'Маршал бездны',
+    enemies: 'Пламенный вестник + Маршал бездны', levelId: 8,
+    col: 0, row: 8,
+    unlockCondition: { type: 'complete', nodeId: 's7' },
+    repeatable: false,
+  },
 ];
 
 class WorldMapManager {
   private nodeStates = new Map<string, NodeState>();
-  readonly currentChapter = 1;
 
   constructor() {
     this.reset();
+  }
+
+  get currentChapter(): 1 | 2 {
+    const chapter2Unlocked = ['s5', 'side2', 's6', 's7', 's8'].some(nodeId => {
+      const state = this.nodeStates.get(nodeId);
+      return state === 'available' || state === 'completed' || state === 'failed';
+    });
+    return chapter2Unlocked ? 2 : 1;
   }
 
   reset() {
@@ -125,7 +167,7 @@ class WorldMapManager {
   }
 
   isLastNode(nodeId: string): boolean {
-    return nodeId === 'boss1';
+    return nodeId === 's8';
   }
 
   private _unlockChildren(completedNodeId: string) {

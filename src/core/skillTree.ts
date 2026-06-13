@@ -215,6 +215,107 @@ const TREES: CharacterSkillTree[] = [
       },
     ],
   },
+  {
+    charId: 'zara',
+    branches: [
+      {
+        id: 'embers', name: 'Угли',
+        nodes: [
+          { id: 'zara_embers_1', name: 'Искра', description: '+3 ATK', tier: 1, branch: 'embers', bonus: { atk: 3 } },
+          {
+            id: 'zara_embers_2',
+            name: 'Огненный ливень',
+            description: '★ Открывает AoE-скилл с burn',
+            tier: 2,
+            branch: 'embers',
+            bonus: {},
+            grantsSkill: {
+              id: 'firestorm',
+              name: 'Огненный ливень',
+              icon: '🔥',
+              cooldown: 10,
+              description: '70% ATK по всем врагам и burn на 3с',
+            },
+            appliesStatus: 'burn',
+          },
+        ],
+      },
+      {
+        id: 'venom', name: 'Яд',
+        nodes: [
+          { id: 'zara_venom_1', name: 'Токсичный шлейф', description: '+15 HP', tier: 1, branch: 'venom', bonus: { hp: 15 } },
+          { id: 'zara_venom_2', name: 'Терпкая магия', description: '−0.2с КД атаки', tier: 2, branch: 'venom', bonus: { cd: -0.2 } },
+        ],
+      },
+    ],
+  },
+  {
+    charId: 'kaios',
+    branches: [
+      {
+        id: 'rage', name: 'Ярость',
+        nodes: [
+          { id: 'kaios_rage_1', name: 'Рывок', description: '+4 ATK', tier: 1, branch: 'rage', bonus: { atk: 4 } },
+          {
+            id: 'kaios_rage_2',
+            name: 'Кровавый разлом',
+            description: '★ Открывает удар с вампиризмом',
+            tier: 2,
+            branch: 'rage',
+            bonus: {},
+            grantsSkill: {
+              id: 'blood_cleave',
+              name: 'Кровавый разлом',
+              icon: '🩸',
+              cooldown: 9,
+              description: '150% ATK по цели и лечение от нанесённого урона',
+            },
+          },
+        ],
+      },
+      {
+        id: 'feral', name: 'Берсерк',
+        nodes: [
+          { id: 'kaios_feral_1', name: 'Срыв тормозов', description: '+20 HP', tier: 1, branch: 'feral', bonus: { hp: 20 } },
+          { id: 'kaios_feral_2', name: 'Шрам к шраму', description: '−0.2с КД атаки', tier: 2, branch: 'feral', bonus: { cd: -0.2 } },
+        ],
+      },
+    ],
+  },
+  {
+    charId: 'grim',
+    branches: [
+      {
+        id: 'grave', name: 'Могильник',
+        nodes: [
+          { id: 'grim_grave_1', name: 'Праховой доспех', description: '+4 DEF', tier: 1, branch: 'grave', bonus: { def: 4 } },
+          {
+            id: 'grim_grave_2',
+            name: 'Печать упадка',
+            description: '★ Открывает ослабляющий сглаз',
+            tier: 2,
+            branch: 'grave',
+            bonus: {},
+            grantsSkill: {
+              id: 'weakening_hex',
+              name: 'Печать упадка',
+              icon: '☠️',
+              cooldown: 8,
+              description: 'Накладывает weakened на 5с и режет урон цели',
+            },
+            appliesStatus: 'weakened',
+          },
+        ],
+      },
+      {
+        id: 'bone', name: 'Кости',
+        nodes: [
+          { id: 'grim_bone_1', name: 'Жуткий хор', description: '+2 ATK', tier: 1, branch: 'bone', bonus: { atk: 2 } },
+          { id: 'grim_bone_2', name: 'Стойкий слуга', description: '+25 HP', tier: 2, branch: 'bone', bonus: { hp: 25 } },
+        ],
+      },
+    ],
+  },
 ];
 
 const NODE_MAP = new Map<string, SkillNode>(

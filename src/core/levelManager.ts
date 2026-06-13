@@ -3,7 +3,7 @@ import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, SkillComponent, FactionComponent, ActiveSkillsComponent,
   CharIdComponent, PassiveStateComponent, CharacterClassComponent, CharacterClass, StatusEffect, AttackType,
-  EquipmentVisualComponent, StatusEffectsComponent,
+  EquipmentVisualComponent, StatusEffectsComponent, DamageAffinityComponent, BossPhaseComponent, BossPhaseDef,
 } from './components';
 import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
@@ -44,6 +44,10 @@ interface EnemyConfig {
   charKind?: string;
   heal?: { value: number; cooldown: number };
   statusSkill?: { type: StatusEffect; duration: number; power?: number; cooldown: number };
+  skill?: Omit<SkillComponent, 'currentCd'> & { initialCooldown?: number };
+  startStatuses?: Array<{ type: StatusEffect; duration: number; power?: number }>;
+  damageAffinity?: DamageAffinityComponent;
+  bossPhases?: BossPhaseDef[];
   aiCard?: EnemyAiCard;
 }
 
@@ -53,9 +57,95 @@ interface LevelDef {
   defeatHint: string;
   victoryHint?: string;
   xpReward: number;
+  essenceReward: number;
   objectives: LevelObjective[];
   biome: BiomeId;
 }
+
+const CHAPTER2_SUMMON = {
+  limit: 2,
+  template: {
+    name: 'Пещерный миньон',
+    charId: 'cave_minion',
+    color: 0x7f8c8d,
+    hp: 55,
+    atk: 10,
+    def: 4,
+    attackCooldown: 1.4,
+    characterClass: 'warrior' as CharacterClass,
+    attackType: 'melee' as AttackType,
+  },
+};
+
+const GRIM_SUMMON = {
+  limit: 1,
+  template: {
+    name: 'Костяной страж',
+    charId: 'bone_guard_minion',
+    color: 0xc7d2db,
+    hp: 95,
+    atk: 9,
+    def: 14,
+    attackCooldown: 1.7,
+    characterClass: 'warrior' as CharacterClass,
+    attackType: 'melee' as AttackType,
+  },
+};
+
+const CHAPTER2_BOSS_PHASES: BossPhaseDef[] = [
+  {
+    thresholdHpRatio: 1,
+    label: 'Огненная стойка',
+    attackType: 'magic',
+    vulnerableTo: 'ranged',
+    vulnerabilityMultiplier: 1.6,
+    fallbackMultiplier: 0.75,
+    skill: {
+      id: 'boss_burn',
+      type: 'attack',
+      value: 22,
+      cooldown: 5,
+      targetType: 'enemy',
+      appliesStatus: { type: 'burn', duration: 3, power: 8 },
+      tags: ['debuff', 'dot'],
+    },
+  },
+  {
+    thresholdHpRatio: 0.7,
+    label: 'Костяная стойка',
+    attackType: 'melee',
+    vulnerableTo: 'melee',
+    vulnerabilityMultiplier: 1.55,
+    fallbackMultiplier: 0.8,
+    skill: {
+      id: 'boss_summon',
+      type: 'summon',
+      value: 0,
+      cooldown: 7,
+      targetType: 'self',
+      summon: { ...CHAPTER2_SUMMON, limit: 1 },
+      tags: ['summon'],
+    },
+    grantStatuses: [{ type: 'shield', duration: 18, power: 28 }],
+  },
+  {
+    thresholdHpRatio: 0.4,
+    label: 'Ядовитая стойка',
+    attackType: 'magic',
+    vulnerableTo: 'magic',
+    vulnerabilityMultiplier: 1.7,
+    fallbackMultiplier: 0.7,
+    skill: {
+      id: 'boss_poison',
+      type: 'attack',
+      value: 20,
+      cooldown: 4,
+      targetType: 'enemy',
+      appliesStatus: { type: 'poison', duration: 4, power: 6 },
+      tags: ['debuff', 'dot'],
+    },
+  },
+];
 
 // Позиции игровых персонажей по количеству бойцов в пачке (100×100)
 const HERO_POSITIONS: { x: number; y: number }[][] = [
@@ -72,6 +162,7 @@ const LEVELS: LevelDef[] = [
     id: 1,
     biome: 'meadow',
     xpReward: 50,
+    essenceReward: 10,
     objectives: [
       { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 25 }, criterion: { type: 'no_ally_deaths' } },
       { id: 'swift_win', description: 'Победи за 20 секунд', reward: { xpBonus: 25 }, criterion: { type: 'time_limit', seconds: 20 } },
@@ -86,6 +177,7 @@ const LEVELS: LevelDef[] = [
     id: 2,
     biome: 'dark_forest',
     xpReward: 100,
+    essenceReward: 14,
     objectives: [
       { id: 'healer_first', description: 'Убей Лекаря первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Лекарь' } },
       { id: 'precise_twice', description: 'Используй Точный выстрел 2 раза', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'precise_shot', count: 2 } },
@@ -104,6 +196,7 @@ const LEVELS: LevelDef[] = [
     id: 3,
     biome: 'ruins',
     xpReward: 150,
+    essenceReward: 18,
     objectives: [
       { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 50 }, criterion: { type: 'no_ally_deaths' } },
       { id: 'guard_first', description: 'Убей Стража первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Страж' } },
@@ -131,6 +224,7 @@ const LEVELS: LevelDef[] = [
     id: 4,
     biome: 'fortress',
     xpReward: 200,
+    essenceReward: 22,
     objectives: [
       { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
       { id: 'no_healing', description: 'Никого не лечи', reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
@@ -158,6 +252,147 @@ const LEVELS: LevelDef[] = [
     ],
     defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
     victoryHint: 'Ты прошёл все уровни! Настоящий автоматизатор.',
+  },
+  {
+    id: 5,
+    biome: 'swamp',
+    xpReward: 260,
+    essenceReward: 30,
+    objectives: [
+      { id: 'shaman_first', description: 'Убей Шамана первым', reward: { xpBonus: 50, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: 'Шаман' } },
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 45, essence: 8 }, criterion: { type: 'no_ally_deaths' } },
+    ],
+    enemies: [
+      { name: 'Болотник', x: 330, y: 145, width: 100, height: 100, color: 0x5d7c45,
+        hp: 170, atk: 20, def: 10, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Болотник 2', x: 505, y: 150, width: 100, height: 100, color: 0x4f6b39,
+        hp: 165, atk: 20, def: 9, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Шаман', x: 585, y: 305, width: 100, height: 100, color: 0x6b8f5f,
+        hp: 120, atk: 16, def: 6, cdSec: 1.9, characterClass: 'support', attackType: 'magic', charKind: 'swamp_shaman',
+        skill: {
+          id: 'rally_swamp',
+          type: 'buff',
+          value: 0,
+          cooldown: 6,
+          initialCooldown: 0,
+          targetType: 'all_allies',
+          tags: ['buff'],
+          appliesStatus: { type: 'rallied', duration: 6 },
+        },
+        aiCard: {
+          rank: 'elite',
+          tactics: ['Каждые 6с даёт союзникам rallied', 'После смерти бафф шамана с союзников спадает'],
+          weaknesses: ['Фокусный урон по шаману', 'Быстрый вход в бой'],
+        } },
+    ],
+    defeatHint: 'Шаман усиливает всю стаю. Забери его первым.',
+    victoryHint: 'Воодушевлённые цели бьют сильнее. Фокус по саппортам становится критичен.',
+  },
+  {
+    id: 6,
+    biome: 'cave',
+    xpReward: 320,
+    essenceReward: 36,
+    objectives: [
+      { id: 'summoner_first', description: 'Убей Призывателя первым', reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'first_enemy_kill', enemyName: 'Призыватель' } },
+      { id: 'swift_win', description: 'Победи за 40 секунд', reward: { xpBonus: 50, essence: 8 }, criterion: { type: 'time_limit', seconds: 40 } },
+    ],
+    enemies: [
+      { name: 'Камнеспин', x: 350, y: 130, width: 100, height: 100, color: 0x5e5b58,
+        hp: 185, atk: 21, def: 12, cdSec: 1.6, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Призыватель', x: 565, y: 205, width: 100, height: 100, color: 0x7f6a57,
+        hp: 145, atk: 18, def: 7, cdSec: 1.8, characterClass: 'mage', attackType: 'magic', charKind: 'cave_summoner',
+        skill: {
+          id: 'cave_summon',
+          type: 'summon',
+          value: 0,
+          cooldown: 7,
+          initialCooldown: 1.5,
+          targetType: 'self',
+          tags: ['summon'],
+          summon: CHAPTER2_SUMMON,
+        },
+        aiCard: {
+          rank: 'elite',
+          tactics: ['Пока жив, подпирает фронт новыми миньонами', 'Если дать ему время, поле завалит телами'],
+          weaknesses: ['Приоритетный фокус', 'Ускоренный бурст'],
+        } },
+    ],
+    defeatHint: 'Не давай Призывателю разрастись.',
+    victoryHint: 'Навыки с тегом summon теперь встречаются и у врагов.',
+  },
+  {
+    id: 7,
+    biome: 'volcano',
+    xpReward: 380,
+    essenceReward: 44,
+    objectives: [
+      { id: 'shield_break', description: 'Сними щит с Щитовика и добей его', reward: { xpBonus: 60, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: 'Щитовик' } },
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'no_ally_deaths' } },
+    ],
+    enemies: [
+      { name: 'Бронебойщик', x: 315, y: 155, width: 100, height: 100, color: 0xd35400,
+        hp: 170, atk: 26, def: 8, cdSec: 1.3, characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker' },
+      { name: 'Щитовик', x: 520, y: 170, width: 100, height: 100, color: 0xe67e22,
+        hp: 210, atk: 18, def: 14, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
+        skill: {
+          id: 'lava_shield',
+          type: 'buff',
+          value: 0,
+          cooldown: 9,
+          initialCooldown: 0,
+          targetType: 'self',
+          tags: ['buff'],
+          appliesStatus: { type: 'shield', duration: 18, power: 38 },
+        },
+        aiCard: {
+          rank: 'elite',
+          tactics: ['Открывает бой личным щитом', 'Пока щит держится, принимает удар за фронт'],
+          weaknesses: ['Снять shield до бурста', 'Фокус по одной цели'],
+        } },
+    ],
+    defeatHint: 'Щит нужно сначала сорвать, а уже потом вливать урон.',
+    victoryHint: 'У врагов тоже есть окно уязвимости после снятия защиты.',
+  },
+  {
+    id: 8,
+    biome: 'fortress',
+    xpReward: 460,
+    essenceReward: 60,
+    objectives: [
+      { id: 'swift_win', description: 'Победи босса за 70 секунд', reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'time_limit', seconds: 70 } },
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'no_ally_deaths' } },
+    ],
+    enemies: [
+      { name: 'Пламенный вестник', x: 315, y: 125, width: 100, height: 100, color: 0x9b2d30,
+        hp: 220, atk: 24, def: 10, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug',
+        startStatuses: [{ type: 'rallied', duration: 5 }] },
+      { name: 'Маршал бездны', x: 530, y: 115, width: 110, height: 110, color: 0x4b3b6b,
+        hp: 430, atk: 24, def: 14, cdSec: 1.8, characterClass: 'mage', attackType: 'magic', charKind: 'chapter2_boss',
+        skill: {
+          id: CHAPTER2_BOSS_PHASES[0].skill.id,
+          type: CHAPTER2_BOSS_PHASES[0].skill.type,
+          value: CHAPTER2_BOSS_PHASES[0].skill.value,
+          cooldown: CHAPTER2_BOSS_PHASES[0].skill.cooldown,
+          targetType: CHAPTER2_BOSS_PHASES[0].skill.targetType,
+          tags: CHAPTER2_BOSS_PHASES[0].skill.tags,
+          appliesStatus: CHAPTER2_BOSS_PHASES[0].skill.appliesStatus,
+          summon: CHAPTER2_BOSS_PHASES[0].skill.summon,
+        },
+        damageAffinity: {
+          vulnerableTo: CHAPTER2_BOSS_PHASES[0].vulnerableTo,
+          multiplier: CHAPTER2_BOSS_PHASES[0].vulnerabilityMultiplier,
+          fallbackMultiplier: CHAPTER2_BOSS_PHASES[0].fallbackMultiplier,
+        },
+        bossPhases: CHAPTER2_BOSS_PHASES,
+        aiCard: {
+          rank: 'boss',
+          tactics: ['Меняет стойку по HP: burn → summon+shield → poison', 'В каждой фазе уязвим к своему типу контр-атаки'],
+          weaknesses: ['Подстраивать фокус по фазе', 'Срывать щит до бурста'],
+        } },
+    ],
+    defeatHint: 'Следи за фазой босса: дальний бой, ближний бой и магия нужны в разное время.',
+    victoryHint: 'Глава 2 пройдена. Мастерская теперь реально нужна для подбора состава.',
   },
 ];
 
@@ -332,6 +567,38 @@ class LevelManager {
           },
         });
       }
+      if (cfg.skill) {
+        ecs.addComponent<SkillComponent>(e, 'skill', {
+          ...cfg.skill,
+          currentCd: cfg.skill.initialCooldown ?? 0,
+        });
+      }
+      if (cfg.startStatuses?.length) {
+        ecs.addComponent<StatusEffectsComponent>(e, 'statusEffects', {
+          effects: cfg.startStatuses.map(status => ({ ...status })),
+        });
+      }
+      if (cfg.damageAffinity) {
+        ecs.addComponent<DamageAffinityComponent>(e, 'damageAffinity', { ...cfg.damageAffinity });
+      }
+      if (cfg.bossPhases?.length) {
+        ecs.addComponent<BossPhaseComponent>(e, 'bossPhase', {
+          currentPhaseIndex: 0,
+          phases: cfg.bossPhases.map(phase => ({
+            ...phase,
+            skill: {
+              ...phase.skill,
+              tags: phase.skill.tags ? [...phase.skill.tags] : undefined,
+              appliesStatus: phase.skill.appliesStatus ? { ...phase.skill.appliesStatus } : undefined,
+              summon: phase.skill.summon ? {
+                ...phase.skill.summon,
+                template: { ...phase.skill.summon.template },
+              } : undefined,
+            },
+            grantStatuses: phase.grantStatuses?.map(status => ({ ...status })),
+          })),
+        });
+      }
       return e;
     });
 
@@ -400,7 +667,10 @@ class LevelManager {
     ecs.addComponent<CharIdComponent>(entity, 'charId', { charId: charState.id });
 
     if (charDef?.characterClass) {
-      ecs.addComponent<CharacterClassComponent>(entity, 'characterClass', { characterClass: charDef.characterClass });
+      ecs.addComponent<CharacterClassComponent>(entity, 'characterClass', {
+        characterClass: charDef.characterClass,
+        attackType: charDef.attackType,
+      });
     }
     if (weaponStyle || armorWeight) {
       ecs.addComponent<EquipmentVisualComponent>(entity, 'equipmentVisual', { weaponStyle, armorWeight });
@@ -456,6 +726,44 @@ class LevelManager {
         cooldown: 6.0,
         currentCd: 0,
         targetType: 'all_enemies',
+      });
+    }
+
+    if (charState.id === 'zara') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'ember_bolt',
+        type: 'attack',
+        value: effectiveStats.atk * 1.2,
+        cooldown: 5,
+        currentCd: 0,
+        targetType: 'enemy',
+        tags: ['debuff', 'dot'],
+        appliesStatus: { type: 'poison', duration: 4, power: 6 },
+      });
+    }
+
+    if (charState.id === 'kaios') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'frenzy_strike',
+        type: 'attack',
+        value: effectiveStats.atk * 1.35,
+        cooldown: 5,
+        currentCd: 0,
+        targetType: 'enemy',
+        tags: ['buff'],
+      });
+    }
+
+    if (charState.id === 'grim') {
+      ecs.addComponent<SkillComponent>(entity, 'skill', {
+        id: 'bone_guard',
+        type: 'summon',
+        value: 0,
+        cooldown: 9,
+        currentCd: 0,
+        targetType: 'self',
+        tags: ['summon'],
+        summon: GRIM_SUMMON,
       });
     }
 
@@ -535,7 +843,12 @@ class LevelManager {
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
     const objectiveStates = combatStats.getStates();
     const objectiveBonus = combatStats.getEarnedXpBonus();
-    await this.processVictoryProgression(levelId, def.xpReward + objectiveBonus);
+    const objectiveEssenceBonus = combatStats.getEarnedEssenceBonus();
+    await this.processVictoryProgression(
+      levelId,
+      def.xpReward + objectiveBonus,
+      def.essenceReward + objectiveEssenceBonus,
+    );
 
     try { await narrativeManager.playEvent(this.currentNodeId, 'after_win'); } catch { /* skip narrative on error */ }
 
@@ -549,11 +862,13 @@ class LevelManager {
     await showBattleStatsScreen({ elapsedSec: timeSec, stats: combatStats.getEntityBattleStats() });
 
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
-    const objectiveSummary = `Задачи: ${completedObjectives}/${objectiveStates.length}${objectiveBonus > 0 ? ` · +${objectiveBonus} XP` : ''}`;
+    const objectiveSummary = `Задачи: ${completedObjectives}/${objectiveStates.length}${objectiveBonus > 0 ? ` · +${objectiveBonus} XP` : ''}${objectiveEssenceBonus > 0 ? ` · +${objectiveEssenceBonus} эссенции` : ''}`;
     this.showVictoryOverlay(levelId, timeSec, heroStats, [objectiveSummary, def.victoryHint].filter(Boolean).join('\n'));
   }
 
-  private async processVictoryProgression(levelId: number, xpReward: number) {
+  private async processVictoryProgression(levelId: number, xpReward: number, essenceReward: number) {
+    roster.addEssence(essenceReward);
+
     // Начисляем XP всем участникам боя
     const leveledUpIds: string[] = [];
     for (const entityId of this.heroIds) {

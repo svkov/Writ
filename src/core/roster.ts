@@ -1,4 +1,4 @@
-import { CharacterClass } from './components';
+import { AttackType, CharacterClass } from './components';
 import { canUnlock, applyNodeBonus } from './skillTree';
 import {
   applyEquipmentStats,
@@ -16,11 +16,13 @@ export interface CharacterDef {
   name: string;
   color: number;
   characterClass: CharacterClass;
+  attackType: AttackType;
   baseHp: number;
   baseAtk: number;
   baseDef: number;
   baseCd: number;
-  unlockAfterLevel: number; // 0 = с самого начала
+  unlockAfterLevel: number; // 0 = с самого начала, -1 = только через найм
+  recruitCost?: number;
   hpPerLevel: number;
   atkPerLevel: number;
   defPerLevel: number;
@@ -51,6 +53,7 @@ interface StorageLike {
 interface RosterSaveData {
   states: CharacterState[];
   inventory: string[];
+  essence: number;
 }
 
 export interface CharacterCombatStatsView {
@@ -68,6 +71,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     name: 'Лира',
     color: 0x3498db,
     characterClass: 'archer',
+    attackType: 'ranged',
     baseHp: 200,
     baseAtk: 12,
     baseDef: 8,
@@ -85,6 +89,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     name: 'Фрея',
     color: 0x2ecc71,
     characterClass: 'support',
+    attackType: 'magic',
     baseHp: 80,
     baseAtk: 5,
     baseDef: 3,
@@ -102,6 +107,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     name: 'Эйтан',
     color: 0xf39c12,
     characterClass: 'warrior',
+    attackType: 'melee',
     baseHp: 300,
     baseAtk: 8,
     baseDef: 20,
@@ -114,11 +120,69 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     passiveDesc: '15% шанс ответить на удар своей атакой',
     quote: 'Я принимаю удар. Это честно.',
   },
+  {
+    id: 'zara',
+    name: 'Зара',
+    color: 0xd35454,
+    characterClass: 'mage',
+    attackType: 'magic',
+    baseHp: 110,
+    baseAtk: 18,
+    baseDef: 4,
+    baseCd: 1.9,
+    unlockAfterLevel: -1,
+    recruitCost: 80,
+    hpPerLevel: 10,
+    atkPerLevel: 2,
+    defPerLevel: 0.4,
+    passiveName: 'Тление',
+    passiveDesc: 'Заклинания усиливаются по целям с burn и poison',
+    quote: 'Если дымится, значит работает.',
+  },
+  {
+    id: 'kaios',
+    name: 'Кайос',
+    color: 0xb33939,
+    characterClass: 'warrior',
+    attackType: 'melee',
+    baseHp: 240,
+    baseAtk: 20,
+    baseDef: 6,
+    baseCd: 1.4,
+    unlockAfterLevel: -1,
+    recruitCost: 90,
+    hpPerLevel: 18,
+    atkPerLevel: 2.2,
+    defPerLevel: 0.6,
+    passiveName: 'Безумный натиск',
+    passiveDesc: 'При низком HP восстанавливает здоровье ударами',
+    quote: 'Боль только ускоряет.',
+  },
+  {
+    id: 'grim',
+    name: 'Грим',
+    color: 0x6c5ce7,
+    characterClass: 'support',
+    attackType: 'magic',
+    baseHp: 140,
+    baseAtk: 11,
+    baseDef: 8,
+    baseCd: 1.8,
+    unlockAfterLevel: -1,
+    recruitCost: 100,
+    hpPerLevel: 14,
+    atkPerLevel: 1.2,
+    defPerLevel: 1,
+    passiveName: 'Прах к праху',
+    passiveDesc: 'Поддерживает бой миньоном и ослаблением врага',
+    quote: 'Никто не уходит. Даже павшие.',
+  },
 ];
 
 export class Roster {
   private states: Map<string, CharacterState> = new Map();
   private inventory: string[] = [];
+  private essence = 0;
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -128,6 +192,7 @@ export class Roster {
   reset(skipSave = false) {
     this.states.clear();
     this.inventory = [];
+    this.essence = 0;
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
         id: def.id,
@@ -158,10 +223,14 @@ export class Roster {
     return Array.from(this.states.values()).filter(s => s.unlocked);
   }
 
+  getRecruitable(): CharacterDef[] {
+    return CHARACTER_DEFS.filter(def => typeof def.recruitCost === 'number');
+  }
+
   // Персонажи, которых нужно разблокировать после победы на этом уровне
   getToUnlock(completedLevel: number): CharacterDef[] {
     return CHARACTER_DEFS.filter(
-      d => d.unlockAfterLevel === completedLevel && !this.states.get(d.id)?.unlocked
+      d => d.unlockAfterLevel === completedLevel && d.unlockAfterLevel >= 0 && !this.states.get(d.id)?.unlocked
     );
   }
 
@@ -171,6 +240,34 @@ export class Roster {
       state.unlocked = true;
       this.save();
     }
+  }
+
+  getEssence(): number {
+    return this.essence;
+  }
+
+  addEssence(amount: number): number {
+    if (amount <= 0) return this.essence;
+    this.essence += amount;
+    this.save();
+    return this.essence;
+  }
+
+  spendEssence(amount: number): boolean {
+    if (amount < 0 || this.essence < amount) return false;
+    this.essence -= amount;
+    this.save();
+    return true;
+  }
+
+  recruit(id: string): boolean {
+    const state = this.states.get(id);
+    const def = this.getDef(id);
+    if (!state || !def?.recruitCost || state.unlocked) return false;
+    if (!this.spendEssence(def.recruitCost)) return false;
+    state.unlocked = true;
+    this.save();
+    return true;
   }
 
   // Порог XP для повышения уровня: 100 * level^1.5
@@ -327,7 +424,7 @@ export class Roster {
     if (!raw) return;
 
     try {
-      const parsed = JSON.parse(raw) as RosterSaveData;
+      const parsed = JSON.parse(raw) as Partial<RosterSaveData>;
       if (!Array.isArray(parsed.states) || !Array.isArray(parsed.inventory)) return;
 
       const restoredStates = new Map<string, CharacterState>();
@@ -354,6 +451,7 @@ export class Roster {
 
       this.states = restoredStates;
       this.inventory = parsed.inventory.filter(itemId => !!getEquipmentItem(itemId));
+      this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
     } catch {
       this.reset();
     }
@@ -363,6 +461,7 @@ export class Roster {
     this.storage?.setItem(STORAGE_KEY, JSON.stringify({
       states: Array.from(this.states.values()),
       inventory: this.inventory,
+      essence: this.essence,
     } satisfies RosterSaveData));
   }
 }

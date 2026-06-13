@@ -8,6 +8,7 @@ export type ObjectiveCriterion =
 
 export interface ObjectiveReward {
   xpBonus?: number;
+  essence?: number;
   gold?: number;
   guaranteedDrop?: boolean;
 }
@@ -151,6 +152,12 @@ export class CombatStats {
     return this.getStates()
       .filter(state => state.status === 'completed')
       .reduce((sum, state) => sum + (state.objective.reward.xpBonus ?? 0), 0);
+  }
+
+  getEarnedEssenceBonus(): number {
+    return this.getStates()
+      .filter(state => state.status === 'completed')
+      .reduce((sum, state) => sum + (state.objective.reward.essence ?? 0), 0);
   }
 
   private evaluate(criterion: ObjectiveCriterion): ObjectiveStatus {

@@ -5,6 +5,7 @@ import {
   StatsComponent, HealthComponent, CooldownComponent,
   TargetComponent, NameComponent, FactionComponent, SkillComponent,
   ActiveSkillsComponent, CharIdComponent, StatusEffectsComponent,
+  CharacterClassComponent, DamageAffinityComponent, BossPhaseComponent,
 } from '../core/components';
 import { roster } from '../core/roster';
 
@@ -412,5 +413,131 @@ describe('BattleSystem — sprint 19 skills and statuses', () => {
 
     expect(ecs.getComponent<HealthComponent>(ally, 'health')!.current).toBe(20);
     expect(ecs.getComponent<HealthComponent>(paladin, 'health')!.current).toBeLessThan(300);
+  });
+});
+
+describe('BattleSystem — sprint 21 enemy mechanics', () => {
+  it('смерть шамана снимает rallied с союзников', () => {
+    const hero = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 120, def: 0 });
+    const shaman = makeUnit({ name: 'Шаман', side: 'enemy', hp: 40, atk: 0, def: 0 });
+    const brute = makeUnit({ name: 'Болотник', side: 'enemy', hp: 80, atk: 10, def: 0 });
+    ecs.addComponent<CharIdComponent>(shaman, 'charId', { charId: 'swamp_shaman' });
+    ecs.addComponent<StatusEffectsComponent>(brute, 'statusEffects', {
+      effects: [{ type: 'rallied', duration: 6 }],
+    });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = shaman.id;
+
+    expect(battleSystem.triggerBasicAttack(hero.id)).toBe(true);
+
+    expect(ecs.getEntity(shaman.id)).toBeUndefined();
+    expect(ecs.getComponent<StatusEffectsComponent>(brute, 'statusEffects')?.effects).toEqual([]);
+  });
+
+  it('summon-скилл создаёт миньона только до лимита', () => {
+    const summoner = makeUnit({ name: 'Призыватель', side: 'enemy', hp: 100, atk: 0, def: 0 });
+    const hero = makeUnit({ name: 'Герой', side: 'player', hp: 100, atk: 10, def: 0 });
+    ecs.addComponent<SkillComponent>(summoner, 'skill', {
+      id: 'cave_summon',
+      type: 'summon',
+      value: 0,
+      cooldown: 6,
+      currentCd: 0,
+      targetType: 'self',
+      tags: ['summon'],
+      summon: {
+        limit: 1,
+        template: {
+          name: 'Миньон',
+          color: 0x999999,
+          hp: 30,
+          atk: 6,
+          def: 2,
+          attackCooldown: 1.5,
+          characterClass: 'warrior',
+          attackType: 'melee',
+        },
+      },
+    });
+    ecs.getComponent<TargetComponent>(summoner, 'target')!.targetId = hero.id;
+
+    battleSystem.update(1, 1);
+    battleSystem.update(1, 2);
+
+    const summons = ecs.getEntities().filter(entity => ecs.getComponent<NameComponent>(entity, 'name')?.name === 'Миньон');
+    expect(summons).toHaveLength(1);
+  });
+
+  it('shield полностью поглощает удар, пока не будет снят', () => {
+    const hero = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 20, def: 0 });
+    const shieldBearer = makeUnit({ name: 'Щитовик', side: 'enemy', hp: 80, atk: 0, def: 0 });
+    ecs.addComponent<StatusEffectsComponent>(shieldBearer, 'statusEffects', {
+      effects: [{ type: 'shield', duration: 12, power: 20 }],
+    });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = shieldBearer.id;
+
+    expect(battleSystem.triggerBasicAttack(hero.id)).toBe(true);
+    expect(ecs.getComponent<HealthComponent>(shieldBearer, 'health')!.current).toBe(80);
+    expect(ecs.getComponent<StatusEffectsComponent>(shieldBearer, 'statusEffects')?.effects).toEqual([]);
+
+    ecs.getComponent<CooldownComponent>(hero, 'cooldown')!.current = 0;
+    expect(battleSystem.triggerBasicAttack(hero.id)).toBe(true);
+    expect(ecs.getComponent<HealthComponent>(shieldBearer, 'health')!.current).toBe(60);
+  });
+
+  it('босс меняет фазу и уязвимость по HP', () => {
+    const archer = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 10, def: 0 });
+    ecs.addComponent<CharacterClassComponent>(archer, 'characterClass', { characterClass: 'archer', attackType: 'ranged' });
+    const mage = makeUnit({ name: 'Зара', side: 'player', hp: 100, atk: 10, def: 0 });
+    ecs.addComponent<CharacterClassComponent>(mage, 'characterClass', { characterClass: 'mage', attackType: 'magic' });
+    const boss = makeUnit({ name: 'Маршал бездны', side: 'enemy', hp: 100, atk: 0, def: 0 });
+    ecs.addComponent<CharacterClassComponent>(boss, 'characterClass', { characterClass: 'mage', attackType: 'magic' });
+    ecs.addComponent<DamageAffinityComponent>(boss, 'damageAffinity', { vulnerableTo: 'ranged', multiplier: 1.6, fallbackMultiplier: 0.75 });
+    ecs.addComponent<SkillComponent>(boss, 'skill', {
+      id: 'phase1',
+      type: 'attack',
+      value: 10,
+      cooldown: 5,
+      currentCd: 0,
+      targetType: 'enemy',
+    });
+    ecs.addComponent<BossPhaseComponent>(boss, 'bossPhase', {
+      currentPhaseIndex: 0,
+      phases: [
+        {
+          thresholdHpRatio: 1,
+          label: 'Стрелы',
+          attackType: 'magic',
+          vulnerableTo: 'ranged',
+          vulnerabilityMultiplier: 1.6,
+          fallbackMultiplier: 0.75,
+          skill: { id: 'phase1', type: 'attack', value: 10, cooldown: 5, targetType: 'enemy' },
+        },
+        {
+          thresholdHpRatio: 0.7,
+          label: 'Пламя',
+          attackType: 'magic',
+          vulnerableTo: 'magic',
+          vulnerabilityMultiplier: 1.7,
+          fallbackMultiplier: 0.7,
+          skill: { id: 'phase2', type: 'attack', value: 10, cooldown: 5, targetType: 'enemy' },
+        },
+      ],
+    });
+    ecs.getComponent<TargetComponent>(archer, 'target')!.targetId = boss.id;
+    ecs.getComponent<TargetComponent>(mage, 'target')!.targetId = boss.id;
+
+    expect(battleSystem.triggerBasicAttack(archer.id)).toBe(true);
+    expect(ecs.getComponent<HealthComponent>(boss, 'health')!.current).toBe(84);
+
+    ecs.getComponent<HealthComponent>(boss, 'health')!.current = 65;
+    ecs.getComponent<CooldownComponent>(archer, 'cooldown')!.current = 5;
+    ecs.getComponent<CooldownComponent>(mage, 'cooldown')!.current = 5;
+    battleSystem.update(0.2, 1);
+    ecs.getComponent<CooldownComponent>(mage, 'cooldown')!.current = 0;
+    expect(battleSystem.triggerBasicAttack(mage.id)).toBe(true);
+
+    expect(ecs.getComponent<SkillComponent>(boss, 'skill')?.id).toBe('phase2');
+    expect(ecs.getComponent<DamageAffinityComponent>(boss, 'damageAffinity')).toMatchObject({ vulnerableTo: 'magic' });
+    expect(ecs.getComponent<HealthComponent>(boss, 'health')!.current).toBe(48);
   });
 });

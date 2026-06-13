@@ -623,6 +623,7 @@ export function showPreparationScreen(options: {
         const colorHex   = '#' + def.color.toString(16).padStart(6, '0');
 
         const card = document.createElement('div');
+        card.dataset.prepChar = def.id;
         card.style.cssText = [
           'width:145px', 'padding:12px', 'border-radius:8px', 'box-sizing:border-box',
           `border:2px solid ${isSelected ? '#3498db' : isUnlocked ? '#555' : '#333'}`,
@@ -700,7 +701,10 @@ export function showPreparationScreen(options: {
           lockName.textContent = `🔒 ${def.name}`;
           card.appendChild(lockName);
 
-          for (const text of ['Открывается', `после ур. ${def.unlockAfterLevel}`]) {
+          const lockedTexts = def.recruitCost
+            ? ['Нанимается', `в Мастерской за ${def.recruitCost} эсс.`]
+            : ['Открывается', `после ур. ${def.unlockAfterLevel}`];
+          for (const text of lockedTexts) {
             const el = document.createElement('div');
             el.style.cssText = 'font-size:11px;color:#555;';
             el.textContent = text;
