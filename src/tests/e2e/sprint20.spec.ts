@@ -71,6 +71,7 @@ async function loadBattleForLoot(page: Page) {
     ]);
 
     roster.reset();
+    roster.markFirstAutoWinShown(); // эти тесты про лут, а не про праздник — пропустить celebration
     const archer = roster.getState('archer');
     if (archer) archer.atk = 200;
 

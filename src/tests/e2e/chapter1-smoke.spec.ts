@@ -12,7 +12,15 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
   test.setTimeout(180000);
 
   test('новый профиль проходит кор-состояния Главы 1 от L1 до выхода в Главу 2', async ({ page }) => {
-    await page.addInitScript(() => localStorage.clear());
+    await page.addInitScript(() => {
+      localStorage.clear();
+      // Пометить firstAutoWinShown заранее: smoke-тест проверяет прогрессию Гл.1,
+      // а не celebration-момент; без этого первая авто-победа на L3 блокирует overlay.
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
+        states: [], inventory: [], essence: 0,
+        automationUnlocked: false, firstAutoWinShown: true,
+      }));
+    });
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
 
