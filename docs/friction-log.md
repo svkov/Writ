@@ -20,6 +20,13 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-14 · Прогон тимлида спринтов 26–28
+
+- **[other]** первая волна 26/27/28 была ошибочно запущена в одном checkout вместо отдельных `git worktree`, из-за чего незакоммиченные изменения смешали shared-файлы, pre-commit и отчёты девов стали `partial`, а чистые per-sprint commits для 27/28 пришлось восстанавливать вручную · воспроизв.: раз · где: `docs/active-sprint.md`, `src/core/levelManager.ts`, `src/tests/e2e/helpers.ts`, `git status` · проверено: да · статус: escalated · действие: волна 1 стабилизирована интеграционно; дальше не запускать параллельные спринты без реального worktree/fork
+- **[env/auth]** sandbox без escalation продолжает давать ложные `EPERM` для Vite/Vitest cache и мешает dev-субагентам отличать проблему среды от регрессии · воспроизв.: всегда · где: `npm test`, `npm run build`, `npm run dev` · проверено: да · статус: fixed · действие: независимая приёмка выполнена с escalated permissions; постоянный подводный камень уже описан в AGENTS/CLAUDE
+- **[test-flaky]** `sprint23.spec.ts` с `marked badge + aura` один раз упал у дева 26 и затем прошёл в полном ретрае без правок · воспроизв.: иногда · где: `npm run test:e2e` · проверено: да · статус: open · действие: оставить как наблюдаемый flaky-сигнал; при повторе завести dx/backlog
+- **[doc-inaccuracy]** после переносов design-doc в `reference` часть ссылок в `active-sprint.md` и `feedback-log.md` продолжала указывать на `design/backlog/*` · воспроизв.: всегда после смешанного переноса · где: `docs/active-sprint.md`, `docs/feedback-log.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/*`
+
 ## 2026-06-14 · Спринт 25
 
 - **[other]** `pkill -f vite` может оборвать `vite build` с exit 143, если запускать его параллельно с build, а не после завершения build · воспроизв.: раз · где: local validation order · проверено: да · статус: wontfix · действие: постоянный workflow уже задаёт последовательность проверок; дополнительных правок не требуется
