@@ -1,5 +1,5 @@
 ---
-priority: P2
+priority: P3
 epic: endgame-10h
 tags: [gameplay, progression]
 size: XL

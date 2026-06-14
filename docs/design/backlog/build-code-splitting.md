@@ -1,5 +1,5 @@
 ---
-priority: P2
+priority: P3
 epic: game-feel
 tags: [dx, tech-debt]
 size: M

@@ -8,29 +8,50 @@
 
 ---
 
-## Роадмап после спринта 22 — «Одиночная глубина» → 10 часов
+## Текущий горизонт: вертикальный срез + валидация хука
 
-Направление: доводим одиночную игру до глубины, прежде чем уходить в сеть. Сетевой эпик отложен в «Горизонт».
+**Источник истины приоритетов — [launch-plan.md](launch-plan.md)** (решение сессии 2026-06-12). Сначала тугой 30-минутный срез на базе **существующей Главы 1**, валидация хука на ~20 RU-игроках по воронке «открыл → редактор → первая авто-победа → закончил Гл.1» — и **только потом** вложение в контент. 10ч-план глубины отложен (раздел «После валидации» ниже).
 
-**Цель — играбельные ~10 часов.** Контентом линейно их не набрать (нужно было бы ~14–16 глав). Решение: **3 рукотворные главы как обучающая спина (~2.5ч) + слой Экспедиций как стратегический мета-драйвер (~5ч) + Натиск как хвост.** Экспедиции **заменяют главы 4–6** — дальше мир растёт регионами/событиями, а не линейными уровнями.
+Ворота среза: **≥50%** ловят первую авто-победу · **≥30%** доходят до конца Гл.1. Стоп/пивот: массовый отвал **до** редактора → чинить хук, а не строить контент.
 
-Перед контентной спиной идёт короткий fix/полиш-блок (спринты 23–25): кор-петля, онбординг и хаб. Полный план с тест-кейсами активного спринта — в [active-sprint.md](active-sprint.md#roadmap-следующие-спринты).
+### Срез — что уже сделано
 
-| Спринт | Тема | Тег | Доки |
-|--------|------|-----|------|
-| 23 *(активен)* | Корректность и читаемость боя | combat | [party-formation-aggro](design/backlog/party-formation-aggro.md) · [combat-readability](design/backlog/combat-readability.md) · [status-visualization](design/backlog/status-visualization.md) |
-| 24 | Онбординг и поток сессии | onboarding, ux | [manual-first-onboarding](design/backlog/manual-first-onboarding.md) · [session-flow-simplification](design/backlog/session-flow-simplification.md) · [battle-speed-and-skip](design/backlog/battle-speed-and-skip.md) |
-| 25 | Хаб: подготовка и инвентарь | ui, progression | [preparation-screen-simplification](design/backlog/preparation-screen-simplification.md) · [inventory-ui-redesign](design/backlog/inventory-ui-redesign.md) |
-| 26 | Глубина редактора и регресс-сеть | editor, dx | [editor-priority-groups](design/backlog/editor-priority-groups.md) · [e2e-smoke-chapter1](design/backlog/e2e-smoke-chapter1.md) · [build-code-splitting](design/backlog/build-code-splitting.md) |
-| 27 | Глава 3 (финал обучающей спины) | gameplay | [chapter-3](design/backlog/chapter-3.md) · [balance-pass](design/backlog/balance-pass.md) |
-| 28 | Боевой джус и лицо меты | graphics | [combat-juice](design/backlog/combat-juice.md) · [meta-map-visuals](design/backlog/meta-map-visuals.md) |
-| 29–30 | **Экспедиции** — roguelike-забеги, скрипт-как-билд (XL, 1–2 спринта) | gameplay, progression | [expeditions](design/backlog/expeditions.md) |
-| позже | Глубина прогрессии — полные деревья Гл.2 + «Возвышение», Мастерская 2.0 | progression | [hero-progression-depth](design/backlog/hero-progression-depth.md) · [workshop-ux-upgrade](design/backlog/workshop-ux-upgrade.md) |
+Боевая корректность и онбординг-плечо хука отгружены в спринтах 23–25 (живут в [reference/](design/reference/)): читаемость боя, визуализация статусов, раскладка/агро, онбординг «сначала руки», поток сессии, экран подготовки / инвентарь / мастерская.
 
-### Новые идеи (ещё не слотированы)
+### Срез — осталось (P1)
 
-- 💡 **Холодный старт сразу в бой с пошаговым гейтом** — новая игра начинается не с карты, а сразу с обучающего боя; бой не продолжается, пока игрок не нажмёт нужный навык или `Space`/«Дальше». Кандидат в спринт 24 (онбординг), дополняет [manual-first-onboarding](design/backlog/manual-first-onboarding.md); решение о слотировании — за пользователем
+Инструментовка измерения + точки входа/конверсии, без которых валидацию не провести:
+
+| Задача | Роль | Док |
+|--------|------|-----|
+| **Аналитика воронки** | keystone: без неё метрики ворот непроверяемы | [analytics-funnel](design/backlog/analytics-funnel.md) |
+| Момент конверсии | явный праздник первой авто-победы = фиксация «ага» | [conversion-moment](design/backlog/conversion-moment.md) |
+| Кнопка фидбека | «20 игроков скажут, где отвалились» | [feedback-button](design/backlog/feedback-button.md) |
+| Имя + титульный экран | точка входа и первое впечатление | [title-screen](design/backlog/title-screen.md) |
+
+**Слайс-смежное (P2):** [e2e-smoke-chapter1](design/backlog/e2e-smoke-chapter1.md) — дёшево защищает кор-петлю Гл.1, которую показываем игрокам.
+
+**Маркетинг-канал к запуску:** «Шаринг стратегий» (ссылка `#s=`) + экспорт GIF победы — вытащить из «Горизонта» ближе к показу (прямой указ launch-plan): для этого жанра шаринг решений — не фича, а канал роста.
+
+### После валидации — глубина (10ч-план, отложен)
+
+Расконсервируется **только если срез подтвердит хук**. Направление прежнее — «Одиночная глубина → ~10 часов»: 3 рукотворные главы как обучающая спина + Экспедиции как мета-драйвер (заменяют главы 4–6) + Натиск как хвост. Всё ниже — **P3 до валидации**.
+
+| Тема | Доки |
+|------|------|
+| Глубина редактора | [editor-priority-groups](design/backlog/editor-priority-groups.md) |
+| Глава 3 + сквозной баланс | [chapter-3](design/backlog/chapter-3.md) · [balance-pass](design/backlog/balance-pass.md) |
+| Боевой джус и лицо меты | [combat-juice](design/backlog/combat-juice.md) · [meta-map-visuals](design/backlog/meta-map-visuals.md) · [art-direction](design/backlog/art-direction.md) |
+| Экспедиции (XL, мета-драйвер) | [expeditions](design/backlog/expeditions.md) |
+| Глубина прогрессии | [hero-progression-depth](design/backlog/hero-progression-depth.md) |
+| QoL / инфра | [advanced-sandbox](design/backlog/advanced-sandbox.md) · [character-art-pass](design/backlog/character-art-pass.md) · [build-code-splitting](design/backlog/build-code-splitting.md) · [endless-mode-progression](design/backlog/endless-mode-progression.md) |
+
+### Идеи (не слотированы)
+
+- 💡 **Холодный старт сразу в бой с пошаговым гейтом** — новая игра сразу в обучающем бою с пошаговым гейтом ввода. Онбординг «сначала руки» уже отгружен ([reference/onboarding](design/reference/onboarding.md)); это *альтернатива/усиление*, не дополнение. Решение — за пользователем
   → [design/backlog/cold-open-tutorial-battle.md](design/backlog/cold-open-tutorial-battle.md)
+
+> ⚠️ **Рассинхрон:** [active-sprint.md](active-sprint.md) и каталог-секции ниже (UX/баги, Прогрессия) ещё ссылаются на доки, уехавшие в `reference/` после спринтов 23–25. Подчистить при следующей PM-сессии.
 
 ---
 
@@ -91,7 +112,7 @@
   → [design/backlog/balance-pass.md](design/backlog/balance-pass.md)
 - **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — расширить e2e от навигации до сквозного прохода Гл.1 с фиксацией момента «ага»; без скриншот-диффов. Дёшево, ловит поломки кор-петли
   → [design/backlog/e2e-smoke-chapter1.md](design/backlog/e2e-smoke-chapter1.md)
-- **Code splitting для production build** `P2` `dx/tech-debt` — убрать Vite warning про main chunk >500 kB без ухудшения первого запуска
+- **Code splitting для production build** `P3` `dx/tech-debt` — убрать Vite warning про main chunk >500 kB без ухудшения первого запуска
   → [design/backlog/build-code-splitting.md](design/backlog/build-code-splitting.md)
 
 ---

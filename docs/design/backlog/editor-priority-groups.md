@@ -1,9 +1,9 @@
 ---
-priority: P2
+priority: P3
 epic: endgame-10h
 tags: [editor, gameplay]
 size: M
-status: ready
+status: draft
 ---
 
 # editor-priority-groups — Приоритетные группы (фазы скрипта)

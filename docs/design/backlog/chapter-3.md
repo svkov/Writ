@@ -1,5 +1,5 @@
 ---
-priority: P2
+priority: P3
 epic: campaign
 tags: [gameplay, progression]
 size: L

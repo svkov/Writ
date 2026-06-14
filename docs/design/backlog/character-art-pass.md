@@ -1,5 +1,5 @@
 ---
-priority: P2
+priority: P3
 tags: [graphics, characters]
 size: L
 status: draft

@@ -1,5 +1,5 @@
 ---
-priority: P2
+priority: P3
 epic: game-feel
 tags: [graphics, combat]
 size: L
@@ -7,6 +7,8 @@ status: draft
 ---
 
 # combat-juice — Глубина боевого фидбэка (телеграфы, импакт, VFX скиллов)
+
+> **Отложено до валидации.** Для вертикального среза «минимальный джус» закрыт уже существующими числами урона ([visual-feedback](../reference/visual-feedback.md)) + визуализацией статусов ([status-visualization](status-visualization.md)). Полная глубина (телеграфы, импакт, VFX-архетипы) — после подтверждения хука на ~20 игроках.
 
 ## Проблема
 
