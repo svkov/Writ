@@ -225,7 +225,8 @@ export class WorldMapManager {
         }
       }
     } catch {
-      // Битая запись — остаёмся на дефолтной карте; не падаем
+      // Битая запись — сбрасываем хранилище, чтобы следующий reload не попал в ту же ловушку
+      this.clearStorage();
       this.reset(true);
     }
   }

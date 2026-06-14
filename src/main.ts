@@ -190,7 +190,7 @@ async function init() {
   }
 
   async function retryCurrentNode() {
-    if (!currentNodeId) { goToWorldMap(); return; }
+    if (!currentNodeId) { await goToWorldMap(); return; }
     await startNodeWithPrep(currentNodeId);
   }
 
