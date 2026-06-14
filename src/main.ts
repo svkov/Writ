@@ -6,7 +6,13 @@ import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
-import { getLevelEnemyCards, getLevelEnemyNames, getLevelObjectives, levelManager } from './core/levelManager';
+import {
+  getLevelEnemyCards,
+  getLevelEnemyNames,
+  getLevelObjectives,
+  isAutomationTutorialLocked,
+  levelManager,
+} from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
 import { worldMap } from './core/worldMap';
@@ -31,8 +37,11 @@ let currentParty: PartyMemberInfo[] = [];
 let pendingAutoMode = false;
 let battleAutomationLocked = false;
 
-function isTutorialAutomationLocked(levelId: number): boolean {
-  return levelId === 1 && !roster.isAutomationUnlocked();
+function getAutomationLockReason(levelId: number): string {
+  if (levelId === 1) {
+    return 'Первые два боя проходят вручную: почувствуй цену фокуса и тайминга. Скрипты откроются после лагеря лекаря.';
+  }
+  return 'Сначала пройди лагерь лекаря вручную. После этой победы откроются скрипты, авто-режим и быстрые прогоны.';
 }
 
 async function init() {
@@ -67,7 +76,7 @@ async function init() {
     nodeEditor.selectCharacterByEntityId(entityId);
     uiManager.switchToCharacter(charId, entityId);
     if (battleAutomationLocked) {
-      uiManager.setBattleScriptLockedState('Сначала проживи этот бой вручную. После победы откроются скрипты и авто-режим.');
+      uiManager.setBattleScriptLockedState(getAutomationLockReason(levelManager.currentLevel));
     } else {
       uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(charId), charId);
     }
@@ -105,9 +114,9 @@ async function init() {
       missionEnemies: node.enemies,
       enemyCards: getLevelEnemyCards(node.levelId),
       objectives: getLevelObjectives(node.levelId),
-      automationUnlocked: !isTutorialAutomationLocked(node.levelId),
-      defaultAutoMode: roster.isAutomationUnlocked() && node.levelId !== 1,
-      automationLockReason: 'Первый бой проходит вручную: прожми атаку и навыки сам, чтобы почувствовать, что именно потом стоит автоматизировать.',
+      automationUnlocked: !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked()),
+      defaultAutoMode: roster.isAutomationUnlocked(),
+      automationLockReason: getAutomationLockReason(node.levelId),
       openWorkshop: (workshopOptions) => showWorkshopScreen({
         closeLabel: '← К подготовке',
         initialSection: workshopOptions?.initialSection,
@@ -177,7 +186,7 @@ async function init() {
       nodeEditor.setParty(party);
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
-      battleAutomationLocked = isTutorialAutomationLocked(levelManager.currentLevel) && !pendingAutoMode;
+      battleAutomationLocked = isAutomationTutorialLocked(levelManager.currentLevel, roster.isAutomationUnlocked()) && !pendingAutoMode;
       if (pendingAutoMode) {
         scriptEngine.start();
         nodeEditor.syncUI();
@@ -230,7 +239,7 @@ async function init() {
 
       if (primary) {
         if (battleAutomationLocked) {
-          uiManager.setBattleScriptLockedState('Скрипты откроются после этой победы. Пока используй Space для атаки, Tab для выбора цели и 1/2 для навыков.');
+          uiManager.setBattleScriptLockedState(getAutomationLockReason(levelManager.currentLevel));
         } else {
           uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(primary.charId), primary.charId);
         }

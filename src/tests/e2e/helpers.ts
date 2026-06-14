@@ -100,6 +100,117 @@ export async function dismissDialogs(page: Page, maxAttempts = 15) {
   }
 }
 
+export async function waitForAppReady(page: Page) {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.waitForFunction(
+    () => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true,
+    { timeout: 15000 },
+  );
+}
+
+async function dismissStartOverlays(page: Page) {
+  await page.evaluate(() => {
+    document.getElementById('unlock-btn')?.click();
+    (document.querySelector('#dialogue-overlay button') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(300);
+}
+
+export async function waitForWorldMap(page: Page, chapterHeading = 'ГЛАВА 1') {
+  await page.waitForFunction(
+    (heading: string) => document.body.innerText.includes(heading),
+    chapterHeading,
+    { timeout: 30000 },
+  );
+}
+
+export async function openPreparation(page: Page, nodeName = 'Дорога') {
+  await dismissStartOverlays(page);
+
+  let startVisible = false;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.evaluate((name: string) => {
+      const nodes = [...document.querySelectorAll<HTMLElement>('[style*="cursor: pointer"]')];
+      const exactNode = nodes.find(candidate => candidate.textContent?.includes(name));
+      (exactNode ?? nodes[0])?.click();
+    }, nodeName);
+    await page.waitForTimeout(400);
+
+    startVisible = await page.evaluate(() =>
+      [...document.querySelectorAll('button')]
+        .some(button => button.textContent?.trim() === 'НАЧАТЬ'),
+    );
+    if (startVisible) break;
+  }
+
+  if (!startVisible) {
+    throw new Error(`Не удалось выбрать ноду карты мира: ${nodeName}`);
+  }
+
+  await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('button')]
+      .find(button => button.textContent?.trim() === 'НАЧАТЬ');
+    (btn as HTMLElement | undefined)?.click();
+  });
+  await page.waitForTimeout(1200);
+  await page.waitForSelector('[data-prep-threats="true"]');
+}
+
+export async function startBattleFromPreparation(
+  page: Page,
+  { autoMode = false, ensureRules = false } = {},
+) {
+  if (ensureRules) {
+    const hasRules = await page.evaluate(
+      () => document.querySelectorAll('.rule-row').length > 0,
+    );
+    if (!hasRules) {
+      await page.evaluate(() => document.getElementById('add-rule-btn')?.click());
+      await page.waitForTimeout(400);
+    }
+  }
+
+  await page.evaluate((auto: boolean) => {
+    if (auto) {
+      const autoBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
+        .find(button => button.textContent?.includes('⚡ Скрипты'));
+      autoBtn?.click();
+    }
+    const btn = [...document.querySelectorAll('button')]
+      .find(button => button.textContent?.includes('НАЧАТЬ БОЙ'));
+    (btn as HTMLElement | undefined)?.click();
+  }, autoMode);
+  await page.waitForTimeout(1800);
+
+  await dismissDialogs(page);
+  await page.waitForTimeout(1200);
+  await page.waitForFunction(
+    () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
+    { timeout: 12000 },
+  );
+}
+
+export async function waitForResultOverlay(page: Page) {
+  await page.waitForFunction(() => {
+    const el = document.getElementById('result-overlay');
+    return el ? window.getComputedStyle(el).display !== 'none' : false;
+  }, { timeout: 120000 });
+}
+
+export async function forceVictory(page: Page) {
+  await page.evaluate(async () => {
+    // @ts-expect-error browser-side Vite source import
+    const { battleSystem } = await import('/src/core/battleSystem.ts');
+    void battleSystem.onVictory?.();
+  });
+  await waitForResultOverlay(page);
+}
+
+export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВА 1') {
+  await page.locator('#result-btn').click();
+  await waitForWorldMap(page, chapterHeading);
+}
+
 /**
  * Полный путь от загрузки страницы до активного боя.
  *
@@ -121,64 +232,7 @@ export async function navigateToBattle(
     }
   }, autoMode ? unlockedProfileSave : null);
 
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1000);
-
-  // Закрыть начальные оверлеи
-  await page.evaluate(() => {
-    document.getElementById('unlock-btn')?.click();
-    (document.querySelector('#dialogue-overlay button') as HTMLElement)?.click();
-  });
-  await page.waitForTimeout(300);
-
-  // Кликнуть на ноду карты мира
-  await page.evaluate((name: string) => {
-    const nodes = [...document.querySelectorAll<HTMLElement>('[style*="cursor: pointer"]')];
-    const node = nodes.find(n => n.textContent?.includes(name)) ?? nodes[0];
-    node?.click();
-  }, nodeName);
-  await page.waitForTimeout(600);
-
-  // НАЧАТЬ на сайд-панели карты мира (resolves showWorldMap)
-  await page.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')]
-      .find(b => b.textContent?.trim() === 'НАЧАТЬ');
-    (btn as HTMLElement)?.click();
-  });
-  await page.waitForTimeout(1500);
-  await page.waitForSelector('[data-prep-threats="true"]');
-
-  // Экран подготовки — если нужно, добавить правило
-  if (ensureRules) {
-    const hasRules = await page.evaluate(
-      () => document.querySelectorAll('.rule-row').length > 0,
-    );
-    if (!hasRules) {
-      await page.evaluate(() => document.getElementById('add-rule-btn')?.click());
-      await page.waitForTimeout(400);
-    }
-  }
-
-  // Экран подготовки — включить авторежим, нажать «НАЧАТЬ БОЙ»
-  await page.evaluate((auto: boolean) => {
-    if (auto) {
-      const autoBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
-        .find(b => b.textContent?.includes('⚡ Скрипты'));
-      autoBtn?.click();
-    }
-    const btn = [...document.querySelectorAll('button')]
-      .find(b => b.textContent?.includes('НАЧАТЬ БОЙ'));
-    (btn as HTMLElement)?.click();
-  }, autoMode);
-  await page.waitForTimeout(2000);
-
-  // Закрыть нарративные диалоги
-  await dismissDialogs(page);
-  await page.waitForTimeout(1500);
-
-  // Дождаться активного режима боя
-  await page.waitForFunction(
-    () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
-    { timeout: 12000 },
-  );
+  await waitForAppReady(page);
+  await openPreparation(page, nodeName);
+  await startBattleFromPreparation(page, { autoMode, ensureRules });
 }

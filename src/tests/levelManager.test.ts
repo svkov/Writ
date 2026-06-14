@@ -3,6 +3,7 @@ import { ecs } from '../core/ecs';
 import {
   ActiveSkillsComponent,
   BattlePositionComponent,
+  CharacterClassComponent,
   CharIdComponent,
   EquipmentVisualComponent,
   FactionComponent,
@@ -10,7 +11,7 @@ import {
   StatsComponent,
   HealthComponent,
 } from '../core/components';
-import { getLevelEnemyCards, layoutParty, levelManager } from '../core/levelManager';
+import { getLevelEnemyCards, isAutomationTutorialLocked, layoutParty, levelManager } from '../core/levelManager';
 import { roster } from '../core/roster';
 
 beforeEach(() => {
@@ -79,6 +80,46 @@ describe('layoutParty', () => {
         expect(sorted[index] - sorted[index - 1]).toBeGreaterThanOrEqual(100);
       }
     }
+  });
+});
+
+function getEnemyLevelSnapshot(levelId: number) {
+  levelManager.loadLevel(levelId, ['archer'], 'Тест', `level-${levelId}`);
+
+  const enemies = ecs.getEntities().filter(entity =>
+    ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'enemy',
+  );
+
+  return {
+    enemyCount: enemies.length,
+    totalHp: enemies.reduce((sum, entity) => sum + (ecs.getComponent<HealthComponent>(entity, 'health')?.max ?? 0), 0),
+    maxAtk: enemies.reduce((max, entity) => Math.max(max, ecs.getComponent<StatsComponent>(entity, 'stats')?.atk ?? 0), 0),
+    supportCount: enemies.filter(entity =>
+      ecs.getComponent<CharacterClassComponent>(entity, 'characterClass')?.characterClass === 'support',
+    ).length,
+  };
+}
+
+describe('chapter 1 challenge curve', () => {
+  it('держит монотонный рост давления с L1 по L4', () => {
+    const snapshots = [1, 2, 3, 4].map(getEnemyLevelSnapshot);
+    const totalHp = snapshots.map(snapshot => snapshot.totalHp);
+    const maxAtk = snapshots.map(snapshot => snapshot.maxAtk);
+    const enemyCounts = snapshots.map(snapshot => snapshot.enemyCount);
+
+    expect(enemyCounts).toEqual([1, 2, 3, 5]);
+    expect(totalHp).toEqual([120, 245, 425, 675]);
+    expect(maxAtk).toEqual([14, 18, 18, 20]);
+    expect(snapshots[1].supportCount).toBe(1);
+    expect(snapshots[2].supportCount).toBe(1);
+    expect(snapshots[3].supportCount).toBe(2);
+  });
+
+  it('держит tutorial-lock до конца L2 и снимает его перед L3', () => {
+    expect(isAutomationTutorialLocked(1, false)).toBe(true);
+    expect(isAutomationTutorialLocked(2, false)).toBe(true);
+    expect(isAutomationTutorialLocked(3, false)).toBe(false);
+    expect(isAutomationTutorialLocked(1, true)).toBe(false);
   });
 });
 

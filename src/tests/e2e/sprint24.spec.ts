@@ -1,5 +1,11 @@
-import { expect, Page, test } from 'playwright/test';
-import { dismissDialogs } from './helpers';
+import { expect, test } from 'playwright/test';
+import {
+  closeResultOverlay,
+  forceVictory,
+  openPreparation,
+  startBattleFromPreparation,
+  waitForAppReady,
+} from './helpers';
 
 const unlockedProfileSave = {
   states: [
@@ -86,59 +92,19 @@ const unlockedProfileSave = {
   essence: 0,
 };
 
-async function waitForApp(page: Page) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
-}
-
-async function openPreparation(page: Page, nodeName = 'Дорога') {
-  await page.evaluate(() => {
-    document.getElementById('unlock-btn')?.click();
-    (document.querySelector('#dialogue-overlay button') as HTMLElement | null)?.click();
-  });
-  await page.waitForTimeout(250);
-
-  await page.evaluate((name: string) => {
-    const nodes = [...document.querySelectorAll<HTMLElement>('[style*="cursor: pointer"]')];
-    const node = nodes.find((candidate) => candidate.textContent?.includes(name)) ?? nodes[0];
-    node?.click();
-  }, nodeName);
-  await page.waitForTimeout(500);
-
-  await page.evaluate(() => {
-    const startBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.toUpperCase().includes('НАЧАТЬ'));
-    startBtn?.click();
-  });
-  await page.waitForTimeout(1000);
-}
-
-async function startBattleFromPreparation(page: Page) {
-  await page.evaluate(() => {
-    const startBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('НАЧАТЬ БОЙ'));
-    startBtn?.click();
-  });
-  await dismissDialogs(page);
-  await page.waitForFunction(
-    () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
-    { timeout: 12000 },
-  );
-}
-
 test.describe('Спринт 24 — онбординг и поток сессии', () => {
-  test('новый профиль проходит первый бой вручную и открывает автоматизацию после победы', async ({ page }) => {
+  test('новый профиль проходит первые два боя вручную и открывает автоматизацию после победы на L2', async ({ page }) => {
     await page.addInitScript(() => localStorage.clear());
-    await waitForApp(page);
-    await openPreparation(page);
+    await waitForAppReady(page);
+    await openPreparation(page, 'Дорога');
 
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Первый бой проходит вручную');
+    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Первые два боя проходят вручную');
     await expect(page.locator('button').filter({ hasText: '🔒 Скрипты' })).toBeVisible();
     await expect(page.locator('text=Начни с шаблона:')).toHaveCount(0);
 
     await startBattleFromPreparation(page);
 
-    await expect(page.locator('#battle-script-panel')).toContainText('Скрипты откроются после этой победы');
+    await expect(page.locator('#battle-script-panel')).toContainText('Первые два боя проходят вручную');
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
     await page.locator('.speed-btn[data-speed="4"]').click();
     await page.locator('.speed-btn[data-speed="8"]').click();
@@ -170,17 +136,16 @@ test.describe('Спринт 24 — онбординг и поток сессии
     expect(beforeAttack).not.toBeNull();
     expect(afterAttack!).toBeLessThan(beforeAttack!);
 
-    await page.evaluate(async () => {
-      // @ts-expect-error browser-side Vite source import
-      const { battleSystem } = await import('/src/core/battleSystem.ts');
-      void battleSystem.onVictory?.();
-    });
+    await forceVictory(page);
+    await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
+    await closeResultOverlay(page, 'ГЛАВА 1');
 
-    await expect(page.locator('#result-overlay')).toBeVisible();
-    await page.waitForFunction(() =>
-      [...document.querySelectorAll<HTMLButtonElement>('#result-box button')]
-        .some((button) => button.textContent?.trim() === 'Рост'),
-    );
+    await openPreparation(page, 'Лагерь с лекарем');
+    await expect(page.locator('[data-automation-locked="true"]')).toContainText('лагерь лекаря');
+    await startBattleFromPreparation(page);
+    await expect(page.locator('#battle-skip-btn')).toBeHidden();
+
+    await forceVictory(page);
     await page.getByRole('button', { name: 'Рост' }).click();
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
 
@@ -198,7 +163,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
     }, unlockedProfileSave);
 
-    await waitForApp(page);
+    await waitForAppReady(page);
     await openPreparation(page);
 
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
@@ -214,7 +179,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
     }, unlockedProfileSave);
 
-    await waitForApp(page);
+    await waitForAppReady(page);
     await openPreparation(page);
     await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
     await startBattleFromPreparation(page);

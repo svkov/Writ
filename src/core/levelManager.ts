@@ -166,6 +166,12 @@ const PARTY_UNIT_SIZE = 100;
 const PARTY_TOP_Y = 80;
 const PARTY_BOTTOM_PADDING = 110;
 const PARTY_PREFERRED_STEP = 118;
+export const AUTOMATION_UNLOCK_LEVEL_ID = 2;
+
+export function isAutomationTutorialLocked(levelId: number, automationUnlocked: boolean): boolean {
+  return !automationUnlocked && levelId <= AUTOMATION_UNLOCK_LEVEL_ID;
+}
+
 
 const LEVELS: LevelDef[] = [
   {
@@ -194,13 +200,13 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Громила', x: 410, y: 160, width: 100, height: 100, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 150, atk: 18, def: 8, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Лекарь', x: 560, y: 300, width: 100, height: 100, color: 0x9b59b6,
-        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
+        hp: 95, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.28, cooldown: 3.2 }, charKind: 'enemy_healer' },
     ],
     defeatHint: 'Убей Лекаря первым!',
-    victoryHint: 'Попробуй поставить Фрее скрипт — пусть она лечит автоматически!',
+    victoryHint: 'На следующем бою уже можно включить скрипты: фокус и тайминг пора автоматизировать.',
   },
   {
     id: 3,
@@ -214,21 +220,21 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Громила', x: 360, y: 150, width: 100, height: 100, color: 0xe74c3c,
-        hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 155, atk: 18, def: 8, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Страж', x: 530, y: 150, width: 100, height: 100, color: 0xc0392b,
-        hp: 130, atk: 12, def: 8, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee',
-        statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 }, charKind: 'guard',
+        hp: 175, atk: 16, def: 10, cdSec: 1.7, characterClass: 'warrior', attackType: 'melee',
+        statusSkill: { type: 'stun', duration: 1.5, cooldown: 5.2 }, charKind: 'guard',
         aiCard: {
           rank: 'elite',
           tactics: ['Периодически оглушает текущую цель', 'Пока цель оглушена, продолжает атаковать её'],
           weaknesses: ['Ожидание под оглушением', 'Фокусный урон'],
         } },
       { name: 'Лекарь', x: 445, y: 305, width: 100, height: 100, color: 0x9b59b6,
-        hp: 80, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
+        hp: 95, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.24, cooldown: 3.6 }, charKind: 'enemy_healer' },
     ],
     defeatHint: 'Стражник умеет оглушать! Скрипт: «я под оглушением → ждать»',
-    victoryHint: 'Попробуй вкладку АВТО — автоматизируй выбор цели!',
+    victoryHint: 'Теперь без скриптов уже дорого: автоматизируй фокус цели и прожим скиллов.',
   },
   {
     id: 4,
@@ -242,26 +248,26 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Громила', x: 300, y: 120, width: 100, height: 100, color: 0xe74c3c,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 175, atk: 20, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Громила 2', x: 450, y: 120, width: 100, height: 100, color: 0xc0392b,
-        hp: 140, atk: 16, def: 7, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 170, atk: 20, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
-        hp: 100, atk: 18, def: 4, cdSec: 2.0, characterClass: 'mage', attackType: 'magic',
-        statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 5.0 },
+        hp: 130, atk: 20, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
+        statusSkill: { type: 'burn', duration: 3.0, power: 10, cooldown: 4.2 },
         aiCard: {
           rank: 'boss',
           tactics: ['Каждые 5с накладывает горение на текущую цель', 'Горение наносит 8 урона в течение 3с'],
           weaknesses: ['Низкая защита', 'Быстрый фокус до повторного заклинания'],
         } },
       { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
-        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
+        hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer' },
       { name: 'Лекарь 2', x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
-        hp: 90, atk: 5, def: 3, cdSec: 2.0, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.20, cooldown: 4.0 }, charKind: 'enemy_healer' },
+        hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer' },
     ],
     defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
-    victoryHint: 'Ты прошёл все уровни! Настоящий автоматизатор.',
+    victoryHint: 'Это был первый бой, где ручной APM уже реально давит. Дальше ставка на хорошие скрипты только растёт.',
   },
   {
     id: 5,
@@ -541,7 +547,9 @@ class LevelManager {
   abortBattle() { this._battleEnded = true; }
 
   canSkipBattle(): boolean {
-    return !this._battleEnded && this.runMode !== 'endless' && !(this.runMode === 'story' && this.currentLevel === 1 && !roster.isAutomationUnlocked());
+    return !this._battleEnded
+      && this.runMode !== 'endless'
+      && !(this.runMode === 'story' && isAutomationTutorialLocked(this.currentLevel, roster.isAutomationUnlocked()));
   }
 
   skipCurrentBattle(): boolean {
@@ -1187,7 +1195,7 @@ class LevelManager {
       def.essenceReward + objectiveEssenceBonus,
     );
 
-    if (levelId === 1 && !scriptEngine.isRunning()) {
+    if (levelId === AUTOMATION_UNLOCK_LEVEL_ID && !scriptEngine.isRunning()) {
       tooltipSystem.show(
         'first_win',
         'Победа! Но пришлось много жать... Попробуй автоматизировать это на экране подготовки.',
@@ -1262,7 +1270,7 @@ class LevelManager {
       });
     }
 
-    const automationUnlocked = levelId === 1 && roster.unlockAutomation();
+    const automationUnlocked = levelId === AUTOMATION_UNLOCK_LEVEL_ID && roster.unlockAutomation();
 
     // Разблокировка новых персонажей
     const toUnlock = roster.getToUnlock(levelId);
