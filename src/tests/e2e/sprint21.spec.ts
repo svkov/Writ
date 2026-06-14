@@ -33,9 +33,9 @@ async function reopenWorldMap(page: Page, setup?: { chapter2?: boolean; essence?
   }, setup ?? {});
 }
 
-async function openWorkshop(page: Page, essence = 0) {
+async function openWorkshop(page: Page, essence = 0, initialSection: 'characters' | 'skills' | 'equipment' | 'recruits' = 'recruits') {
   await bootstrap(page);
-  await page.evaluate(async ({ essence }) => {
+  await page.evaluate(async ({ essence, initialSection }) => {
     const [{ roster }, { showWorkshopScreen }] = await Promise.all([
       // @ts-expect-error browser-side Vite source import
       import('/src/core/roster.ts'),
@@ -53,8 +53,8 @@ async function openWorkshop(page: Page, essence = 0) {
     );
     overlay?.remove();
 
-    void showWorkshopScreen();
-  }, { essence });
+    void showWorkshopScreen({ initialSection });
+  }, { essence, initialSection });
 }
 
 test.describe('Спринт 21 — Chapter 2', () => {
@@ -75,7 +75,7 @@ test.describe('Спринт 21 — Chapter 2', () => {
         window.getComputedStyle(element).position === 'fixed',
       );
       overlay?.remove();
-      void showWorkshopScreen();
+      void showWorkshopScreen({ initialSection: 'recruits' });
     });
     await expect(page.locator('[data-workshop-essence="true"]')).toBeVisible();
 

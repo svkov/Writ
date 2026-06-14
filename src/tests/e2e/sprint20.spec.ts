@@ -44,7 +44,7 @@ async function openWorkshop(page: Page, setup: PrepSetup) {
     );
     worldOverlay?.remove();
 
-    void showWorkshopScreen();
+    void showWorkshopScreen({ initialSection: 'equipment' });
   }, setup);
 
   await page.waitForSelector('[data-workshop-equipment="true"]');

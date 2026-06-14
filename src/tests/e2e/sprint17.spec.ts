@@ -78,6 +78,8 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
       { timeout: 10000 },
     );
 
+    await page.locator('[data-workshop-tab="skills"]').click();
+
     // Должны быть названия веток (ТОЧНОСТЬ / ЗАЛП / ТЕНЬ для Лиры)
     const hasBranches = await page.evaluate(() =>
       document.body.innerText.includes('ТОЧНОСТЬ'),

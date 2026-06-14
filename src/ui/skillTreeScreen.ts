@@ -2,6 +2,11 @@ import { roster } from '../core/roster';
 import { getTree, canUnlock, SkillNode } from '../core/skillTree';
 
 type NodeState = 'unlocked' | 'available' | 'locked';
+interface RenderSkillTreeOptions {
+  onUpdate?: () => void;
+  onNodeSelected?: (nodeId: string) => void;
+  selectedNodeId?: string | null;
+}
 
 function getNodeState(charId: string, node: SkillNode): NodeState {
   const state = roster.getState(charId);
@@ -24,8 +29,12 @@ const NODE_COLORS: Record<NodeState, { border: string; bg: string; bgHover: stri
 export function renderSkillTree(
   container: HTMLElement,
   charId: string,
-  onUpdate?: () => void,
+  onUpdateOrOptions?: (() => void) | RenderSkillTreeOptions,
 ): void {
+  const options: RenderSkillTreeOptions = typeof onUpdateOrOptions === 'function'
+    ? { onUpdate: onUpdateOrOptions }
+    : (onUpdateOrOptions ?? {});
+  const { onUpdate, onNodeSelected, selectedNodeId } = options;
   container.innerHTML = '';
   container.style.cssText = 'display:flex;flex-direction:column;gap:20px;';
 
@@ -69,15 +78,17 @@ export function renderSkillTree(
     for (const node of branch.nodes) {
       const ns = getNodeState(charId, node);
       const c = NODE_COLORS[ns];
+      const isSelected = node.id === selectedNodeId;
 
       const el = document.createElement('div');
       el.style.cssText = [
-        `border:1.5px solid ${c.border}`,
+        `border:1.5px solid ${isSelected ? '#f0c36a' : c.border}`,
         `background:${c.bg}`,
         `color:${c.text}`,
         'border-radius:7px;padding:8px 10px;',
-        ns === 'available' ? 'cursor:pointer;' : 'cursor:default;',
-        'transition:background .12s,border-color .12s;',
+        onNodeSelected || ns === 'available' ? 'cursor:pointer;' : 'cursor:default;',
+        `box-shadow:${isSelected ? '0 0 0 1px rgba(240,195,106,0.28)' : 'none'}`,
+        'transition:background .12s,border-color .12s,box-shadow .12s;',
         ns === 'locked' ? 'opacity:0.5;' : '',
       ].join('');
 
@@ -101,18 +112,22 @@ export function renderSkillTree(
       descEl.textContent = node.description;
       el.appendChild(descEl);
 
-      if (ns === 'available') {
+      if (onNodeSelected || ns === 'available') {
         el.addEventListener('mouseover', () => {
           el.style.background = c.bgHover;
-          el.style.borderColor = '#5dade2';
+          el.style.borderColor = onNodeSelected && isSelected ? '#f0c36a' : '#5dade2';
         });
         el.addEventListener('mouseout', () => {
           el.style.background = c.bg;
-          el.style.borderColor = c.border;
+          el.style.borderColor = isSelected ? '#f0c36a' : c.border;
         });
         el.addEventListener('click', () => {
+          if (onNodeSelected) {
+            onNodeSelected(node.id);
+            return;
+          }
           if (roster.unlockSkillNode(charId, node.id)) {
-            renderSkillTree(container, charId, onUpdate);
+            renderSkillTree(container, charId, options);
             onUpdate?.();
           }
         });

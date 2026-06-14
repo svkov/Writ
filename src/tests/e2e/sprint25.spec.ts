@@ -44,9 +44,10 @@ async function openWorkshop(page: Page, setup: {
   unlockHealer?: boolean;
   items?: string[];
   equipment?: Array<{ charId: 'archer' | 'healer' | 'paladin'; slot: 'weapon' | 'armor' | 'relic'; itemId: string }>;
+  initialSection?: 'characters' | 'skills' | 'equipment' | 'recruits';
 } = {}) {
   await waitForApp(page);
-  await page.evaluate(async ({ unlockHealer, items, equipment }) => {
+  await page.evaluate(async ({ unlockHealer, items, equipment, initialSection }) => {
     const [{ roster }, { showWorkshopScreen }] = await Promise.all([
       // @ts-expect-error browser-side Vite source import
       import('/src/core/roster.ts'),
@@ -66,10 +67,15 @@ async function openWorkshop(page: Page, setup: {
     );
     worldOverlay?.remove();
 
-    void showWorkshopScreen();
+    void showWorkshopScreen({ initialSection: initialSection ?? 'equipment' });
   }, setup);
 
-  await page.waitForSelector('[data-workshop-equipment="true"]');
+  if ((setup.initialSection ?? 'equipment') === 'equipment') {
+    await page.waitForSelector('[data-workshop-equipment="true"]');
+    return;
+  }
+
+  await page.waitForSelector('[data-workshop-tab]');
 }
 
 test.describe('Спринт 25 — preparation pre-flight', () => {
@@ -128,5 +134,32 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await expect(page.locator('[data-item-card="restoration_wand"]')).toBeVisible();
     await expect(page.locator('[data-item-card="hunter_bow"]')).toHaveCount(0);
     await expect(page.locator('[data-item-card="bloodstone"]')).toHaveCount(0);
+  });
+
+  test('Мастерская показывает крупного героя и разделы переключаются без потери выбранного персонажа', async ({ page }) => {
+    await openWorkshop(page, {
+      unlockHealer: true,
+      items: ['hunter_bow', 'bloodstone'],
+      equipment: [{ charId: 'archer', slot: 'relic', itemId: 'bloodstone' }],
+      initialSection: 'characters',
+    });
+
+    await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Лира');
+    await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Накопленный импульс');
+
+    await page.locator('[data-workshop-roster="healer"]').click();
+    await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
+
+    await page.locator('[data-workshop-tab="skills"]').click();
+    await expect(page.locator('[data-skilltree-root="1"]')).toBeVisible();
+
+    await page.locator('[data-workshop-tab="equipment"]').click();
+    await expect(page.locator('[data-workshop-equipment="true"]')).toBeVisible();
+    await expect(page.locator('[data-workshop-equipment="true"]')).toContainText('Фрея: надень предмет кликом по карточке.');
+
+    await page.locator('[data-workshop-tab="recruits"]').click();
+    await expect(page.locator('[data-recruit-card="zara"]')).toBeVisible();
+    await page.locator('[data-workshop-tab="characters"]').click();
+    await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
   });
 });

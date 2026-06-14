@@ -2,7 +2,7 @@
 priority: P1
 tags: [ui, progression, workshop]
 size: L
-status: ready
+status: done
 ---
 
 # workshop-ux-upgrade — Мастерская 2.0

@@ -1,38 +1,79 @@
 import { roster } from '../core/roster';
+import { canUnlock, getTree, type SkillNode } from '../core/skillTree';
 import { renderSkillTree } from './skillTreeScreen';
 import { createEquipmentPanel } from './equipmentScreen';
+
+type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'recruits';
 
 export interface WorkshopScreenOptions {
   closeLabel?: string;
   initialCharId?: string;
+  initialSection?: WorkshopSection;
 }
+
+const SECTION_LABELS: Record<WorkshopSection, string> = {
+  characters: 'Персонажи',
+  skills: 'Навыки',
+  equipment: 'Экипировка',
+  recruits: 'Рекруты',
+};
+
+const CLASS_LABELS = {
+  archer: 'Стрелок',
+  support: 'Поддержка',
+  mage: 'Маг',
+  warrior: 'Воин',
+} as const;
+
+const HERO_GLYPHS: Record<string, string> = {
+  archer: '➶',
+  healer: '✚',
+  paladin: '🛡',
+  zara: '✶',
+  kaios: '⚔',
+  grim: '☠',
+};
 
 export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
   return new Promise(resolve => {
     const {
       closeLabel = '← На карту',
       initialCharId,
+      initialSection = 'characters',
     } = options;
+
     const overlay = document.createElement('div');
     overlay.style.cssText = [
-      'position:fixed', 'inset:0', 'background:#0d0d1a', 'z-index:500',
+      'position:fixed', 'inset:0', 'background:#090f18', 'z-index:500',
       'display:flex', 'flex-direction:column',
       'font-family:system-ui,-apple-system,sans-serif', 'color:#fff',
     ].join(';');
 
-    // ── Header ──────────────────────────────────────────────────────────
     const header = document.createElement('div');
-    header.style.cssText =
-      'padding:16px 24px;border-bottom:1px solid #1e1e2e;display:flex;align-items:center;flex-shrink:0;gap:16px;';
+    header.style.cssText = [
+      'padding:18px 24px',
+      'border-bottom:1px solid #1a2536',
+      'display:flex',
+      'align-items:center',
+      'gap:16px',
+      'flex-shrink:0',
+      'background:linear-gradient(180deg,#0f1622,#0b111b)',
+    ].join(';');
 
+    const titleWrap = document.createElement('div');
+    titleWrap.style.cssText = 'display:flex;flex-direction:column;gap:4px;flex:1;';
     const title = document.createElement('div');
-    title.style.cssText = 'font-size:18px;font-weight:bold;color:#f1c40f;flex:1;';
+    title.style.cssText = 'font-size:22px;font-weight:bold;color:#f1c40f;letter-spacing:.04em;';
     title.textContent = 'МАСТЕРСКАЯ';
-    header.appendChild(title);
+    const subtitle = document.createElement('div');
+    subtitle.style.cssText = 'font-size:12px;color:#7890ac;';
+    subtitle.textContent = 'Дом для долгой настройки: герои, навыки, экипировка и найм.';
+    titleWrap.append(title, subtitle);
+    header.appendChild(titleWrap);
 
     const essenceBadge = document.createElement('div');
     essenceBadge.dataset.workshopEssence = 'true';
-    essenceBadge.style.cssText = 'padding:8px 12px;border-radius:999px;background:#1b2434;color:#8fd3ff;font-size:12px;font-weight:bold;';
+    essenceBadge.style.cssText = 'padding:8px 12px;border-radius:999px;background:#142133;color:#8fd3ff;font-size:12px;font-weight:bold;';
     header.appendChild(essenceBadge);
 
     const backBtn = document.createElement('button');
@@ -43,48 +84,110 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       'transition:color .12s,border-color .12s;',
     ].join('');
     backBtn.addEventListener('mouseover', () => { backBtn.style.color = '#fff'; backBtn.style.borderColor = '#555'; });
-    backBtn.addEventListener('mouseout',  () => { backBtn.style.color = '#aaa'; backBtn.style.borderColor = '#333'; });
+    backBtn.addEventListener('mouseout', () => { backBtn.style.color = '#aaa'; backBtn.style.borderColor = '#333'; });
     backBtn.addEventListener('click', () => { overlay.remove(); resolve(); });
     header.appendChild(backBtn);
     overlay.appendChild(header);
 
-    // ── Body ─────────────────────────────────────────────────────────────
     const body = document.createElement('div');
     body.style.cssText = 'display:flex;flex:1;overflow:hidden;';
     overlay.appendChild(body);
 
-    // Left panel — character list
     const leftPanel = document.createElement('div');
     leftPanel.style.cssText = [
-      'width:180px;flex-shrink:0;background:#0a0a18;',
-      'border-right:1px solid #1e1e2e;',
-      'display:flex;flex-direction:column;padding:12px 8px;gap:6px;overflow-y:auto;',
+      'width:210px;flex-shrink:0;background:#0b111b;',
+      'border-right:1px solid #182233;',
+      'display:flex;flex-direction:column;padding:14px 10px;gap:8px;overflow-y:auto;',
     ].join('');
     body.appendChild(leftPanel);
 
-    // Right panel — skill tree content
     const rightPanel = document.createElement('div');
     rightPanel.style.cssText = 'flex:1;padding:20px 24px;overflow-y:auto;';
     body.appendChild(rightPanel);
 
     let selectedCharId = '';
+    let activeSection: WorkshopSection = initialSection;
+    let selectedSkillNodeId: string | null = null;
 
     function refreshEssence() {
       essenceBadge.textContent = `Эссенция: ${roster.getEssence()}`;
     }
 
+    function syncSelectedSkillNode() {
+      const tree = selectedCharId ? getTree(selectedCharId) : null;
+      const allNodes = tree?.branches.flatMap(branch => branch.nodes) ?? [];
+      if (!allNodes.length) {
+        selectedSkillNodeId = null;
+        return;
+      }
+      if (!selectedSkillNodeId || !allNodes.some(node => node.id === selectedSkillNodeId)) {
+        selectedSkillNodeId = allNodes[0].id;
+      }
+    }
+
     function selectChar(charId: string) {
       selectedCharId = charId;
+      syncSelectedSkillNode();
       renderRoster();
       renderRight();
+    }
+
+    function selectSection(section: WorkshopSection) {
+      activeSection = section;
+      renderRight();
+    }
+
+    function getHeroStats(charId: string) {
+      const state = roster.getState(charId);
+      const def = roster.getDef(charId);
+      const stats = roster.getEffectiveStats(charId);
+      if (!state || !def || !stats) return null;
+      return { state, def, stats };
+    }
+
+    function getEquipmentSummary(charId: string): string {
+      const equipped = roster.getEquippedItems(charId);
+      if (equipped.length === 0) return 'Без экипировки';
+      return equipped.map(item => item.name).join(' · ');
+    }
+
+    function getNodeRequirement(charId: string, node: SkillNode): string {
+      const state = roster.getState(charId);
+      const tree = getTree(charId);
+      if (!state || !tree) return 'Герой недоступен';
+      if (state.unlockedNodes.includes(node.id)) return 'Уже изучено';
+      if (canUnlock(state, node.id)) return 'Можно изучить сейчас за 1 очко навыка';
+      if (state.skillPoints <= 0) return 'Нужно хотя бы 1 очко навыка';
+      if (node.tier === 2) {
+        const branch = tree.branches.find(candidate => candidate.id === node.branch);
+        const prereq = branch?.nodes.find(candidate => candidate.tier === 1);
+        if (prereq && !state.unlockedNodes.includes(prereq.id)) {
+          return `Сначала открой ${prereq.name}`;
+        }
+      }
+      return 'Пока недоступно';
+    }
+
+    function describeNodePayoff(node: SkillNode): string[] {
+      const lines = [node.description];
+      if (node.bonus.hp) lines.push(`+${node.bonus.hp} HP`);
+      if (node.bonus.atk) lines.push(`+${node.bonus.atk} ATK`);
+      if (node.bonus.def) lines.push(`+${node.bonus.def} DEF`);
+      if (node.bonus.cd) lines.push(`${node.bonus.cd}s к базовому КД атаки`);
+      if (node.grantsSkill) {
+        lines.push(`${node.grantsSkill.icon} ${node.grantsSkill.name}: ${node.grantsSkill.description}`);
+      }
+      if (node.unlocksCondition) lines.push(`Открывает условие: ${node.unlocksCondition}`);
+      if (node.unlocksAction) lines.push(`Открывает действие: ${node.unlocksAction}`);
+      if (node.appliesStatus) lines.push(`Работает со статусом: ${node.appliesStatus}`);
+      return lines;
     }
 
     function renderRoster() {
       leftPanel.innerHTML = '';
 
       const label = document.createElement('div');
-      label.style.cssText =
-        'font-size:10px;font-weight:bold;color:#555;letter-spacing:.08em;padding:0 4px 8px;';
+      label.style.cssText = 'font-size:10px;font-weight:bold;color:#576980;letter-spacing:.08em;padding:0 6px 8px;';
       label.textContent = 'ПЕРСОНАЖИ';
       leftPanel.appendChild(label);
 
@@ -92,134 +195,254 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         const def = roster.getDef(state.id);
         if (!def) continue;
 
-        const btn = document.createElement('div');
         const isSelected = state.id === selectedCharId;
-        btn.style.cssText = [
-          'padding:10px 10px;border-radius:8px;cursor:pointer;',
-          `background:${isSelected ? '#1a1a2e' : 'transparent'}`,
-          `border:1.5px solid ${isSelected ? '#3498db' : 'transparent'}`,
-          'transition:background .12s,border-color .12s;',
-        ].join('');
+        const button = document.createElement('button');
+        button.dataset.workshopRoster = state.id;
+        button.style.cssText = [
+          'padding:12px 12px',
+          'border-radius:12px',
+          'cursor:pointer',
+          'border:1px solid transparent',
+          'background:transparent',
+          'color:#fff',
+          'text-align:left',
+          isSelected
+            ? 'background:#121d2d;border-color:#3c5f84;box-shadow:inset 0 0 0 1px rgba(79,127,173,0.16);'
+            : 'background:transparent;border-color:transparent;',
+        ].join(';');
+        button.addEventListener('click', () => selectChar(state.id));
 
-        const nameRow = document.createElement('div');
-        nameRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;';
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;';
+        const name = document.createElement('span');
+        name.style.cssText = 'font-size:14px;font-weight:bold;';
+        name.textContent = def.name;
+        top.appendChild(name);
+        const level = document.createElement('span');
+        level.style.cssText = 'font-size:11px;color:#8da0ba;';
+        level.textContent = `ур. ${state.level}`;
+        top.appendChild(level);
+        button.appendChild(top);
 
-        const nameEl = document.createElement('span');
-        nameEl.style.cssText = 'font-size:13px;font-weight:bold;';
-        nameEl.textContent = def.name;
-        nameRow.appendChild(nameEl);
-
-        const lvlEl = document.createElement('span');
-        lvlEl.style.cssText = 'font-size:11px;color:#888;';
-        lvlEl.textContent = `${state.level}`;
-        nameRow.appendChild(lvlEl);
-        btn.appendChild(nameRow);
+        const role = document.createElement('div');
+        role.style.cssText = 'font-size:11px;color:#6f87a5;';
+        role.textContent = `${CLASS_LABELS[def.characterClass]} · ${def.passiveName}`;
+        button.appendChild(role);
 
         if (state.skillPoints > 0) {
           const badge = document.createElement('div');
-          badge.style.cssText = 'font-size:11px;color:#f1c40f;margin-top:2px;';
-          badge.textContent = `✦ ${state.skillPoints} очко${state.skillPoints > 1 ? 'в' : ''}`;
-          btn.appendChild(badge);
+          badge.style.cssText = 'font-size:11px;color:#f1c40f;margin-top:6px;';
+          badge.textContent = `✦ ${state.skillPoints} оч. навыка`;
+          button.appendChild(badge);
         }
 
-        btn.addEventListener('mouseover', () => {
-          if (state.id !== selectedCharId) btn.style.background = '#12121e';
-        });
-        btn.addEventListener('mouseout', () => {
-          if (state.id !== selectedCharId) btn.style.background = 'transparent';
-        });
-        btn.addEventListener('click', () => selectChar(state.id));
-        leftPanel.appendChild(btn);
+        leftPanel.appendChild(button);
       }
     }
 
-    function renderRight() {
-      rightPanel.innerHTML = '';
+    function renderSectionTabs(container: HTMLElement) {
+      const tabs = document.createElement('div');
+      tabs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;';
+      (Object.keys(SECTION_LABELS) as WorkshopSection[]).forEach(section => {
+        const button = document.createElement('button');
+        button.dataset.workshopTab = section;
+        button.textContent = SECTION_LABELS[section];
+        button.style.cssText = [
+          'border:none',
+          'border-radius:999px',
+          'padding:8px 14px',
+          'font-size:12px',
+          'font-weight:bold',
+          'cursor:pointer',
+          activeSection === section
+            ? 'background:#f0c36a;color:#1b2230;'
+            : 'background:#121b2b;color:#95a2b8;border:1px solid #26374f;',
+        ].join(';');
+        button.addEventListener('click', () => selectSection(section));
+        tabs.appendChild(button);
+      });
+      container.appendChild(tabs);
+    }
 
-      if (!selectedCharId) {
-        const hint = document.createElement('div');
-        hint.style.cssText = 'color:#333;font-size:14px;text-align:center;margin-top:60px;';
-        hint.textContent = 'Выбери персонажа слева';
-        rightPanel.appendChild(hint);
-        return;
-      }
+    function renderHeroShowcase(container: HTMLElement, charId: string) {
+      const hero = getHeroStats(charId);
+      if (!hero) return;
 
-      const state = roster.getState(selectedCharId);
-      const def = roster.getDef(selectedCharId);
-      if (!state || !def) return;
+      const { state, def, stats } = hero;
+      const showcase = document.createElement('section');
+      showcase.dataset.workshopHero = 'true';
+      showcase.style.cssText = 'display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:18px;align-items:stretch;';
 
-      // Character header
-      const charHeader = document.createElement('div');
-      charHeader.style.cssText = 'margin-bottom:20px;';
+      const portrait = document.createElement('div');
+      portrait.style.cssText = [
+        'border-radius:18px',
+        'padding:20px',
+        'background:radial-gradient(circle at top, rgba(90,140,190,0.35), rgba(19,28,42,0.98) 58%)',
+        'border:1px solid #2c435f',
+        'display:flex',
+        'flex-direction:column',
+        'justify-content:space-between',
+        'min-height:280px',
+      ].join(';');
+      const glyph = document.createElement('div');
+      glyph.style.cssText = 'font-size:86px;line-height:1;color:#fff;filter:drop-shadow(0 10px 18px rgba(0,0,0,0.35));';
+      glyph.textContent = HERO_GLYPHS[charId] ?? '✦';
+      portrait.appendChild(glyph);
+      const quote = document.createElement('div');
+      quote.style.cssText = 'font-size:13px;color:#d7e4f5;line-height:1.6;max-width:220px;';
+      quote.textContent = `“${def.quote}”`;
+      portrait.appendChild(quote);
+      showcase.appendChild(portrait);
 
-      const charName = document.createElement('div');
-      charName.style.cssText = 'font-size:20px;font-weight:bold;margin-bottom:4px;';
-      charName.textContent = `${def.name}`;
+      const details = document.createElement('div');
+      details.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
 
-      const charStats = document.createElement('div');
-      charStats.style.cssText = 'font-size:12px;color:#777;';
-      charStats.textContent =
-        `Ур. ${state.level}  ·  HP ${Math.round(state.maxHp)}  ·  ATK ${Math.round(state.atk * 10) / 10}  ·  DEF ${Math.round(state.def * 10) / 10}  ·  КД ${Math.round(state.cd * 10) / 10}с`;
+      const heading = document.createElement('div');
+      const name = document.createElement('div');
+      name.style.cssText = 'font-size:28px;font-weight:bold;color:#fff;';
+      name.textContent = def.name;
+      const meta = document.createElement('div');
+      meta.style.cssText = 'font-size:13px;color:#8fa4bf;margin-top:4px;';
+      meta.textContent = `${CLASS_LABELS[def.characterClass]} · ур. ${state.level} · ${def.passiveName}`;
+      heading.append(name, meta);
+      details.appendChild(heading);
 
-      charHeader.appendChild(charName);
-      charHeader.appendChild(charStats);
-      rightPanel.appendChild(charHeader);
+      const statsGrid = document.createElement('div');
+      statsGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;';
+      [
+        ['HP', `${Math.round(stats.maxHp)}`],
+        ['ATK', `${Math.round(stats.atk * 10) / 10}`],
+        ['DEF', `${Math.round(stats.def * 10) / 10}`],
+        ['КД', `${Math.round(stats.attackCooldown * 10) / 10}с`],
+      ].forEach(([labelText, valueText]) => {
+        const tile = document.createElement('div');
+        tile.style.cssText = 'padding:12px;border-radius:12px;background:#111927;border:1px solid #24364d;';
+        const label = document.createElement('div');
+        label.style.cssText = 'font-size:10px;color:#6f87a5;font-weight:bold;letter-spacing:.05em;';
+        label.textContent = labelText;
+        const value = document.createElement('div');
+        value.style.cssText = 'font-size:18px;color:#fff;margin-top:4px;';
+        value.textContent = valueText;
+        tile.append(label, value);
+        statsGrid.appendChild(tile);
+      });
+      details.appendChild(statsGrid);
 
-      // Divider
-      const div = document.createElement('div');
-      div.style.cssText = 'height:1px;background:#1e1e2e;margin-bottom:16px;';
-      rightPanel.appendChild(div);
+      const passiveCard = document.createElement('div');
+      passiveCard.style.cssText = 'padding:14px;border-radius:14px;background:#121b2b;border:1px solid #26374f;';
+      passiveCard.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">КЛЮЧЕВАЯ ПАССИВКА</div><div style="font-size:15px;font-weight:bold;color:#fff;margin-top:6px;">${def.passiveName}</div><div style="font-size:13px;color:#c8d3e1;line-height:1.55;margin-top:6px;">${def.passiveDesc}</div>`;
+      details.appendChild(passiveCard);
 
-      // Skill tree section title
-      const treeTitle = document.createElement('div');
-      treeTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#555;letter-spacing:.08em;margin-bottom:12px;';
-      treeTitle.textContent = 'ВЕТКИ СКИЛЛОВ';
-      rightPanel.appendChild(treeTitle);
+      const equipmentCard = document.createElement('div');
+      equipmentCard.style.cssText = 'padding:14px;border-radius:14px;background:#121b2b;border:1px solid #26374f;';
+      equipmentCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">ЭКИПИРОВКА</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${getEquipmentSummary(charId)}</div>`;
+      details.appendChild(equipmentCard);
 
-      // Skill tree container
+      showcase.appendChild(details);
+      container.appendChild(showcase);
+    }
+
+    function renderSkillsSection(container: HTMLElement, charId: string) {
+      syncSelectedSkillNode();
+      const tree = getTree(charId);
+      const state = roster.getState(charId);
+      if (!tree || !state) return;
+
+      const topCard = document.createElement('section');
+      topCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
+      topCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">НАВЫКИ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Выбери узел слева, чтобы увидеть требования и полный payoff. Текущий герой сохраняется при переключении разделов.</div>`;
+      container.appendChild(topCard);
+
+      const layout = document.createElement('div');
+      layout.style.cssText = 'display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,0.95fr);gap:18px;align-items:start;';
+
+      const treeCard = document.createElement('section');
+      treeCard.style.cssText = 'padding:16px;border-radius:16px;background:#0f1622;border:1px solid #223148;';
       const treeContainer = document.createElement('div');
       treeContainer.setAttribute('data-skilltree-root', '1');
-      rightPanel.appendChild(treeContainer);
-
-      renderSkillTree(treeContainer, selectedCharId, () => {
-        // Refresh left panel badges after purchase
-        renderRoster();
-        refreshEssence();
-        // Refresh stats line
-        const newState = roster.getState(selectedCharId);
-        if (newState) {
-          charStats.textContent =
-            `Ур. ${newState.level}  ·  HP ${Math.round(newState.maxHp)}  ·  ATK ${Math.round(newState.atk * 10) / 10}  ·  DEF ${Math.round(newState.def * 10) / 10}  ·  КД ${Math.round(newState.cd * 10) / 10}с`;
-        }
+      treeCard.appendChild(treeContainer);
+      renderSkillTree(treeContainer, charId, {
+        selectedNodeId: selectedSkillNodeId,
+        onNodeSelected: (nodeId) => {
+          selectedSkillNodeId = nodeId;
+          renderRight();
+        },
+        onUpdate: () => {
+          renderRoster();
+          renderRight();
+        },
       });
+      layout.appendChild(treeCard);
 
-      const equipmentDivider = document.createElement('div');
-      equipmentDivider.style.cssText = 'height:1px;background:#1e1e2e;margin:22px 0 16px;';
-      rightPanel.appendChild(equipmentDivider);
+      const detailCard = document.createElement('section');
+      detailCard.dataset.skillNodeDetail = 'true';
+      detailCard.style.cssText = 'padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;display:flex;flex-direction:column;gap:12px;';
 
-      const equipmentTitle = document.createElement('div');
-      equipmentTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#555;letter-spacing:.08em;margin-bottom:12px;';
-      equipmentTitle.textContent = 'ЭКИПИРОВКА';
-      rightPanel.appendChild(equipmentTitle);
+      const activeNode = tree.branches.flatMap(branch => branch.nodes).find(node => node.id === selectedSkillNodeId) ?? tree.branches[0]?.nodes[0];
+      if (activeNode) {
+        const branchName = tree.branches.find(branch => branch.id === activeNode.branch)?.name ?? activeNode.branch;
+        const stateLabel = state.unlockedNodes.includes(activeNode.id)
+          ? 'Изучено'
+          : canUnlock(state, activeNode.id)
+            ? 'Можно изучить'
+            : 'Пока заблокировано';
 
-      rightPanel.appendChild(createEquipmentPanel({
-        activeCharId: selectedCharId,
-        onActiveCharChange: (charId) => selectChar(charId),
-        onEquipmentChanged: () => renderRight(),
-      }));
+        const heading = document.createElement('div');
+        heading.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${branchName.toUpperCase()} · T${activeNode.tier}</div><div style="font-size:22px;font-weight:bold;color:#fff;margin-top:6px;">${activeNode.name}</div><div style="font-size:12px;color:#8fa4bf;margin-top:4px;">${stateLabel}</div>`;
+        detailCard.appendChild(heading);
 
-      const recruitDivider = document.createElement('div');
-      recruitDivider.style.cssText = 'height:1px;background:#1e1e2e;margin:22px 0 16px;';
-      rightPanel.appendChild(recruitDivider);
+        const requirement = document.createElement('div');
+        requirement.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.55;padding:12px;border-radius:12px;background:#0f1622;border:1px solid #223148;';
+        requirement.textContent = getNodeRequirement(charId, activeNode);
+        detailCard.appendChild(requirement);
 
-      const recruitTitle = document.createElement('div');
-      recruitTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#555;letter-spacing:.08em;margin-bottom:12px;';
-      recruitTitle.textContent = 'РЕКРУТЫ';
-      rightPanel.appendChild(recruitTitle);
+        const lines = document.createElement('div');
+        lines.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+        describeNodePayoff(activeNode).forEach(line => {
+          const row = document.createElement('div');
+          row.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.5;';
+          row.textContent = line;
+          lines.appendChild(row);
+        });
+        detailCard.appendChild(lines);
+
+        const unlockBtn = document.createElement('button');
+        unlockBtn.textContent = state.unlockedNodes.includes(activeNode.id) ? 'Узел уже изучен' : 'Изучить узел';
+        unlockBtn.disabled = !canUnlock(state, activeNode.id);
+        unlockBtn.style.cssText = [
+          'margin-top:auto',
+          'border:none',
+          'border-radius:10px',
+          'padding:12px 14px',
+          'font-size:13px',
+          'font-weight:bold',
+          `background:${unlockBtn.disabled ? '#243041' : '#1f8f55'}`,
+          `color:${unlockBtn.disabled ? '#6f87a5' : '#fff'}`,
+          `cursor:${unlockBtn.disabled ? 'default' : 'pointer'}`,
+        ].join(';');
+        if (!unlockBtn.disabled) {
+          unlockBtn.addEventListener('click', () => {
+            if (!roster.unlockSkillNode(charId, activeNode.id)) return;
+            renderRoster();
+            renderRight();
+          });
+        }
+        detailCard.appendChild(unlockBtn);
+      }
+
+      layout.appendChild(detailCard);
+      container.appendChild(layout);
+    }
+
+    function renderRecruitsSection(container: HTMLElement) {
+      const headerCard = document.createElement('section');
+      headerCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
+      headerCard.innerHTML = '<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">РЕКРУТЫ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Здесь живут долгие мета-решения. Найм не смешан с экраном подготовки и не отвлекает от входа в бой.</div>';
+      container.appendChild(headerCard);
 
       const recruitList = document.createElement('div');
-      recruitList.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;';
-      rightPanel.appendChild(recruitList);
+      recruitList.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;';
+      container.appendChild(recruitList);
 
       for (const recruit of roster.getRecruitable()) {
         const recruitState = roster.getState(recruit.id);
@@ -227,18 +450,18 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
         const card = document.createElement('section');
         card.dataset.recruitCard = recruit.id;
-        card.style.cssText = 'border:1px solid #253044;border-radius:10px;background:#131b28;padding:14px;display:flex;flex-direction:column;gap:8px;';
+        card.style.cssText = 'border:1px solid #253044;border-radius:14px;background:#131b28;padding:16px;display:flex;flex-direction:column;gap:10px;';
 
         const top = document.createElement('div');
         top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;';
 
         const nameWrap = document.createElement('div');
         const name = document.createElement('div');
-        name.style.cssText = 'font-size:16px;font-weight:bold;';
+        name.style.cssText = 'font-size:17px;font-weight:bold;';
         name.textContent = recruit.name;
         const role = document.createElement('div');
-        role.style.cssText = 'font-size:11px;color:#7f96b2;';
-        role.textContent = `${recruit.characterClass.toUpperCase()} · ${recruit.passiveName}`;
+        role.style.cssText = 'font-size:11px;color:#7f96b2;line-height:1.5;';
+        role.textContent = `${CLASS_LABELS[recruit.characterClass]} · ${recruit.passiveName}`;
         nameWrap.append(name, role);
         top.appendChild(nameWrap);
 
@@ -249,7 +472,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         card.appendChild(top);
 
         const desc = document.createElement('div');
-        desc.style.cssText = 'font-size:12px;color:#c0c8d5;line-height:1.5;min-height:54px;';
+        desc.style.cssText = 'font-size:12px;color:#c0c8d5;line-height:1.6;min-height:54px;';
         desc.textContent = recruit.passiveDesc;
         card.appendChild(desc);
 
@@ -266,7 +489,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         hireBtn.textContent = recruitState.unlocked ? 'Нанят' : 'Нанять';
         hireBtn.disabled = recruitState.unlocked || roster.getEssence() < (recruit.recruitCost ?? 0);
         hireBtn.style.cssText = [
-          'border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:bold;',
+          'border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:bold;',
           `background:${hireBtn.disabled ? '#2a3340' : '#1f8f55'}`,
           `color:${hireBtn.disabled ? '#6b7686' : '#fff'}`,
           `cursor:${hireBtn.disabled ? 'default' : 'pointer'}`,
@@ -274,6 +497,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         hireBtn.addEventListener('click', () => {
           if (!roster.recruit(recruit.id)) return;
           selectedCharId = recruit.id;
+          syncSelectedSkillNode();
           refreshEssence();
           renderRoster();
           renderRight();
@@ -285,13 +509,47 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       }
     }
 
-    // Initial selection
+    function renderRight() {
+      rightPanel.innerHTML = '';
+      renderSectionTabs(rightPanel);
+
+      if (!selectedCharId) {
+        const hint = document.createElement('div');
+        hint.style.cssText = 'color:#4e627c;font-size:14px;text-align:center;margin-top:60px;';
+        hint.textContent = 'Выбери персонажа слева';
+        rightPanel.appendChild(hint);
+        return;
+      }
+
+      if (activeSection === 'characters') {
+        renderHeroShowcase(rightPanel, selectedCharId);
+        return;
+      }
+
+      if (activeSection === 'skills') {
+        renderSkillsSection(rightPanel, selectedCharId);
+        return;
+      }
+
+      if (activeSection === 'equipment') {
+        rightPanel.appendChild(createEquipmentPanel({
+          activeCharId: selectedCharId,
+          onActiveCharChange: (charId) => selectChar(charId),
+          onEquipmentChanged: () => renderRight(),
+        }));
+        return;
+      }
+
+      renderRecruitsSection(rightPanel);
+    }
+
     const first = roster.getUnlocked()[0];
     if (initialCharId && roster.getState(initialCharId)?.unlocked) {
       selectedCharId = initialCharId;
     } else if (first) {
       selectedCharId = first.id;
     }
+    syncSelectedSkillNode();
 
     renderRoster();
     refreshEssence();

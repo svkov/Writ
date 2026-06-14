@@ -110,6 +110,7 @@ async function init() {
       automationLockReason: 'Первый бой проходит вручную: прожми атаку и навыки сам, чтобы почувствовать, что именно потом стоит автоматизировать.',
       openWorkshop: (workshopOptions) => showWorkshopScreen({
         closeLabel: '← К подготовке',
+        initialSection: workshopOptions?.initialSection,
         initialCharId: workshopOptions?.initialCharId,
       }),
     });
