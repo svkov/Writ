@@ -260,6 +260,55 @@ describe('Эссенция и найм', () => {
   });
 });
 
+describe('Контекст экипировки', () => {
+  it('помечает предмет другого героя как занятый', () => {
+    roster.unlock('healer');
+    roster.addItem('bloodstone');
+    roster.setEquipment('archer', 'relic', 'bloodstone');
+
+    const healerItems = roster.getOwnedItemsForCharacter('healer');
+    expect(healerItems).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        item: expect.objectContaining({ id: 'bloodstone' }),
+        ownerId: 'archer',
+        canEquip: false,
+        isEquippedByChar: false,
+        reason: 'Надето на Лире',
+      }),
+    ]));
+  });
+
+  it('объясняет class restriction для неподходящего предмета', () => {
+    roster.unlock('healer');
+    roster.addItem('hunter_bow');
+
+    const healerItems = roster.getOwnedItemsForCharacter('healer');
+    expect(healerItems).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        item: expect.objectContaining({ id: 'hunter_bow' }),
+        canEquip: false,
+        reason: 'Только для Стрелок',
+      }),
+    ]));
+  });
+
+  it('считает предмет надетым и доступным для снятия на выбранном герое', () => {
+    roster.addItem('leather_jerkin');
+    roster.setEquipment('archer', 'armor', 'leather_jerkin');
+
+    const archerItems = roster.getOwnedItemsForCharacter('archer');
+    expect(archerItems).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        item: expect.objectContaining({ id: 'leather_jerkin' }),
+        ownerId: 'archer',
+        canEquip: true,
+        isEquippedByChar: true,
+        reason: null,
+      }),
+    ]));
+  });
+});
+
 describe('reset', () => {
   it('сбрасывает XP, уровни, разблокировки и скилл-очки', () => {
     roster.addXp('archer', 150);

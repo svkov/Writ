@@ -19,8 +19,8 @@
 
 - [x] **Разгрузить экран подготовки** — убрать инвентарь/деревья/рекрутов из основного pre-fight flow, оставить состав, угрозы, цели, пресеты и CTA
   → [docs/design/reference/preparation-screen-simplification.md](design/reference/preparation-screen-simplification.md)
-- [ ] **Приятный инвентарь в Мастерской** — карточки предметов, фильтры, owner badge, понятное надевание/снятие
-  → [docs/design/backlog/inventory-ui-redesign.md](design/backlog/inventory-ui-redesign.md)
+- [x] **Приятный инвентарь в Мастерской** — карточки предметов, фильтры, owner badge, понятное надевание/снятие
+  → [docs/design/reference/inventory-ui-redesign.md](design/reference/inventory-ui-redesign.md)
 - [ ] **Мастерская как дом настройки** — вкладки/разделы для персонажей, навыков, экипировки и рекрутов без полной переделки summon/glossary систем
   → [docs/design/backlog/workshop-ux-upgrade.md](design/backlog/workshop-ux-upgrade.md)
 

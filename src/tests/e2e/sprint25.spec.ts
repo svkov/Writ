@@ -40,6 +40,38 @@ async function openPreparation(page: Page) {
   await page.waitForSelector('[data-prep-threats="true"]');
 }
 
+async function openWorkshop(page: Page, setup: {
+  unlockHealer?: boolean;
+  items?: string[];
+  equipment?: Array<{ charId: 'archer' | 'healer' | 'paladin'; slot: 'weapon' | 'armor' | 'relic'; itemId: string }>;
+} = {}) {
+  await waitForApp(page);
+  await page.evaluate(async ({ unlockHealer, items, equipment }) => {
+    const [{ roster }, { showWorkshopScreen }] = await Promise.all([
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/roster.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/workshopScreen.ts'),
+    ]);
+
+    localStorage.clear();
+    roster.reset();
+    if (unlockHealer) roster.unlock('healer');
+    items?.forEach(itemId => roster.addItem(itemId));
+    equipment?.forEach(entry => roster.setEquipment(entry.charId, entry.slot, entry.itemId));
+
+    const worldOverlay = Array.from(document.body.children).find((element) =>
+      element.textContent?.includes('ГЛАВА') &&
+      window.getComputedStyle(element).position === 'fixed',
+    );
+    worldOverlay?.remove();
+
+    void showWorkshopScreen();
+  }, setup);
+
+  await page.waitForSelector('[data-workshop-equipment="true"]');
+}
+
 test.describe('Спринт 25 — preparation pre-flight', () => {
   test('подготовка показывает только короткий pre-flight и явный мост в Мастерскую', async ({ page }) => {
     await page.addInitScript((saveData) => {
@@ -76,5 +108,25 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await expect(page.locator('[data-prep-threats="true"]')).toBeVisible();
     await expect(page.locator('[data-prep-char="archer"]')).toContainText('Лира');
     await expect(page.locator('button').filter({ hasText: 'НАЧАТЬ БОЙ' })).toBeVisible();
+  });
+
+  test('карточки инвентаря показывают владельца и фильтр "Можно надеть" учитывает героя', async ({ page }) => {
+    await openWorkshop(page, {
+      unlockHealer: true,
+      items: ['hunter_bow', 'restoration_wand', 'bloodstone'],
+      equipment: [{ charId: 'archer', slot: 'relic', itemId: 'bloodstone' }],
+    });
+
+    await page.locator('[data-equipment-char="healer"]').click();
+    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Камень крови');
+    await expect(page.locator('[data-owner-badge="bloodstone"]')).toContainText('На Лире');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Реликвия');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Необычный');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Убийство лечит носителя на 10 HP');
+
+    await page.locator('[data-inventory-filter="equippable"]').click();
+    await expect(page.locator('[data-item-card="restoration_wand"]')).toBeVisible();
+    await expect(page.locator('[data-item-card="hunter_bow"]')).toHaveCount(0);
+    await expect(page.locator('[data-item-card="bloodstone"]')).toHaveCount(0);
   });
 });

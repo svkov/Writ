@@ -47,7 +47,7 @@ async function openWorkshop(page: Page, setup: PrepSetup) {
     void showWorkshopScreen();
   }, setup);
 
-  await page.waitForSelector('[data-prep-equipment-section="true"]');
+  await page.waitForSelector('[data-workshop-equipment="true"]');
 }
 
 async function readStat(page: Page, statKey: string) {
@@ -107,30 +107,33 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     });
 
     await expect(await readStat(page, 'atk')).toContain('12');
-    await page.locator('[data-slot-select="weapon"]').selectOption('hunter_bow');
-    await page.locator('[data-slot-select="armor"]').selectOption('leather_jerkin');
-    await page.locator('[data-slot-select="relic"]').selectOption('bloodstone');
+    await page.locator('[data-item-card="hunter_bow"]').click();
+    await page.locator('[data-item-card="leather_jerkin"]').click();
+    await page.locator('[data-item-card="bloodstone"]').click();
 
     await expect(await readStat(page, 'atk')).toContain('12 → 16');
     await expect(await readStat(page, 'hp')).toContain('200 → 215');
+    await expect(page.locator('[data-owner-badge="bloodstone"]')).toContainText('На Лире');
 
     await page.locator('[data-equipment-char="healer"]').click();
-    const healerRelicOptionsBefore = await page.locator('[data-slot-select="relic"] option').allTextContents();
-    expect(healerRelicOptionsBefore).not.toContain('Камень крови');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toHaveAttribute('data-item-state', 'occupied');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Надето на Лире');
+    await page.locator('[data-inventory-filter="equippable"]').click();
+    await expect(page.locator('[data-item-card="bloodstone"]')).toHaveCount(0);
 
     await page.locator('[data-equipment-char="archer"]').click();
-    await page.locator('[data-slot-select="relic"]').selectOption('');
+    await page.locator('[data-item-card="bloodstone"]').click();
     await page.locator('[data-equipment-char="healer"]').click();
+    await page.locator('[data-inventory-filter="all"]').click();
 
-    const healerRelicOptionsAfter = await page.locator('[data-slot-select="relic"] option').allTextContents();
-    expect(healerRelicOptionsAfter).toContain('Камень крови');
-    await page.locator('[data-slot-select="relic"]').selectOption('bloodstone');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toHaveAttribute('data-item-state', 'available');
+    await page.locator('[data-item-card="bloodstone"]').click();
 
     await openWorkshop(page, { reset: false, unlockHealer: true });
-    await expect(page.locator('[data-slot-select="weapon"]')).toHaveValue('hunter_bow');
-    await expect(page.locator('[data-slot-select="armor"]')).toHaveValue('leather_jerkin');
+    await expect(page.locator('[data-item-card="hunter_bow"]')).toHaveAttribute('data-item-state', 'equipped');
+    await expect(page.locator('[data-item-card="leather_jerkin"]')).toHaveAttribute('data-item-state', 'equipped');
     await page.locator('[data-equipment-char="healer"]').click();
-    await expect(page.locator('[data-slot-select="relic"]')).toHaveValue('bloodstone');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toHaveAttribute('data-item-state', 'equipped');
   });
 
   test('после победы с дропом появляется трофей, выбранный предмет добавляется в roster и доступен после reload', async ({ page }) => {
@@ -162,12 +165,7 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     }, { timeout: 10000 }).toContain(pickedItemId!);
 
     await openWorkshop(page, { reset: false });
-    const optionValues = await page.evaluate(() =>
-      Array.from(document.querySelectorAll<HTMLOptionElement>('[data-slot-select] option'))
-        .map(option => option.value)
-        .filter(Boolean),
-    );
-    expect(optionValues).toContain(pickedItemId!);
+    await expect(page.locator(`[data-item-card="${pickedItemId}"]`)).toBeVisible();
   });
 
   test('экран трофея можно пропустить без добавления предмета в roster', async ({ page }) => {

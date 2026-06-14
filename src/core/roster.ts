@@ -64,7 +64,29 @@ export interface CharacterCombatStatsView {
   attackCooldown: number;
 }
 
+export interface OwnedItemContext {
+  item: EquipmentItem;
+  ownerId: string | null;
+  canEquip: boolean;
+  isEquippedByChar: boolean;
+  reason: string | null;
+}
+
 const STORAGE_KEY = 'automate_rpg_roster_v1';
+const CLASS_LABELS: Record<CharacterClass, string> = {
+  archer: 'Стрелок',
+  support: 'Поддержка',
+  mage: 'Маг',
+  warrior: 'Воин',
+};
+const OWNER_LABELS: Record<string, string> = {
+  archer: 'Лире',
+  healer: 'Фрее',
+  paladin: 'Эйтане',
+  zara: 'Заре',
+  kaios: 'Кайосе',
+  grim: 'Гриме',
+};
 
 export const CHARACTER_DEFS: CharacterDef[] = [
   {
@@ -348,6 +370,32 @@ export class Roster {
     return this.inventory
       .map(itemId => getEquipmentItem(itemId))
       .filter((item): item is EquipmentItem => !!item);
+  }
+
+  getOwnedItemsForCharacter(charId: string): OwnedItemContext[] {
+    const def = this.getDef(charId);
+    if (!def) return [];
+
+    return this.getOwnedItems().map(item => {
+      const ownerId = this.getItemOwner(item.id);
+      const isEquippedByChar = ownerId === charId;
+      const classAllowed = canEquipItem(item, def.characterClass);
+
+      let reason: string | null = null;
+      if (!classAllowed) {
+        reason = `Только для ${item.allowedClasses.map(characterClass => CLASS_LABELS[characterClass]).join(' / ')}`;
+      } else if (ownerId && ownerId !== charId) {
+        reason = `Надето на ${OWNER_LABELS[ownerId] ?? this.getDef(ownerId)?.name ?? ownerId}`;
+      }
+
+      return {
+        item,
+        ownerId,
+        canEquip: classAllowed && (!ownerId || ownerId === charId),
+        isEquippedByChar,
+        reason,
+      };
+    });
   }
 
   hasItem(itemId: string): boolean {

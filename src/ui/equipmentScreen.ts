@@ -1,9 +1,8 @@
-import { CHARACTER_DEFS, roster } from '../core/roster';
+import { CHARACTER_DEFS, roster, type OwnedItemContext } from '../core/roster';
 import {
   EquipmentItem,
   EquipmentSlot,
   getItemStatSummary,
-  listCompatibleItems,
 } from '../core/equipment';
 
 interface EquipmentPanelOptions {
@@ -12,6 +11,8 @@ interface EquipmentPanelOptions {
   onEquipmentChanged: () => void;
 }
 
+type InventoryFilter = 'all' | 'weapon' | 'armor' | 'relic' | 'equippable';
+
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
   weapon: 'Оружие',
   armor: 'Броня',
@@ -19,14 +20,34 @@ const SLOT_LABELS: Record<EquipmentSlot, string> = {
 };
 
 const SLOT_ORDER: EquipmentSlot[] = ['weapon', 'armor', 'relic'];
+const FILTERS: Array<{ id: InventoryFilter; label: string }> = [
+  { id: 'all', label: 'Все' },
+  { id: 'weapon', label: 'Оружие' },
+  { id: 'armor', label: 'Броня' },
+  { id: 'relic', label: 'Реликвии' },
+  { id: 'equippable', label: 'Можно надеть' },
+];
 
-function itemTone(item: EquipmentItem): string {
-  switch (item.rarity) {
-    case 'rare': return '#6fb4ff';
-    case 'uncommon': return '#7ddc8b';
-    default: return '#b8b8b8';
-  }
-}
+const RARITY_COLORS = {
+  common: '#9aa8ba',
+  uncommon: '#78d69b',
+  rare: '#75b8ff',
+} as const;
+
+const RARITY_LABELS = {
+  common: 'Обычный',
+  uncommon: 'Необычный',
+  rare: 'Редкий',
+} as const;
+
+const OWNER_LABELS: Record<string, string> = {
+  archer: 'Лире',
+  healer: 'Фрее',
+  paladin: 'Эйтане',
+  zara: 'Заре',
+  kaios: 'Кайосе',
+  grim: 'Гриме',
+};
 
 function formatDelta(base: number, current: number, suffix = ''): string {
   const roundedBase = Math.round(base * 10) / 10;
@@ -35,247 +56,386 @@ function formatDelta(base: number, current: number, suffix = ''): string {
   return `${roundedBase}${suffix} → ${roundedCurrent}${suffix}`;
 }
 
-function createSlotRow(
-  slot: EquipmentSlot,
-  charId: string,
-  ownedItemIds: string[],
-  onEquipmentChanged: () => void,
-): HTMLElement {
-  const state = roster.getState(charId);
-  const def = roster.getDef(charId);
-  if (!state || !def) return document.createElement('div');
-
-  const currentItemId = state.equipment[slot];
-  const loadoutStates = roster.getUnlocked().map(unlocked => ({
-    id: unlocked.id,
-    equipment: unlocked.equipment,
-  }));
-  const compatibleItems = listCompatibleItems(
-    slot,
-    def.characterClass,
-    ownedItemIds,
-    loadoutStates,
-    charId,
-  );
-
-  const row = document.createElement('label');
-  row.style.cssText = 'display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center;';
-  row.dataset.equipmentSlot = slot;
-
-  const title = document.createElement('div');
-  title.style.cssText = 'font-size:12px;color:#8c96aa;font-weight:bold;';
-  title.textContent = SLOT_LABELS[slot];
-  row.appendChild(title);
-
-  const select = document.createElement('select');
-  select.style.cssText = [
-    'background:#1a2030',
-    'color:#f5f7fb',
-    'border:1px solid #384158',
-    'border-radius:6px',
-    'padding:7px 9px',
-    'font-size:13px',
-  ].join(';');
-  select.dataset.slotSelect = slot;
-
-  const emptyOption = document.createElement('option');
-  emptyOption.value = '';
-  emptyOption.textContent = '— пусто —';
-  emptyOption.selected = !currentItemId;
-  select.appendChild(emptyOption);
-
-  for (const item of compatibleItems) {
-    const option = document.createElement('option');
-    option.value = item.id;
-    option.textContent = item.name;
-    option.selected = item.id === currentItemId;
-    select.appendChild(option);
-  }
-
-  select.addEventListener('change', () => {
-    const nextItemId = select.value || null;
-    roster.setEquipment(charId, slot, nextItemId);
-    onEquipmentChanged();
-  });
-  row.appendChild(select);
-
-  return row;
+function getOwnerBadge(context: OwnedItemContext): string {
+  if (!context.ownerId) return 'Свободно';
+  return `На ${OWNER_LABELS[context.ownerId] ?? roster.getDef(context.ownerId)?.name ?? context.ownerId}`;
 }
 
-function createItemSummary(item: EquipmentItem): HTMLElement {
-  const box = document.createElement('div');
-  box.style.cssText = [
-    'border:1px solid #2d3549',
-    'background:#111723',
-    'border-radius:7px',
-    'padding:9px 10px',
-  ].join(';');
+function getCardState(context: OwnedItemContext): 'equipped' | 'available' | 'occupied' | 'locked' {
+  if (context.isEquippedByChar) return 'equipped';
+  if (context.canEquip) return 'available';
+  if (context.ownerId) return 'occupied';
+  return 'locked';
+}
 
-  const title = document.createElement('div');
-  title.style.cssText = `font-size:12px;font-weight:bold;color:${itemTone(item)};margin-bottom:4px;`;
-  title.textContent = item.name;
-  box.appendChild(title);
-
-  for (const line of getItemStatSummary(item)) {
-    const text = document.createElement('div');
-    text.style.cssText = 'font-size:11px;color:#b8c1d4;line-height:1.4;';
-    text.textContent = line;
-    box.appendChild(text);
+function matchesFilter(context: OwnedItemContext, filter: InventoryFilter): boolean {
+  switch (filter) {
+    case 'weapon':
+    case 'armor':
+    case 'relic':
+      return context.item.slot === filter;
+    case 'equippable':
+      return context.canEquip || context.isEquippedByChar;
+    default:
+      return true;
   }
+}
 
-  return box;
+function getItemGlyph(item: EquipmentItem): string {
+  if (item.slot === 'weapon') {
+    if (item.weaponVisual === 'wand' || item.weaponVisual === 'staff') return '✶';
+    if (item.weaponVisual === 'shield_blade') return '⚔';
+    return '➶';
+  }
+  if (item.slot === 'armor') {
+    return item.armorWeight === 'light' ? '⟡' : '⬢';
+  }
+  return '◈';
+}
+
+function sortContexts(left: OwnedItemContext, right: OwnedItemContext): number {
+  const statePriority = {
+    equipped: 0,
+    available: 1,
+    occupied: 2,
+    locked: 3,
+  } as const;
+  const leftState = statePriority[getCardState(left)];
+  const rightState = statePriority[getCardState(right)];
+  if (leftState !== rightState) return leftState - rightState;
+
+  const slotPriority = SLOT_ORDER.indexOf(left.item.slot) - SLOT_ORDER.indexOf(right.item.slot);
+  if (slotPriority !== 0) return slotPriority;
+
+  const rarityPriority = { rare: 0, uncommon: 1, common: 2 } as const;
+  const rarityDelta = rarityPriority[left.item.rarity] - rarityPriority[right.item.rarity];
+  if (rarityDelta !== 0) return rarityDelta;
+
+  return left.item.name.localeCompare(right.item.name, 'ru');
 }
 
 export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElement {
   const { activeCharId, onActiveCharChange, onEquipmentChanged } = options;
-  const unlocked = roster.getUnlocked();
-  const activeState = roster.getState(activeCharId);
-  const activeDef = roster.getDef(activeCharId);
-  const activeStats = roster.getEffectiveStats(activeCharId);
-  const ownedItemIds = roster.getOwnedItemIds();
-
   const section = document.createElement('section');
-  section.style.cssText = [
-    'margin-top:18px',
-    'border-top:1px solid #242c3d',
-    'padding-top:18px',
-    'display:flex',
-    'flex-direction:column',
-    'gap:12px',
-  ].join(';');
-  section.dataset.prepEquipmentSection = 'true';
+  section.dataset.workshopEquipment = 'true';
+  section.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
 
-  const header = document.createElement('div');
-  header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;';
-  const title = document.createElement('div');
-  title.style.cssText = 'font-size:12px;font-weight:bold;color:#8ab4d8;letter-spacing:.06em;';
-  title.textContent = 'СНАРЯЖЕНИЕ';
-  header.appendChild(title);
+  let activeFilter: InventoryFilter = 'all';
 
-  const inventoryInfo = document.createElement('div');
-  inventoryInfo.style.cssText = 'font-size:11px;color:#71809b;';
-  inventoryInfo.textContent = `Найдено предметов: ${ownedItemIds.length}`;
-  header.appendChild(inventoryInfo);
-  section.appendChild(header);
+  function render() {
+    section.innerHTML = '';
 
-  const tabs = document.createElement('div');
-  tabs.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
-  for (const state of unlocked) {
-    const def = CHARACTER_DEFS.find(candidate => candidate.id === state.id);
-    const button = document.createElement('button');
-    button.textContent = def?.name ?? state.id;
-    button.dataset.equipmentChar = state.id;
-    button.style.cssText = [
-      'border:none',
-      'border-radius:999px',
-      'padding:6px 12px',
-      'font-size:12px',
-      'font-weight:bold',
-      'cursor:pointer',
-      state.id === activeCharId
-        ? 'background:#35537a;color:#f5f7fb;'
-        : 'background:#1a2030;color:#95a2b8;border:1px solid #2d3549;',
-    ].join(';');
-    button.addEventListener('click', () => onActiveCharChange(state.id));
-    tabs.appendChild(button);
+    const unlocked = roster.getUnlocked();
+    const activeState = roster.getState(activeCharId);
+    const activeDef = roster.getDef(activeCharId);
+    const activeStats = roster.getEffectiveStats(activeCharId);
+    if (!activeState || !activeDef || !activeStats) {
+      return;
+    }
+
+    const ownedContexts = roster.getOwnedItemsForCharacter(activeCharId).sort(sortContexts);
+    const visibleContexts = ownedContexts.filter(context => matchesFilter(context, activeFilter));
+
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;';
+
+    const titleWrap = document.createElement('div');
+    const title = document.createElement('div');
+    title.style.cssText = 'font-size:18px;font-weight:bold;color:#f3f7ff;';
+    title.textContent = 'Инвентарь';
+    const subtitle = document.createElement('div');
+    subtitle.style.cssText = 'font-size:12px;color:#8da0ba;margin-top:3px;';
+    subtitle.textContent = `${activeDef.name}: надень предмет кликом по карточке. Повторный клик снимает вещь.`;
+    titleWrap.append(title, subtitle);
+    header.appendChild(titleWrap);
+
+    const counter = document.createElement('div');
+    counter.style.cssText = 'padding:8px 12px;border-radius:999px;background:#152032;color:#8fd3ff;font-size:12px;font-weight:bold;';
+    counter.textContent = `Предметов: ${ownedContexts.length}`;
+    header.appendChild(counter);
+    section.appendChild(header);
+
+    const tabs = document.createElement('div');
+    tabs.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+    for (const state of unlocked) {
+      const def = CHARACTER_DEFS.find(candidate => candidate.id === state.id);
+      const button = document.createElement('button');
+      button.textContent = def?.name ?? state.id;
+      button.dataset.equipmentChar = state.id;
+      button.style.cssText = [
+        'border:none',
+        'border-radius:999px',
+        'padding:7px 12px',
+        'font-size:12px',
+        'font-weight:bold',
+        'cursor:pointer',
+        state.id === activeCharId
+          ? 'background:#35537a;color:#f5f7fb;'
+          : 'background:#1a2030;color:#95a2b8;border:1px solid #2d3549;',
+      ].join(';');
+      button.addEventListener('click', () => onActiveCharChange(state.id));
+      tabs.appendChild(button);
+    }
+    section.appendChild(tabs);
+
+    const summaryGrid = document.createElement('div');
+    summaryGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;';
+    [
+      { key: 'hp', label: 'HP', value: formatDelta(activeState.maxHp, activeStats.maxHp) },
+      { key: 'atk', label: 'ATK', value: formatDelta(activeState.atk, activeStats.atk) },
+      { key: 'def', label: 'DEF', value: formatDelta(activeState.def, activeStats.def) },
+      { key: 'cd', label: 'КД', value: formatDelta(activeState.cd, activeStats.attackCooldown, 'с') },
+    ].forEach((stat) => {
+      const tile = document.createElement('div');
+      tile.dataset.equipmentStat = stat.key;
+      tile.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:10px;border-radius:8px;background:#101724;border:1px solid #293145;';
+      const label = document.createElement('div');
+      label.style.cssText = 'font-size:10px;color:#7f8aa3;font-weight:bold;';
+      label.textContent = stat.label;
+      const value = document.createElement('div');
+      value.style.cssText = 'font-size:13px;color:#f2f5fb;';
+      value.textContent = stat.value;
+      tile.append(label, value);
+      summaryGrid.appendChild(tile);
+    });
+    section.appendChild(summaryGrid);
+
+    const loadoutTitle = document.createElement('div');
+    loadoutTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#8fa4bf;letter-spacing:.05em;';
+    loadoutTitle.textContent = 'НАДЕТО СЕЙЧАС';
+    section.appendChild(loadoutTitle);
+
+    const loadoutGrid = document.createElement('div');
+    loadoutGrid.style.cssText = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;';
+    SLOT_ORDER.forEach(slot => {
+      const currentItemId = activeState.equipment[slot];
+      const context = ownedContexts.find(candidate => candidate.item.id === currentItemId) ?? null;
+
+      const button = document.createElement('button');
+      button.dataset.equippedSlot = slot;
+      button.style.cssText = [
+        'text-align:left',
+        'padding:12px',
+        'border-radius:10px',
+        'border:1px solid #2d3549',
+        'background:#131b28',
+        'color:#eef4ff',
+        `cursor:${context ? 'pointer' : 'default'}`,
+        'display:flex',
+        'flex-direction:column',
+        'gap:6px',
+      ].join(';');
+      if (context) {
+        button.addEventListener('click', () => {
+          roster.setEquipment(activeCharId, slot, null);
+          onEquipmentChanged();
+        });
+      } else {
+        button.disabled = true;
+      }
+
+      const slotLabel = document.createElement('div');
+      slotLabel.style.cssText = 'font-size:10px;color:#7f96b2;font-weight:bold;letter-spacing:.05em;';
+      slotLabel.textContent = SLOT_LABELS[slot];
+      button.appendChild(slotLabel);
+
+      const itemName = document.createElement('div');
+      itemName.style.cssText = `font-size:14px;font-weight:bold;color:${context ? RARITY_COLORS[context.item.rarity] : '#d8e0ec'};`;
+      itemName.textContent = context ? context.item.name : 'Пусто';
+      button.appendChild(itemName);
+
+      const action = document.createElement('div');
+      action.style.cssText = 'font-size:11px;color:#8fa4bf;';
+      action.textContent = context ? 'Клик, чтобы снять' : 'Выбери карточку ниже';
+      button.appendChild(action);
+
+      loadoutGrid.appendChild(button);
+    });
+    section.appendChild(loadoutGrid);
+
+    const filterRow = document.createElement('div');
+    filterRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+    FILTERS.forEach(filter => {
+      const button = document.createElement('button');
+      button.dataset.inventoryFilter = filter.id;
+      button.textContent = filter.label;
+      button.style.cssText = [
+        'border:none',
+        'border-radius:999px',
+        'padding:7px 12px',
+        'font-size:12px',
+        'font-weight:bold',
+        'cursor:pointer',
+        activeFilter === filter.id
+          ? 'background:#f0c36a;color:#1b2230;'
+          : 'background:#1a2030;color:#95a2b8;border:1px solid #2d3549;',
+      ].join(';');
+      button.addEventListener('click', () => {
+        activeFilter = filter.id;
+        render();
+      });
+      filterRow.appendChild(button);
+    });
+    section.appendChild(filterRow);
+
+    const grid = document.createElement('div');
+    grid.dataset.inventoryGrid = 'true';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;';
+
+    if (visibleContexts.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:18px;border-radius:10px;border:1px dashed #334760;background:#121927;color:#8fa4bf;font-size:13px;';
+      empty.textContent = activeFilter === 'equippable'
+        ? 'Для этого героя сейчас нет свободных предметов.'
+        : 'В инвентаре пока нет предметов под этот фильтр.';
+      grid.appendChild(empty);
+    }
+
+    visibleContexts.forEach(context => {
+      const state = getCardState(context);
+      const borderColor =
+        state === 'equipped' ? '#f0c36a' :
+        state === 'available' ? '#4d91ff' :
+        state === 'occupied' ? '#56708d' : '#394a61';
+      const background =
+        state === 'equipped' ? 'linear-gradient(160deg,#1f2432,#18243a)' :
+        state === 'available' ? 'linear-gradient(160deg,#182538,#141f30)' :
+        'linear-gradient(160deg,#121927,#101621)';
+
+      const card = document.createElement('article');
+      card.dataset.itemCard = context.item.id;
+      card.dataset.itemState = state;
+      card.title = context.reason ?? '';
+      card.style.cssText = [
+        'border-radius:14px',
+        `border:1px solid ${borderColor}`,
+        `background:${background}`,
+        'padding:14px',
+        'display:flex',
+        'flex-direction:column',
+        'gap:10px',
+        `cursor:${context.canEquip || context.isEquippedByChar ? 'pointer' : 'default'}`,
+        `opacity:${state === 'locked' ? '0.7' : '1'}`,
+        'min-height:220px',
+      ].join(';');
+      if (context.canEquip || context.isEquippedByChar) {
+        card.addEventListener('click', () => {
+          if (context.isEquippedByChar) {
+            roster.setEquipment(activeCharId, context.item.slot, null);
+          } else {
+            roster.setEquipment(activeCharId, context.item.slot, context.item.id);
+          }
+          onEquipmentChanged();
+        });
+      }
+
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;';
+
+      const icon = document.createElement('div');
+      icon.style.cssText = [
+        'width:42px',
+        'height:42px',
+        'border-radius:12px',
+        `background:linear-gradient(160deg,${RARITY_COLORS[context.item.rarity]},#0d1420)`,
+        'display:flex',
+        'align-items:center',
+        'justify-content:center',
+        'font-size:18px',
+        'font-weight:bold',
+        'color:#fff',
+        'box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18)',
+      ].join(';');
+      icon.textContent = getItemGlyph(context.item);
+      icon.setAttribute('aria-hidden', 'true');
+      top.appendChild(icon);
+
+      const head = document.createElement('div');
+      head.style.cssText = 'flex:1;display:flex;flex-direction:column;gap:4px;';
+
+      const name = document.createElement('div');
+      name.style.cssText = 'font-size:15px;font-weight:bold;color:#f6fbff;';
+      name.textContent = context.item.name;
+      head.appendChild(name);
+
+      const metaRow = document.createElement('div');
+      metaRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+      [RARITY_LABELS[context.item.rarity], SLOT_LABELS[context.item.slot]].forEach((text, index) => {
+        const chip = document.createElement('span');
+        chip.style.cssText = [
+          'display:inline-flex',
+          'align-items:center',
+          'padding:3px 8px',
+          'border-radius:999px',
+          `background:${index === 0 ? 'rgba(255,255,255,0.08)' : '#162132'}`,
+          `color:${index === 0 ? RARITY_COLORS[context.item.rarity] : '#a8bad1'}`,
+          'font-size:10px',
+          'font-weight:bold',
+        ].join(';');
+        chip.textContent = text;
+        metaRow.appendChild(chip);
+      });
+      head.appendChild(metaRow);
+      top.appendChild(head);
+
+      const owner = document.createElement('div');
+      owner.dataset.ownerBadge = context.item.id;
+      owner.style.cssText = [
+        'padding:5px 8px',
+        'border-radius:999px',
+        `background:${context.ownerId ? '#24354d' : '#173120'}`,
+        `color:${context.ownerId ? '#cde0ff' : '#8fe0a0'}`,
+        'font-size:10px',
+        'font-weight:bold',
+        'white-space:nowrap',
+      ].join(';');
+      owner.textContent = getOwnerBadge(context);
+      top.appendChild(owner);
+      card.appendChild(top);
+
+      const effects = document.createElement('div');
+      effects.style.cssText = 'display:flex;flex-direction:column;gap:4px;flex:1;';
+      getItemStatSummary(context.item).slice(0, 3).forEach(line => {
+        const row = document.createElement('div');
+        row.style.cssText = 'font-size:12px;color:#c7d1df;line-height:1.45;';
+        row.textContent = line;
+        effects.appendChild(row);
+      });
+      card.appendChild(effects);
+
+      const footer = document.createElement('div');
+      footer.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:flex-end;';
+
+      const note = document.createElement('div');
+      note.style.cssText = 'font-size:11px;color:#8fa4bf;line-height:1.4;';
+      if (context.isEquippedByChar) {
+        note.textContent = 'Надето сейчас';
+      } else if (context.canEquip) {
+        note.textContent = 'Клик, чтобы надеть';
+      } else {
+        note.textContent = context.reason ?? 'Недоступно';
+      }
+      footer.appendChild(note);
+
+      const action = document.createElement('div');
+      action.style.cssText = [
+        'padding:6px 10px',
+        'border-radius:999px',
+        `background:${state === 'equipped' ? '#f0c36a' : context.canEquip ? '#2d7cff' : '#1b2536'}`,
+        `color:${state === 'equipped' ? '#1b2230' : context.canEquip ? '#fff' : '#7c8da5'}`,
+        'font-size:11px',
+        'font-weight:bold',
+        'white-space:nowrap',
+      ].join(';');
+      action.textContent = context.isEquippedByChar ? 'Снять' : context.canEquip ? 'Надеть' : 'Недоступно';
+      footer.appendChild(action);
+
+      card.appendChild(footer);
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
   }
-  section.appendChild(tabs);
 
-  if (!activeState || !activeDef || !activeStats) {
-    return section;
-  }
-
-  const statsCard = document.createElement('div');
-  statsCard.style.cssText = [
-    'display:grid',
-    'grid-template-columns:repeat(4,minmax(0,1fr))',
-    'gap:8px',
-    'padding:10px',
-    'border-radius:8px',
-    'background:#101724',
-    'border:1px solid #293145',
-  ].join(';');
-
-  const stats = [
-    { key: 'hp', label: 'HP', value: formatDelta(activeState.maxHp, activeStats.maxHp) },
-    { key: 'atk', label: 'ATK', value: formatDelta(activeState.atk, activeStats.atk) },
-    { key: 'def', label: 'DEF', value: formatDelta(activeState.def, activeStats.def) },
-    { key: 'cd', label: 'КД', value: formatDelta(activeState.cd, activeStats.attackCooldown, 'с') },
-  ];
-  for (const stat of stats) {
-    const tile = document.createElement('div');
-    tile.style.cssText = 'display:flex;flex-direction:column;gap:3px;';
-    tile.dataset.equipmentStat = stat.key;
-    const label = document.createElement('div');
-    label.style.cssText = 'font-size:10px;color:#7f8aa3;font-weight:bold;';
-    label.textContent = stat.label;
-    const value = document.createElement('div');
-    value.style.cssText = 'font-size:13px;color:#f2f5fb;';
-    value.textContent = stat.value;
-    tile.append(label, value);
-    statsCard.appendChild(tile);
-  }
-  section.appendChild(statsCard);
-
-  const slots = document.createElement('div');
-  slots.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-  for (const slot of SLOT_ORDER) {
-    slots.appendChild(createSlotRow(slot, activeCharId, ownedItemIds, onEquipmentChanged));
-  }
-  section.appendChild(slots);
-
-  const equippedItems = [
-    activeState.equipment.weapon,
-    activeState.equipment.armor,
-    activeState.equipment.relic,
-  ]
-    .map(itemId => roster.getOwnedItems().find(item => item.id === itemId))
-    .filter((item): item is EquipmentItem => !!item);
-
-  if (equippedItems.length > 0) {
-    const equippedTitle = document.createElement('div');
-    equippedTitle.style.cssText = 'font-size:11px;color:#8c96aa;font-weight:bold;';
-    equippedTitle.textContent = 'Текущие бонусы';
-    section.appendChild(equippedTitle);
-
-    const equippedGrid = document.createElement('div');
-    equippedGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;';
-    equippedItems.forEach(item => equippedGrid.appendChild(createItemSummary(item)));
-    section.appendChild(equippedGrid);
-  }
-
-  const compatibleList = document.createElement('div');
-  compatibleList.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
-  const compatibleTitle = document.createElement('div');
-  compatibleTitle.style.cssText = 'font-size:11px;color:#8c96aa;font-weight:bold;';
-  compatibleTitle.textContent = 'Доступные предметы';
-  compatibleList.appendChild(compatibleTitle);
-
-  const availableItems = SLOT_ORDER.flatMap(slot =>
-    listCompatibleItems(
-      slot,
-      activeDef.characterClass,
-      ownedItemIds,
-      unlocked.map(state => ({ id: state.id, equipment: state.equipment })),
-      activeCharId,
-    ).filter(item => {
-      const owner = roster.getItemOwner(item.id);
-      return !owner || owner === activeCharId;
-    }),
-  ).filter((item, index, items) => items.findIndex(candidate => candidate.id === item.id) === index);
-
-  if (availableItems.length === 0) {
-    const empty = document.createElement('div');
-    empty.style.cssText = 'font-size:12px;color:#617089;';
-    empty.textContent = 'Пока ничего подходящего не найдено.';
-    compatibleList.appendChild(empty);
-  } else {
-    const text = document.createElement('div');
-    text.style.cssText = 'font-size:12px;color:#d7deed;line-height:1.5;';
-    text.textContent = availableItems.map(item => item.name).join(' • ');
-    compatibleList.appendChild(text);
-  }
-  section.appendChild(compatibleList);
-
+  render();
   return section;
 }

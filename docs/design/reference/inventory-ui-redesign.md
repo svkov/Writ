@@ -2,7 +2,7 @@
 priority: P1
 tags: [ui, progression, graphics]
 size: M
-status: ready
+status: done
 ---
 
 # inventory-ui-redesign — Приятный инвентарь и экипировка
