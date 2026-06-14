@@ -20,6 +20,13 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-14 · Спринт 30
+
+- **[env/auth]** новый sprint-worktree стартовал без `node_modules`, из-за чего dev-субагент не мог выполнить `npm test` / `npm run build` / `npm run dev` / `npm run test:e2e` до `npm ci` · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprint30` · проверено: да · статус: wontfix · действие: тимлид выполнил `npm ci` и независимую приёмку; постоянное правило worktree не менялось
+- **[env/auth]** sandboxed `git add` в worktree 30 не мог создать `.git/index.lock`, но та же операция проходит у тимлида с escalated permissions · воспроизв.: всегда в read-only sandbox · где: `git add` · проверено: да · статус: fixed · действие: коммиты сделаны тимлидом с escalated permissions
+- **[test-flaky]** старый E2E `sprint23` проверял `marked` дважды: `waitForFunction` ловил badge+aura, а следующий мгновенный снимок иногда успевал увидеть уже снятый слой · воспроизв.: иногда · где: `src/tests/e2e/sprint23.spec.ts` · проверено: да · статус: fixed · действие: оставлена одна синхронная проверка появления badge+aura, полный E2E прошёл 50/50
+- **[other]** расширение общего события `auto-rpg:funnel` добавило `editor_opened`, из-за чего старый тест спринта 27 ожидал, что канал содержит только `first_auto_win` · воспроизв.: всегда после спринта 30 · где: `src/tests/e2e/sprint27.spec.ts` · проверено: да · статус: fixed · действие: regression-тест фильтрует именно `first_auto_win`, полный E2E прошёл 50/50
+
 ## 2026-06-14 · Прогон тимлида спринтов 26–28
 
 - **[other]** первая волна 26/27/28 была ошибочно запущена в одном checkout вместо отдельных `git worktree`, из-за чего незакоммиченные изменения смешали shared-файлы, pre-commit и отчёты девов стали `partial`, а чистые per-sprint commits для 27/28 пришлось восстанавливать вручную · воспроизв.: раз · где: `docs/active-sprint.md`, `src/core/levelManager.ts`, `src/tests/e2e/helpers.ts`, `git status` · проверено: да · статус: escalated · действие: волна 1 стабилизирована интеграционно; дальше не запускать параллельные спринты без реального worktree/fork
