@@ -28,6 +28,7 @@ class InputSystem {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab') {
         e.preventDefault();
+        battleSystem.recordManualInput();
         this.cycleTarget();
       } else if (e.code === 'Space') {
         // Пропускаем если диалог открыт (Space там перелистывает реплики)
@@ -118,6 +119,7 @@ class InputSystem {
         y >= transform.y &&
         y <= transform.y + transform.height
       ) {
+        battleSystem.recordManualInput();
         this.onAllySelected?.(entity.id);
         return;
       }
@@ -144,6 +146,7 @@ class InputSystem {
         y >= transform.y &&
         y <= transform.y + transform.height
       ) {
+        battleSystem.recordManualInput();
         targetComp.targetId = entity.id;
         const targetName = ecs.getComponent<NameComponent>(entity, 'name')?.name;
         console.log(`🎯 Цель → [${targetName || entity.id}] (клик)`);

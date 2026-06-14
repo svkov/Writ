@@ -55,6 +55,11 @@ export interface BattleSimulationResult {
   ticks: number;
 }
 
+export interface BattleResultFlags {
+  manualInputUsed: boolean;
+  wonWithoutInput: boolean;
+}
+
 export function hasLivingPlayerHeroes(units: BattleEndUnitState[]): boolean {
   return units.some(unit => unit.side === 'player' && !unit.summoned);
 }
@@ -70,6 +75,9 @@ export class BattleSystem {
   public onAllyDefeated?: () => void;
   public onAllEnemiesDefeated?: () => boolean;
   private resolvedOutcome: 'victory' | 'defeat' | null = null;
+  private manualInputUsed = false;
+  private wonWithoutInput = false;
+  private battleActive = false;
 
   reset() {
     this.lastTick = performance.now() / 1000;
@@ -80,8 +88,30 @@ export class BattleSystem {
     this.onDefeat = undefined;
     this.onAllEnemiesDefeated = undefined;
     this.resolvedOutcome = null;
+    this.manualInputUsed = false;
+    this.wonWithoutInput = false;
+    this.battleActive = false;
     combatStats.reset();
     scriptEngine.clearAll();
+  }
+
+  beginBattle() {
+    this.resolvedOutcome = null;
+    this.battleActive = true;
+    this.manualInputUsed = false;
+    this.wonWithoutInput = false;
+  }
+
+  recordManualInput() {
+    if (!this.battleActive || this.resolvedOutcome) return;
+    this.manualInputUsed = true;
+  }
+
+  getBattleResultFlags(): BattleResultFlags {
+    return {
+      manualInputUsed: this.manualInputUsed,
+      wonWithoutInput: this.wonWithoutInput,
+    };
   }
 
   update(deltaTime: number, currentTime: number) {
@@ -116,6 +146,8 @@ export class BattleSystem {
   forceDefeat() {
     if (this.resolvedOutcome) return;
     this.resolvedOutcome = 'defeat';
+    this.battleActive = false;
+    this.wonWithoutInput = false;
     combatStats.finish(false);
     this.onDefeat?.();
   }
@@ -245,7 +277,7 @@ export class BattleSystem {
         const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
         if (activeSkills) {
           const idx = activeSkills.skills.findIndex(s => s.id === skillId);
-          if (idx !== -1) this.activateSkill(entity.id, idx);
+          if (idx !== -1) this.activateSkill(entity.id, idx, 'script');
           else {
             const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
             if (skill?.id === skillId && skill.currentCd <= 0) this.useSkill(entity, skill, entityName, faction);
@@ -916,7 +948,9 @@ export class BattleSystem {
     this.checkBattleEnd();
   }
 
-  public triggerBasicAttack(entityId: string): boolean {
+  public triggerBasicAttack(entityId: string, source: 'manual' | 'script' = 'manual'): boolean {
+    if (this.resolvedOutcome) return false;
+    if (source === 'manual') this.recordManualInput();
     const entity = ecs.getEntity(entityId);
     if (!entity) return false;
     const se = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
@@ -938,7 +972,9 @@ export class BattleSystem {
     return target?.id ?? null;
   }
 
-  activateEntitySkill(entityId: string): boolean {
+  activateEntitySkill(entityId: string, source: 'manual' | 'script' = 'manual'): boolean {
+    if (this.resolvedOutcome) return false;
+    if (source === 'manual') this.recordManualInput();
     const entity = ecs.getEntity(entityId);
     if (!entity) return false;
     const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
@@ -953,7 +989,9 @@ export class BattleSystem {
     return true;
   }
 
-  activateSkill(playerId: string, skillIndex: number): boolean {
+  activateSkill(playerId: string, skillIndex: number, source: 'manual' | 'script' = 'manual'): boolean {
+    if (this.resolvedOutcome) return false;
+    if (source === 'manual') this.recordManualInput();
     const player = ecs.getEntity(playerId);
     if (!player) return false;
 
@@ -1324,12 +1362,16 @@ export class BattleSystem {
     if (!hasLivingPlayerHeroes(players)) {
       console.log('💀 ПОРАЖЕНИЕ: Все герои погибли.');
       this.resolvedOutcome = 'defeat';
+      this.battleActive = false;
+      this.wonWithoutInput = false;
       combatStats.finish(false);
       this.onDefeat?.();
     } else if (enemies.length === 0) {
       if (this.onAllEnemiesDefeated?.()) return;
       console.log('🎉 ПОБЕДА: Все враги повержены!');
       this.resolvedOutcome = 'victory';
+      this.battleActive = false;
+      this.wonWithoutInput = !this.manualInputUsed;
       combatStats.finish(true);
       this.onVictory?.();
     }

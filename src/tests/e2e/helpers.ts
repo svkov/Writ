@@ -83,6 +83,8 @@ const unlockedProfileSave = {
   ],
   inventory: [],
   essence: 0,
+  automationUnlocked: true,
+  firstAutoWinShown: true,
 };
 
 /**
@@ -223,14 +225,24 @@ export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВ�
  */
 export async function navigateToBattle(
   page: Page,
-  { autoMode = true, nodeName = 'Дорога', ensureRules = false } = {},
+  {
+    autoMode = true,
+    nodeName = 'Дорога',
+    ensureRules = false,
+    saveData = autoMode ? unlockedProfileSave : null,
+  }: {
+    autoMode?: boolean;
+    nodeName?: string;
+    ensureRules?: boolean;
+    saveData?: typeof unlockedProfileSave | null;
+  } = {},
 ) {
-  await page.addInitScript((saveData) => {
+  await page.addInitScript((injectedSaveData) => {
     localStorage.clear();
-    if (saveData) {
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    if (injectedSaveData) {
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(injectedSaveData));
     }
-  }, autoMode ? unlockedProfileSave : null);
+  }, saveData);
 
   await waitForAppReady(page);
   await openPreparation(page, nodeName);

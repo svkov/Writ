@@ -55,6 +55,7 @@ interface RosterSaveData {
   inventory: string[];
   essence: number;
   automationUnlocked?: boolean;
+  firstAutoWinShown?: boolean;
 }
 
 export interface CharacterCombatStatsView {
@@ -207,6 +208,7 @@ export class Roster {
   private inventory: string[] = [];
   private essence = 0;
   private automationUnlocked = false;
+  private firstAutoWinShown = false;
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -218,6 +220,7 @@ export class Roster {
     this.inventory = [];
     this.essence = 0;
     this.automationUnlocked = false;
+    this.firstAutoWinShown = false;
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
         id: def.id,
@@ -273,6 +276,17 @@ export class Roster {
 
   isAutomationUnlocked(): boolean {
     return this.automationUnlocked;
+  }
+
+  hasSeenFirstAutoWin(): boolean {
+    return this.firstAutoWinShown;
+  }
+
+  markFirstAutoWinShown(): boolean {
+    if (this.firstAutoWinShown) return false;
+    this.firstAutoWinShown = true;
+    this.save();
+    return true;
   }
 
   unlockAutomation(): boolean {
@@ -515,6 +529,7 @@ export class Roster {
       this.inventory = parsed.inventory.filter(itemId => !!getEquipmentItem(itemId));
       this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
       this.automationUnlocked = this.resolveAutomationUnlocked(parsed, restoredStates);
+      this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
     } catch {
       this.reset();
     }
@@ -537,12 +552,24 @@ export class Roster {
     ) || this.inventory.length > 0 || this.essence > 0;
   }
 
+  private resolveFirstAutoWinShown(
+    parsed: Partial<RosterSaveData>,
+    restoredStates: Map<string, CharacterState>,
+  ): boolean {
+    if (typeof parsed.firstAutoWinShown === 'boolean') {
+      return parsed.firstAutoWinShown;
+    }
+
+    return this.resolveAutomationUnlocked(parsed, restoredStates);
+  }
+
   private save() {
     this.storage?.setItem(STORAGE_KEY, JSON.stringify({
       states: Array.from(this.states.values()),
       inventory: this.inventory,
       essence: this.essence,
       automationUnlocked: this.automationUnlocked,
+      firstAutoWinShown: this.firstAutoWinShown,
     } satisfies RosterSaveData));
   }
 }

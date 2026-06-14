@@ -25,6 +25,8 @@ import { showEndlessResultScreen } from '../ui/endlessResultScreen';
 import { showReplayScreen } from '../ui/replayScreen';
 import { type LevelUpArgs } from '../ui/levelUpScreen';
 import { showPostBattleOverlay } from '../ui/postBattleOverlay';
+import { emitFirstAutoWin } from '../analytics/funnelHooks';
+import { resolvePostBattleLoot } from './postBattleRewards';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -171,7 +173,6 @@ export const AUTOMATION_UNLOCK_LEVEL_ID = 2;
 export function isAutomationTutorialLocked(levelId: number, automationUnlocked: boolean): boolean {
   return !automationUnlocked && levelId <= AUTOMATION_UNLOCK_LEVEL_ID;
 }
-
 
 const LEVELS: LevelDef[] = [
   {
@@ -699,6 +700,7 @@ class LevelManager {
   }
 
   private finalizeBattleLoad(charsToUse: CharacterState[]) {
+    battleSystem.beginBattle();
     battleSystem.onVictory = () => this.handleVictory();
     battleSystem.onDefeat = () => this.handleDefeat();
     battleSystem.onAllEnemiesDefeated = () => this.runMode === 'endless' ? this.beginEndlessIntermission() : false;
@@ -1184,6 +1186,8 @@ class LevelManager {
         rosterClasses: CHARACTER_DEFS.map(charDef => charDef.characterClass),
       })
       : [];
+    const lootResolution = resolvePostBattleLoot(lootItems);
+    lootResolution.autoGrantedItems.forEach((item) => roster.addItem(item.id));
 
     // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
     const objectiveStates = combatStats.getStates();
@@ -1202,6 +1206,12 @@ class LevelManager {
       );
     }
 
+    const battleResultFlags = battleSystem.getBattleResultFlags();
+    const celebrateFirstAutoWin = battleResultFlags.wonWithoutInput && !roster.hasSeenFirstAutoWin();
+    if (celebrateFirstAutoWin && roster.markFirstAutoWinShown()) {
+      emitFirstAutoWin(levelId);
+    }
+
     replayRecorder.finishRecording({ resultLabel: 'Победа' });
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
     const pickedItem = await showPostBattleOverlay({
@@ -1209,7 +1219,7 @@ class LevelManager {
       battleLabel: this.currentNodeName,
       elapsedSec: timeSec,
       partyHp: heroStats,
-      primaryLabel: 'На карту мира →',
+      primaryLabel: 'Дальше →',
       summaryLines: [
         ...this.consumePendingResultNotes(),
         `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
@@ -1230,8 +1240,13 @@ class LevelManager {
         essenceBonus: objectiveEssenceBonus,
       },
       stats: combatStats.getEntityBattleStats(),
-      lootItems,
+      grantedLootItems: lootResolution.autoGrantedItems,
+      lootItems: lootResolution.choiceItems,
       growth,
+      celebration: celebrateFirstAutoWin ? {
+        title: 'Ты автоматизировал бой!',
+        body: 'Пати победила по твоему скрипту, без единого ручного действия.',
+      } : undefined,
       replayAvailable: !!replayRecorder.getLastBattle(),
       onReplay: async () => {
         await showReplayScreen();

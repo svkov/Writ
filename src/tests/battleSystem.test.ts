@@ -51,7 +51,7 @@ beforeEach(() => {
   ecs.reset();
   roster.reset();
   combatLog.clear();
-  battleSystem['lastTick'] = 0;
+  battleSystem.reset();
 });
 
 describe('Формула урона', () => {
@@ -278,6 +278,40 @@ describe('BattleSystem — bounded simulation', () => {
     expect(result.outcome).toBe('timeout');
     expect(ecs.getEntity(hero.id)).toBeDefined();
     expect(ecs.getEntity(enemy.id)).toBeDefined();
+  });
+});
+
+describe('BattleSystem — conversion moment flags', () => {
+  it('помечает победу без ручного ввода как wonWithoutInput', () => {
+    const hero = makeUnit({ name: 'Герой', side: 'player', hp: 100, atk: 100, def: 0 });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 20, atk: 1, def: 0 });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+
+    battleSystem.beginBattle();
+    battleSystem.simulateToEnd(40, 10);
+
+    expect(battleSystem.getBattleResultFlags()).toEqual({
+      manualInputUsed: false,
+      wonWithoutInput: true,
+    });
+  });
+
+  it('сбрасывает wonWithoutInput если игрок нажал хотя бы одно ручное действие', () => {
+    const hero = makeUnit({ name: 'Герой', side: 'player', hp: 100, atk: 100, def: 0 });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 20, atk: 1, def: 0 });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+
+    battleSystem.beginBattle();
+    expect(battleSystem.triggerBasicAttack(hero.id)).toBe(true);
+
+    expect(battleSystem.getBattleResultFlags().manualInputUsed).toBe(true);
+
+    battleSystem.update(1, 1);
+
+    expect(battleSystem.getBattleResultFlags()).toEqual({
+      manualInputUsed: true,
+      wonWithoutInput: false,
+    });
   });
 });
 

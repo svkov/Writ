@@ -23,6 +23,10 @@ interface PostBattleOverlayArgs {
   outcome: 'victory' | 'defeat';
   battleLabel: string;
   elapsedSec: number;
+  celebration?: {
+    title: string;
+    body: string;
+  };
   partyHp?: { current: number; max: number };
   primaryLabel: string;
   summaryLines: string[];
@@ -34,6 +38,7 @@ interface PostBattleOverlayArgs {
     essenceBonus: number;
   };
   stats: EntityBattleStats[];
+  grantedLootItems?: EquipmentItem[];
   lootItems?: EquipmentItem[];
   growth?: PostBattleGrowthView;
   replayAvailable?: boolean;
@@ -45,6 +50,7 @@ interface PostBattleOverlayResult {
 }
 
 type DetailKey = 'summary' | 'stats' | 'loot' | 'growth';
+type OverlayStage = 'celebration' | 'result';
 
 export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<PostBattleOverlayResult> {
   return new Promise((resolve) => {
@@ -58,19 +64,38 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     const boxEl = box;
 
     let activeDetail: DetailKey = 'summary';
+    let stage: OverlayStage = args.celebration ? 'celebration' : 'result';
     let lootChoice: string | null | 'pending' = args.lootItems && args.lootItems.length > 0 ? 'pending' : null;
+    let celebrationTimer: number | null = null;
 
     const close = (result: PostBattleOverlayResult) => {
       window.removeEventListener('keydown', handleKeydown);
+      if (celebrationTimer !== null) {
+        window.clearTimeout(celebrationTimer);
+      }
       overlayEl.style.display = 'none';
       resolve(result);
     };
 
     const canConfirm = () => lootChoice !== 'pending';
+    const skipCelebration = () => {
+      if (stage !== 'celebration') return;
+      if (celebrationTimer !== null) {
+        window.clearTimeout(celebrationTimer);
+        celebrationTimer = null;
+      }
+      stage = 'result';
+      render();
+    };
 
     const handleKeydown = (event: KeyboardEvent) => {
       if (overlayEl.style.display !== 'flex') return;
       if ((event.target as HTMLElement | null)?.matches('input, textarea, select')) return;
+      if (stage === 'celebration' && (event.code === 'Space' || event.code === 'Enter' || event.code === 'Escape')) {
+        event.preventDefault();
+        skipCelebration();
+        return;
+      }
       if ((event.code === 'Space' || event.code === 'Enter') && canConfirm()) {
         event.preventDefault();
         close({ lootChoice: lootChoice === 'pending' ? null : lootChoice });
@@ -154,7 +179,9 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const rewardLines = [
         `XP: ${args.rewards.xp}${args.rewards.xpBonus > 0 ? ` (+${args.rewards.xpBonus} за задачи)` : ''}`,
         `Эссенция: ${args.rewards.essence}${args.rewards.essenceBonus > 0 ? ` (+${args.rewards.essenceBonus} за задачи)` : ''}`,
-        args.lootItems?.length
+        args.grantedLootItems?.length
+          ? `Трофей: ${args.grantedLootItems.map((item) => item.name).join(', ')}`
+          : args.lootItems?.length
           ? (lootChoice === 'pending'
               ? 'Трофей: выбор не завершён'
               : lootChoice
@@ -320,7 +347,49 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       boxEl.style.maxWidth = 'min(760px, calc(100vw - 32px))';
       boxEl.style.padding = '28px 30px';
       boxEl.style.textAlign = 'left';
+      boxEl.style.background = '';
       boxEl.innerHTML = '';
+
+      if (stage === 'celebration' && args.celebration) {
+        boxEl.style.background = 'linear-gradient(180deg, rgba(23,41,67,0.98) 0%, rgba(12,18,28,0.98) 100%)';
+
+        const badge = document.createElement('div');
+        badge.style.cssText = 'display:inline-flex;padding:6px 10px;border-radius:999px;background:rgba(47,140,255,0.14);border:1px solid rgba(111,180,255,0.55);font-size:12px;font-weight:800;letter-spacing:.08em;color:#9fd0ff;margin-bottom:18px;';
+        badge.textContent = 'ПЕРВАЯ АВТО-ПОБЕДА';
+        boxEl.appendChild(badge);
+
+        const title = document.createElement('div');
+        title.id = 'result-title';
+        title.style.cssText = 'font-size:34px;line-height:1.1;font-weight:900;color:#eef6ff;margin-bottom:14px;';
+        title.textContent = args.celebration.title;
+        boxEl.appendChild(title);
+
+        const body = document.createElement('div');
+        body.style.cssText = 'font-size:17px;line-height:1.6;color:#d7e6f8;max-width:540px;margin-bottom:22px;';
+        body.textContent = args.celebration.body;
+        boxEl.appendChild(body);
+
+        const footnote = document.createElement('div');
+        footnote.style.cssText = 'font-size:12px;color:#8fb2d9;margin-bottom:24px;';
+        footnote.textContent = 'Пауза на вдох. Нажми Space / Enter, если хочешь сразу посмотреть итоги.';
+        boxEl.appendChild(footnote);
+
+        const primaryButton = document.createElement('button');
+        primaryButton.id = 'result-btn';
+        primaryButton.textContent = 'Показать итоги';
+        primaryButton.style.cssText = 'background:#3498db;color:#fff;border:none;padding:13px 24px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;';
+        primaryButton.addEventListener('click', () => skipCelebration());
+        boxEl.appendChild(primaryButton);
+
+        overlayEl.style.display = 'flex';
+        if (celebrationTimer === null) {
+          celebrationTimer = window.setTimeout(() => {
+            celebrationTimer = null;
+            skipCelebration();
+          }, 1400);
+        }
+        return;
+      }
 
       const title = document.createElement('div');
       title.id = 'result-title';

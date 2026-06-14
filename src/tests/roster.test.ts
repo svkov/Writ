@@ -242,6 +242,69 @@ describe('Автоматизация', () => {
     const migratedRoster = new Roster(storage);
     expect(migratedRoster.isAutomationUnlocked()).toBe(false);
   });
+
+  it('мигрирует старый прогресс в firstAutoWinShown, чтобы не праздновать задним числом', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 2,
+            xp: 10,
+            maxHp: 215,
+            atk: 13.5,
+            def: 8.5,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 1,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasSeenFirstAutoWin()).toBe(true);
+  });
+
+  it('уважает явный firstAutoWinShown=false в сохранении', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 0,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+        firstAutoWinShown: false,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasSeenFirstAutoWin()).toBe(false);
+  });
+
+  it('markFirstAutoWinShown сохраняет флаг только один раз', () => {
+    expect(roster.hasSeenFirstAutoWin()).toBe(false);
+    expect(roster.markFirstAutoWinShown()).toBe(true);
+    expect(roster.hasSeenFirstAutoWin()).toBe(true);
+    expect(roster.markFirstAutoWinShown()).toBe(false);
+  });
 });
 
 describe('Эссенция и найм', () => {

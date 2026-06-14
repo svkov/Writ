@@ -4,12 +4,15 @@
 
 ```
 src/
+  analytics/
+    funnelHooks.ts     # локальный хук `first_auto_win` для будущей analytics-funnel
   core/
     ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
     components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
                         #   интеграция scriptEngine; onAllyDefeated callback;
                         #   статусные/пассивные эффекты снаряжения
+                        #   manualInputUsed / wonWithoutInput для первой авто-победы
                         #   механики врагов Главы 2 (buff / summon / boss phases)
                         #   и hooks записи replay / endless wave clear
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
@@ -19,7 +22,9 @@ src/
     inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
-                        #   endless run, bounded skip-simulation, result-entrypoints для replay
+                        #   endless run, bounded skip-simulation, result-entrypoints для replay,
+                        #   праздник первой авто-победы и auto-grant single-loot
+    postBattleRewards.ts # чистый helper post-battle лута: auto-grant single drop vs real choice
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов (см. раздел ниже)
@@ -105,6 +110,9 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 - `essence` в общем прогрессе
 - новых покупаемых рекрутов; авто-анлок по уровню остался только у героев Главы 1
 
+Спринт 27 добавил:
+- `firstAutoWinShown` в профиле — праздник первой авто-победы не повторяется и мигрирует старые сейвы в «уже видено»
+
 Спринт 22 не меняет ростер во время Натиска:
 - рекорды endless mode живут отдельно в `endlessModeManager`
 - replay хранится только в памяти и очищается при старте следующего боя
@@ -121,6 +129,8 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 **Ручной режим** (скрипт не запущен): все сущности с компонентом `charId` + `side === 'player'` пассивны. Атака Лиры — только по Space или клику слота ⚔️. Тестовые сущности без `charId` продолжают авто-атаковать — тесты не ломаются.
 
 **Режим автозапуска**: `PrepResult.autoMode` → `pendingAutoMode` в `main.ts`. В `onPartyCreated`, если `pendingAutoMode === true` → `scriptEngine.start()` + `nodeEditor.syncUI()`. В `onBeforeLoad` всегда вызывается `scriptEngine.stop()`.
+
+`battleSystem` дополнительно считает `manualInputUsed` только по боевому ручному вводу: атака, скилл, смена цели `Tab` и клики по полю. Это превращается в `wonWithoutInput` при победе и используется спринтом 27.
 
 ## Нижняя панель
 
@@ -220,5 +230,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
 | `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
+| `postBattleRewards.test.ts` | Чистая логика post-battle лута: auto-grant single drop vs выбор |
+| `funnelHooks.test.ts` | Локальный хук `first_auto_win` для будущей аналитики |
 
 Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.
