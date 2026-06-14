@@ -29,6 +29,8 @@ import { showWorkshopScreen } from './ui/workshopScreen';
 import { endlessHud } from './ui/endlessHud';
 import { replayRecorder } from './core/replayRecorder';
 import { roster } from './core/roster';
+import { showTitleScreen } from './ui/titleScreen';
+import { isProfileResetAction } from './core/titleFlow';
 
 const app = new Application();
 
@@ -138,6 +140,10 @@ async function init() {
 
   async function goToWorldMap() {
     const selection = await showWorldMap();
+    await handleWorldMapSelection(selection);
+  }
+
+  async function handleWorldMapSelection(selection: string | 'sandbox' | 'workshop') {
     if (selection === 'workshop') {
       await showWorkshopScreen();
       await goToWorldMap();
@@ -300,8 +306,25 @@ async function init() {
     }
   });
 
-  // Стартуем с карты мира
-  await goToWorldMap();
+  const initialWorldMapSelection = showWorldMap();
+  const titleAction = await showTitleScreen(app, {
+    hasSavedProfile: roster.hasSavedProfile(),
+  });
+
+  if (isProfileResetAction(titleAction)) {
+    roster.reset();
+    scriptLibrary.reset();
+    tooltipSystem.resetSeen();
+    worldMap.reset();
+  }
+
+  if (titleAction === 'sandbox') {
+    const sandboxBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.includes('Тест-стенд'));
+    sandboxBtn?.click();
+  }
+
+  await handleWorldMapSelection(await initialWorldMapSelection);
 
   console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
 }

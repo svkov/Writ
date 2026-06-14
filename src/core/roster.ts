@@ -247,6 +247,10 @@ export class Roster {
     return CHARACTER_DEFS.find(d => d.id === id);
   }
 
+  hasSavedProfile(): boolean {
+    return Boolean(this.storage?.getItem(STORAGE_KEY));
+  }
+
   getUnlocked(): CharacterState[] {
     return Array.from(this.states.values()).filter(s => s.unlocked);
   }

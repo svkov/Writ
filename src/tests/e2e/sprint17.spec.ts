@@ -1,8 +1,9 @@
 import { test, expect } from 'playwright/test';
-import { navigateToBattle } from './helpers';
+import { dismissTitleScreen, navigateToBattle } from './helpers';
 
 /** Ждёт появления карты мира (после старта или возврата с уровня) */
 async function waitForWorldMap(page: import('playwright/test').Page) {
+  await dismissTitleScreen(page);
   // Карта — динамически создаваемый overlay; ищем текст-заголовок
   await page.waitForFunction(
     () => document.body.innerText.includes('ГЛАВА 1'),

@@ -110,6 +110,28 @@ export async function waitForAppReady(page: Page) {
   );
 }
 
+export async function dismissTitleScreen(page: Page, preferredAction: 'continue' | 'new' = 'continue') {
+  const titleScreen = page.locator('[data-title-screen="true"]');
+  if (await titleScreen.count() === 0) return;
+
+  const preferred = page.locator(`[data-title-action="${preferredAction}"]`);
+  if (await preferred.count() > 0) {
+    await page.evaluate((action: string) => {
+      (document.querySelector(`[data-title-action="${action}"]`) as HTMLButtonElement | null)?.click();
+    }, preferredAction);
+    await titleScreen.waitFor({ state: 'detached', timeout: 10000 });
+    return;
+  }
+
+  const fallback = page.locator('[data-title-action="new"]');
+  if (await fallback.count() > 0) {
+    await page.evaluate(() => {
+      (document.querySelector('[data-title-action="new"]') as HTMLButtonElement | null)?.click();
+    });
+    await titleScreen.waitFor({ state: 'detached', timeout: 10000 });
+  }
+}
+
 async function dismissStartOverlays(page: Page) {
   await page.evaluate(() => {
     document.getElementById('unlock-btn')?.click();
@@ -119,6 +141,7 @@ async function dismissStartOverlays(page: Page) {
 }
 
 export async function waitForWorldMap(page: Page, chapterHeading = 'ГЛАВА 1') {
+  await dismissTitleScreen(page);
   await page.waitForFunction(
     (heading: string) => document.body.innerText.includes(heading),
     chapterHeading,
@@ -127,6 +150,7 @@ export async function waitForWorldMap(page: Page, chapterHeading = 'ГЛАВА 1
 }
 
 export async function openPreparation(page: Page, nodeName = 'Дорога') {
+  await dismissTitleScreen(page);
   await dismissStartOverlays(page);
 
   let startVisible = false;

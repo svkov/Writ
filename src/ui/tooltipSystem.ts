@@ -80,6 +80,15 @@ class TooltipSystem {
   isSeen(id: string): boolean {
     return localStorage.getItem(`tip_seen_${id}`) === '1';
   }
+
+  resetSeen(): void {
+    const keysToRemove: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith('tip_seen_')) keysToRemove.push(key);
+    }
+    keysToRemove.forEach(key => localStorage.removeItem(key));
+  }
 }
 
 export const tooltipSystem = new TooltipSystem();

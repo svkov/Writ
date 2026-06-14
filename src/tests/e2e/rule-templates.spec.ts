@@ -1,5 +1,6 @@
 import { test, expect } from 'playwright/test';
 import { Page } from 'playwright/test';
+import { dismissTitleScreen } from './helpers';
 
 const unlockedProfileSave = {
   states: [
@@ -22,6 +23,7 @@ async function openPreparationScreen(page: Page) {
 
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
+  await dismissTitleScreen(page);
 
   // Закрыть начальные оверлеи
   await page.evaluate(() => {

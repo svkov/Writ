@@ -1,4 +1,5 @@
 import { expect, Page, test } from 'playwright/test';
+import { dismissTitleScreen } from './helpers';
 
 const unlockedProfileSave = {
   states: [
@@ -19,6 +20,7 @@ async function waitForApp(page: Page) {
 }
 
 async function openPreparation(page: Page) {
+  await dismissTitleScreen(page);
   await page.evaluate(() => {
     document.getElementById('unlock-btn')?.click();
     (document.querySelector('#dialogue-overlay button') as HTMLElement | null)?.click();

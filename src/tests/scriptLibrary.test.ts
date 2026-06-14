@@ -6,6 +6,7 @@ class MemoryStorage {
   private values = new Map<string, string>();
   getItem(key: string) { return this.values.get(key) ?? null; }
   setItem(key: string, value: string) { this.values.set(key, value); }
+  removeItem(key: string) { this.values.delete(key); }
 }
 
 const rules: Rule[] = [{
@@ -29,5 +30,16 @@ describe('ScriptLibrary', () => {
     library.ensureCharacter('archer', rules);
     for (let index = 0; index < 4; index++) expect(library.duplicateActive('archer')).not.toBeNull();
     expect(library.duplicateActive('archer')).toBeNull();
+  });
+
+  it('reset очищает библиотеку и storage', () => {
+    const storage = new MemoryStorage();
+    const library = new ScriptLibrary(storage);
+    library.ensureCharacter('archer', rules);
+
+    library.reset();
+
+    expect(library.getCharacter('archer')).toBeNull();
+    expect(storage.getItem('automate_rpg_script_library_v1')).toBeNull();
   });
 });

@@ -182,6 +182,20 @@ describe('Разблокировка персонажей', () => {
 });
 
 describe('Автоматизация', () => {
+  it('видит наличие сохранённого профиля по storage key', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [],
+        inventory: [],
+        essence: 0,
+      }),
+    });
+
+    const savedRoster = new Roster(storage);
+    expect(savedRoster.hasSavedProfile()).toBe(true);
+    expect(new Roster(createStorage()).hasSavedProfile()).toBe(false);
+  });
+
   it('unlockAutomation открывает авто-режим и сохраняет флаг', () => {
     expect(roster.unlockAutomation()).toBe(true);
     expect(roster.isAutomationUnlocked()).toBe(true);
@@ -395,6 +409,9 @@ function createStorage(seed: Record<string, string> = {}) {
     },
     setItem(key: string, value: string) {
       store.set(key, value);
+    },
+    removeItem(key: string) {
+      store.delete(key);
     },
   };
 }

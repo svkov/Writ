@@ -32,6 +32,7 @@ src/
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
                         #   equipment per hero, Эссенция и покупка рекрутов; синглтон `roster`
+    titleFlow.ts        # чистая модель стартового меню титула: действия Continue / New Game / Sandbox
   render/
     battleBackground.ts # процедурный фон боя по biome/seed; многослойная сцена и детали глубины
     characterAnimation.ts # чистые хелперы поз атаки; guard получает отдельную кинематику меча/щита
@@ -43,6 +44,7 @@ src/
     endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
     endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
     equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
+    heroPortraits.ts    # процедурные SVG-портреты героев для титула и Мастерской
     uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, вкладки Q/W/E, слоты кулдаунов
     postBattleOverlay.ts # единый post-battle overlay: итоги, статистика, трофеи, рост, replay
     lootScreen.ts       # рендер выбора трофея внутри post-battle overlay
@@ -55,6 +57,7 @@ src/
     objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
     replayScreen.ts     # таймлайн последнего боя: play/pause/seek, события, flow-вид правила
     levelUpScreen.ts    # форматтеры и summary level-up внутри post-battle overlay
+    titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
     unlockScreen.ts     # форматтеры summary разблокировки нового персонажа
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)

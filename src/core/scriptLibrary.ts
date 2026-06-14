@@ -16,6 +16,7 @@ type ScriptLibraryData = Record<string, CharacterScriptLibrary>;
 interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 const STORAGE_KEY = 'automate_rpg_script_library_v1';
@@ -82,6 +83,15 @@ export class ScriptLibrary {
     library.active = preset.id;
     this.save();
     return preset;
+  }
+
+  reset() {
+    this.data = {};
+    if (typeof this.storage?.removeItem === 'function') {
+      this.storage.removeItem(STORAGE_KEY);
+      return;
+    }
+    this.save();
   }
 
   private save() {
