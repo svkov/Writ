@@ -2,6 +2,7 @@ import { roster } from '../core/roster';
 import { canUnlock, describeSkillNode, getTree, type SkillNode } from '../core/skillTree';
 import { renderSkillTree } from './skillTreeScreen';
 import { createEquipmentPanel } from './equipmentScreen';
+import { createHeroPortrait, getHeroPortraitPreset } from './heroPortraits';
 
 type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'recruits';
 
@@ -27,15 +28,6 @@ const CLASS_LABELS = {
   mage: 'Маг',
   warrior: 'Воин',
 } as const;
-
-const HERO_GLYPHS: Record<string, string> = {
-  archer: '➶',
-  healer: '✚',
-  paladin: '🛡',
-  zara: '✶',
-  kaios: '⚔',
-  grim: '☠',
-};
 
 export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
   return new Promise(resolve => {
@@ -282,6 +274,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       if (!hero) return;
 
       const { state, def, stats } = hero;
+      const portraitPreset = getHeroPortraitPreset(charId);
       const showcase = document.createElement('section');
       showcase.dataset.workshopHero = 'true';
       showcase.style.cssText = 'display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:18px;align-items:stretch;';
@@ -297,10 +290,13 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         'justify-content:space-between',
         'min-height:280px',
       ].join(';');
-      const glyph = document.createElement('div');
-      glyph.style.cssText = 'font-size:86px;line-height:1;color:#fff;filter:drop-shadow(0 10px 18px rgba(0,0,0,0.35));';
-      glyph.textContent = HERO_GLYPHS[charId] ?? '✦';
-      portrait.appendChild(glyph);
+      const portraitArt = createHeroPortrait(charId);
+      portraitArt.style.maxWidth = '100%';
+      portrait.appendChild(portraitArt);
+      const roleRibbon = document.createElement('div');
+      roleRibbon.style.cssText = 'font-size:11px;color:#dfeaff;letter-spacing:.08em;font-weight:bold;text-transform:uppercase;';
+      roleRibbon.textContent = portraitPreset.roleLabel;
+      portrait.appendChild(roleRibbon);
       const quote = document.createElement('div');
       quote.style.cssText = 'font-size:13px;color:#d7e4f5;line-height:1.6;max-width:220px;';
       quote.textContent = `“${def.quote}”`;

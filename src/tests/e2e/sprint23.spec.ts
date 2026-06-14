@@ -270,7 +270,7 @@ test.describe('Спринт 23 — формация и агр', () => {
       const enemy = ecs.getEntities()
         .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
       if (!enemy) return;
-      ecs.addComponent(enemy, 'statusEffects', { effects: [{ type: 'marked', duration: 3 }] });
+      ecs.addComponent(enemy, 'statusEffects', { effects: [{ type: 'marked', duration: 8 }] });
     });
 
     await page.waitForFunction(async () => {
