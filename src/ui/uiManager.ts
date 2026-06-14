@@ -41,6 +41,15 @@ export interface PartyMemberInfo {
   name: string;
 }
 
+export type UIScreenId =
+  | 'boot'
+  | 'title'
+  | 'world_map'
+  | 'preparation'
+  | 'battle'
+  | 'workshop'
+  | 'sandbox';
+
 export class UIManager {
   public timeScale: TimeScale = 1;
   private skillSlots: Map<string, HTMLElement> = new Map();
@@ -59,6 +68,8 @@ export class UIManager {
   private inBattleMode: boolean = false;
   private battleScriptFlow: HTMLElement | null = null;
   private battleScriptTitleEl: HTMLElement | null = null;
+  private currentScreen: UIScreenId = 'boot';
+  private currentLevelId: number | null = null;
 
   constructor() {
     this.createTooltip();
@@ -179,6 +190,19 @@ export class UIManager {
     document.querySelectorAll('.tab-content').forEach(content => {
       content.classList.toggle('active', content.id === `tab-${tabId}`);
     });
+  }
+
+  public setScreen(screen: UIScreenId, levelId: number | null = this.currentLevelId) {
+    this.currentScreen = screen;
+    this.currentLevelId = levelId;
+  }
+
+  public getCurrentScreen(): UIScreenId {
+    return this.currentScreen;
+  }
+
+  public getCurrentLevelId(): number | null {
+    return this.currentLevelId;
   }
 
   // ── Режим боя ─────────────────────────────────────────────────────────

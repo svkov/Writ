@@ -5,7 +5,8 @@
 ```
 src/
   analytics/
-    funnelHooks.ts     # локальный хук `first_auto_win` для будущей analytics-funnel
+    funnelHooks.ts     # локальный event-bus funnel-событий: editor_opened / first_auto_win / chapter1_complete
+    track.ts           # клиентский трекер: anonId, localStorage buffer/retry, sendBeacon/fetch keepalive, /feedback
   core/
     ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
     components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)
@@ -44,8 +45,10 @@ src/
     endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
     endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
     equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
+    feedbackButton.ts   # глобальная кнопка фидбека: форма, screen/levelId context и отправка через analytics tracker
     heroPortraits.ts    # процедурные SVG-портреты героев для титула и Мастерской
     uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, вкладки Q/W/E, слоты кулдаунов
+                        #   + текущее screen/levelId context для фидбек-канала
     postBattleOverlay.ts # единый post-battle overlay: итоги, статистика, трофеи, рост, replay
     lootScreen.ts       # рендер выбора трофея внутри post-battle overlay
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
@@ -234,6 +237,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
 | `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
 | `postBattleRewards.test.ts` | Чистая логика post-battle лута: auto-grant single drop vs выбор |
-| `funnelHooks.test.ts` | Локальный хук `first_auto_win` для будущей аналитики |
+| `funnelHooks.test.ts` | Локальный event-bus funnel-событий (`editor_opened`, `first_auto_win`, `chapter1_complete`) |
+| `track.test.ts` | Чистая логика analytics tracker: anonId, дедуп, буфер/ретрай, session_end, feedback delivery |
 
 Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.

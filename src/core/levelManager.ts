@@ -25,7 +25,7 @@ import { showEndlessResultScreen } from '../ui/endlessResultScreen';
 import { showReplayScreen } from '../ui/replayScreen';
 import { type LevelUpArgs } from '../ui/levelUpScreen';
 import { showPostBattleOverlay } from '../ui/postBattleOverlay';
-import { emitFirstAutoWin } from '../analytics/funnelHooks';
+import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
 import { resolvePostBattleLoot } from './postBattleRewards';
 
 export interface EnemyAiCard {
@@ -1210,6 +1210,9 @@ class LevelManager {
     const celebrateFirstAutoWin = battleResultFlags.wonWithoutInput && !roster.hasSeenFirstAutoWin();
     if (celebrateFirstAutoWin && roster.markFirstAutoWinShown()) {
       emitFirstAutoWin(levelId);
+    }
+    if (levelId === 4) {
+      emitChapter1Complete();
     }
 
     replayRecorder.finishRecording({ resultLabel: 'Победа' });

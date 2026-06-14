@@ -13,6 +13,7 @@ import { getLevelEnemyNames, type LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
 import { createTemplateRules, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
+import { emitEditorOpened } from '../analytics/funnelHooks';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -146,6 +147,7 @@ export function showPreparationScreen(options: {
       'display:flex', 'align-items:center', 'justify-content:center',
       'font-family:system-ui,-apple-system,sans-serif',
     ].join(';');
+    emitEditorOpened();
 
     function doResolve() {
       overlay.remove();

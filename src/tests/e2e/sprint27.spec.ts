@@ -121,6 +121,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
     await expect.poll(async () => {
       return page.evaluate(() => {
         return ((window as Window & { __S27_FUNNEL_EVENTS__?: Array<{ type: string; levelId: number }> }).__S27_FUNNEL_EVENTS__ ?? [])
+          .filter((event) => event.type === 'first_auto_win')
           .map((event) => ({ type: event.type, levelId: event.levelId }));
       });
     }).toEqual([{ type: 'first_auto_win', levelId: 1 }]);
@@ -165,7 +166,9 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
 
     await expect.poll(async () => {
       return page.evaluate(() => {
-        return (window as Window & { __S27_FUNNEL_EVENTS__?: unknown[] }).__S27_FUNNEL_EVENTS__?.length ?? 0;
+        return ((window as Window & { __S27_FUNNEL_EVENTS__?: Array<{ type: string }> }).__S27_FUNNEL_EVENTS__ ?? [])
+          .filter((event) => event.type === 'first_auto_win')
+          .length;
       });
     }).toBe(0);
   });
@@ -178,20 +181,23 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       (window as Window & { __AUTO_RPG_TEST_FORCE_LOOT__?: boolean }).__AUTO_RPG_TEST_FORCE_LOOT__ = true;
     }, {
       ...autoWinEligibleSave,
+      inventory: [
+        'pathfinder_bow',
+        'demon_hunter_bow',
+        'restoration_wand',
+        'wasteland_shield',
+        'leather_jerkin',
+        'scale_mail',
+        'sage_cloak',
+        'bloodstone',
+        'speed_rune',
+        'hunter_sigil',
+      ],
       firstAutoWinShown: true,
     });
 
     await waitForAppReady(page);
-    await page.evaluate(async () => {
-      // @ts-expect-error browser-side Vite source import
-      const { worldMap } = await import('/src/core/worldMap.ts');
-      worldMap.reset();
-      worldMap.markCompleted('s1');
-      worldMap.markCompleted('s2');
-      worldMap.markCompleted('s3');
-    });
-
-    await openPreparation(page, 'Арена');
+    await openPreparation(page, 'Дорога');
     await startBattleFromPreparation(page, { autoMode: true });
     await forceVictory(page);
 
@@ -202,9 +208,9 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       return page.evaluate(async () => {
         // @ts-expect-error browser-side Vite source import
         const { roster } = await import('/src/core/roster.ts');
-        return roster.getOwnedItemIds().length;
+        return roster.getOwnedItemIds().includes('hunter_bow');
       });
-    }).toBe(1);
+    }).toBe(true);
 
     await page.keyboard.press('Enter');
     await expect(page.locator('#result-overlay')).toBeHidden();

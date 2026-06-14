@@ -103,6 +103,9 @@ export async function dismissDialogs(page: Page, maxAttempts = 15) {
 }
 
 export async function waitForAppReady(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('__noTrack', '1');
+  });
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.waitForFunction(
     () => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true,
@@ -263,6 +266,7 @@ export async function navigateToBattle(
 ) {
   await page.addInitScript((injectedSaveData) => {
     localStorage.clear();
+    localStorage.setItem('__noTrack', '1');
     if (injectedSaveData) {
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(injectedSaveData));
     }

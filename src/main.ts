@@ -31,6 +31,9 @@ import { replayRecorder } from './core/replayRecorder';
 import { roster } from './core/roster';
 import { showTitleScreen } from './ui/titleScreen';
 import { isProfileResetAction } from './core/titleFlow';
+import { analyticsTracker } from './analytics/track';
+import { onFunnelEvent } from './analytics/funnelHooks';
+import { feedbackButton } from './ui/feedbackButton';
 
 const app = new Application();
 
@@ -59,6 +62,22 @@ async function init() {
   }
 
   renderSystem = new RenderSystem(app);
+  uiManager.setScreen('boot', null);
+  void analyticsTracker.startSession();
+  feedbackButton.init({ uiManager });
+  onFunnelEvent((event) => {
+    if (event.type === 'editor_opened') {
+      void analyticsTracker.trackEditorOpened();
+      return;
+    }
+    if (event.type === 'first_auto_win') {
+      void analyticsTracker.trackFirstAutoWin(event.levelId);
+      return;
+    }
+    if (event.type === 'chapter1_complete') {
+      void analyticsTracker.trackChapter1Complete();
+    }
+  });
 
   // Настраиваем ввод (один раз — слушатели не пересоздаются между уровнями)
   inputSystem.init(app.canvas, '');
@@ -106,6 +125,7 @@ async function init() {
     levelManager.configureSandbox(false);
     currentNodeId = nodeId;
     const node = worldMap.getNodeById(nodeId)!;
+    uiManager.setScreen('preparation', node.levelId);
     const currentScripts = nodeEditor.getCharScripts();
     for (const [charId, rules] of currentScripts) scriptLibrary.ensureCharacter(charId, rules);
     const scripts = new Map([...currentScripts.keys()].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
@@ -119,11 +139,15 @@ async function init() {
       automationUnlocked: !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked()),
       defaultAutoMode: roster.isAutomationUnlocked(),
       automationLockReason: getAutomationLockReason(node.levelId),
-      openWorkshop: (workshopOptions) => showWorkshopScreen({
-        closeLabel: '← К подготовке',
-        initialSection: workshopOptions?.initialSection,
-        initialCharId: workshopOptions?.initialCharId,
-      }),
+      openWorkshop: async (workshopOptions) => {
+        uiManager.setScreen('workshop', node.levelId);
+        await showWorkshopScreen({
+          closeLabel: '← К подготовке',
+          initialSection: workshopOptions?.initialSection,
+          initialCharId: workshopOptions?.initialCharId,
+        });
+        uiManager.setScreen('preparation', node.levelId);
+      },
     });
     if (result.cancelled) { await goToWorldMap(); return; }
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
@@ -139,17 +163,20 @@ async function init() {
   }
 
   async function goToWorldMap() {
+    uiManager.setScreen('world_map', null);
     const selection = await showWorldMap();
     await handleWorldMapSelection(selection);
   }
 
   async function handleWorldMapSelection(selection: string | 'sandbox' | 'workshop') {
     if (selection === 'workshop') {
+      uiManager.setScreen('workshop', null);
       await showWorkshopScreen();
       await goToWorldMap();
       return;
     }
     if (selection === 'sandbox') {
+      uiManager.setScreen('sandbox', null);
       const config = await showSandboxScreen();
       if (!config) { await goToWorldMap(); return; }
       currentNodeId = null;
@@ -187,6 +214,7 @@ async function init() {
       // heroId теперь не нужен отдельно — используем onPartyCreated
     },
     onPartyCreated: (party) => {
+      uiManager.setScreen('battle', levelManager.currentLevel);
       currentParty = party;
       nodeEditor.setEnemyNames(getLevelEnemyNames(levelManager.currentLevel));
       nodeEditor.setParty(party);
@@ -307,6 +335,8 @@ async function init() {
   });
 
   const initialWorldMapSelection = showWorldMap();
+  uiManager.setScreen('world_map', null);
+  uiManager.setScreen('title', null);
   const titleAction = await showTitleScreen(app, {
     hasSavedProfile: roster.hasSavedProfile(),
   });
@@ -319,11 +349,13 @@ async function init() {
   }
 
   if (titleAction === 'sandbox') {
+    uiManager.setScreen('sandbox', null);
     const sandboxBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
       .find(button => button.textContent?.includes('Тест-стенд'));
     sandboxBtn?.click();
   }
 
+  uiManager.setScreen('world_map', null);
   await handleWorldMapSelection(await initialWorldMapSelection);
 
   console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
@@ -385,8 +417,13 @@ init().catch(console.error);
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    void analyticsTracker.trackSessionEnd();
     app.ticker.stop();
   } else {
     app.ticker.start();
   }
+});
+
+window.addEventListener('beforeunload', () => {
+  void analyticsTracker.trackSessionEnd();
 });

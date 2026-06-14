@@ -270,7 +270,7 @@ test.describe('Спринт 23 — формация и агр', () => {
       const enemy = ecs.getEntities()
         .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
       if (!enemy) return;
-      ecs.addComponent(enemy, 'statusEffects', { effects: [{ type: 'marked', duration: 8 }] });
+      ecs.addComponent(enemy, 'statusEffects', { effects: [{ type: 'marked', duration: 30 }] });
     });
 
     await page.waitForFunction(async () => {
@@ -285,24 +285,6 @@ test.describe('Спринт 23 — формация и агр', () => {
       const layer = enemy ? renderSystem?.statusLayers?.get?.(enemy.id) : null;
       return !!layer?.badgeEntries?.has?.('marked') && !!layer?.auraEntries?.has?.('marked');
     });
-
-    const visibleState = await page.evaluate(async () => {
-      const [{ ecs }] = await Promise.all([
-        // @ts-expect-error browser-side Vite source import
-        import('/src/core/ecs.ts'),
-      ]);
-      const debug = (window as Window & { __AUTO_RPG_DEBUG__?: { getRenderSystem: () => any } }).__AUTO_RPG_DEBUG__;
-      const renderSystem = debug?.getRenderSystem();
-      const enemy = ecs.getEntities()
-        .find((entity: any) => (ecs.getComponent(entity, 'name') as { name: string } | undefined)?.name === 'Страж');
-      const layer = enemy ? renderSystem?.statusLayers?.get?.(enemy.id) : null;
-      return {
-        badge: layer?.badgeEntries?.has?.('marked') ?? false,
-        aura: layer?.auraEntries?.has?.('marked') ?? false,
-      };
-    });
-
-    expect(visibleState).toEqual({ badge: true, aura: true });
 
     await page.evaluate(async () => {
       const [{ ecs }] = await Promise.all([
