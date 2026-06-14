@@ -24,15 +24,15 @@
 
 | Задача | Роль | Док |
 |--------|------|-----|
-| 🔴 **Челлендж Гл.1** | precondition хука: без трения ручного боя нет мотива к автоматизации (F-1) | [chapter1-challenge](design/backlog/chapter1-challenge.md) |
+| 🔴 **Челлендж Гл.1** | precondition хука: без трения ручного боя нет мотива к автоматизации (F-1); отгружено в спринте 26 | [chapter1-challenge](design/reference/chapter1-challenge.md) |
 | **Аналитика воронки** | keystone: без неё метрики ворот непроверяемы | [analytics-funnel](design/backlog/analytics-funnel.md) |
-| Момент конверсии | явный праздник первой авто-победы = фиксация «ага» | [conversion-moment](design/backlog/conversion-moment.md) |
+| Момент конверсии | явный праздник первой авто-победы = фиксация «ага»; отгружено в спринте 27 | [conversion-moment](design/reference/conversion-moment.md) |
 | Кнопка фидбека | «20 игроков скажут, где отвалились» | [feedback-button](design/backlog/feedback-button.md) |
 | Имя + титульный экран | точка входа и первое впечатление | [title-screen](design/backlog/title-screen.md) |
 
 ⚠️ **Открытый риск хука (F-2):** скрипты предлагаются раньше, чем игрок ощутил боль ручного боя → автоматизация кажется навязанной. Завязан на «Челлендж Гл.1»: пейсинг unlock-а двигать вместе с кривой сложности, не отдельно.
 
-**Слайс-смежное (P2):** [e2e-smoke-chapter1](design/backlog/e2e-smoke-chapter1.md) (защищает кор-петлю Гл.1) · [post-battle-flow](design/backlog/post-battle-flow.md) (F-3, лишний клик за трофеями) · [skill-copy-cleanup](design/backlog/skill-copy-cleanup.md) (F-4 тех-id + F-6 дубль статов).
+**Слайс-смежное (P2), уже отгружено в спринтах 26–28:** [e2e-smoke-chapter1](design/reference/e2e-smoke-chapter1.md) (защищает кор-петлю Гл.1) · [post-battle-flow](design/reference/post-battle-flow.md) (F-3, лишний клик за трофеями) · [skill-copy-cleanup](design/reference/skill-copy-cleanup.md) (F-4 тех-id + F-6 дубль статов).
 
 **Горизонт уточнён (сессия 2026-06-14): сначала dogfooding, потом внешний показ.** Билд «сырой даже для себя» → 26–29 доводят срез до «хорошо для меня» с собственными плейтестами как петлёй фидбека, 30 ставит аналитику+фидбек-кнопку, **внешние ворота (≈20 игроков) переезжают за горизонт 30**. Это сдвигает [analytics-funnel](design/backlog/analytics-funnel.md)/[feedback-button](design/backlog/feedback-button.md) вниз (инструмент для внешних) и поднимает полировку хаба/мастерской (F-5/F-6/F-7) из ⚪ внутрь окна. План спринтов 26–30 — в [active-sprint.md](active-sprint.md).
 
@@ -115,8 +115,8 @@
 
 - **Сквозной баланс Глав 1–3** — sandbox как инструмент метрик, проход по кривой, регресс-якоря на seed, мелкий UX-полиш + **debug-API `window.__gameDebug` для агентной проверки решаемости/достижимости** (раздел E)
   → [design/backlog/balance-pass.md](design/backlog/balance-pass.md)
-- **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — расширить e2e от навигации до сквозного прохода Гл.1 с фиксацией момента «ага»; без скриншот-диффов. Дёшево, ловит поломки кор-петли
-  → [design/backlog/e2e-smoke-chapter1.md](design/backlog/e2e-smoke-chapter1.md)
+- **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — отгружено в спринте 26: e2e расширен от навигации до сквозного прохода Гл.1; без скриншот-диффов
+  → [design/reference/e2e-smoke-chapter1.md](design/reference/e2e-smoke-chapter1.md)
 - **Code splitting для production build** `P3` `dx/tech-debt` — убрать Vite warning про main chunk >500 kB без ухудшения первого запуска
   → [design/backlog/build-code-splitting.md](design/backlog/build-code-splitting.md)
 
