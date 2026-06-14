@@ -334,8 +334,7 @@ async function init() {
     }
   });
 
-  const initialWorldMapSelection = showWorldMap();
-  uiManager.setScreen('world_map', null);
+  // Титул — первый экран; карта не инициализируется до выбора в титуле (F-9)
   uiManager.setScreen('title', null);
   const titleAction = await showTitleScreen(app, {
     hasSavedProfile: roster.hasSavedProfile(),
@@ -355,8 +354,7 @@ async function init() {
     sandboxBtn?.click();
   }
 
-  uiManager.setScreen('world_map', null);
-  await handleWorldMapSelection(await initialWorldMapSelection);
+  await goToWorldMap();
 
   console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
 }
