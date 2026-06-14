@@ -4,6 +4,8 @@ pre-commit:
       run: npm run lint:agent-env -- --staged
     design-docs:
       run: npm run lint:docs
+    feedback-log:
+      run: npm run lint:feedback
     exports:
       run: npm run lint:exports
     types:
