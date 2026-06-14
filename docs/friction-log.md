@@ -20,6 +20,14 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-14 · Спринт 31
+
+- **[code-smell]** `RenderSystem` регистрирует `window.addEventListener('resize', this._onResize)` в конструкторе, но не имеет `destroy()`-метода с `removeEventListener` — при создании более одного экземпляра (тесты, hot-reload) листенеры накапливаются · воспроизв.: нет в текущем single-instance использовании · где: `src/render/renderSystem.ts:45` · проверено: да · статус: backlog · действие: tech-debt; при введении destroy-жизненного-цикла добавить `removeEventListener`
+- **[code-smell]** `StorageLike` продублирован в `worldMap.ts` и `roster.ts` с расходящейся формой (у worldMap есть `removeItem`, у roster — нет); будущие save-системы будут брать одну из двух версий наугад · воспроизв.: всегда · где: `src/core/worldMap.ts:131`, `src/core/roster.ts:48` · проверено: да · статус: backlog · действие: при следующей задаче, касающейся storage, вынести в `src/core/storage.ts`
+- **[test-flaky]** E2E sprint20 «экипировка меняет статы, один предмет нельзя надеть на двоих, состояние переживает reload» тайм-аутит на 3.0m; sprint21 (2 теста), sprint23 (трекер задач), sprint25 (2 теста), sprint28 (2 теста), sprint29 (портреты) — дополнительно падают в отдельном запуске; ни один из этих spec-файлов не изменялся в спринте 31 · воспроизв.: иногда (вся пятёрка проходила 50/50 в sprint30) · где: `npm run test:e2e` в worktree-31 · проверено: да · статус: open · действие: sprint27/sprint30 тесты (прямо касающиеся новых фич) проходят 6/6; регрессия отсутствует; flake требует отдельного ретрая на свежем сервере
+
+---
+
 ## 2026-06-14 · Спринт 30
 
 - **[env/auth]** новый sprint-worktree стартовал без `node_modules`, из-за чего dev-субагент не мог выполнить `npm test` / `npm run build` / `npm run dev` / `npm run test:e2e` до `npm ci` · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprint30` · проверено: да · статус: wontfix · действие: тимлид выполнил `npm ci` и независимую приёмку; постоянное правило worktree не менялось
