@@ -81,6 +81,7 @@ export function renderSkillTree(
       const isSelected = node.id === selectedNodeId;
 
       const el = document.createElement('div');
+      el.dataset.skillNode = node.id;
       el.style.cssText = [
         `border:1.5px solid ${isSelected ? '#f0c36a' : c.border}`,
         `background:${c.bg}`,

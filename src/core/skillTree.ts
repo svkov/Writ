@@ -49,6 +49,24 @@ export const SKILL_UNLOCK_KEYS = {
   paladinCoverAction: 'action:cover_ally',
 } as const;
 
+const CONDITION_UNLOCK_LABELS: Record<string, string> = {
+  [SKILL_UNLOCK_KEYS.archerMarkedCondition]: 'цель помечена',
+  [SKILL_UNLOCK_KEYS.healerShieldCondition]: 'союзник под щитом',
+  [SKILL_UNLOCK_KEYS.healerRegenerationCondition]: 'союзник с регенерацией',
+  [SKILL_UNLOCK_KEYS.paladinRalliedCondition]: 'союзник воодушевлён',
+};
+
+const STATUS_LABELS: Record<StatusEffect, string> = {
+  stun: 'Оглушение',
+  shield: 'Щит',
+  burn: 'Горение',
+  poison: 'Яд',
+  marked: 'Пометка',
+  rallied: 'Воодушевление',
+  regeneration: 'Регенерация',
+  weakened: 'Ослабление',
+};
+
 const TREES: CharacterSkillTree[] = [
   {
     charId: 'archer',
@@ -89,7 +107,7 @@ const TREES: CharacterSkillTree[] = [
           {
             id: 'archer_shadow_2',
             name: 'Отметить цель',
-            description: '★ Открывает статус marked и скилл «Отметить цель»',
+            description: '★ Открывает пометку цели и скилл «Отметить цель»',
             tier: 2,
             branch: 'shadow',
             bonus: {},
@@ -98,7 +116,7 @@ const TREES: CharacterSkillTree[] = [
               name: 'Отметить цель',
               icon: '🏹',
               cooldown: 6,
-              description: 'Накладывает marked на 6с: союзники наносят +15% урона',
+              description: 'Помечает цель на 6с: союзники наносят +15% урона',
             },
             unlocksCondition: SKILL_UNLOCK_KEYS.archerMarkedCondition,
             appliesStatus: 'marked',
@@ -117,7 +135,7 @@ const TREES: CharacterSkillTree[] = [
           {
             id: 'healer_light_2',
             name: 'Щит веры',
-            description: '★ Открывает скилл «Щит веры» и условие про щит',
+            description: '★ Открывает скилл «Щит веры» и условие «союзник под щитом»',
             tier: 2,
             branch: 'light',
             bonus: {},
@@ -126,7 +144,7 @@ const TREES: CharacterSkillTree[] = [
               name: 'Щит веры',
               icon: '✨',
               cooldown: 10,
-              description: 'Даёт союзнику shield, поглощающий следующий удар',
+              description: 'Даёт союзнику щит, поглощающий следующий удар',
             },
             unlocksCondition: SKILL_UNLOCK_KEYS.healerShieldCondition,
             appliesStatus: 'shield',
@@ -140,7 +158,7 @@ const TREES: CharacterSkillTree[] = [
           {
             id: 'healer_nature_2',
             name: 'Регенерация',
-            description: '★ Лечение накладывает regeneration',
+            description: '★ Лечение накладывает регенерацию',
             tier: 2,
             branch: 'nature',
             bonus: {},
@@ -181,7 +199,7 @@ const TREES: CharacterSkillTree[] = [
           {
             id: 'paladin_command_1',
             name: 'Боевой клич',
-            description: '★ Провокация даёт rallied союзникам',
+            description: '★ Провокация даёт воодушевление союзникам',
             tier: 1,
             branch: 'command',
             bonus: { atk: 3 },
@@ -225,7 +243,7 @@ const TREES: CharacterSkillTree[] = [
           {
             id: 'zara_embers_2',
             name: 'Огненный ливень',
-            description: '★ Открывает AoE-скилл с burn',
+            description: '★ Открывает массовый скилл с горением',
             tier: 2,
             branch: 'embers',
             bonus: {},
@@ -234,7 +252,7 @@ const TREES: CharacterSkillTree[] = [
               name: 'Огненный ливень',
               icon: '🔥',
               cooldown: 10,
-              description: '70% ATK по всем врагам и burn на 3с',
+              description: '70% ATK по всем врагам и поджигает на 3с',
             },
             appliesStatus: 'burn',
           },
@@ -301,7 +319,7 @@ const TREES: CharacterSkillTree[] = [
               name: 'Печать упадка',
               icon: '☠️',
               cooldown: 8,
-              description: 'Накладывает weakened на 5с и режет урон цели',
+              description: 'Накладывает ослабление на 5с и режет урон цели',
             },
             appliesStatus: 'weakened',
           },
@@ -328,6 +346,56 @@ export function getTree(charId: string): CharacterSkillTree | undefined {
 
 export function getNode(nodeId: string): SkillNode | undefined {
   return NODE_MAP.get(nodeId);
+}
+
+export function getSkillNodeBonusLines(bonus: SkillNodeBonus): string[] {
+  const lines: string[] = [];
+  if (bonus.hp) lines.push(`+${bonus.hp} HP`);
+  if (bonus.atk) lines.push(`+${bonus.atk} ATK`);
+  if (bonus.def) lines.push(`+${bonus.def} DEF`);
+  if (bonus.cd) lines.push(`${bonus.cd < 0 ? '−' : '+'}${Math.abs(bonus.cd)}с КД атаки`);
+  return lines;
+}
+
+export function getStatusLabel(status: StatusEffect): string {
+  return STATUS_LABELS[status];
+}
+
+export function getUnlockConditionLabel(key: string): string {
+  return CONDITION_UNLOCK_LABELS[key] ?? key;
+}
+
+export function describeSkillNode(node: SkillNode): string[] {
+  const lines: string[] = [];
+  const seen = new Set<string>();
+  const pushLine = (line: string | null | undefined) => {
+    const normalized = line?.trim();
+    if (!normalized || seen.has(normalized)) return;
+    seen.add(normalized);
+    lines.push(normalized);
+  };
+
+  pushLine(node.description);
+  getSkillNodeBonusLines(node.bonus).forEach(pushLine);
+
+  if (node.grantsSkill) {
+    pushLine(`${node.grantsSkill.icon} ${node.grantsSkill.name}: ${node.grantsSkill.description}`);
+  }
+
+  if (node.unlocksCondition) {
+    pushLine(`Открывает условие редактора: ${getUnlockConditionLabel(node.unlocksCondition)}`);
+  }
+
+  if (node.unlocksAction) {
+    const actionName = node.grantsSkill?.name ?? node.unlocksAction;
+    pushLine(`Открывает команду редактора: использовать «${actionName}»`);
+  }
+
+  if (node.appliesStatus && !node.grantsSkill && !node.unlocksCondition) {
+    pushLine(`Связан со статусом: ${getStatusLabel(node.appliesStatus)}`);
+  }
+
+  return lines;
 }
 
 function getState(charId: string): CharacterState | undefined {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { roster } from '../core/roster';
 import {
+  describeSkillNode,
   getNode,
   getUnlockHint,
   getUnlockedSkills,
@@ -44,5 +45,18 @@ describe('skillTree unlock helpers', () => {
   it('возвращает человекочитаемую подсказку для locked-опции', () => {
     expect(getUnlockHint('paladin', SKILL_UNLOCK_KEYS.paladinRalliedCondition))
       .toBe('Разблокируется: Командование ур.1');
+  });
+
+  it('строит человекочитаемый payoff без дублей и tech-id', () => {
+    expect(describeSkillNode(getNode('archer_accuracy_1')!)).toEqual(['+2 ATK']);
+
+    const paladinGuard = describeSkillNode(getNode('paladin_guard_1')!);
+    expect(paladinGuard).toContain('🛡️ Прикрыть: Перехватывает следующий удар по самому слабому союзнику');
+    expect(paladinGuard).toContain('Открывает команду редактора: использовать «Прикрыть»');
+    expect(paladinGuard.join(' ')).not.toMatch(/action:|condition:|cover_ally/);
+
+    const archerMark = describeSkillNode(getNode('archer_shadow_2')!);
+    expect(archerMark.join(' ')).not.toMatch(/marked|condition:/);
+    expect(archerMark).toContain('Открывает условие редактора: цель помечена');
   });
 });

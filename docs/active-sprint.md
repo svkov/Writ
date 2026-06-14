@@ -15,7 +15,7 @@
 
 ## Текущий спринт
 
-Не назначен. Последним завершён [Спринт 25 — Хаб: подготовка и инвентарь](completed-phases.md#спринт-25--хаб-подготовка-и-инвентарь).
+Не назначен. Последним завершён [Спринт 28 — Мастерская перестаёт быть «строками интерфейса»](completed-phases.md#спринт-28--мастерская-перестаёт-быть-строками-интерфейса).
 
 ---
 
@@ -27,9 +27,9 @@
 
 | Спринт | Тема | Тег | Ключевые задачи |
 |--------|------|-----|-----------------|
-| 26 | Хук-precondition: петля | gameplay, combat | 🔴 [chapter1-challenge](design/backlog/chapter1-challenge.md) — кривая сложности L1–L4 + пейсинг unlock-а (F-2) · [e2e-smoke-chapter1](design/backlog/e2e-smoke-chapter1.md) (P2) |
-| 27 | Завершение боя как награда + момент «ага» | ux, combat | [conversion-moment](design/backlog/conversion-moment.md) (детекция `noManualInput` здесь) · [post-battle-flow](design/backlog/post-battle-flow.md) (F-3, минимум: авто-сбор + единый экран) |
-| 28 | Мастерская перестаёт быть «строками интерфейса» | ux, workshop | [skill-copy-cleanup](design/backlog/skill-copy-cleanup.md) (F-4 + F-6) · вкладка «Рекруты» как глобальная (F-7) |
+| 26 | Хук-precondition: петля | gameplay, combat | 🔴 [chapter1-challenge](design/reference/chapter1-challenge.md) — кривая сложности L1–L4 + пейсинг unlock-а (F-2) · [e2e-smoke-chapter1](design/reference/e2e-smoke-chapter1.md) (P2) |
+| 27 | Завершение боя как награда + момент «ага» | ux, combat | [conversion-moment](design/reference/conversion-moment.md) (детекция `noManualInput` здесь) · [post-battle-flow](design/reference/post-battle-flow.md) (F-3, минимум: авто-сбор + единый экран) |
+| 28 | Мастерская перестаёт быть «строками интерфейса» | ux, workshop | [skill-copy-cleanup](design/reference/skill-copy-cleanup.md) (F-4 + F-6) · [recruits-global-tab](design/reference/recruits-global-tab.md) (F-7) |
 | 29 | Точка входа + лицо героев | graphics, ui | [title-screen](design/backlog/title-screen.md) (имя Writ + one-liner) · графика персонажей в мастерской (F-5, [character-art-pass](design/backlog/character-art-pass.md)) |
 | 30 | Инструментовка под внешний показ | backend, dx | [analytics-funnel](design/backlog/analytics-funnel.md) · [feedback-button](design/backlog/feedback-button.md) — воронка + канал фидбека для ≈20 игроков |
 

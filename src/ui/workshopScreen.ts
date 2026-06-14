@@ -1,5 +1,5 @@
 import { roster } from '../core/roster';
-import { canUnlock, getTree, type SkillNode } from '../core/skillTree';
+import { canUnlock, describeSkillNode, getTree, type SkillNode } from '../core/skillTree';
 import { renderSkillTree } from './skillTreeScreen';
 import { createEquipmentPanel } from './equipmentScreen';
 
@@ -17,6 +17,9 @@ const SECTION_LABELS: Record<WorkshopSection, string> = {
   equipment: 'Экипировка',
   recruits: 'Рекруты',
 };
+
+const HERO_SECTIONS: WorkshopSection[] = ['characters', 'skills', 'equipment'];
+const ROSTER_SECTIONS: WorkshopSection[] = ['recruits'];
 
 const CLASS_LABELS = {
   archer: 'Стрелок',
@@ -169,18 +172,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     }
 
     function describeNodePayoff(node: SkillNode): string[] {
-      const lines = [node.description];
-      if (node.bonus.hp) lines.push(`+${node.bonus.hp} HP`);
-      if (node.bonus.atk) lines.push(`+${node.bonus.atk} ATK`);
-      if (node.bonus.def) lines.push(`+${node.bonus.def} DEF`);
-      if (node.bonus.cd) lines.push(`${node.bonus.cd}s к базовому КД атаки`);
-      if (node.grantsSkill) {
-        lines.push(`${node.grantsSkill.icon} ${node.grantsSkill.name}: ${node.grantsSkill.description}`);
-      }
-      if (node.unlocksCondition) lines.push(`Открывает условие: ${node.unlocksCondition}`);
-      if (node.unlocksAction) lines.push(`Открывает действие: ${node.unlocksAction}`);
-      if (node.appliesStatus) lines.push(`Работает со статусом: ${node.appliesStatus}`);
-      return lines;
+      return describeSkillNode(node);
     }
 
     function renderRoster() {
@@ -242,25 +234,46 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     function renderSectionTabs(container: HTMLElement) {
       const tabs = document.createElement('div');
-      tabs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;';
-      (Object.keys(SECTION_LABELS) as WorkshopSection[]).forEach(section => {
-        const button = document.createElement('button');
-        button.dataset.workshopTab = section;
-        button.textContent = SECTION_LABELS[section];
-        button.style.cssText = [
-          'border:none',
-          'border-radius:999px',
-          'padding:8px 14px',
-          'font-size:12px',
-          'font-weight:bold',
-          'cursor:pointer',
-          activeSection === section
-            ? 'background:#f0c36a;color:#1b2230;'
-            : 'background:#121b2b;color:#95a2b8;border:1px solid #26374f;',
-        ].join(';');
-        button.addEventListener('click', () => selectSection(section));
-        tabs.appendChild(button);
-      });
+      tabs.style.cssText = 'display:flex;flex-direction:column;gap:12px;margin-bottom:18px;';
+
+      const renderGroup = (groupId: 'hero' | 'roster', labelText: string, hintText: string, sections: WorkshopSection[]) => {
+        const group = document.createElement('div');
+        group.setAttribute('data-workshop-tabgroup', groupId);
+        group.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+
+        const label = document.createElement('div');
+        label.setAttribute('data-workshop-tabgroup-label', groupId);
+        label.style.cssText = 'display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;';
+        label.innerHTML = `<span style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${labelText}</span><span style="font-size:12px;color:#6f87a5;">${hintText}</span>`;
+        group.appendChild(label);
+
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+        sections.forEach(section => {
+          const button = document.createElement('button');
+          button.dataset.workshopTab = section;
+          button.textContent = SECTION_LABELS[section];
+          button.style.cssText = [
+            'border:none',
+            'border-radius:999px',
+            'padding:8px 14px',
+            'font-size:12px',
+            'font-weight:bold',
+            'cursor:pointer',
+            activeSection === section
+              ? 'background:#f0c36a;color:#1b2230;'
+              : 'background:#121b2b;color:#95a2b8;border:1px solid #26374f;',
+          ].join(';');
+          button.addEventListener('click', () => selectSection(section));
+          row.appendChild(button);
+        });
+
+        group.appendChild(row);
+        tabs.appendChild(group);
+      };
+
+      renderGroup('hero', 'ВЫБРАННЫЙ ГЕРОЙ', 'детали, навыки и экипировка', HERO_SECTIONS);
+      renderGroup('roster', 'РОСТЕР', 'глобальные решения мастерской', ROSTER_SECTIONS);
       container.appendChild(tabs);
     }
 
@@ -437,7 +450,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     function renderRecruitsSection(container: HTMLElement) {
       const headerCard = document.createElement('section');
       headerCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
-      headerCard.innerHTML = '<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">РЕКРУТЫ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Здесь живут долгие мета-решения. Найм не смешан с экраном подготовки и не отвлекает от входа в бой.</div>';
+      headerCard.dataset.workshopRosterScope = 'true';
+      headerCard.innerHTML = '<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">РЕКРУТЫ И РОСТЕР</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Найм расходует общую эссенцию и расширяет весь ростер. Выбранный слева герой не меняется: здесь ты принимаешь глобальное решение для мастерской.</div>';
       container.appendChild(headerCard);
 
       const recruitList = document.createElement('div');
@@ -513,6 +527,11 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       rightPanel.innerHTML = '';
       renderSectionTabs(rightPanel);
 
+      if (activeSection === 'recruits') {
+        renderRecruitsSection(rightPanel);
+        return;
+      }
+
       if (!selectedCharId) {
         const hint = document.createElement('div');
         hint.style.cssText = 'color:#4e627c;font-size:14px;text-align:center;margin-top:60px;';
@@ -540,7 +559,6 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         return;
       }
 
-      renderRecruitsSection(rightPanel);
     }
 
     const first = roster.getUnlocked()[0];
