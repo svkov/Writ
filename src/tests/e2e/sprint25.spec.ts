@@ -1,5 +1,5 @@
 import { expect, Page, test } from 'playwright/test';
-import { dismissTitleScreen } from './helpers';
+import { dismissTitleScreen, fastGoto } from './helpers';
 
 const unlockedProfileSave = {
   states: [
@@ -15,8 +15,7 @@ const unlockedProfileSave = {
 };
 
 async function waitForApp(page: Page) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 }
 
 async function openPreparation(page: Page) {
@@ -25,14 +24,16 @@ async function openPreparation(page: Page) {
     document.getElementById('unlock-btn')?.click();
     (document.querySelector('#dialogue-overlay button') as HTMLElement | null)?.click();
   });
-  await page.waitForTimeout(250);
 
   await page.evaluate(() => {
     const nodes = [...document.querySelectorAll<HTMLElement>('[style*="cursor: pointer"]')];
     const node = nodes.find((candidate) => candidate.textContent?.includes('Дорога')) ?? nodes[0];
     node?.click();
   });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(
+    () => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'НАЧАТЬ'),
+    { timeout: 2000 },
+  );
 
   await page.evaluate(() => {
     const startBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]

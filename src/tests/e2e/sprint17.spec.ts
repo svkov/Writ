@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { dismissTitleScreen, navigateToBattle } from './helpers';
+import { dismissTitleScreen, fastGoto, forceVictory, loadBattleDirect } from './helpers';
 
 /** Ждёт появления карты мира (после старта или возврата с уровня) */
 async function waitForWorldMap(page: import('playwright/test').Page) {
@@ -16,7 +16,8 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
   test.setTimeout(180000);
 
   test('итоговый экран роста показывает очко скиллов без старого bonus-overlay', async ({ page }) => {
-    await navigateToBattle(page, { autoMode: true, nodeName: 'Дорога', ensureRules: false });
+    await loadBattleDirect(page);
+    await forceVictory(page);
 
     // Ждём итоговый overlay после победы и открываем вкладку роста
     await page.waitForFunction(() => {
@@ -33,7 +34,7 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
   });
 
   test('кнопка Мастерская открывает workshop со списком персонажей', async ({ page }) => {
-    await page.goto('http://localhost:5173/');
+    await fastGoto(page);
     await waitForWorldMap(page);
 
     // Нажимаем кнопку Мастерская
@@ -65,7 +66,7 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
   });
 
   test('в Мастерской видны ветки скиллов для первого персонажа', async ({ page }) => {
-    await page.goto('http://localhost:5173/');
+    await fastGoto(page);
     await waitForWorldMap(page);
 
     await page.evaluate(() => {
@@ -89,7 +90,7 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
   });
 
   test('возврат с Мастерской возвращает на карту мира', async ({ page }) => {
-    await page.goto('http://localhost:5173/');
+    await fastGoto(page);
     await waitForWorldMap(page);
 
     await page.evaluate(() => {

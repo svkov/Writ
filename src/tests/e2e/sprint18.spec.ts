@@ -1,4 +1,5 @@
 import { test, expect, Page } from 'playwright/test';
+import { fastGoto } from './helpers';
 
 type RuleLike = {
   id: string;
@@ -15,8 +16,7 @@ type RuleLike = {
 };
 
 async function loadLevel3WithRules(page: Page, archerRules: RuleLike[]) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 
   await page.evaluate(async (rules) => {
     const [{ roster }, { levelManager }, { scriptEngine }, { uiManager }, { ecs }] = await Promise.all([

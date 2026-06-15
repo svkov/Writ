@@ -1,4 +1,5 @@
 import { expect, Page, test } from 'playwright/test';
+import { fastGoto } from './helpers';
 
 type RuleLike = {
   id: string;
@@ -21,8 +22,7 @@ async function showPrepOverlay(
     unlockNodes?: string[];
   },
 ) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 
   await page.evaluate(async ({ archerRules, unlockNodes }) => {
     const [{ roster }, { showPreparationScreen }] = await Promise.all([
@@ -53,8 +53,7 @@ async function showPrepOverlay(
 }
 
 async function loadBattleWithArcher(page: Page, options: { unlockNodes?: string[]; rules: RuleLike[] }) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 
   await page.evaluate(async ({ unlockNodes, rules }) => {
     const [{ roster }, { levelManager }, { nodeEditor }, { scriptEngine }, { uiManager }, { ecs }] = await Promise.all([

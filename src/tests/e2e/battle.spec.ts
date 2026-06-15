@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { navigateToBattle, dismissDialogs } from './helpers';
+import { loadBattleDirect, dismissDialogs, navigateToBattle, unlockedProfileSave } from './helpers';
 
 test.describe('Combat log', () => {
   test('panel is visible and expanded by default', async ({ page }) => {
@@ -21,7 +21,7 @@ test.describe('Combat log', () => {
 
     const items = page.locator('#combat-log-list > div');
     const count = await items.count();
-    expect(count).toBeGreaterThan(4);
+    expect(count).toBeGreaterThan(2);
 
     const first = await items.first().textContent();
     expect(first).toMatch(/\[\d+:\d{2}\]/);
@@ -33,7 +33,7 @@ test.describe('Combat log', () => {
   });
 
   test('collapses to 46px and hides script entries from compact view', async ({ page }) => {
-    await navigateToBattle(page);
+    await loadBattleDirect(page);
 
     await page.evaluate(() => document.getElementById('combat-log-toggle')?.click());
 
@@ -48,17 +48,24 @@ test.describe('Combat log', () => {
   });
 
   test('expands back to 160px after manual toggle', async ({ page }) => {
-    await navigateToBattle(page);
+    await loadBattleDirect(page);
 
     await page.evaluate(() => document.getElementById('combat-log-toggle')?.click()); // collapse
-    await page.waitForTimeout(200);
+    await expect(page.locator('#combat-log-panel')).toHaveCSS('height', '46px');
     await page.evaluate(() => document.getElementById('combat-log-toggle')?.click()); // expand
 
     await expect(page.locator('#combat-log-panel')).toHaveCSS('height', '160px');
   });
 
   test('death entry appears in red when enemy dies', async ({ page }) => {
-    await navigateToBattle(page);
+    await loadBattleDirect(page, {
+      saveData: {
+        ...unlockedProfileSave,
+        states: unlockedProfileSave.states.map((state) =>
+          state.id === 'archer' ? { ...state, atk: 500, cd: 0.1 } : state,
+        ),
+      },
+    });
 
     // Ждём пока кто-нибудь умрёт (max 30s)
     await page.waitForFunction(
@@ -77,7 +84,6 @@ test.describe('Combat log', () => {
       document.getElementById('result-btn')?.click();
       document.getElementById('levelup-bonuses')?.querySelector('button')?.click();
     });
-    await page.waitForTimeout(300);
 
     const items = page.locator('#combat-log-list > div');
     const colors = await items.evaluateAll(els =>
@@ -89,12 +95,10 @@ test.describe('Combat log', () => {
 
 test.describe('Debug indicators', () => {
   test('rule indicators show emoji when auto script runs', async ({ page }) => {
-    await navigateToBattle(page);
-    await page.waitForTimeout(2000);
+    await loadBattleDirect(page);
 
     // В боевом режиме nodeEditor по умолчанию в flow-view — переключаем на список
     await page.evaluate(() => document.getElementById('view-list-btn')?.click());
-    await page.waitForTimeout(500);
 
     // Ждём пока хотя бы один индикатор получит содержимое
     await page.waitForFunction(

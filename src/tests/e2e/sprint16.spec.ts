@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { navigateToBattle } from './helpers';
+import { forceVictory, loadBattleDirect } from './helpers';
 
 /** Дожидается итогового story-overlay, закрывая возможные нарративные диалоги. */
 async function waitForStoryResult(
@@ -35,13 +35,8 @@ test.describe('Спринт 16 — Аналитика и визуал', () => {
   test.setTimeout(120000);
 
   test('экран статистики боя появляется после победы', async ({ page }) => {
-    await navigateToBattle(page, { autoMode: true, nodeName: 'Дорога', ensureRules: false });
-    await page.waitForTimeout(1000);
-    await page.evaluate(async () => {
-      // @ts-expect-error browser-side Vite source import
-      const { battleSystem } = await import('/src/core/battleSystem.ts');
-      void battleSystem.onVictory?.();
-    });
+    await loadBattleDirect(page);
+    await forceVictory(page);
 
     // Ждём единый result overlay и переключаемся в статистику внутри него
     await waitForStoryResult(page, '#result-overlay');
@@ -57,13 +52,8 @@ test.describe('Спринт 16 — Аналитика и визуал', () => {
   });
 
   test('таблица статистики содержит строки с данными героев', async ({ page }) => {
-    await navigateToBattle(page, { autoMode: true, nodeName: 'Дорога', ensureRules: false });
-    await page.waitForTimeout(1000);
-    await page.evaluate(async () => {
-      // @ts-expect-error browser-side Vite source import
-      const { battleSystem } = await import('/src/core/battleSystem.ts');
-      void battleSystem.onVictory?.();
-    });
+    await loadBattleDirect(page);
+    await forceVictory(page);
 
     await waitForStoryResult(page, '#result-overlay');
     await page.getByRole('button', { name: 'Статистика' }).click();
@@ -76,7 +66,7 @@ test.describe('Спринт 16 — Аналитика и визуал', () => {
   });
 
   test('процедурный фон — canvas отрисован (размер > 0)', async ({ page }) => {
-    await navigateToBattle(page, { autoMode: false, nodeName: 'Дорога', ensureRules: false });
+    await loadBattleDirect(page, { autoMode: false });
 
     // Проверяем что canvas существует и не пустой
     const canvasExists = await page.evaluate(() => {

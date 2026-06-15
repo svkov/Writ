@@ -1,4 +1,5 @@
 import { expect, Page, test } from 'playwright/test';
+import { fastGoto } from './helpers';
 
 type PrepSetup = {
   reset?: boolean;
@@ -22,8 +23,7 @@ type RuleLike = {
 };
 
 async function openWorkshop(page: Page, setup: PrepSetup) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 
   await page.evaluate(async ({ reset, unlockHealer, items, equipment }) => {
     const [{ roster }, { showWorkshopScreen }] = await Promise.all([
@@ -55,8 +55,7 @@ async function readStat(page: Page, statKey: string) {
 }
 
 async function loadBattleForLoot(page: Page) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 
   await page.evaluate(async () => {
     const [{ roster }, { levelManager }, { nodeEditor }, { scriptEngine }] = await Promise.all([
