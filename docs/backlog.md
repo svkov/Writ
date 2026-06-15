@@ -50,6 +50,7 @@
 | Экспедиции (XL, мета-драйвер) | [expeditions](design/backlog/expeditions.md) |
 | Глубина прогрессии | [hero-progression-depth](design/backlog/hero-progression-depth.md) |
 | QoL / инфра | [advanced-sandbox](design/backlog/advanced-sandbox.md) · [character-art-pass](design/backlog/character-art-pass.md) · [build-code-splitting](design/backlog/build-code-splitting.md) · [endless-mode-progression](design/backlog/endless-mode-progression.md) |
+| Архитектурные границы | [layered-domain-boundaries](design/backlog/layered-domain-boundaries.md) |
 
 ### Идеи (не слотированы)
 
