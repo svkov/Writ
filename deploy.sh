@@ -1,8 +1,8 @@
 #!/bin/bash
-# Usage: ./deploy-frontend.sh [--bootstrap] <vm-id>
-# Example: ./deploy-frontend.sh fhmu9277irq2s7mdku3j
-#   --bootstrap  First deploy to a clean server: installs nginx and creates config.
-#                Subsequent deploys just update static files and reload nginx.
+# Usage: ./deploy.sh [--bootstrap] <vm-id>
+# Example: ./deploy.sh fhmu9277irq2s7mdku3j
+#   --bootstrap  First deploy to a clean server: installs nginx/nodejs and creates config.
+#                Subsequent deploys update static files, receiver service and nginx config.
 #
 # Requires: yc CLI authenticated (yc init). Run from project root.
 
@@ -18,9 +18,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-VM_ID="${POSITIONAL_ARGS[0]:?Usage: ./deploy-frontend.sh [--bootstrap] <vm-id>}"
+VM_ID="${POSITIONAL_ARGS[0]:?Usage: ./deploy.sh [--bootstrap] <vm-id>}"
 REMOTE_DIR="/var/www/automate_rpg"      # куда положим статику
+SERVER_DIR="/opt/automate_rpg/server"   # receiver + append-only telemetry data
 SERVICE_NAME="automate_rpg"             # для имени конфига nginx
+RECEIVER_SERVICE="${SERVICE_NAME}_receiver"
+RECEIVER_PORT="4001"
 YC=(yc compute ssh --id "$VM_ID" --)
 
 remote() { "${YC[@]}" "$@"; }
@@ -41,23 +44,64 @@ if [ ! -d "dist" ]; then
     exit 1
 fi
 
-# ── 3. Создаём целевую директорию на сервере ─────────────────────────────────
+# ── 3. Создаём целевые директории на сервере ─────────────────────────────────
 remote sudo mkdir -p "$REMOTE_DIR"
+remote sudo mkdir -p "$SERVER_DIR"
 remote sudo chown "$REMOTE_USER:$REMOTE_USER" "$REMOTE_DIR"
+remote sudo chown "$REMOTE_USER:$REMOTE_USER" "$SERVER_DIR"
 
 # ── 4. Копируем содержимое dist/ на сервер (через tar) ──────────────────────
 echo "==> Syncing static files..."
 tar czf - -C ./dist . | remote tar xzf - -C "$REMOTE_DIR"
 
-# ── 5. Настройка nginx (только при --bootstrap) ─────────────────────────────
+# ── 5. Копируем receiver-сервер на VM ───────────────────────────────────────
+echo "==> Syncing telemetry receiver..."
+tar czf - -C ./server . | remote tar xzf - -C "$SERVER_DIR"
+remote sudo chown -R "$REMOTE_USER:$REMOTE_USER" "$SERVER_DIR"
+
+# ── 6. Настройка Node.js, systemd receiver и nginx ──────────────────────────
 if [[ "$BOOTSTRAP" == "1" ]]; then
-    echo "==> Bootstrapping nginx..."
-    remote bash << ENDSSH
+    echo "==> Bootstrapping server runtime..."
+else
+    echo "==> Updating server runtime..."
+fi
+
+remote bash << ENDSSH
 set -euo pipefail
 
-# Установка nginx
-sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
+if ! command -v nginx >/dev/null 2>&1 || ! command -v node >/dev/null 2>&1; then
+    sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+fi
+if ! command -v nginx >/dev/null 2>&1; then
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
+fi
+if ! command -v node >/dev/null 2>&1; then
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs
+fi
+
+NODE_BIN=\$(command -v node)
+
+sudo tee /etc/systemd/system/${RECEIVER_SERVICE}.service > /dev/null <<EOF
+[Unit]
+Description=Automate RPG telemetry receiver
+After=network.target
+
+[Service]
+Type=simple
+User=$REMOTE_USER
+WorkingDirectory=$SERVER_DIR
+Environment=PORT=$RECEIVER_PORT
+ExecStart=\$NODE_BIN $SERVER_DIR/receiver.mjs $RECEIVER_PORT
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable ${RECEIVER_SERVICE}
+sudo systemctl restart ${RECEIVER_SERVICE}
 
 # Создаём конфиг сайта
 SITE_CONFIG="/etc/nginx/sites-available/$SERVICE_NAME"
@@ -68,6 +112,22 @@ server {
 
     root $REMOTE_DIR;
     index index.html;
+
+    location = /e {
+        proxy_pass http://127.0.0.1:$RECEIVER_PORT/e;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+
+    location = /feedback {
+        proxy_pass http://127.0.0.1:$RECEIVER_PORT/feedback;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
 
     location / {
         try_files \$uri \$uri/ /index.html;
@@ -92,15 +152,10 @@ sudo rm -f /etc/nginx/sites-enabled/default
 # Проверяем и перезагружаем nginx
 sudo nginx -t
 sudo systemctl enable nginx
-sudo systemctl restart nginx
+sudo systemctl reload-or-restart nginx
 ENDSSH
-else
-    # Если nginx уже настроен – просто перезагружаем, чтобы подхватились новые файлы
-    echo "==> Reloading nginx..."
-    remote sudo systemctl reload nginx
-fi
 
-# ── 6. Получаем публичный IP виртуалки для вывода ────────────────────────────
+# ── 7. Получаем публичный IP виртуалки для вывода ────────────────────────────
 PUBLIC_IP=$(yc compute instance get --id "$VM_ID" --format json | jq -r '.network_interfaces[0].primary_v4_address.one_to_one_nat.address // .network_interfaces[0].primary_v4_address.address')
 if [[ -z "$PUBLIC_IP" || "$PUBLIC_IP" == "null" ]]; then
     PUBLIC_IP="<IP вашей ВМ>"
@@ -112,6 +167,9 @@ echo "🌐 Приложение доступно по адресу: http://$PUBL
 echo ""
 echo "📌 Полезные команды:"
 echo "  yc compute ssh --id $VM_ID -- sudo systemctl status nginx"
+echo "  yc compute ssh --id $VM_ID -- sudo systemctl status ${RECEIVER_SERVICE}"
 echo "  yc compute ssh --id $VM_ID -- sudo tail -f /var/log/nginx/${SERVICE_NAME}_error.log"
+echo "  yc compute ssh --id $VM_ID -- tail -f $SERVER_DIR/data/events.ndjson"
+echo "  yc compute ssh --id $VM_ID -- node $SERVER_DIR/funnel.mjs --feedback"
 echo "  # Обновить статику без переустановки nginx:"
-echo "  ./deploy-frontend.sh $VM_ID"
+echo "  ./deploy.sh $VM_ID"
