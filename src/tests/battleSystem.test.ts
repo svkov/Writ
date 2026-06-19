@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ecs } from '../core/ecs';
 import { battleSystem, hasLivingPlayerHeroes } from '../core/battleSystem';
 import { combatLog } from '../core/combatLog';
@@ -48,10 +48,15 @@ function makeUnit(opts: {
 }
 
 beforeEach(() => {
+  vi.spyOn(performance, 'now').mockReturnValue(0);
   ecs.reset();
   roster.reset();
   combatLog.clear();
   battleSystem.reset();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('Формула урона', () => {

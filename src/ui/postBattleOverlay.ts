@@ -65,7 +65,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
     let activeDetail: DetailKey = 'summary';
     let stage: OverlayStage = args.celebration ? 'celebration' : 'result';
-    let lootChoice: string | null | 'pending' = args.lootItems && args.lootItems.length > 0 ? 'pending' : null;
+    let lootChoice: string | null = args.lootItems?.[0]?.id ?? null;
 
     const close = (result: PostBattleOverlayResult) => {
       window.removeEventListener('keydown', handleKeydown);
@@ -73,7 +73,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       resolve(result);
     };
 
-    const canConfirm = () => lootChoice !== 'pending';
+    const canConfirm = () => true;
     const skipCelebration = () => {
       if (stage !== 'celebration') return;
       stage = 'result';
@@ -90,7 +90,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       }
       if ((event.code === 'Space' || event.code === 'Enter') && canConfirm()) {
         event.preventDefault();
-        close({ lootChoice: lootChoice === 'pending' ? null : lootChoice });
+        close({ lootChoice });
         return;
       }
       if (event.code === 'Escape' && activeDetail !== 'summary') {
@@ -131,6 +131,36 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         render();
       });
       container.appendChild(button);
+    }
+
+    function buildLootChoiceContent(container: HTMLElement, compact = false) {
+      if (!args.lootItems?.length) return;
+
+      const section = document.createElement('section');
+      section.style.cssText = compact
+        ? 'padding:14px;border-radius:14px;background:#121822;border:1px solid #2e394b;margin-bottom:16px;'
+        : '';
+
+      const title = document.createElement('div');
+      title.style.cssText = 'font-size:12px;font-weight:800;letter-spacing:.08em;color:#8fb2d9;margin-bottom:8px;';
+      title.textContent = 'ВЫБОР ТРОФЕЯ';
+      section.appendChild(title);
+
+      const description = document.createElement('div');
+      description.style.cssText = 'font-size:13px;color:#cfd8e6;line-height:1.55;margin-bottom:12px;';
+      description.textContent = compact
+        ? 'Лучший доступный вариант выбран по умолчанию. Можно сменить карточку или сразу идти дальше.'
+        : 'Выбери карточку или подтверди текущий трофей основной кнопкой.';
+      section.appendChild(description);
+
+      const grid = document.createElement('div');
+      renderLootChoices(grid, args.lootItems, lootChoice, (itemId) => {
+        lootChoice = itemId;
+        render();
+      });
+      section.appendChild(grid);
+
+      container.appendChild(section);
     }
 
     function buildSummaryContent(container: HTMLElement) {
@@ -174,11 +204,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         args.grantedLootItems?.length
           ? `Трофей: ${args.grantedLootItems.map((item) => item.name).join(', ')}`
           : args.lootItems?.length
-          ? (lootChoice === 'pending'
-              ? 'Трофей: выбор не завершён'
-              : lootChoice
-                ? `Трофей: ${args.lootItems.find((item) => item.id === lootChoice)?.name ?? lootChoice}`
-                : 'Трофей: пропущен')
+          ? `Трофей: ${args.lootItems.find((item) => item.id === lootChoice)?.name ?? args.lootItems[0]?.name ?? 'выбран'}`
           : 'Трофей: нет',
       ];
       rewardLines.forEach((line) => {
@@ -188,6 +214,8 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         rewardBox.appendChild(lineEl);
       });
       container.appendChild(rewardBox);
+
+      buildLootChoiceContent(container, true);
 
       if (args.objectives.length > 0) {
         const objectives = document.createElement('section');
@@ -252,15 +280,6 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
 
     function buildLootContent(container: HTMLElement) {
-      const description = document.createElement('div');
-      description.style.cssText = 'font-size:13px;color:#cfd8e6;line-height:1.55;margin-bottom:12px;';
-      description.textContent = lootChoice === 'pending'
-        ? 'Выбери один предмет или явно пропусти награду. Пока выбор не завершён, кнопка продолжения заблокирована.'
-        : lootChoice
-          ? 'Трофей выбран. Можно вернуться к итогам или сразу продолжить.'
-          : 'Награда пропущена. Можно продолжать.';
-      container.appendChild(description);
-
       if (!args.lootItems?.length) {
         const empty = document.createElement('div');
         empty.style.cssText = 'font-size:13px;color:#8ea1b8;';
@@ -269,25 +288,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         return;
       }
 
-      const grid = document.createElement('div');
-      renderLootChoices(grid, args.lootItems, lootChoice === 'pending' ? null : lootChoice, (itemId) => {
-        lootChoice = itemId;
-        render();
-      });
-      container.appendChild(grid);
-
-      const skipRow = document.createElement('div');
-      skipRow.style.cssText = 'display:flex;justify-content:flex-end;margin-top:12px;';
-      const skipButton = document.createElement('button');
-      skipButton.type = 'button';
-      skipButton.textContent = 'Пропустить трофей';
-      skipButton.style.cssText = 'padding:10px 14px;border-radius:10px;border:1px solid #3d4658;background:#181d27;color:#c6d1e0;cursor:pointer;font-size:12px;font-weight:700;';
-      skipButton.addEventListener('click', () => {
-        lootChoice = null;
-        render();
-      });
-      skipRow.appendChild(skipButton);
-      container.appendChild(skipRow);
+      buildLootChoiceContent(container);
     }
 
     function buildGrowthContent(container: HTMLElement) {
@@ -395,7 +396,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       detailButtons.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;';
       makeDetailButton(detailButtons, 'summary', 'Итоги', '#2f8cff');
       makeDetailButton(detailButtons, 'stats', 'Статистика');
-      if (args.lootItems?.length) makeDetailButton(detailButtons, 'loot', lootChoice === 'pending' ? 'Трофей *' : 'Трофей');
+      if (args.lootItems?.length) makeDetailButton(detailButtons, 'loot', 'Трофей');
       if ((args.growth?.automationUnlocked ?? false) || (args.growth?.levelUps.length ?? 0) > 0 || (args.growth?.unlockedChars.length ?? 0) > 0) {
         makeDetailButton(detailButtons, 'growth', 'Рост');
       }
@@ -471,7 +472,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       ].join(';');
       primaryButton.addEventListener('click', () => {
         if (!canConfirm()) return;
-        close({ lootChoice: lootChoice === 'pending' ? null : lootChoice });
+        close({ lootChoice });
       });
       actions.appendChild(primaryButton);
 

@@ -1,7 +1,6 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { getTitleMenuActions, TitleAction } from '../core/titleFlow';
 import { CharacterRenderer } from '../render/characterRenderer';
-import { createHeroPortrait, getFeaturedHeroPortraits } from './heroPortraits';
 
 interface TitleScreenOptions {
   hasSavedProfile: boolean;
@@ -109,8 +108,7 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
       'align-items:stretch',
       'justify-content:flex-start',
       'pointer-events:none',
-      'background:linear-gradient(120deg, rgba(7,11,18,0.96) 0%, rgba(8,13,21,0.88) 46%, rgba(8,13,21,0.58) 100%)',
-      'backdrop-filter:blur(4px)',
+      'background:linear-gradient(120deg, #070b12 0%, rgba(8,13,21,0.98) 48%, rgba(8,13,21,0.82) 100%)',
       'color:#f6fbff',
       'font-family:Georgia, "Times New Roman", serif',
     ].join(';');
@@ -128,32 +126,25 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
     overlay.appendChild(surface);
 
     const heroRail = document.createElement('div');
-    heroRail.style.cssText = 'display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;pointer-events:none;';
-    getFeaturedHeroPortraits().forEach(preset => {
+    heroRail.style.cssText = 'display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;pointer-events:none;';
+    [
+      ['archer', 'Лира', 'точный фокус'],
+      ['healer', 'Фрея', 'лечит по правилу'],
+      ['paladin', 'Эйтан', 'держит строй'],
+    ].forEach(([charId, name, line]) => {
       const chip = document.createElement('div');
-      chip.setAttribute('data-title-hero', preset.charId);
+      chip.setAttribute('data-title-hero', charId);
       chip.style.cssText = [
-        'display:flex',
-        'align-items:center',
-        'gap:10px',
-        'padding:10px 12px',
-        'border-radius:16px',
-        'background:rgba(13,21,33,0.62)',
+        'padding:9px 11px',
+        'border-radius:12px',
+        'background:rgba(13,21,33,0.72)',
         'border:1px solid rgba(255,255,255,0.08)',
-        'max-width:164px',
+        'min-width:118px',
       ].join(';');
-
-      const art = createHeroPortrait(preset.charId, { compact: true });
-      art.style.maxWidth = '76px';
-      art.style.flexShrink = '0';
-      chip.appendChild(art);
-
-      const copy = document.createElement('div');
-      copy.innerHTML = `
-        <div style="font-size:13px;font-weight:700;letter-spacing:.04em;">${preset.name}</div>
-        <div style="font-size:11px;color:#8fb5d8;line-height:1.45;margin-top:4px;">${preset.spotlightLine}</div>
+      chip.innerHTML = `
+        <div style="font-size:13px;font-weight:700;letter-spacing:.04em;">${name}</div>
+        <div style="font-size:11px;color:#8fb5d8;line-height:1.45;margin-top:4px;">${line}</div>
       `;
-      chip.appendChild(copy);
       heroRail.appendChild(chip);
     });
     surface.appendChild(heroRail);

@@ -57,7 +57,7 @@ test.describe('Спринт 29 — титул и лицо героев', () => {
     await expect(page.locator('text=ГЛАВА 1')).toBeVisible();
   });
 
-  test('сохранённый профиль даёт Continue, а мастерская показывает портреты всех шести героев', async ({ page }) => {
+  test('сохранённый профиль даёт Continue, а мастерская показывает превью всех шести героев', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
         states: [
@@ -90,7 +90,7 @@ test.describe('Спринт 29 — титул и лицо героев', () => {
     ]) {
       await page.locator(`[data-workshop-roster="${hero.id}"]`).click();
       await expect(page.locator('[data-workshop-hero="true"]')).toContainText(hero.name);
-      await expect(page.locator(`[data-hero-portrait="${hero.id}"]`)).toBeVisible();
+      await expect(page.locator(`[data-character-preview="${hero.id}"] canvas`)).toBeVisible();
     }
   });
 });

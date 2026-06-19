@@ -2,7 +2,7 @@ import { roster } from '../core/roster';
 import { canUnlock, describeSkillNode, getTree, type SkillNode } from '../core/skillTree';
 import { renderSkillTree } from './skillTreeScreen';
 import { createEquipmentPanel } from './equipmentScreen';
-import { createHeroPortrait, getHeroPortraitPreset } from './heroPortraits';
+import { createCharacterPreview } from './characterPreview';
 
 type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'recruits';
 
@@ -274,7 +274,6 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       if (!hero) return;
 
       const { state, def, stats } = hero;
-      const portraitPreset = getHeroPortraitPreset(charId);
       const showcase = document.createElement('section');
       showcase.dataset.workshopHero = 'true';
       showcase.style.cssText = 'display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:18px;align-items:stretch;';
@@ -290,12 +289,18 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         'justify-content:space-between',
         'min-height:280px',
       ].join(';');
-      const portraitArt = createHeroPortrait(charId);
-      portraitArt.style.maxWidth = '100%';
+      const weaponStyle = roster.getEquippedItems(charId).find(item => item.slot === 'weapon')?.weaponVisual;
+      const armorWeight = roster.getEquippedItems(charId).find(item => item.slot === 'armor')?.armorWeight;
+      const portraitArt = createCharacterPreview({
+        charId,
+        width: 260,
+        height: 240,
+        equipmentVisual: { weaponStyle, armorWeight },
+      });
       portrait.appendChild(portraitArt);
       const roleRibbon = document.createElement('div');
       roleRibbon.style.cssText = 'font-size:11px;color:#dfeaff;letter-spacing:.08em;font-weight:bold;text-transform:uppercase;';
-      roleRibbon.textContent = portraitPreset.roleLabel;
+      roleRibbon.textContent = CLASS_LABELS[def.characterClass].toUpperCase();
       portrait.appendChild(roleRibbon);
       const quote = document.createElement('div');
       quote.style.cssText = 'font-size:13px;color:#d7e4f5;line-height:1.6;max-width:220px;';

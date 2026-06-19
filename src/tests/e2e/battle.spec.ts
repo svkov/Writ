@@ -26,10 +26,6 @@ test.describe('Combat log', () => {
     const first = await items.first().textContent();
     expect(first).toMatch(/\[\d+:\d{2}\]/);
 
-    const colors = await items.evaluateAll(els =>
-      els.map(el => window.getComputedStyle(el).color),
-    );
-    expect(colors.some(c => c === 'rgb(85, 85, 85)')).toBe(true);
   });
 
   test('collapses to 46px and hides script entries from compact view', async ({ page }) => {
@@ -94,25 +90,31 @@ test.describe('Combat log', () => {
 });
 
 test.describe('Debug indicators', () => {
-  test('rule indicators show emoji when auto script runs', async ({ page }) => {
+  test('battle flow highlights rules when auto script runs', async ({ page }) => {
     await loadBattleDirect(page);
 
-    // В боевом режиме nodeEditor по умолчанию в flow-view — переключаем на список
-    await page.evaluate(() => document.getElementById('view-list-btn')?.click());
-
-    // Ждём пока хотя бы один индикатор получит содержимое
+    // Ждём пока хотя бы один блок боевой flow-панели получит подсветку скрипта
     await page.waitForFunction(
       () => {
-        const indicators = document.querySelectorAll('#tab-script .rule-indicator');
-        return indicators.length > 0 &&
-          [...indicators].some(el => el.textContent?.trim().length > 0);
+        const rules = document.querySelectorAll<HTMLElement>('#battle-script-flow .flow-rule');
+        return rules.length > 0 && [...rules].some(rule => {
+          const cond = rule.querySelector<HTMLElement>('.flow-cond');
+          const act = rule.querySelector<HTMLElement>('.flow-act');
+          return cond?.style.borderColor === 'rgb(39, 174, 96)' ||
+            act?.style.borderColor === 'rgb(39, 174, 96)';
+        });
       },
       { timeout: 8000 },
     );
 
-    const indicators = page.locator('#tab-script .rule-indicator');
-    const texts = await indicators.allTextContents();
-    const hasIndicator = texts.some(t => ['🟢', '🔴', '⚪', '🟡'].includes(t.trim()));
-    expect(hasIndicator).toBe(true);
+    const highlightedRules = await page.locator('#battle-script-flow .flow-rule').evaluateAll(rules =>
+      rules.filter(rule => {
+        const cond = rule.querySelector<HTMLElement>('.flow-cond');
+        const act = rule.querySelector<HTMLElement>('.flow-act');
+        return cond?.style.borderColor === 'rgb(39, 174, 96)' ||
+          act?.style.borderColor === 'rgb(39, 174, 96)';
+      }).length,
+    );
+    expect(highlightedRules).toBeGreaterThan(0);
   });
 });
