@@ -66,13 +66,9 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     let activeDetail: DetailKey = 'summary';
     let stage: OverlayStage = args.celebration ? 'celebration' : 'result';
     let lootChoice: string | null | 'pending' = args.lootItems && args.lootItems.length > 0 ? 'pending' : null;
-    let celebrationTimer: number | null = null;
 
     const close = (result: PostBattleOverlayResult) => {
       window.removeEventListener('keydown', handleKeydown);
-      if (celebrationTimer !== null) {
-        window.clearTimeout(celebrationTimer);
-      }
       overlayEl.style.display = 'none';
       resolve(result);
     };
@@ -80,10 +76,6 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     const canConfirm = () => lootChoice !== 'pending';
     const skipCelebration = () => {
       if (stage !== 'celebration') return;
-      if (celebrationTimer !== null) {
-        window.clearTimeout(celebrationTimer);
-        celebrationTimer = null;
-      }
       stage = 'result';
       render();
     };
@@ -382,12 +374,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         boxEl.appendChild(primaryButton);
 
         overlayEl.style.display = 'flex';
-        if (celebrationTimer === null) {
-          celebrationTimer = window.setTimeout(() => {
-            celebrationTimer = null;
-            skipCelebration();
-          }, 1400);
-        }
+        // Авто-перехода нет: ждём явного действия (Space/Enter/клик) (F-12)
         return;
       }
 

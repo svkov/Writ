@@ -190,7 +190,7 @@ async function init() {
   }
 
   async function retryCurrentNode() {
-    if (!currentNodeId) { goToWorldMap(); return; }
+    if (!currentNodeId) { await goToWorldMap(); return; }
     await startNodeWithPrep(currentNodeId);
   }
 
@@ -334,8 +334,7 @@ async function init() {
     }
   });
 
-  const initialWorldMapSelection = showWorldMap();
-  uiManager.setScreen('world_map', null);
+  // Титул — первый экран; карта не инициализируется до выбора в титуле (F-9)
   uiManager.setScreen('title', null);
   const titleAction = await showTitleScreen(app, {
     hasSavedProfile: roster.hasSavedProfile(),
@@ -349,14 +348,24 @@ async function init() {
   }
 
   if (titleAction === 'sandbox') {
-    uiManager.setScreen('sandbox', null);
-    const sandboxBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
-      .find(button => button.textContent?.includes('Тест-стенд'));
-    sandboxBtn?.click();
+    // Напрямую обрабатываем sandbox через тот же путь, что и выбор на карте мира.
+    // Старый вариант (click по кнопке Тест-стенд) не работал: тайтл-оверлей уже удалён
+    // к этому моменту, кнопка не найдена, клик — no-op.
+    await handleWorldMapSelection('sandbox');
+    return;
   }
 
-  uiManager.setScreen('world_map', null);
-  await handleWorldMapSelection(await initialWorldMapSelection);
+  // Титул мог авторезолвиться через MutationObserver, если тест программно открыл
+  // мастерскую/подготовку до завершения init(). В этом случае не рендерить карту мира
+  // поверх уже активного экрана — она перехватит клики (F-9, регрессия sprint31).
+  const screenAlreadyActive =
+    document.querySelector('[data-prep-threats="true"]') !== null ||
+    document.querySelector('[data-workshop-hero="true"], [data-workshop-tab]') !== null ||
+    document.getElementById('bottom-bar')?.classList.contains('battle-mode') === true;
+
+  if (!screenAlreadyActive) {
+    await goToWorldMap();
+  }
 
   console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
 }

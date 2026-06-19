@@ -1,8 +1,8 @@
 import { expect, Page, test } from 'playwright/test';
+import { fastGoto } from './helpers';
 
 async function waitForApp(page: Page) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 }
 
 async function loadBattle(page: Page, options: { levelId: number; selectedCharIds: string[]; label: string }) {

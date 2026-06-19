@@ -1,6 +1,26 @@
 import { Page } from 'playwright/test';
 
-const unlockedProfileSave = {
+type E2ERosterSave = {
+  states: Array<{
+    id: string;
+    level: number;
+    xp: number;
+    maxHp: number;
+    atk: number;
+    def: number;
+    cd: number;
+    unlocked: boolean;
+    skillPoints: number;
+    unlockedNodes: string[];
+    equipment: { weapon: string | null; armor: string | null; relic: string | null };
+  }>;
+  inventory: string[];
+  essence: number;
+  automationUnlocked: boolean;
+  firstAutoWinShown: boolean;
+};
+
+export const unlockedProfileSave: E2ERosterSave = {
   states: [
     {
       id: 'archer',
@@ -87,6 +107,43 @@ const unlockedProfileSave = {
   firstAutoWinShown: true,
 };
 
+type RuleLike = {
+  id: string;
+  enabled: boolean;
+  condition: {
+    subject: 'skill' | 'current_enemy' | 'any_enemy' | 'ally' | 'self';
+    predicate: string;
+    param: Record<string, unknown> | null;
+  };
+  action: {
+    type: 'attack' | 'use_skill' | 'switch_target' | 'wait';
+    param: Record<string, unknown> | null;
+  };
+};
+
+const defaultAttackRules: RuleLike[] = [
+  {
+    id: 'target-support',
+    enabled: true,
+    condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
+    action: { type: 'switch_target', param: { type: 'enemy_class', value: 'support' } },
+  },
+  {
+    id: 'attack',
+    enabled: true,
+    condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+    action: { type: 'attack', param: null },
+  },
+];
+
+export async function fastGoto(page: Page) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true,
+    { timeout: 15000 },
+  );
+}
+
 /**
  * Закрывает диалоговые оверлеи (#dialogue-overlay).
  */
@@ -98,7 +155,7 @@ export async function dismissDialogs(page: Page, maxAttempts = 15) {
     });
     if (!visible) break;
     await page.evaluate(() => (document.querySelector('#dialogue-overlay button') as HTMLElement)?.click());
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(60);
   }
 }
 
@@ -106,11 +163,7 @@ export async function waitForAppReady(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('__noTrack', '1');
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(
-    () => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true,
-    { timeout: 15000 },
-  );
+  await fastGoto(page);
 }
 
 export async function dismissTitleScreen(page: Page, preferredAction: 'continue' | 'new' = 'continue') {
@@ -154,6 +207,10 @@ export async function waitForWorldMap(page: Page, chapterHeading = 'ГЛАВА 1
 
 export async function openPreparation(page: Page, nodeName = 'Дорога') {
   await dismissTitleScreen(page);
+  await page.waitForFunction(
+    () => document.body.innerText.includes('ГЛАВА'),
+    { timeout: 10000 },
+  );
   await dismissStartOverlays(page);
 
   let startVisible = false;
@@ -195,7 +252,10 @@ export async function startBattleFromPreparation(
     );
     if (!hasRules) {
       await page.evaluate(() => document.getElementById('add-rule-btn')?.click());
-      await page.waitForTimeout(400);
+      await page.waitForFunction(
+        () => document.querySelectorAll('.rule-row').length > 0,
+        { timeout: 2000 },
+      );
     }
   }
 
@@ -210,9 +270,76 @@ export async function startBattleFromPreparation(
     (btn as HTMLElement | undefined)?.click();
   }, autoMode);
   await page.waitForTimeout(1800);
-
   await dismissDialogs(page);
   await page.waitForTimeout(1200);
+  await page.waitForFunction(
+    () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
+    { timeout: 12000 },
+  );
+}
+
+export async function loadBattleDirect(
+  page: Page,
+  {
+    autoMode = true,
+    levelId = 1,
+    nodeName = 'E2E бой',
+    nodeId = 'e2e',
+    selectedCharIds = ['archer'],
+    saveData = unlockedProfileSave,
+    rulesByCharId = { archer: defaultAttackRules },
+  }: {
+    autoMode?: boolean;
+    levelId?: number;
+    nodeName?: string;
+    nodeId?: string;
+    selectedCharIds?: string[];
+    saveData?: E2ERosterSave | null;
+    rulesByCharId?: Record<string, RuleLike[]>;
+  } = {},
+) {
+  await page.addInitScript((injectedSaveData) => {
+    localStorage.clear();
+    localStorage.setItem('__noTrack', '1');
+    if (injectedSaveData) {
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(injectedSaveData));
+    }
+  }, saveData);
+
+  await fastGoto(page);
+
+  await page.evaluate(async ({ autoMode, levelId, nodeName, nodeId, selectedCharIds, rulesByCharId }) => {
+    const [{ levelManager }, { nodeEditor }, { scriptEngine }, { uiManager }] = await Promise.all([
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/levelManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/nodeEditor.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/scriptEngine.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/uiManager.ts'),
+    ]);
+
+    const overlay = Array.from(document.body.children).find((element) =>
+      element.textContent?.includes('ГЛАВА') &&
+      window.getComputedStyle(element).position === 'fixed',
+    );
+    overlay?.remove();
+    document.getElementById('dialogue-overlay')?.remove();
+
+    levelManager.configureSandbox(false);
+    levelManager.loadLevel(levelId, selectedCharIds, nodeName, nodeId);
+    nodeEditor.setCharScripts(new Map(Object.entries(rulesByCharId)));
+    uiManager.setScriptPanelContent(rulesByCharId[selectedCharIds[0] ?? 'archer'] ?? [], selectedCharIds[0] ?? 'archer');
+
+    if (autoMode) {
+      scriptEngine.start();
+      nodeEditor.syncUI();
+    } else {
+      scriptEngine.stop();
+    }
+  }, { autoMode, levelId, nodeName, nodeId, selectedCharIds, rulesByCharId });
+
   await page.waitForFunction(
     () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
     { timeout: 12000 },

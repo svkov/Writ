@@ -1,10 +1,7 @@
 import { expect, test } from 'playwright/test';
 import {
   forceVictory,
-  navigateToBattle,
-  openPreparation,
-  startBattleFromPreparation,
-  waitForAppReady,
+  loadBattleDirect,
   waitForResultOverlay,
 } from './helpers';
 
@@ -106,7 +103,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       });
     });
 
-    await navigateToBattle(page, {
+    await loadBattleDirect(page, {
       autoMode: true,
       nodeName: 'Дорога',
       saveData: autoWinEligibleSave,
@@ -150,14 +147,18 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       });
     });
 
-    await navigateToBattle(page, {
+    await loadBattleDirect(page, {
       autoMode: true,
       nodeName: 'Дорога',
       saveData: autoWinEligibleSave,
     });
 
     await page.keyboard.press('Space');
-    await page.waitForTimeout(200);
+    await page.waitForFunction(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { battleSystem } = await import('/src/core/battleSystem.ts');
+      return battleSystem.getBattleResultFlags().manualInputUsed === true;
+    }, { timeout: 2000 });
     await page.locator('#battle-skip-btn').click();
     await waitForResultOverlay(page);
 
@@ -196,9 +197,26 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       firstAutoWinShown: true,
     });
 
-    await waitForAppReady(page);
-    await openPreparation(page, 'Дорога');
-    await startBattleFromPreparation(page, { autoMode: true });
+    await loadBattleDirect(page, {
+      autoMode: true,
+      nodeName: 'Дорога',
+      saveData: {
+        ...autoWinEligibleSave,
+        inventory: [
+          'pathfinder_bow',
+          'demon_hunter_bow',
+          'restoration_wand',
+          'wasteland_shield',
+          'leather_jerkin',
+          'scale_mail',
+          'sage_cloak',
+          'bloodstone',
+          'speed_rune',
+          'hunter_sigil',
+        ],
+        firstAutoWinShown: true,
+      },
+    });
     await forceVictory(page);
 
     await expect(page.getByRole('button', { name: /Трофей/ })).toHaveCount(0);

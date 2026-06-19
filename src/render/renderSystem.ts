@@ -31,15 +31,30 @@ export class RenderSystem {
   private highlightVisible: boolean = true;
   public selectedAllyId: string | null = null;
   private background: BattleBackground;
+  // Последние параметры фона — для регенерации при resize (F-10)
+  private lastBiome: BiomeId | null = null;
+  private lastSeed = 0;
+  private lastGroundTopY = BATTLE_GROUND_TOP_Y;
 
   constructor(app: Application) {
     this.app = app;
     this.damageNumbers = new DamageNumbers(app);
     this.background = new BattleBackground(app);
     this.app.stage.addChildAt(this.background.container, 0);
+    // Resize: пересчитываем фон под новый viewport (F-10)
+    window.addEventListener('resize', this._onResize);
   }
 
+  private _onResize = () => {
+    if (this.lastBiome !== null) {
+      this.background.generate(this.lastBiome, this.lastSeed, this.lastGroundTopY);
+    }
+  };
+
   setBackground(biome: BiomeId, seed: number, groundTopY = BATTLE_GROUND_TOP_Y) {
+    this.lastBiome = biome;
+    this.lastSeed = seed;
+    this.lastGroundTopY = groundTopY;
     this.background.generate(biome, seed, groundTopY);
   }
 
@@ -66,6 +81,7 @@ export class RenderSystem {
     this.highlightTimer = 0;
     this.highlightVisible = true;
     this.damageNumbers.reset();
+    this.lastBiome = null; // resize не регенерирует фон вне боя
   }
 
   update(deltaTime: number) {

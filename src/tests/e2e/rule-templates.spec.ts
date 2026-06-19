@@ -1,6 +1,6 @@
 import { test, expect } from 'playwright/test';
 import { Page } from 'playwright/test';
-import { dismissTitleScreen } from './helpers';
+import { waitForAppReady } from './helpers';
 
 const unlockedProfileSave = {
   states: [
@@ -21,40 +21,39 @@ async function openPreparationScreen(page: Page) {
     localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
   }, unlockedProfileSave);
 
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
-  await dismissTitleScreen(page);
+  await waitForAppReady(page);
+  await page.evaluate(async () => {
+    const [{ roster }, { showPreparationScreen }] = await Promise.all([
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/roster.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/ui/preparationScreen.ts'),
+    ]);
 
-  // Закрыть начальные оверлеи
-  await page.evaluate(() => {
-    document.getElementById('unlock-btn')?.click();
-    (document.querySelector('#dialogue-overlay button') as HTMLElement)?.click();
-  });
-  await page.waitForTimeout(300);
+    roster.reset();
+    roster.unlockAutomation();
+    const worldOverlay = Array.from(document.body.children).find((element) =>
+      element.textContent?.includes('ГЛАВА') &&
+      window.getComputedStyle(element).position === 'fixed',
+    );
+    worldOverlay?.remove();
 
-  // Кликнуть ноду карты мира по имени (не sandbox-кнопку)
-  await page.evaluate(() => {
-    const nodes = [...document.querySelectorAll<HTMLElement>('[style*="cursor: pointer"]')];
-    const node = nodes.find(n => n.textContent?.includes('Дорога') || n.textContent?.includes('Стычка') || n.textContent?.includes('Лагерь'))
-      ?? nodes.find(n => !n.textContent?.includes('Тест-стенд'));
-    node?.click();
+    void showPreparationScreen({
+      levelId: 1,
+      scripts: new Map(),
+      missionName: 'Шаблоны правил',
+      missionEnemies: '1 Громила',
+      automationUnlocked: true,
+      defaultAutoMode: true,
+    });
   });
-  await page.waitForTimeout(600);
-
-  // Нажать НАЧАТЬ на сайд-панели карты (открывает экран подготовки)
-  await page.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')]
-      .find(b => b.textContent?.trim() === 'НАЧАТЬ');
-    (btn as HTMLElement)?.click();
-  });
-  await page.waitForTimeout(1500);
+  await page.waitForSelector('[data-prep-threats="true"]');
 
   await page.evaluate(() => {
     const autoBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.includes('⚡ Скрипты'));
     autoBtn?.click();
   });
-  await page.waitForTimeout(300);
 }
 
 test.describe('rule templates', () => {

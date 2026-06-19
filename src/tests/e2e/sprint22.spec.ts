@@ -1,9 +1,8 @@
 import { expect, Page, test } from 'playwright/test';
-import { dismissDialogs, navigateToBattle } from './helpers';
+import { dismissDialogs, fastGoto, forceVictory, loadBattleDirect } from './helpers';
 
 async function bootstrap(page: Page) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 }
 
 async function loadEndlessBattle(page: Page) {
@@ -92,13 +91,8 @@ async function closeBattleStats(page: Page) {
 
 test.describe('Спринт 22 — Реиграбельность', () => {
   test('после обычного боя result overlay открывает replay screen', async ({ page }) => {
-    await navigateToBattle(page, { autoMode: true, nodeName: 'Дорога' });
-    await page.waitForTimeout(1200);
-    await page.evaluate(async () => {
-      // @ts-expect-error browser-side Vite source import
-      const { battleSystem } = await import('/src/core/battleSystem.ts');
-      void battleSystem.onVictory?.();
-    });
+    await loadBattleDirect(page);
+    await forceVictory(page);
     await dismissDialogs(page);
 
     await expect(page.locator('#result-overlay')).toBeVisible();
@@ -123,7 +117,6 @@ test.describe('Спринт 22 — Реиграбельность', () => {
     await expect(page.locator('#endless-hud')).toBeVisible();
     await expect(page.locator('#endless-hud')).toContainText('НАТИСК');
 
-    await page.waitForTimeout(1200);
     await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
       const { battleSystem } = await import('/src/core/battleSystem.ts');

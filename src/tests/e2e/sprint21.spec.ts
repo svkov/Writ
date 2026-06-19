@@ -1,8 +1,8 @@
 import { expect, Page, test } from 'playwright/test';
+import { fastGoto } from './helpers';
 
 async function bootstrap(page: Page) {
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ === true);
+  await fastGoto(page);
 }
 
 async function reopenWorldMap(page: Page, setup?: { chapter2?: boolean; essence?: number }) {

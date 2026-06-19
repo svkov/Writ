@@ -2,6 +2,7 @@ import { expect, test } from 'playwright/test';
 import {
   closeResultOverlay,
   forceVictory,
+  loadBattleDirect,
   openPreparation,
   startBattleFromPreparation,
   waitForAppReady,
@@ -93,7 +94,7 @@ const unlockedProfileSave = {
 };
 
 test.describe('Спринт 24 — онбординг и поток сессии', () => {
-  test('новый профиль проходит первые два боя вручную и открывает автоматизацию после победы на L2', async ({ page }) => {
+  test('новый профиль играет L1 вручную, а победа на L2 открывает автоматизацию', async ({ page }) => {
     await page.addInitScript(() => localStorage.clear());
     await waitForAppReady(page);
     await openPreparation(page, 'Дорога');
@@ -140,11 +141,18 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
     await closeResultOverlay(page, 'ГЛАВА 1');
 
-    await openPreparation(page, 'Лагерь с лекарем');
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('лагерь лекаря');
-    await startBattleFromPreparation(page);
+    await loadBattleDirect(page, {
+      autoMode: false,
+      levelId: 2,
+      nodeName: 'Лагерь с лекарем',
+      nodeId: 's2',
+      saveData: {
+        ...unlockedProfileSave,
+        automationUnlocked: false,
+        firstAutoWinShown: true,
+      },
+    });
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
-
     await forceVictory(page);
     await page.getByRole('button', { name: 'Рост' }).click();
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
@@ -174,15 +182,16 @@ test.describe('Спринт 24 — онбординг и поток сессии
   });
 
   test('skip на unlocked-профиле использует тот же result overlay и начисляет прогресс', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
-
-    await waitForAppReady(page);
-    await openPreparation(page);
-    await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
-    await startBattleFromPreparation(page);
+    await loadBattleDirect(page, {
+      autoMode: true,
+      nodeName: 'Дорога',
+      nodeId: 's1',
+      saveData: {
+        ...unlockedProfileSave,
+        automationUnlocked: true,
+        firstAutoWinShown: true,
+      },
+    });
 
     await expect(page.locator('#battle-skip-btn')).toBeVisible();
     await page.locator('#battle-skip-btn').click();

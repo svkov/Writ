@@ -124,11 +124,24 @@ const WORLD_NODES: WorldNode[] = [
   },
 ];
 
-class WorldMapManager {
+interface WorldMapSaveData {
+  nodes: Record<string, NodeState>;
+}
+
+interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export const WORLDMAP_STORAGE_KEY = 'automate_rpg_worldmap_v1';
+
+export class WorldMapManager {
   private nodeStates = new Map<string, NodeState>();
 
-  constructor() {
-    this.reset();
+  constructor(private storage?: StorageLike) {
+    this.reset(true);
+    this.load();
   }
 
   get currentChapter(): 1 | 2 {
@@ -139,7 +152,7 @@ class WorldMapManager {
     return chapter2Unlocked ? 2 : 1;
   }
 
-  reset() {
+  reset(skipSave = false) {
     this.nodeStates.clear();
     for (const node of WORLD_NODES) {
       this.nodeStates.set(
@@ -147,6 +160,11 @@ class WorldMapManager {
         node.unlockCondition.type === 'always' ? 'available' : 'locked',
       );
     }
+    if (!skipSave) this.save();
+  }
+
+  clearStorage() {
+    this.storage?.removeItem(WORLDMAP_STORAGE_KEY);
   }
 
   getNodes(): WorldNode[] { return WORLD_NODES; }
@@ -163,6 +181,7 @@ class WorldMapManager {
     const node = this.getNodeById(nodeId);
     this.nodeStates.set(nodeId, node?.repeatable ? 'available' : 'completed');
     this._unlockChildren(nodeId);
+    this.save();
   }
 
   markFailed(nodeId: string) {
@@ -171,6 +190,7 @@ class WorldMapManager {
     if (state === 'completed') return;
     if (node?.repeatable && state === 'available') return;
     this.nodeStates.set(nodeId, 'failed');
+    this.save();
   }
 
   isLastNode(nodeId: string): boolean {
@@ -188,6 +208,38 @@ class WorldMapManager {
       }
     }
   }
+
+  private load() {
+    const raw = this.storage?.getItem(WORLDMAP_STORAGE_KEY);
+    if (!raw) return;
+
+    try {
+      const parsed = JSON.parse(raw) as Partial<WorldMapSaveData>;
+      if (!parsed.nodes || typeof parsed.nodes !== 'object') return;
+
+      const validStates = new Set<NodeState>(['locked', 'available', 'completed', 'failed']);
+      for (const node of WORLD_NODES) {
+        const savedState = parsed.nodes[node.id];
+        if (savedState && validStates.has(savedState)) {
+          this.nodeStates.set(node.id, savedState);
+        }
+      }
+    } catch {
+      // Битая запись — сбрасываем хранилище, чтобы следующий reload не попал в ту же ловушку
+      this.clearStorage();
+      this.reset(true);
+    }
+  }
+
+  private save() {
+    const nodes: Record<string, NodeState> = {};
+    for (const [nodeId, state] of this.nodeStates.entries()) {
+      nodes[nodeId] = state;
+    }
+    this.storage?.setItem(WORLDMAP_STORAGE_KEY, JSON.stringify({ nodes } satisfies WorldMapSaveData));
+  }
 }
 
-export const worldMap = new WorldMapManager();
+export const worldMap = new WorldMapManager(
+  typeof localStorage === 'undefined' ? undefined : localStorage,
+);
