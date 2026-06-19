@@ -39,6 +39,7 @@ interface EndlessRunRecordResult {
 interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 const STORAGE_KEY = 'automate_rpg_endless_records_v1';
@@ -83,6 +84,14 @@ export class EndlessModeManager {
     const key = buildPartyRecordKey(charIds);
     const record = this.load().byParty.find(candidate => candidate.key === key);
     return record?.bestWave ?? 0;
+  }
+
+  reset() {
+    if (typeof this.storage?.removeItem === 'function') {
+      this.storage.removeItem(STORAGE_KEY);
+      return;
+    }
+    this.save({ personalBestWave: 0, byParty: [] });
   }
 
   recordRun(charIds: string[], partyLabel: string, clearedWaves: number): EndlessRunRecordResult {

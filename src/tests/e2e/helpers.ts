@@ -309,7 +309,7 @@ export async function loadBattleDirect(
   await fastGoto(page);
 
   await page.evaluate(async ({ autoMode, levelId, nodeName, nodeId, selectedCharIds, rulesByCharId }) => {
-    const [{ levelManager }, { nodeEditor }, { scriptEngine }, { uiManager }] = await Promise.all([
+    const [{ levelManager }, { nodeEditor }, { scriptEngine }, { uiManager }, { ecs }] = await Promise.all([
       // @ts-expect-error browser-side Vite source import
       import('/src/core/levelManager.ts'),
       // @ts-expect-error browser-side Vite source import
@@ -318,6 +318,8 @@ export async function loadBattleDirect(
       import('/src/core/scriptEngine.ts'),
       // @ts-expect-error browser-side Vite source import
       import('/src/ui/uiManager.ts'),
+      // @ts-expect-error browser-side Vite source import
+      import('/src/core/ecs.ts'),
     ]);
 
     const overlay = Array.from(document.body.children).find((element) =>
@@ -328,7 +330,28 @@ export async function loadBattleDirect(
     document.getElementById('dialogue-overlay')?.remove();
 
     levelManager.configureSandbox(false);
+    uiManager.setTimeScale(0, false);
     levelManager.loadLevel(levelId, selectedCharIds, nodeName, nodeId);
+    type DirectPartyMember = {
+      entityId: string;
+      charId: string;
+      name: string;
+      side: string;
+    };
+    const party = ecs.getEntities()
+      .map((entity: { id: string; components: Map<string, { charId?: string; name?: string; side?: string }> }): DirectPartyMember => ({
+        entityId: entity.id,
+        charId: entity.components.get('charId')?.charId ?? '',
+        name: entity.components.get('name')?.name ?? entity.components.get('charId')?.charId ?? 'Hero',
+        side: entity.components.get('faction')?.side ?? '',
+      }))
+      .filter((member: DirectPartyMember) => member.side === 'player' && selectedCharIds.includes(member.charId))
+      .map(({ entityId, charId, name }: DirectPartyMember) => ({ entityId, charId, name }));
+    nodeEditor.setParty(party);
+    const primary = party.find((member: { charId: string }) => member.charId === 'archer') ?? party[0];
+    if (primary) {
+      uiManager.switchToCharacter(primary.charId, primary.entityId);
+    }
     nodeEditor.setCharScripts(new Map(Object.entries(rulesByCharId)));
     uiManager.setScriptPanelContent(rulesByCharId[selectedCharIds[0] ?? 'archer'] ?? [], selectedCharIds[0] ?? 'archer');
 
@@ -341,9 +364,39 @@ export async function loadBattleDirect(
   }, { autoMode, levelId, nodeName, nodeId, selectedCharIds, rulesByCharId });
 
   await page.waitForFunction(
+    (expectedName: string) => document.body.innerText.includes(expectedName),
+    nodeName,
+    { timeout: 12000 },
+  );
+  await page.evaluate(async () => {
+    // @ts-expect-error browser-side Vite source import
+    const { uiManager } = await import('/src/ui/uiManager.ts');
+    // @ts-expect-error browser-side Vite source import
+    const { levelManager } = await import('/src/core/levelManager.ts');
+    uiManager.enterBattleMode(
+      () => undefined,
+      () => undefined,
+      levelManager.canSkipBattle() ? () => { levelManager.skipCurrentBattle(); } : null,
+    );
+  });
+  await page.waitForFunction(
     () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
     { timeout: 12000 },
   );
+  await page.evaluate(async ({ selectedCharIds, rulesByCharId }) => {
+    const charId = selectedCharIds[0] ?? 'archer';
+    // @ts-expect-error browser-side Vite source import
+    const { nodeEditor } = await import('/src/ui/nodeEditor.ts');
+    // @ts-expect-error browser-side Vite source import
+    const { uiManager } = await import('/src/ui/uiManager.ts');
+    nodeEditor.syncUI();
+    uiManager.setScriptPanelContent(rulesByCharId[charId] ?? [], charId);
+  }, { selectedCharIds, rulesByCharId });
+  await page.evaluate(async () => {
+    // @ts-expect-error browser-side Vite source import
+    const { uiManager } = await import('/src/ui/uiManager.ts');
+    uiManager.setTimeScale(1, false);
+  });
 }
 
 export async function waitForResultOverlay(page: Page) {

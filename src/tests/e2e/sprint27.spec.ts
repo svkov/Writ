@@ -109,8 +109,6 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       saveData: autoWinEligibleSave,
     });
 
-    await expect(page.locator('#battle-skip-btn')).toBeVisible();
-    await page.locator('#battle-skip-btn').click();
     await waitForResultOverlay(page);
 
     await expect(page.locator('#result-title')).toContainText('Ты автоматизировал бой');
@@ -137,6 +135,40 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
     await expect(page.locator('#result-overlay')).toBeHidden();
   });
 
+  test('skip-симуляция не считается первой авто-победой', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.clear();
+      (window as Window & { __AUTO_RPG_TEST_DISABLE_LOOT__?: boolean }).__AUTO_RPG_TEST_DISABLE_LOOT__ = true;
+      (window as Window & { __S27_FUNNEL_EVENTS__?: unknown[] }).__S27_FUNNEL_EVENTS__ = [];
+      window.addEventListener('auto-rpg:funnel', (event) => {
+        (window as Window & { __S27_FUNNEL_EVENTS__?: unknown[] }).__S27_FUNNEL_EVENTS__?.push((event as CustomEvent).detail);
+      });
+    });
+
+    await loadBattleDirect(page, {
+      autoMode: true,
+      nodeName: 'Дорога',
+      saveData: autoWinEligibleSave,
+    });
+
+    await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { levelManager } = await import('/src/core/levelManager.ts');
+      (levelManager as unknown as { currentBattleSkipped: boolean }).currentBattleSkipped = true;
+    });
+    await forceVictory(page);
+
+    await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
+    await expect(page.locator('#result-box')).not.toContainText('Ты автоматизировал бой');
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        return ((window as Window & { __S27_FUNNEL_EVENTS__?: Array<{ type: string }> }).__S27_FUNNEL_EVENTS__ ?? [])
+          .filter((event) => event.type === 'first_auto_win')
+          .length;
+      });
+    }).toBe(0);
+  });
+
   test('ручное действие в бою отключает праздник первой авто-победы и не шлёт событие', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.clear();
@@ -159,8 +191,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       const { battleSystem } = await import('/src/core/battleSystem.ts');
       return battleSystem.getBattleResultFlags().manualInputUsed === true;
     }, { timeout: 2000 });
-    await page.locator('#battle-skip-btn').click();
-    await waitForResultOverlay(page);
+    await forceVictory(page);
 
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
     await expect(page.locator('#result-box')).not.toContainText('Ты автоматизировал бой');

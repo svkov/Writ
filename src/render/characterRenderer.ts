@@ -6,6 +6,11 @@ type AnimState = 'idle' | 'attack' | 'spell';
 
 export type CharType = 'archer' | 'healer' | 'paladin' | 'thug' | 'guard' | 'enemy_healer' | 'default';
 
+export function shouldDrawArcherBaseRifle(equipmentVisual?: EquipmentVisualComponent): boolean {
+  const weaponStyle = equipmentVisual?.weaponStyle;
+  return weaponStyle !== 'bow' && weaponStyle !== 'crossbow';
+}
+
 interface Particle {
   gfx: Graphics;
   vx: number;
@@ -137,6 +142,10 @@ export class CharacterRenderer {
     this.armGfx.roundRect(h * 0.16, -h * 0.08, h * 0.04, h * 0.22, 2).fill({ color: wood }).stroke(this.outline);
   }
 
+  private hasArcherWeaponOverride(): boolean {
+    return !shouldDrawArcherBaseRifle(this.equipmentVisual);
+  }
+
   private drawCasterWeaponOverlay(h: number, flash: boolean) {
     const weaponStyle = this.equipmentVisual?.weaponStyle;
     if (!weaponStyle || (weaponStyle !== 'wand' && weaponStyle !== 'staff')) return;
@@ -168,6 +177,7 @@ export class CharacterRenderer {
     const hair = flash ? 0xffffff : 0x3d2510;
     const rifleBody = flash ? 0xffffff : 0x2a2a2a;
     const rifleScope = flash ? 0xffffff : 0x8ad0f0;
+    const hasWeaponOverride = this.hasArcherWeaponOverride();
 
     // Legs
     this.legsGfx.roundRect(cx - h * 0.22, h * 0.66, h * 0.17, h * 0.2, 3).fill({ color: shorts }).stroke(this.outline);
@@ -188,17 +198,19 @@ export class CharacterRenderer {
     const armW = h * 0.2;
     const armX = f > 0 ? 0 : -armW;
     this.armGfx.roundRect(armX, 0, armW, h * 0.1, 3).fill({ color: jacket }).stroke(this.outline);
-    // Rifle body: horizontal, extends from behind shoulder to forward
-    const rifleW = h * 0.54;
-    const rifleX = f > 0 ? -h * 0.08 : -h * 0.08 - rifleW + h * 0.08;
-    this.armGfx.roundRect(rifleX, h * 0.02, rifleW, h * 0.07, 3).fill({ color: rifleBody }).stroke(this.outline);
-    // Scope housing
-    const scopeW = h * 0.14;
-    const scopeX = f > 0 ? h * 0.06 : -(h * 0.06 + scopeW);
-    this.armGfx.roundRect(scopeX, -h * 0.02, scopeW, h * 0.05, 2).fill({ color: 0x404040 }).stroke(this.outline);
-    const glassW = h * 0.1;
-    const glassX = f > 0 ? h * 0.08 : -(h * 0.08 + glassW);
-    this.armGfx.roundRect(glassX, -h * 0.01, glassW, h * 0.03, 2).fill({ color: rifleScope });
+    if (!hasWeaponOverride) {
+      // Rifle body: horizontal, extends from behind shoulder to forward
+      const rifleW = h * 0.54;
+      const rifleX = f > 0 ? -h * 0.08 : -h * 0.08 - rifleW + h * 0.08;
+      this.armGfx.roundRect(rifleX, h * 0.02, rifleW, h * 0.07, 3).fill({ color: rifleBody }).stroke(this.outline);
+      // Scope housing
+      const scopeW = h * 0.14;
+      const scopeX = f > 0 ? h * 0.06 : -(h * 0.06 + scopeW);
+      this.armGfx.roundRect(scopeX, -h * 0.02, scopeW, h * 0.05, 2).fill({ color: 0x404040 }).stroke(this.outline);
+      const glassW = h * 0.1;
+      const glassX = f > 0 ? h * 0.08 : -(h * 0.08 + glassW);
+      this.armGfx.roundRect(glassX, -h * 0.01, glassW, h * 0.03, 2).fill({ color: rifleScope });
+    }
     this.drawArcherWeaponOverlay(h, flash);
     this.drawArmorOverlay(cx, h, flash);
 

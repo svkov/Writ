@@ -48,4 +48,15 @@ describe('endlessModeManager', () => {
     expect(manager.getPartyBestWave(['paladin', 'archer'])).toBe(8);
     expect(buildPartyRecordKey(['paladin', 'archer'])).toBe(buildPartyRecordKey(['archer', 'paladin']));
   });
+
+  it('reset очищает рекорды нового профиля', () => {
+    const manager = new EndlessModeManager(makeStorage());
+    manager.recordRun(['archer', 'healer'], 'Лира + Фрея', 21);
+
+    manager.reset();
+
+    expect(manager.getPersonalBestWave()).toBe(0);
+    expect(manager.getPartyBestWave(['archer', 'healer'])).toBe(0);
+    expect(manager.getRecords().byParty).toEqual([]);
+  });
 });

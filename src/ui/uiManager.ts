@@ -2,8 +2,9 @@
 
 import { renderFlowDiagram } from './flowRenderer';
 import { scriptEngine, Rule, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
+import { playerSettings, type BattleSpeed } from '../core/playerSettings';
 
-export type TimeScale = 0 | 1 | 2 | 4 | 8;
+export type TimeScale = BattleSpeed;
 
 interface SkillDef {
   id: string;
@@ -51,7 +52,7 @@ export type UIScreenId =
   | 'sandbox';
 
 export class UIManager {
-  public timeScale: TimeScale = 1;
+  public timeScale: TimeScale = playerSettings.getBattleSpeed();
   private skillSlots: Map<string, HTMLElement> = new Map();
   private tooltipEl: HTMLElement | null = null;
 
@@ -148,17 +149,28 @@ export class UIManager {
 
   private initSpeedControls() {
     const buttons = document.querySelectorAll('.speed-btn');
+    this.syncSpeedButtons(buttons);
     buttons.forEach(btn => {
       btn.addEventListener('click', (e) => {
         const target = e.target as HTMLElement;
         const speed = parseInt(target.dataset.speed || '1') as TimeScale;
-        this.timeScale = speed;
-
-        buttons.forEach(b => b.classList.remove('active'));
-        target.classList.add('active');
+        this.setTimeScale(speed);
 
         console.log(`⏱ Скорость изменена на: ${speed === 0 ? 'ПАУЗА' : speed + 'x'}`);
       });
+    });
+  }
+
+  setTimeScale(speed: TimeScale, persist = true) {
+    this.timeScale = speed;
+    if (persist) playerSettings.setBattleSpeed(speed);
+    this.syncSpeedButtons(document.querySelectorAll('.speed-btn'));
+  }
+
+  private syncSpeedButtons(buttons: NodeListOf<Element>) {
+    buttons.forEach(button => {
+      const el = button as HTMLElement;
+      el.classList.toggle('active', Number(el.dataset.speed || '1') === this.timeScale);
     });
   }
 

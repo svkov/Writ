@@ -23,6 +23,7 @@ import { combatLog } from './core/combatLog';
 import { combatLogPanel } from './ui/combatLogPanel';
 import { showSandboxScreen } from './ui/sandboxScreen';
 import { scriptLibrary } from './core/scriptLibrary';
+import { playerSettings } from './core/playerSettings';
 import { objectiveTracker } from './ui/objectiveTracker';
 import { combatStats } from './core/combatStats';
 import { showWorkshopScreen } from './ui/workshopScreen';
@@ -34,6 +35,7 @@ import { isProfileResetAction } from './core/titleFlow';
 import { analyticsTracker } from './analytics/track';
 import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
+import { endlessModeManager } from './core/endlessModeManager';
 
 const app = new Application();
 
@@ -181,7 +183,7 @@ async function init() {
       if (!config) { await goToWorldMap(); return; }
       currentNodeId = null;
       pendingAutoMode = true;
-      uiManager.timeScale = config.speed;
+      uiManager.setTimeScale(config.speed);
       levelManager.configureSandbox(true, config.autoRestart);
       levelManager.loadLevel(config.enemySetup, config.selectedCharIds, 'Тест-стенд', '');
       return;
@@ -343,6 +345,9 @@ async function init() {
   if (isProfileResetAction(titleAction)) {
     roster.reset();
     scriptLibrary.reset();
+    playerSettings.reset();
+    uiManager.setTimeScale(playerSettings.getBattleSpeed(), false);
+    endlessModeManager.reset();
     tooltipSystem.resetSeen();
     worldMap.reset();
   }

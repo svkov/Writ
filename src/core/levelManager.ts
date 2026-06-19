@@ -27,6 +27,7 @@ import { type LevelUpArgs } from '../ui/levelUpScreen';
 import { showPostBattleOverlay } from '../ui/postBattleOverlay';
 import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
 import { resolvePostBattleLoot } from './postBattleRewards';
+import { shouldCelebrateFirstAutoWin } from './firstAutoWin';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -541,6 +542,7 @@ class LevelManager {
   private sandboxAutoRestart = false;
   private endlessRun: EndlessRunState | null = null;
   private pendingResultNotes: string[] = [];
+  private currentBattleSkipped = false;
 
   get battleEnded(): boolean { return this._battleEnded; }
   get isEndlessMode(): boolean { return this.runMode === 'endless'; }
@@ -555,6 +557,7 @@ class LevelManager {
 
   skipCurrentBattle(): boolean {
     if (!this.canSkipBattle()) return false;
+    this.currentBattleSkipped = true;
     this.pendingResultNotes = ['Бой завершён через skip-симуляцию без рендера.'];
     const simulation = battleSystem.simulateToEnd(3200, 320);
     if (simulation.outcome === 'timeout') {
@@ -653,6 +656,7 @@ class LevelManager {
       partyLabel: this.getPartyLabel(selectedCharIds ?? []),
     };
     this.pendingResultNotes = [];
+    this.currentBattleSkipped = false;
 
     this.callbacks?.onBeforeLoad();
     ecs.reset();
@@ -737,6 +741,7 @@ class LevelManager {
     this.runMode = this.sandboxMode ? 'sandbox' : 'story';
     this.endlessRun = null;
     this.pendingResultNotes = [];
+    this.currentBattleSkipped = false;
     this.heroIds = [];
     this.heroCharMap.clear();
 
@@ -1207,7 +1212,15 @@ class LevelManager {
     }
 
     const battleResultFlags = battleSystem.getBattleResultFlags();
-    const celebrateFirstAutoWin = battleResultFlags.wonWithoutInput && !roster.hasSeenFirstAutoWin();
+    const celebrateFirstAutoWin = shouldCelebrateFirstAutoWin({
+      automationUnlocked: roster.isAutomationUnlocked(),
+      firstAutoWinShown: roster.hasSeenFirstAutoWin(),
+    }, {
+      runMode: this.runMode,
+      wonWithoutInput: battleResultFlags.wonWithoutInput,
+      scriptRunning: scriptEngine.isRunning(),
+      skipped: this.currentBattleSkipped,
+    });
     if (celebrateFirstAutoWin && roster.markFirstAutoWinShown()) {
       emitFirstAutoWin(levelId);
     }

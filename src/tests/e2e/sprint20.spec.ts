@@ -148,7 +148,6 @@ test.describe('Спринт 20 — Equipment and loot', () => {
 
     await loadBattleForLoot(page);
     await page.waitForSelector('#result-overlay', { state: 'visible', timeout: 30000 });
-    await page.getByRole('button', { name: 'Трофей *' }).click();
 
     const pickedItemId = await page.locator('[data-loot-card]').first().getAttribute('data-loot-card');
     expect(pickedItemId).toBeTruthy();
@@ -168,7 +167,7 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     await expect(page.locator(`[data-item-card="${pickedItemId}"]`)).toBeVisible();
   });
 
-  test('экран трофея можно пропустить без добавления предмета в roster', async ({ page }) => {
+  test('трофей подтверждается на result overlay без отдельного skip-экрана', async ({ page }) => {
     await page.addInitScript(() => {
       Math.random = () => 0;
       (window as Window & { __AUTO_RPG_TEST_FORCE_LOOT__?: boolean }).__AUTO_RPG_TEST_FORCE_LOOT__ = true;
@@ -180,8 +179,9 @@ test.describe('Спринт 20 — Equipment and loot', () => {
 
     await loadBattleForLoot(page);
     await page.waitForSelector('#result-overlay', { state: 'visible', timeout: 30000 });
-    await page.getByRole('button', { name: 'Трофей *' }).click();
-    await page.getByRole('button', { name: 'Пропустить трофей' }).click();
+    await expect(page.getByRole('button', { name: 'Пропустить трофей' })).toHaveCount(0);
+    const pickedItemId = await page.locator('[data-loot-card]').first().getAttribute('data-loot-card');
+    expect(pickedItemId).toBeTruthy();
     await page.locator('#result-btn').click();
     await expect(page.locator('#result-overlay')).toBeHidden();
 
@@ -189,8 +189,8 @@ test.describe('Спринт 20 — Equipment and loot', () => {
       return page.evaluate(async () => {
         // @ts-expect-error browser-side Vite source import
         const { roster } = await import('/src/core/roster.ts');
-        return roster.getOwnedItemIds().length;
+        return roster.getOwnedItemIds();
       });
-    }, { timeout: 10000 }).toBe(0);
+    }, { timeout: 10000 }).toContain(pickedItemId!);
   });
 });
