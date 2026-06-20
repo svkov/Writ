@@ -63,12 +63,19 @@
 ### Алгоритм
 
 0. **Перечитать [`feedback-log.md`](feedback-log.md) целиком** (см. «Обработка фидбека игроков»). 🔴-пункты на текущем горизонте (см. [launch-plan.md](launch-plan.md)) идут **вперёд новых фич** — чинить core-петлю важнее, чем добавлять контент. 🟡 — по ценности/усилию. ⚪ — копятся до пост-валидации.
-1. Взять P1-задачи из `docs/design/active/` (status: ready)
-2. Определить доминантный тег P1-задач
-3. Добавить P2-задачи того же тега (size: S или M) — тестируются «заодно»
-4. Итого: 1–2 P1 + 1–2 P2 одного тега
+1. Проверить [`docs/audits/codebase-inventory/index.md`](audits/codebase-inventory/index.md): если `Last run` старше 3-5 спринтов, равен `never` перед крупным циклом, или текущий скоуп меняет архитектурный boundary, сначала запустить [`docs/agents/codebase-auditor.md`](agents/codebase-auditor.md). Findings превращаются в backlog/design-docs отдельным PM-шагом, не напрямую в спринт.
+2. Взять P1-задачи из `docs/design/active/` (status: ready)
+3. Определить доминантный тег P1-задач
+4. Добавить P2-задачи того же тега (size: S или M) — тестируются «заодно»
+5. Итого: 1–2 P1 + 1–2 P2 одного тега
 
 Пример: P1 = `combat-ui-redesign` ([ui, combat]) → добавляем `combat-log` и `battle-stats` (тоже [ui]). Одна сессия тестирования, три фичи.
+
+### Codebase inventory cadence
+
+[`docs/agents/codebase-auditor.md`](agents/codebase-auditor.md) — read-only роль для периодического снимка реальной кодовой базы: major systems, дубли ответственности, deprecated paths, high-risk modules, frequently changed files, missing tests и candidate refactors.
+
+Жёсткая память cadence хранится в [`docs/audits/codebase-inventory/index.md`](audits/codebase-inventory/index.md). Каждый запуск обязан создать отчёт `docs/audits/codebase-inventory/YYYY-MM-DD.md` и обновить `Last run`, `Last report`, `Next due` и `Run History`. Если отчёт не создан или index не обновлён, аудит считается незавершённым.
 
 ---
 

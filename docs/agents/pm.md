@@ -11,6 +11,7 @@
 5. [`docs/backlog.md`](../backlog.md) — все идеи
 6. [`docs/agent-workflow.md`](../agent-workflow.md) — правила наполнения спринта, структура дизайн-дока, frontmatter
 7. [`docs/agents/architect.md`](architect.md) — архитектурный gate между PM-скоупом и разработкой
+8. [`docs/audits/codebase-inventory/index.md`](../audits/codebase-inventory/index.md) — когда последний раз запускался codebase-auditor и не пора ли повторить
 
 [`docs/growth-backlog.md`](../growth-backlog.md) и сами дизайн-доки — по мере надобности, не всё подряд.
 
@@ -31,6 +32,8 @@
 **Резка бэклога** — у тебя мандат закрывать или понижать доки, которые дублируют друг друга, устарели или противоречат vision. Бэклог не должен только расти.
 
 **Формирование спринта** — по алгоритму из `docs/agent-workflow.md`. **Шаг 0: перечитать `feedback-log.md` целиком** и приоритизировать через призму core-петли — 🔴-пункты текущего горизонта идут вперёд новых фич. Затем 1-2 P1 + 1-2 P2 того же тега. Обновляешь `docs/active-sprint.md`.
+
+Перед крупным новым циклом или если [`docs/audits/codebase-inventory/index.md`](../audits/codebase-inventory/index.md) показывает, что codebase-auditor не запускался 3-5 спринтов, запусти codebase-auditor до финального выбора скоупа. Его findings не становятся задачами автоматически: PM превращает их в backlog/design-docs, а системные findings отправляет архитектору.
 
 **Автоматический handoff архитектору.** После того как ты сформировал скоуп следующего спринта, запусти архитектора-субагента с коротким промптом:
 

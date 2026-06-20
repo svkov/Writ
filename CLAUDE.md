@@ -16,9 +16,11 @@
 | [docs/agent-workflow.md](docs/agent-workflow.md) | Наполнение спринта, frontmatter, триггеры обновления доков, обработка трения |
 | [docs/friction-log.md](docs/friction-log.md) | Лог трения: проблемы среды/тестов/доков, найденные агентами |
 | [docs/architecture/decision-log.md](docs/architecture/decision-log.md) | Архитектурные решения: accepted/superseded/abandoned, инварианты |
+| [docs/audits/codebase-inventory/index.md](docs/audits/codebase-inventory/index.md) | Реестр запусков codebase-auditor: last run, next due, ссылки на отчёты |
 | [docs/agents/dev.md](docs/agents/dev.md) | Роль агента-разработчика — активировать через `@docs/agents/dev.md` |
 | [docs/agents/pm.md](docs/agents/pm.md) | Роль агента-менеджера — активировать через `@docs/agents/pm.md` |
 | [docs/agents/architect.md](docs/agents/architect.md) | Роль агента-архитектора: технический план, boundaries, decision-log — активировать через `@docs/agents/architect.md` |
+| [docs/agents/codebase-auditor.md](docs/agents/codebase-auditor.md) | Роль агента-аудитора: периодическая read-only инвентаризация кодовой базы — активировать через `@docs/agents/codebase-auditor.md` |
 | [docs/agents/tech-lead.md](docs/agents/tech-lead.md) | Роль агента-тимлида: оркестрация дев-субагентов по спринтам — активировать через `@docs/agents/tech-lead.md` |
 | [docs/design/active/](docs/design/active/) | Дизайн-доки активных задач |
 | [docs/design/reference/](docs/design/reference/) | Дизайн-доки реализованных систем |
