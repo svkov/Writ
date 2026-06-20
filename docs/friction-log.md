@@ -20,6 +20,13 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-20 · Спринт 34
+
+- **[doc-inaccuracy]** после переноса `target-priority-and-actions` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md` и `docs/design/active/arena-battle-prep.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на несуществующий путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md`, `docs/design/active/arena-battle-prep.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/target-priority-and-actions.md`
+- **[env/auth]** sandboxed `git status` / `git log` / `git diff` продолжают печатать `xcrun_db ... Operation not permitted` из-за недоступного cache path, хотя команды возвращают полезный результат · воспроизв.: всегда в managed sandbox · где: git-команды в worktree · проверено: да · статус: wontfix · действие: постоянный подводный камень уже описан в журнале; write-шаги выполняются с escalated permissions
+
+---
+
 ## 2026-06-20 · Спринт 33
 
 - **[env/auth]** новый sprint-worktree стартовал без `node_modules`, из-за чего `npm test` / `npm run build` / `npm run test:e2e` падают на отсутствующих `vitest`/`tsc` до подключения зависимостей · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_tl_33_37` · проверено: да · статус: wontfix · действие: для независимой приёмки подключён symlink на существующий `node_modules`; постоянное правило worktree не менялось
