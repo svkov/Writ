@@ -422,6 +422,14 @@ async function init() {
       }
       goToWorldMap().catch(console.error);
     },
+    onOpenWorkshop: async (workshopOptions) => {
+      uiManager.setScreen('workshop', levelManager.currentLevel);
+      await showWorkshopScreen({
+        closeLabel: '← К следующему бою',
+        initialSection: workshopOptions?.initialSection,
+        initialCharId: workshopOptions?.initialCharId,
+      });
+    },
     onRetry: (_levelId) => {
       if (currentNodeId) worldMap.markFailed(currentNodeId);
       retryCurrentNode().catch(console.error);

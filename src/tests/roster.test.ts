@@ -450,6 +450,47 @@ describe('Контекст экипировки', () => {
   });
 });
 
+describe('Быстрые апгрейды мастерской', () => {
+  it('ведёт сначала к первому доступному очку навыка', () => {
+    roster.unlock('healer');
+    roster.addXp('healer', 100);
+    roster.levelUp('healer');
+    roster.addItem('hunter_bow');
+
+    expect(roster.getNextWorkshopActionable()).toEqual(expect.objectContaining({
+      charId: 'healer',
+      section: 'skills',
+      kind: 'skill',
+      nodeId: 'healer_light_1',
+    }));
+  });
+
+  it('подсвечивает очевидный предмет, если слот пустой', () => {
+    roster.addItem('hunter_bow');
+
+    expect(roster.getNextWorkshopActionable()).toEqual(expect.objectContaining({
+      charId: 'archer',
+      section: 'equipment',
+      kind: 'equipment',
+      itemId: 'hunter_bow',
+      slot: 'weapon',
+    }));
+  });
+
+  it('после экипировки очевидного предмета actionable исчезает', () => {
+    roster.addItem('hunter_bow');
+    roster.setEquipment('archer', 'weapon', 'hunter_bow');
+
+    expect(roster.getNextWorkshopActionable()).toBeNull();
+  });
+
+  it('видит доступного рекрута для кнопки + Добавить', () => {
+    roster.addEssence(80);
+
+    expect(roster.getRecruitOpportunity()?.id).toBe('zara');
+  });
+});
+
 describe('reset', () => {
   it('сбрасывает XP, уровни, разблокировки и скилл-очки', () => {
     roster.addXp('archer', 150);

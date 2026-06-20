@@ -304,6 +304,70 @@ export function getConditionUnlockKeys(
   );
 }
 
+function getSpecialFeatureKeys(item: EquipmentItem): string[] {
+  const keys: string[] = [];
+  if (item.startStatus) keys.push(`start:${item.startStatus.type}`);
+  if (item.onHitStatus) keys.push(`hit:${item.onHitStatus.type}`);
+  if (item.maxIncomingDamage !== undefined) keys.push(`cap:${item.maxIncomingDamage}`);
+  if (item.conditionUnlocks?.length) {
+    item.conditionUnlocks.forEach(unlock => keys.push(`unlock:${unlock.scope}:${unlock.key}`));
+  }
+  if (item.skillCooldownDelta !== undefined) keys.push(`skill_cd:${item.skillCooldownDelta}`);
+  if (item.relicEffect?.killHeal) keys.push(`relic:kill_heal:${item.relicEffect.killHeal}`);
+  if (item.relicEffect?.selfHealOnSkillUse) keys.push(`relic:self_heal:${item.relicEffect.selfHealOnSkillUse}`);
+  if (item.relicEffect?.bonusDamageVsStatuses) {
+    const effect = item.relicEffect.bonusDamageVsStatuses;
+    keys.push(`relic:bonus_vs:${effect.statuses.join(',')}:${effect.multiplier}`);
+  }
+  return keys.sort();
+}
+
+export function isObviousEquipmentUpgrade(candidate: EquipmentItem, current: EquipmentItem | null): boolean {
+  if (!current) return true;
+  if (candidate.slot !== current.slot) return false;
+
+  const candidateAtk = candidate.stats.atk ?? 0;
+  const currentAtk = current.stats.atk ?? 0;
+  const candidateDef = candidate.stats.def ?? 0;
+  const currentDef = current.stats.def ?? 0;
+  const candidateHp = candidate.stats.hp ?? 0;
+  const currentHp = current.stats.hp ?? 0;
+  const candidateAttackCd = candidate.stats.attackCooldownDelta ?? 0;
+  const currentAttackCd = current.stats.attackCooldownDelta ?? 0;
+  const candidateSkillCd = candidate.skillCooldownDelta ?? 0;
+  const currentSkillCd = current.skillCooldownDelta ?? 0;
+
+  const hasNoRegression =
+    candidateAtk >= currentAtk &&
+    candidateDef >= currentDef &&
+    candidateHp >= currentHp &&
+    candidateAttackCd <= currentAttackCd &&
+    candidateSkillCd <= currentSkillCd;
+  if (!hasNoRegression) return false;
+
+  const currentKeys = getSpecialFeatureKeys(current);
+  const candidateKeys = getSpecialFeatureKeys(candidate);
+  if (!currentKeys.every(key => candidateKeys.includes(key))) return false;
+
+  const hasNumericGain =
+    candidateAtk > currentAtk ||
+    candidateDef > currentDef ||
+    candidateHp > currentHp ||
+    candidateAttackCd < currentAttackCd ||
+    candidateSkillCd < currentSkillCd;
+  const hasExtraFeature = candidateKeys.some(key => !currentKeys.includes(key));
+  return hasNumericGain || hasExtraFeature;
+}
+
+export function findBestObviousEquipmentUpgrade(
+  current: EquipmentItem | null,
+  candidates: EquipmentItem[],
+): EquipmentItem | null {
+  return candidates
+    .filter(candidate => isObviousEquipmentUpgrade(candidate, current))
+    .sort(compareEquipmentItems)[0] ?? null;
+}
+
 function compareEquipmentItems(a: EquipmentItem, b: EquipmentItem): number {
   return RARITY_PRIORITY[b.rarity] - RARITY_PRIORITY[a.rarity] || a.name.localeCompare(b.name, 'ru');
 }

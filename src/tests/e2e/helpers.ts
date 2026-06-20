@@ -354,6 +354,7 @@ export async function loadBattleDirect(
       window.getComputedStyle(element).position === 'fixed',
     );
     overlay?.remove();
+    document.querySelector('[data-title-screen="true"]')?.remove();
     document.getElementById('dialogue-overlay')?.remove();
 
     levelManager.configureSandbox(false);
@@ -444,6 +445,28 @@ export async function forceVictory(page: Page) {
 
 export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВА 1') {
   await page.locator('#result-btn').click();
+  let workshopVisible = false;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    workshopVisible = await page.evaluate(() =>
+      document.body.innerText.includes('МАСТЕРСКАЯ'),
+    );
+    const worldMapVisible = await page.evaluate(
+      (heading: string) => document.body.innerText.includes(heading),
+      chapterHeading,
+    );
+    if (workshopVisible || worldMapVisible) break;
+    await page.waitForTimeout(100);
+  }
+  if (workshopVisible) {
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll<HTMLButtonElement>('button')]
+        .find((candidate) =>
+          candidate.textContent?.includes('следующему бою') ||
+          candidate.textContent?.includes('На карту'),
+        );
+      button?.click();
+    });
+  }
   await waitForWorldMap(page, chapterHeading);
 }
 

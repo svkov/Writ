@@ -95,7 +95,8 @@ test.describe('Спринт 21 — Chapter 2', () => {
     await page.locator('[data-recruit-hire="zara"]').click();
 
     await expect(page.locator('[data-workshop-essence="true"]')).toContainText('20');
-    await expect(page.locator('[data-recruit-hire="zara"]')).toBeDisabled();
+    await expect(page.locator('[data-workshop-roster="zara"]')).toBeVisible();
+    await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Зара');
 
     await page.getByRole('button', { name: '← На карту' }).click();
 

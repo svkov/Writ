@@ -1,11 +1,13 @@
 import { AttackType, CharacterClass } from './components';
-import { canUnlock, applyNodeBonus } from './skillTree';
+import { canUnlock, applyNodeBonus, getTree, type SkillNode } from './skillTree';
 import {
   applyEquipmentStats,
   canEquipItem,
   createEmptyLoadout,
   EquipmentItem,
+  EquipmentSlot,
   EquipmentLoadout,
+  findBestObviousEquipmentUpgrade,
   getConditionUnlockKeys,
   getEquipmentItem,
   getEquipmentItems,
@@ -74,6 +76,21 @@ export interface OwnedItemContext {
   reason: string | null;
 }
 
+export type WorkshopActionableSection = 'characters' | 'skills' | 'equipment';
+
+export interface WorkshopActionableState {
+  charId: string;
+  charName: string;
+  section: WorkshopActionableSection;
+  kind: 'skill' | 'equipment';
+  label: string;
+  description: string;
+  nodeId?: string;
+  slot?: EquipmentSlot;
+  itemId?: string;
+  itemName?: string;
+}
+
 const STORAGE_KEY = 'automate_rpg_roster_v1';
 const CLASS_LABELS: Record<CharacterClass, string> = {
   archer: 'Стрелок',
@@ -89,6 +106,12 @@ const OWNER_LABELS: Record<string, string> = {
   kaios: 'Кайосе',
   grim: 'Гриме',
 };
+const EQUIPMENT_SLOT_LABELS: Record<EquipmentSlot, string> = {
+  weapon: 'Оружие',
+  armor: 'Броня',
+  relic: 'Реликвия',
+};
+const EQUIPMENT_SLOT_ORDER: EquipmentSlot[] = ['weapon', 'armor', 'relic'];
 
 export const CHARACTER_DEFS: CharacterDef[] = [
   {
@@ -394,6 +417,13 @@ export class Roster {
     return total;
   }
 
+  getRecruitOpportunity(): CharacterDef | null {
+    return this.getRecruitable().find((recruit) => {
+      const state = this.getState(recruit.id);
+      return !state?.unlocked && (recruit.recruitCost ?? 0) <= this.essence;
+    }) ?? null;
+  }
+
   getOwnedItemIds(): string[] {
     return [...this.inventory];
   }
@@ -511,6 +541,92 @@ export class Roster {
     }
 
     return false;
+  }
+
+  getNextWorkshopActionable(): WorkshopActionableState | null {
+    for (const state of this.getUnlocked()) {
+      const skillAction = this.getSkillActionableForChar(state.id);
+      if (skillAction) return skillAction;
+    }
+
+    for (const state of this.getUnlocked()) {
+      const equipmentAction = this.getEquipmentActionableForChar(state.id);
+      if (equipmentAction) return equipmentAction;
+    }
+
+    return null;
+  }
+
+  getWorkshopActionables(): WorkshopActionableState[] {
+    const actions: WorkshopActionableState[] = [];
+    for (const state of this.getUnlocked()) {
+      const skillAction = this.getSkillActionableForChar(state.id);
+      if (skillAction) actions.push(skillAction);
+      const equipmentAction = this.getEquipmentActionableForChar(state.id);
+      if (equipmentAction) actions.push(equipmentAction);
+    }
+    return actions;
+  }
+
+  private getSkillActionableForChar(charId: string): WorkshopActionableState | null {
+    const state = this.getState(charId);
+    const def = this.getDef(charId);
+    const node = this.getFirstUnlockableSkillNode(charId);
+    if (!state || !def || !node || state.skillPoints <= 0) return null;
+
+    return {
+      charId,
+      charName: def.name,
+      section: 'skills',
+      kind: 'skill',
+      label: `${def.name} -> Навыки -> ${node.name}`,
+      description: `${def.name}: изучи ${node.name} за 1 очко навыка.`,
+      nodeId: node.id,
+    };
+  }
+
+  private getEquipmentActionableForChar(charId: string): WorkshopActionableState | null {
+    const state = this.getState(charId);
+    const def = this.getDef(charId);
+    if (!state || !def) return null;
+
+    const contexts = this.getOwnedItemsForCharacter(charId);
+    for (const slot of EQUIPMENT_SLOT_ORDER) {
+      const currentItem = getEquipmentItem(state.equipment[slot]);
+      const candidates = contexts
+        .filter((context) => context.item.slot === slot && context.canEquip && !context.isEquippedByChar)
+        .map((context) => context.item);
+      const bestUpgrade = findBestObviousEquipmentUpgrade(currentItem, candidates);
+      if (!bestUpgrade) continue;
+
+      return {
+        charId,
+        charName: def.name,
+        section: 'equipment',
+        kind: 'equipment',
+        label: `${def.name} -> ${EQUIPMENT_SLOT_LABELS[slot]} -> ${bestUpgrade.name}`,
+        description: `${def.name}: надень ${bestUpgrade.name} в разделе «${EQUIPMENT_SLOT_LABELS[slot]}».`,
+        slot,
+        itemId: bestUpgrade.id,
+        itemName: bestUpgrade.name,
+      };
+    }
+
+    return null;
+  }
+
+  private getFirstUnlockableSkillNode(charId: string): SkillNode | null {
+    const state = this.getState(charId);
+    const tree = getTree(charId);
+    if (!state || !tree || state.skillPoints <= 0) return null;
+
+    for (const branch of tree.branches) {
+      for (const node of branch.nodes) {
+        if (canUnlock(state, node.id)) return node;
+      }
+    }
+
+    return null;
   }
 
   private load() {
