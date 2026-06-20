@@ -15,11 +15,44 @@
 
 ## Текущий спринт
 
-Нет активного спринта: спринт 38 завершён и перенесён в [docs/completed-phases.md](completed-phases.md).
+### Спринт 39 — Единый UI-компонент редактора скриптов
+
+Сигнал: техническая приёмка после [script-editor-prep-ux](design/reference/script-editor-prep-ux.md) и owner-observation 2026-06-21. В коде есть общая модель скриптов, но UI приоритетов/правил рендерится отдельно в arena prep, full preparation editor, node editor и flow view. Спринт убирает дублирование перед следующим dogfooding, не меняя семантику ScriptEngine.
+
+- [ ] **Shared priority editor controls** — вынести общий builder/component для строк `P1/P2/P3`, value-select по типу селектора, add/remove/reorder callbacks и стабильных `data-*`.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Arena prep + full prep на одном priority UI** — `arenaPrepScreen.ts` и `preparationScreen.ts` используют общий priority editor, сохраняя compact/full layout.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Общие rule condition/action controls** — `nodeEditor.ts` и `preparationScreen.ts` используют shared builders для subject/predicate/param и action/param, включая условия «готов»/«перезаряжается».
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Read-only flow/summary contract** — `flowRenderer.ts`, priority summary и battle highlight используют единые labels/data-attributes для priority/rule rows.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Регрессии editor UI** — E2E закрепляют оба editable пути и read-only highlight; старые тесты спринта 38 остаются зелёными.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+
+### Тест-кейсы спринта 39
+
+- [ ] В arena prep inspector можно изменить `P1/P2` для Лиры и второго героя; изменения применяются в бою.
+- [ ] В full preparation editor можно добавить, удалить и переставить приоритеты; результат совпадает с arena prep model.
+- [ ] В `nodeEditor` и full preparation editor список условий навыка одинаково показывает «готов» и «перезаряжается».
+- [ ] Flow/read-only view показывает те же labels приоритетов, а подсветка выбранного `priorityId` в бою работает.
+- [ ] Полный `npm run test:e2e` зелёный после удаления дублированной разметки.
+
+### Общие файлы
+
+| Файл | Почему общий |
+|------|--------------|
+| `src/ui/scriptEditorControls.ts` | новый общий UI-слой для priority/rule controls |
+| `src/ui/arenaPrepScreen.ts` | compact inspector должен перейти на shared priority editor |
+| `src/ui/preparationScreen.ts` | full editor содержит дубли priority/rule controls |
+| `src/ui/nodeEditor.ts` | node editor содержит отдельные rule controls и priority summary |
+| `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts` | read-only view и подсветка priority/rule rows |
+| `src/core/scriptEngine.ts` | источник типов/labels; семантику менять нельзя |
+| `src/tests/e2e/arena-battle-prep.spec.ts`, `src/tests/e2e/target-priority-and-actions.spec.ts` | регрессии editable/read-only editor UI |
 
 ## Roadmap
 
-Ближайший блок [Core loop 2.0](design/epics/core-loop-2.md) закрыт: после живой подготовки на арене, новой модели тактики, быстрого reward-loop и art pack для рекрутов/Главы 2 команда переходит к dogfooding и внешним воротам валидации.
+Ближайший блок [Core loop 2.0](design/epics/core-loop-2.md) закрыт функционально, но перед следующим dogfooding нужен короткий тех/UX-стабилизационный спринт редактора: единый UI-слой для приоритетов и правил, чтобы полировка не расходилась между четырьмя экранами.
 
 ### Ворота после Core loop 2.0
 
