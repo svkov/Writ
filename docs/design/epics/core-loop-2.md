@@ -31,7 +31,7 @@ status: active
 ## Стори
 
 - [arena-battle-prep](../active/arena-battle-prep.md) — подготовка прямо на арене вместо текстового pre-battle экрана.
-- [target-priority-and-actions](../active/target-priority-and-actions.md) — новая модель скриптов: приоритет целей отдельно, действия отдельно.
+- [target-priority-and-actions](../reference/target-priority-and-actions.md) — новая модель скриптов: приоритет целей отдельно, действия отдельно.
 - [post-battle-summary-redesign](../active/post-battle-summary-redesign.md) — post-battle как награда и следующий шаг, статистика вторична.
 - [workshop-fast-upgrades](../active/workshop-fast-upgrades.md) — Мастерская для быстрого апгрейда после боя, с подсветкой actionable цепочки.
 - [chapter2-and-recruits-art-pack](../backlog/chapter2-and-recruits-art-pack.md) — графика рекрутов и монстров Главы 2.

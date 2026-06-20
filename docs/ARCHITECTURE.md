@@ -28,7 +28,8 @@ src/
     postBattleRewards.ts # чистый helper post-battle лута: auto-grant single drop vs real choice
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
-    scriptEngine.ts     # движок скриптов (см. раздел ниже)
+    scriptEngine.ts     # движок скриптов: legacy switch_target + новая модель
+                        #   target priorities (P1/P2/P3) + actions
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
@@ -170,15 +171,19 @@ const y = (e.clientY - rect.top) * scaleY;
 
 Типы данных в `scriptEngine.ts`:
 - `Rule { id, enabled, condition, conditions?, action, label? }`; `conditions` соединены AND, максимум 2
+- `TargetPriorityRule { id, enabled, selector, label? }` — отдельный список `P1/P2/P3`
 - `ConditionBlock { subject, predicate, param }`
 - `ActionBlock { type, param }`
 - `ScriptAction { type, param, ruleId }` — возвращается из `evaluateScript`
+- `CharacterScript` — либо `version: 2` с `targetPriorities[] + rules[]`, либо `version: 1` legacy-скрипт только с `rules[]`
 
 `ConditionSubject`: `skill | current_enemy | any_enemy | ally | self`  
 `ConditionPredicate`: `is_ready | exists | has_class | hp_below | hp_above | has_skill_tag | has_status | has_attack_type | applies_status`
 `ActionType`: `attack | use_skill | switch_target | wait`
 
-**Двухпроходная логика `evaluateScript`**: pass 1 — все switch-правила, применяет `applyTargetSwitch`, кэширует результаты. Pass 2 — строит `path[]`, возвращает первое сработавшее action-правило.
+**Двухрежимная логика `evaluateScript`**:
+- `version: 2` — сначала выбирает priority target по `P1/P2/P3`, затем возвращает первое сработавшее action-правило;
+- legacy `version: 1` — старый двухпроходный режим: pass 1 применяет `switch_target`, pass 2 строит `path[]` и возвращает первое сработавшее action-правило.
 
 **CHAR_SKILL_DEFS**: `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
 

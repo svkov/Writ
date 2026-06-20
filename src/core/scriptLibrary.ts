@@ -1,9 +1,9 @@
-import { Rule } from './scriptEngine';
+import { CharacterScript, CharacterScriptInput, cloneCharacterScript, normalizeCharacterScript } from './scriptEngine';
 
 interface ScriptPreset {
   id: string;
   name: string;
-  rules: Rule[];
+  script: CharacterScript;
 }
 
 interface CharacterScriptLibrary {
@@ -21,24 +21,34 @@ interface StorageLike {
 
 const STORAGE_KEY = 'automate_rpg_script_library_v1';
 
-function cloneRules(rules: Rule[]): Rule[] {
-  return JSON.parse(JSON.stringify(rules)) as Rule[];
-}
-
 export class ScriptLibrary {
   private data: ScriptLibraryData = {};
 
   constructor(private storage?: StorageLike) {
     const raw = storage?.getItem(STORAGE_KEY);
     if (!raw) return;
-    try { this.data = JSON.parse(raw) as ScriptLibraryData; } catch { this.data = {}; }
+    try {
+      const parsed = JSON.parse(raw) as Record<string, CharacterScriptLibrary>;
+      this.data = Object.fromEntries(Object.entries(parsed).map(([charId, library]) => [
+        charId,
+        {
+          ...library,
+          presets: library.presets.map((preset) => ({
+            ...preset,
+            script: normalizeCharacterScript((preset as ScriptPreset & { rules?: CharacterScriptInput }).script ?? (preset as { rules?: CharacterScriptInput }).rules ?? []),
+          })),
+        },
+      ]));
+    } catch {
+      this.data = {};
+    }
   }
 
-  ensureCharacter(charId: string, rules: Rule[]) {
+  ensureCharacter(charId: string, script: CharacterScriptInput) {
     if (this.data[charId]) return;
     this.data[charId] = {
       active: 'default',
-      presets: [{ id: 'default', name: 'Основной', rules: cloneRules(rules) }],
+      presets: [{ id: 'default', name: 'Основной', script: normalizeCharacterScript(script) }],
     };
     this.save();
   }
@@ -47,17 +57,17 @@ export class ScriptLibrary {
     return this.data[charId] ?? null;
   }
 
-  getActiveRules(charId: string): Rule[] {
+  getActiveRules(charId: string): CharacterScript {
     const library = this.data[charId];
     const preset = library?.presets.find(item => item.id === library.active);
-    return cloneRules(preset?.rules ?? []);
+    return cloneCharacterScript(preset?.script ?? normalizeCharacterScript([]));
   }
 
-  updateActiveRules(charId: string, rules: Rule[]) {
+  updateActiveRules(charId: string, script: CharacterScriptInput) {
     const library = this.data[charId];
     const preset = library?.presets.find(item => item.id === library.active);
     if (!preset) return;
-    preset.rules = cloneRules(rules);
+    preset.script = normalizeCharacterScript(script);
     this.save();
   }
 
@@ -77,7 +87,7 @@ export class ScriptLibrary {
     const preset: ScriptPreset = {
       id: `preset_${Date.now()}_${library.presets.length}`,
       name: name?.trim() || `Пресет ${library.presets.length + 1}`,
-      rules: cloneRules(active.rules),
+      script: cloneCharacterScript(active.script),
     };
     library.presets.push(preset);
     library.active = preset.id;

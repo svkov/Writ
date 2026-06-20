@@ -40,11 +40,12 @@ export type ActionType = 'attack' | 'use_skill' | 'switch_target' | 'wait';
 export type ActionParam =
   | { type: 'skill_id'; value: string }
   | { type: 'enemy_class'; value: CharacterClass }
-  | { type: 'target_priority'; value: 'lowest_hp' | 'highest_hp' }
+  | { type: 'target_priority'; value: 'lowest_hp' | 'highest_hp' | 'any' }
   | { type: 'enemy_name'; value: string }
   | { type: 'applies_status'; value: StatusEffect }
   | { type: 'attack_type'; value: AttackType }
   | { type: 'status_effect'; value: StatusEffect }
+  | { type: 'skill_tag'; value: SkillTag }
   | null;
 
 export interface ConditionBlock {
@@ -67,6 +68,38 @@ export interface Rule {
   label?: string;
 }
 
+export type TargetPrioritySelector =
+  | { type: 'enemy_class'; value: CharacterClass }
+  | { type: 'target_priority'; value: 'lowest_hp' | 'highest_hp' | 'any' }
+  | { type: 'enemy_name'; value: string }
+  | { type: 'applies_status'; value: StatusEffect }
+  | { type: 'attack_type'; value: AttackType }
+  | { type: 'status_effect'; value: StatusEffect }
+  | { type: 'skill_tag'; value: SkillTag };
+
+export type TargetPrioritySelectorType = TargetPrioritySelector['type'];
+
+export interface TargetPriorityRule {
+  id: string;
+  enabled: boolean;
+  selector: TargetPrioritySelector;
+  label?: string;
+}
+
+export interface PriorityCharacterScript {
+  version: 2;
+  targetPriorities: TargetPriorityRule[];
+  rules: Rule[];
+}
+
+export interface LegacyCharacterScript {
+  version: 1;
+  rules: Rule[];
+}
+
+export type CharacterScript = PriorityCharacterScript | LegacyCharacterScript;
+export type CharacterScriptInput = CharacterScript | Rule[];
+
 export interface ScriptAction {
   type: ActionType;
   param: ActionParam;
@@ -77,6 +110,77 @@ export interface EvalStep {
   ruleId: string;
   conditionMet: boolean;
   failReason: string | null;
+}
+
+function cloneConditionBlock(condition: ConditionBlock): ConditionBlock {
+  return {
+    ...condition,
+    param: condition.param ? { ...condition.param } : null,
+  };
+}
+
+export function cloneRule(rule: Rule): Rule {
+  return {
+    ...rule,
+    condition: cloneConditionBlock(rule.condition),
+    conditions: rule.conditions?.map(cloneConditionBlock),
+    action: {
+      ...rule.action,
+      param: rule.action.param ? { ...rule.action.param } : null,
+    },
+  };
+}
+
+export function cloneRules(rules: Rule[]): Rule[] {
+  return rules.map(cloneRule);
+}
+
+export function cloneTargetPriority(priority: TargetPriorityRule): TargetPriorityRule {
+  return {
+    ...priority,
+    selector: { ...priority.selector },
+  };
+}
+
+export function cloneTargetPriorities(priorities: TargetPriorityRule[]): TargetPriorityRule[] {
+  return priorities.map(cloneTargetPriority);
+}
+
+function createLegacyScript(rules: Rule[]): LegacyCharacterScript {
+  return { version: 1, rules: cloneRules(rules) };
+}
+
+export function createPriorityScript(
+  targetPriorities: TargetPriorityRule[],
+  rules: Rule[],
+): PriorityCharacterScript {
+  return {
+    version: 2,
+    targetPriorities: cloneTargetPriorities(targetPriorities.filter(priority => priority.enabled)),
+    rules: cloneRules(rules.filter(rule => rule.action.type !== 'switch_target')),
+  };
+}
+
+export function isPriorityScript(script: CharacterScript): script is PriorityCharacterScript {
+  return 'targetPriorities' in script;
+}
+
+export function isLegacyScript(script: CharacterScript): script is LegacyCharacterScript {
+  return !isPriorityScript(script);
+}
+
+export function cloneCharacterScript(script: CharacterScript): CharacterScript {
+  return isPriorityScript(script)
+    ? createPriorityScript(script.targetPriorities, script.rules)
+    : createLegacyScript(script.rules);
+}
+
+export function normalizeCharacterScript(input: CharacterScriptInput | null | undefined): CharacterScript {
+  if (!input) return createLegacyScript([]);
+  if (Array.isArray(input)) return createLegacyScript(input);
+  return isPriorityScript(input)
+    ? createPriorityScript(input.targetPriorities, input.rules)
+    : createLegacyScript(input.rules);
 }
 
 // ── Определения скиллов (для UI редактора) ───────────────────────────────────
@@ -219,19 +323,30 @@ export const CLASS_OPTIONS: Array<{ value: CharacterClass; label: string }> = [
 ];
 
 export const ACTION_TYPE_OPTIONS: Array<{ value: ActionType; label: string }> = [
-  { value: 'attack',        label: 'Атаковать' },
+  { value: 'attack',        label: 'Атаковать приоритетную цель' },
   { value: 'use_skill',     label: 'Использовать скилл' },
   { value: 'switch_target', label: 'Сменить цель' },
   { value: 'wait',          label: 'Ждать' },
 ];
 
 const BASE_SWITCH_TARGET_PARAM_OPTIONS: Array<{ key: string; label: string; param: ActionParam }> = [
+  { key: 'any',        label: 'Любой враг', param: { type: 'target_priority', value: 'any' } },
   { key: 'lowest_hp',  label: 'Мин. HP',  param: { type: 'target_priority', value: 'lowest_hp' } },
   { key: 'highest_hp', label: 'Макс. HP', param: { type: 'target_priority', value: 'highest_hp' } },
   { key: 'warrior',    label: 'Воин',     param: { type: 'enemy_class',     value: 'warrior' } },
   { key: 'mage',       label: 'Маг',      param: { type: 'enemy_class',     value: 'mage' } },
   { key: 'support',    label: 'Саппорт',  param: { type: 'enemy_class',     value: 'support' } },
   { key: 'archer',     label: 'Лучник',   param: { type: 'enemy_class',     value: 'archer' } },
+];
+
+export const TARGET_PRIORITY_TYPE_OPTIONS: Array<{ value: TargetPrioritySelectorType; label: string }> = [
+  { value: 'enemy_class', label: 'Класс врага' },
+  { value: 'skill_tag', label: 'Умеет' },
+  { value: 'status_effect', label: 'Под эффектом' },
+  { value: 'applies_status', label: 'Накладывает эффект' },
+  { value: 'attack_type', label: 'Тип атаки' },
+  { value: 'target_priority', label: 'Приоритет HP / любой' },
+  { value: 'enemy_name', label: 'Имя врага' },
 ];
 
 export const PERCENTAGE_OPTIONS = [100, 75, 50, 30, 20];
@@ -324,6 +439,11 @@ export function getSwitchTargetParamOptions(enemyNames: string[] = []): Array<{ 
       key: `attack_type:${attackType.value}`,
       label: attackType.label,
       param: { type: 'attack_type', value: attackType.value } as ActionParam,
+    })),
+    ...SKILL_TAG_OPTIONS.map((tag) => ({
+      key: `skill_tag:${tag.value}`,
+      label: `Умеет ${tag.label.toLowerCase()}`,
+      param: { type: 'skill_tag', value: tag.value } as ActionParam,
     })),
     ...APPLIED_STATUS_OPTIONS.map((status) => ({
       key: `status_effect:${status.value}`,
@@ -428,7 +548,7 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
 
 export function getActionLabel(action: ActionBlock, charId?: string): string {
   switch (action.type) {
-    case 'attack': return 'Атаковать';
+    case 'attack': return 'Атаковать приоритетную цель';
     case 'wait':   return 'Ждать';
     case 'use_skill': {
       const skillId = action.param?.type === 'skill_id' ? action.param.value : '';
@@ -437,6 +557,7 @@ export function getActionLabel(action: ActionBlock, charId?: string): string {
     }
     case 'switch_target': {
       if (action.param?.type === 'target_priority') {
+        if (action.param.value === 'any') return 'Цель → любой враг';
         return action.param.value === 'lowest_hp' ? 'Цель → Мин. HP' : 'Цель → Макс. HP';
       }
       if (action.param?.type === 'enemy_class') {
@@ -451,12 +572,94 @@ export function getActionLabel(action: ActionBlock, charId?: string): string {
       if (action.param?.type === 'attack_type') {
         return `Цель → ${ATTACK_TYPE_LABELS[action.param.value] ?? action.param.value}`;
       }
+      if (action.param?.type === 'skill_tag') {
+        return `Цель → умеет ${TAG_LABELS[action.param.value] ?? action.param.value}`;
+      }
       if (action.param?.type === 'status_effect') {
         return `Цель → ${TARGET_STATUS_LABELS[action.param.value] ?? action.param.value}`;
       }
       return 'Сменить цель';
     }
   }
+}
+
+export function getTargetPrioritySelectorLabel(
+  selector: TargetPrioritySelector,
+  enemyNames: string[] = [],
+): string {
+  if (selector.type === 'enemy_class') return CLASS_LABELS[selector.value] ?? selector.value;
+  if (selector.type === 'skill_tag') return `умеет ${TAG_LABELS[selector.value] ?? selector.value}`;
+  if (selector.type === 'status_effect') return TARGET_STATUS_LABELS[selector.value] ?? selector.value;
+  if (selector.type === 'applies_status') return `накладывает ${STATUS_LABELS[selector.value] ?? selector.value}`;
+  if (selector.type === 'attack_type') return ATTACK_TYPE_LABELS[selector.value] ?? selector.value;
+  if (selector.type === 'enemy_name') return enemyNames.includes(selector.value) ? selector.value : selector.value;
+  if (selector.value === 'any') return 'любой враг';
+  return selector.value === 'lowest_hp' ? 'мин. HP' : 'макс. HP';
+}
+
+export function getTargetPriorityLabel(
+  priority: TargetPriorityRule,
+  index: number,
+  enemyNames: string[] = [],
+): string {
+  return priority.label?.trim() || `P${index + 1}: ${getTargetPrioritySelectorLabel(priority.selector, enemyNames)}`;
+}
+
+export function getDefaultTargetPrioritySelector(type: TargetPrioritySelectorType = 'enemy_class'): TargetPrioritySelector {
+  switch (type) {
+    case 'skill_tag':
+      return { type: 'skill_tag', value: 'heal' };
+    case 'status_effect':
+      return { type: 'status_effect', value: 'stun' };
+    case 'applies_status':
+      return { type: 'applies_status', value: 'stun' };
+    case 'attack_type':
+      return { type: 'attack_type', value: 'magic' };
+    case 'target_priority':
+      return { type: 'target_priority', value: 'any' };
+    case 'enemy_name':
+      return { type: 'enemy_name', value: '' };
+    case 'enemy_class':
+    default:
+      return { type: 'enemy_class', value: 'support' };
+  }
+}
+
+function targetPriorityFromActionParam(param: ActionParam): TargetPrioritySelector | null {
+  if (!param || param.type === 'skill_id') return null;
+  return { ...param } as TargetPrioritySelector;
+}
+
+export function migrateLegacyRulesToPriorityScript(legacyRules: Rule[]): PriorityCharacterScript | null {
+  const priorities: TargetPriorityRule[] = [];
+  legacyRules
+    .filter(rule => rule.enabled && rule.action.type === 'switch_target')
+    .forEach((rule) => {
+      const selector = targetPriorityFromActionParam(rule.action.param);
+      if (!selector) return;
+      priorities.push({
+        id: rule.id,
+        enabled: true,
+        selector,
+      });
+    });
+
+  if (priorities.length === 0) return null;
+
+  const actionRules = legacyRules.filter(rule => rule.action.type !== 'switch_target');
+  const hasAnyFallback = priorities.some(priority =>
+    priority.selector.type === 'target_priority' &&
+    priority.selector.value === 'any',
+  );
+  if (!hasAnyFallback) {
+    priorities.push({
+      id: `${priorities[priorities.length - 1]?.id ?? 'priority'}_fallback`,
+      enabled: true,
+      selector: { type: 'target_priority', value: 'any' },
+    });
+  }
+
+  return createPriorityScript(priorities, actionRules);
 }
 
 export function getRuleLabel(rule: Rule, charId?: string): string {
@@ -494,38 +697,68 @@ export function isSwitchAction(type: ActionType): boolean {
 }
 
 class ScriptEngine {
-  private entityRules: Map<string, Rule[]> = new Map();
+  private entityScripts: Map<string, CharacterScript> = new Map();
   private entityActiveRuleId: Map<string, string | null> = new Map();
   private entityLastPath: Map<string, EvalStep[]> = new Map();
+  private entitySelectedPriorityId: Map<string, string | null> = new Map();
+  private entityPriorityPath: Map<string, EvalStep[]> = new Map();
   private recentlyAttackedIds: Set<string> = new Set();
   private running = false;
 
   isRunning(): boolean { return this.running; }
   start() { this.running = true; }
-  stop() { this.running = false; this.entityActiveRuleId.clear(); this.entityLastPath.clear(); }
+  stop() {
+    this.running = false;
+    this.entityActiveRuleId.clear();
+    this.entityLastPath.clear();
+    this.entitySelectedPriorityId.clear();
+    this.entityPriorityPath.clear();
+  }
 
   markAttacked(entityId: string) { this.recentlyAttackedIds.add(entityId); }
   clearAttackedThisTick() { this.recentlyAttackedIds.clear(); }
 
-  setEntityRules(entityId: string, rules: Rule[]) { this.entityRules.set(entityId, rules); }
-  getEntityRules(entityId: string): Rule[] { return this.entityRules.get(entityId) ?? []; }
+  setEntityRules(entityId: string, script: CharacterScriptInput) {
+    this.entityScripts.set(entityId, normalizeCharacterScript(script));
+  }
+  getEntityRules(entityId: string): CharacterScript {
+    return cloneCharacterScript(this.entityScripts.get(entityId) ?? createLegacyScript([]));
+  }
   getActiveRuleId(entityId: string): string | null { return this.entityActiveRuleId.get(entityId) ?? null; }
   getLastEvaluatedPath(entityId: string): EvalStep[] { return this.entityLastPath.get(entityId) ?? []; }
+  getSelectedPriorityId(entityId: string): string | null { return this.entitySelectedPriorityId.get(entityId) ?? null; }
+  getLastPriorityPath(entityId: string): EvalStep[] { return this.entityPriorityPath.get(entityId) ?? []; }
 
   clearAll() {
-    this.entityRules.clear();
+    this.entityScripts.clear();
     this.entityActiveRuleId.clear();
     this.entityLastPath.clear();
+    this.entitySelectedPriorityId.clear();
+    this.entityPriorityPath.clear();
   }
 
   evaluateScript(entityId: string): ScriptAction | null {
     if (!this.running) return null;
-    const rules = this.entityRules.get(entityId);
-    if (!rules || rules.length === 0) return null;
+    const script = this.entityScripts.get(entityId);
+    if (!script) return null;
     if (!ecs.getEntity(entityId)) return null;
+    if (isPriorityScript(script)) return this.evaluatePriorityScript(entityId, script);
+    return this.evaluateLegacyScript(entityId, script.rules);
+  }
 
+  private evaluatePriorityScript(entityId: string, script: PriorityCharacterScript): ScriptAction | null {
     const prevActiveId = this.entityActiveRuleId.get(entityId) ?? null;
     this.entityActiveRuleId.set(entityId, null);
+    this.entitySelectedPriorityId.set(entityId, null);
+    this.resolvePriorityTarget(entityId, script.targetPriorities);
+    return this.evaluateActionRules(entityId, script.rules, prevActiveId);
+  }
+
+  private evaluateLegacyScript(entityId: string, rules: Rule[]): ScriptAction | null {
+    const prevActiveId = this.entityActiveRuleId.get(entityId) ?? null;
+    this.entityActiveRuleId.set(entityId, null);
+    this.entitySelectedPriorityId.set(entityId, null);
+    this.entityPriorityPath.set(entityId, []);
 
     // Проход 1: switch-правила применяются напрямую к ECS; кэшируем результаты условий
     const switchResults = new Map<string, boolean>();
@@ -542,13 +775,23 @@ class ScriptEngine {
       }
     }
 
-    // Проход 2: первое сработавшее action-правило; switch-правила берём из кэша
+    return this.evaluateActionRules(entityId, rules, prevActiveId, switchResults, switchReasons, lastSwitchRuleId);
+  }
+
+  private evaluateActionRules(
+    entityId: string,
+    rules: Rule[],
+    prevActiveId: string | null,
+    switchResults?: Map<string, boolean>,
+    switchReasons?: Map<string, string | null>,
+    lastSwitchRuleId: string | null = null,
+  ): ScriptAction | null {
     const path: EvalStep[] = [];
     for (const rule of rules) {
       if (!rule.enabled) continue;
       if (isSwitchAction(rule.action.type)) {
-        const conditionMet = switchResults.get(rule.id) ?? false;
-        path.push({ ruleId: rule.id, conditionMet, failReason: conditionMet ? null : (switchReasons.get(rule.id) ?? null) });
+        const conditionMet = switchResults?.get(rule.id) ?? false;
+        path.push({ ruleId: rule.id, conditionMet, failReason: conditionMet ? null : (switchReasons?.get(rule.id) ?? null) });
         continue;
       }
       const { met, reason } = this.checkRuleConditionsDetailed(entityId, rule);
@@ -576,6 +819,95 @@ class ScriptEngine {
     return null;
   }
 
+  private getLivingEnemies(): Entity[] {
+    return ecs.getEntities().filter((enemy) => {
+      const faction = ecs.getComponent<FactionComponent>(enemy, 'faction');
+      const health = ecs.getComponent<HealthComponent>(enemy, 'health');
+      return faction?.side === 'enemy' && !!health && health.current > 0;
+    });
+  }
+
+  private resolvePriorityTarget(entityId: string, priorities: TargetPriorityRule[]) {
+    const path: EvalStep[] = [];
+    const entity = ecs.getEntity(entityId);
+    const target = entity ? ecs.getComponent<TargetComponent>(entity, 'target') : null;
+    const livingEnemies = this.getLivingEnemies();
+    const currentTargetId = target?.targetId ?? null;
+    let matchedPriorityId: string | null = null;
+    let matchedTarget: Entity | null = null;
+
+    for (const priority of priorities) {
+      if (!priority.enabled) continue;
+      const candidate = this.resolveTargetSelector(priority.selector, livingEnemies, currentTargetId);
+      const conditionMet = !!candidate;
+      path.push({
+        ruleId: priority.id,
+        conditionMet,
+        failReason: conditionMet ? null : 'нет подходящей цели',
+      });
+      if (!matchedTarget && candidate) {
+        matchedTarget = candidate;
+        matchedPriorityId = priority.id;
+      }
+    }
+
+    if (!matchedTarget) {
+      matchedTarget = this.resolveTargetSelector({ type: 'target_priority', value: 'any' }, livingEnemies, currentTargetId);
+    }
+
+    if (target) target.targetId = matchedTarget?.id ?? null;
+    this.entitySelectedPriorityId.set(entityId, matchedPriorityId);
+    this.entityPriorityPath.set(entityId, path);
+  }
+
+  private resolveTargetSelector(
+    selector: TargetPrioritySelector,
+    livingEnemies: Entity[] = this.getLivingEnemies(),
+    currentTargetId: string | null = null,
+  ): Entity | null {
+    if (livingEnemies.length === 0) return null;
+    const byMinHp = (predicate: (enemy: Entity) => boolean): Entity | null => {
+      let best: Entity | null = null;
+      let minHp = Infinity;
+      for (const enemy of livingEnemies) {
+        const health = ecs.getComponent<HealthComponent>(enemy, 'health');
+        if (!health || !predicate(enemy) || health.current >= minHp) continue;
+        minHp = health.current;
+        best = enemy;
+      }
+      return best;
+    };
+
+    switch (selector.type) {
+      case 'target_priority':
+        if (selector.value === 'any') {
+          const currentTarget = currentTargetId ? livingEnemies.find(enemy => enemy.id === currentTargetId) : null;
+          return currentTarget ?? livingEnemies[0] ?? null;
+        }
+        return livingEnemies.reduce<Entity | null>((best, enemy) => {
+          const health = ecs.getComponent<HealthComponent>(enemy, 'health');
+          if (!health) return best;
+          if (!best) return enemy;
+          const bestHealth = ecs.getComponent<HealthComponent>(best, 'health');
+          if (!bestHealth) return enemy;
+          if (selector.value === 'lowest_hp') return health.current < bestHealth.current ? enemy : best;
+          return health.current > bestHealth.current ? enemy : best;
+        }, null);
+      case 'enemy_class':
+        return byMinHp((enemy) => ecs.getComponent<CharacterClassComponent>(enemy, 'characterClass')?.characterClass === selector.value);
+      case 'enemy_name':
+        return byMinHp((enemy) => ecs.getComponent<NameComponent>(enemy, 'name')?.name === selector.value);
+      case 'applies_status':
+        return byMinHp((enemy) => enemyAppliesStatus(ecs.getComponent<SkillComponent>(enemy, 'skill'), selector.value));
+      case 'attack_type':
+        return byMinHp((enemy) => ecs.getComponent<CharacterClassComponent>(enemy, 'characterClass')?.attackType === selector.value);
+      case 'skill_tag':
+        return byMinHp((enemy) => ecs.getComponent<SkillComponent>(enemy, 'skill')?.tags?.includes(selector.value) ?? false);
+      case 'status_effect':
+        return byMinHp((enemy) => enemyHasStatus(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects'), selector.value));
+    }
+  }
+
   private checkRuleConditionsDetailed(entityId: string, rule: Rule): { met: boolean; reason: string | null } {
     for (const condition of getRuleConditions(rule)) {
       const result = this.checkConditionDetailed(entityId, condition);
@@ -589,89 +921,10 @@ class ScriptEngine {
     if (!entity) return;
     const tc = ecs.getComponent<TargetComponent>(entity, 'target');
     if (!tc) return;
-
-    const livingEnemies = ecs.getEntities().filter((enemy) => {
-      const faction = ecs.getComponent<FactionComponent>(enemy, 'faction');
-      const health = ecs.getComponent<HealthComponent>(enemy, 'health');
-      return faction?.side === 'enemy' && !!health && health.current > 0;
-    });
-
-    if (action.param?.type === 'target_priority') {
-      const findLowest = action.param.value === 'lowest_hp';
-      let bestHp = findLowest ? Infinity : -Infinity;
-      let best: Entity | null = null;
-      for (const e of livingEnemies) {
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        if (!h) continue;
-        if (findLowest ? h.current < bestHp : h.current > bestHp) {
-          bestHp = h.current;
-          best = e;
-        }
-      }
-      if (best) tc.targetId = best.id;
-
-    } else if (action.param?.type === 'enemy_class') {
-      const cls = action.param.value;
-      let minHp = Infinity;
-      let best: Entity | null = null;
-      for (const e of livingEnemies) {
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
-        if (cc?.characterClass === cls && h && h.current < minHp) {
-          minHp = h.current;
-          best = e;
-        }
-      }
-      if (best) tc.targetId = best.id;
-    } else if (action.param?.type === 'enemy_name') {
-      let minHp = Infinity;
-      let best: Entity | null = null;
-      for (const e of livingEnemies) {
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        const name = ecs.getComponent<NameComponent>(e, 'name');
-        if (name?.name === action.param.value && h && h.current < minHp) {
-          minHp = h.current;
-          best = e;
-        }
-      }
-      if (best) tc.targetId = best.id;
-    } else if (action.param?.type === 'applies_status') {
-      let minHp = Infinity;
-      let best: Entity | null = null;
-      for (const e of livingEnemies) {
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        const skill = ecs.getComponent<SkillComponent>(e, 'skill');
-        if (enemyAppliesStatus(skill, action.param.value) && h && h.current < minHp) {
-          minHp = h.current;
-          best = e;
-        }
-      }
-      if (best) tc.targetId = best.id;
-    } else if (action.param?.type === 'attack_type') {
-      let minHp = Infinity;
-      let best: Entity | null = null;
-      for (const e of livingEnemies) {
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass');
-        if (cc?.attackType === action.param.value && h && h.current < minHp) {
-          minHp = h.current;
-          best = e;
-        }
-      }
-      if (best) tc.targetId = best.id;
-    } else if (action.param?.type === 'status_effect') {
-      let minHp = Infinity;
-      let best: Entity | null = null;
-      for (const e of livingEnemies) {
-        const h = ecs.getComponent<HealthComponent>(e, 'health');
-        const statusEffects = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects');
-        if (enemyHasStatus(statusEffects, action.param.value) && h && h.current < minHp) {
-          minHp = h.current;
-          best = e;
-        }
-      }
-      if (best) tc.targetId = best.id;
-    }
+    const selector = targetPriorityFromActionParam(action.param);
+    if (!selector) return;
+    const nextTarget = this.resolveTargetSelector(selector, this.getLivingEnemies(), tc.targetId);
+    if (nextTarget) tc.targetId = nextTarget.id;
   }
 
   checkCondition(entityId: string, cond: ConditionBlock): boolean {

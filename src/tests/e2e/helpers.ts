@@ -121,6 +121,28 @@ type RuleLike = {
   };
 };
 
+type TargetPriorityLike = {
+  id: string;
+  enabled: boolean;
+  selector: {
+    type: 'enemy_class' | 'target_priority' | 'enemy_name' | 'applies_status' | 'attack_type' | 'status_effect' | 'skill_tag';
+    value: string;
+  };
+  label?: string;
+};
+
+type ScriptLike =
+  | RuleLike[]
+  | {
+    version: 1;
+    rules: RuleLike[];
+  }
+  | {
+    version: 2;
+    targetPriorities: TargetPriorityLike[];
+    rules: RuleLike[];
+  };
+
 const defaultAttackRules: RuleLike[] = [
   {
     id: 'target-support',
@@ -295,7 +317,7 @@ export async function loadBattleDirect(
     nodeId?: string;
     selectedCharIds?: string[];
     saveData?: E2ERosterSave | null;
-    rulesByCharId?: Record<string, RuleLike[]>;
+    rulesByCharId?: Record<string, ScriptLike>;
   } = {},
 ) {
   await page.addInitScript((injectedSaveData) => {

@@ -10,6 +10,7 @@ import {
   getConditionStatusOptions,
   getSkillDisplayName,
   getRuleLabel,
+  createPriorityScript,
 } from '../core/scriptEngine';
 import {
   HealthComponent, CooldownComponent, TargetComponent,
@@ -92,7 +93,7 @@ describe('Rule labels', () => {
 
   it('строит имя из условия и действия', () => {
     expect(getRuleLabel(rule('r1', cond('current_enemy', 'exists'), act('attack'))))
-      .toBe('Тек. враг существует → Атаковать');
+      .toBe('Тек. враг существует → Атаковать приоритетную цель');
   });
 
   it('строит label для новых селекторов цели', () => {
@@ -447,6 +448,68 @@ describe('ScriptEngine — evaluateScript', () => {
     expect(action?.ruleId).toBe('r1');
   });
 
+  it('priority script выбирает P1 и атакует Лекаря, пока он жив', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 140, 'warrior');
+    const healer = makeEnemy('Лекарь', 70, 'support', ['heal']);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setEntityRules(p.id, createPriorityScript([
+      { id: 'p1', enabled: true, selector: { type: 'enemy_class', value: 'support' } },
+      { id: 'p2', enabled: true, selector: { type: 'target_priority', value: 'any' } },
+    ], [
+      rule('r1', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+
+    expect(action?.type).toBe('attack');
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(healer.id);
+    expect(scriptEngine.getSelectedPriorityId(p.id)).toBe('p1');
+  });
+
+  it('priority script после смерти P1 автоматически уходит в fallback P2', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 140, 'warrior');
+    const healer = makeEnemy('Лекарь', 70, 'support', ['heal']);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = healer.id;
+
+    scriptEngine.setEntityRules(p.id, createPriorityScript([
+      { id: 'p1', enabled: true, selector: { type: 'enemy_class', value: 'support' } },
+      { id: 'p2', enabled: true, selector: { type: 'target_priority', value: 'any' } },
+    ], [
+      rule('r1', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    ecs.getComponent<HealthComponent>(healer, 'health')!.current = 0;
+    scriptEngine.evaluateScript(p.id);
+
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(brute.id);
+    expect(scriptEngine.getSelectedPriorityId(p.id)).toBe('p2');
+  });
+
+  it('priority script направляет use_skill в priority target', () => {
+    const p = makePlayer();
+    const brute = makeEnemy('Громила', 140, 'warrior');
+    const healer = makeEnemy('Лекарь', 70, 'support', ['heal']);
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = brute.id;
+
+    scriptEngine.setEntityRules(p.id, createPriorityScript([
+      { id: 'p1', enabled: true, selector: { type: 'enemy_class', value: 'support' } },
+      { id: 'p2', enabled: true, selector: { type: 'target_priority', value: 'any' } },
+    ], [
+      rule('r1', cond('skill', 'is_ready', { type: 'skill_id', value: 'precise_shot' }), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+
+    expect(action?.type).toBe('use_skill');
+    expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(healer.id);
+  });
+
   it('switch-правило не блокирует attack-правило (двухпроходная логика)', () => {
     const p = makePlayer();
     const support = makeEnemy('Жрец', 80, 'support');
@@ -651,7 +714,7 @@ describe('ScriptEngine — evaluateScript', () => {
 
     scriptEngine.clearAll();
 
-    expect(scriptEngine.getEntityRules(p.id)).toHaveLength(0);
+    expect(scriptEngine.getEntityRules(p.id).rules).toHaveLength(0);
     expect(scriptEngine.getActiveRuleId(p.id)).toBeNull();
   });
 

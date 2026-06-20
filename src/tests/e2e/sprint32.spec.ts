@@ -40,7 +40,7 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
       ]);
       return {
         speed: uiManager.timeScale,
-        rules: scriptLibrary.getActiveRules('archer').map((rule: { id: string }) => rule.id),
+        rules: scriptLibrary.getActiveRules('archer').rules.map((rule: { id: string }) => rule.id),
       };
     })).toEqual({ speed: 4, rules: ['focus-healer'] });
   });

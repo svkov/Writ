@@ -4,22 +4,25 @@ import {
   SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
   getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, APPLIED_STATUS_OPTIONS,
   ATTACK_TYPE_OPTIONS, getCharacterSkillDefs, getConditionStatusOptions, getDefaultParam, getRuleConditions,
+  TARGET_PRIORITY_TYPE_OPTIONS, getDefaultTargetPrioritySelector, getTargetPriorityLabel,
+  isPriorityScript, migrateLegacyRulesToPriorityScript, normalizeCharacterScript,
 } from '../core/scriptEngine';
+import type { CharacterScript, CharacterScriptInput, TargetPriorityRule, TargetPrioritySelectorType } from '../core/scriptEngine';
 import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 import { scriptLibrary } from '../core/scriptLibrary';
 import { getLevelEnemyNames, type LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
-import { createTemplateRules, RULE_TEMPLATES } from '../core/ruleTemplates';
+import { createTemplateScript, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
 import { emitEditorOpened } from '../analytics/funnelHooks';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
 
-function makeDefaultArcherRules(): Rule[] {
-  return createTemplateRules('starter_focus', 'archer', makePrepRuleId);
+function makeDefaultArcherScript(): CharacterScript {
+  return createTemplateScript('starter_focus', 'archer', makePrepRuleId);
 }
 
 const LEVEL_INFO: Record<number, { name: string; enemies: string }> = {
@@ -31,7 +34,7 @@ const LEVEL_INFO: Record<number, { name: string; enemies: string }> = {
 
 export interface PrepResult {
   selectedCharIds: string[];
-  scripts: Map<string, Rule[]>;
+  scripts: Map<string, CharacterScript>;
   autoMode: boolean;
   cancelled?: boolean;
 }
@@ -67,7 +70,7 @@ function appendSkillOptions(select: HTMLSelectElement, charId: string, selectedS
 
 export function showPreparationScreen(options: {
   levelId: number;
-  scripts: Map<string, Rule[]>;
+  scripts: Map<string, CharacterScriptInput>;
   missionName?: string;
   missionEnemies?: string;
   enemyCards?: LevelEnemyCard[];
@@ -98,22 +101,14 @@ export function showPreparationScreen(options: {
     const switchTargetOptions = getSwitchTargetParamOptions(getLevelEnemyNames(levelId));
 
     // Deep-copy scripts so edits don't mutate the caller's map
-    const localScripts = new Map<string, Rule[]>();
+    const localScripts = new Map<string, CharacterScript>();
     for (const [k, v] of scripts) {
-      localScripts.set(k, v.map(r => ({
-        ...r,
-        condition: { ...r.condition, param: r.condition.param ? { ...r.condition.param } : null },
-        conditions: r.conditions?.map(condition => ({
-          ...condition,
-          param: condition.param ? { ...condition.param } : null,
-        })),
-        action:    { ...r.action,    param: r.action.param    ? { ...r.action.param }    : null },
-      })));
+      localScripts.set(k, normalizeCharacterScript(v));
     }
     // Ensure every unlocked char has an entry (with sensible defaults)
     for (const ch of roster.getUnlocked()) {
       if (!localScripts.has(ch.id)) {
-        localScripts.set(ch.id, ch.id === 'archer' ? makeDefaultArcherRules() : []);
+        localScripts.set(ch.id, ch.id === 'archer' ? makeDefaultArcherScript() : normalizeCharacterScript([]));
       }
     }
 
@@ -149,7 +144,7 @@ export function showPreparationScreen(options: {
       unlockedStates = roster.getUnlocked();
       for (const state of unlockedStates) {
         if (!localScripts.has(state.id)) {
-          localScripts.set(state.id, state.id === 'archer' ? makeDefaultArcherRules() : []);
+          localScripts.set(state.id, state.id === 'archer' ? makeDefaultArcherScript() : normalizeCharacterScript([]));
         }
       }
 
@@ -270,9 +265,12 @@ export function showPreparationScreen(options: {
 
     function renderScriptEditor(charId: string, container: HTMLElement) {
       container.innerHTML = '';
-      const rules = localScripts.get(charId) ?? [];
+      const script = normalizeCharacterScript(localScripts.get(charId));
+      localScripts.set(charId, script);
+      const rules = script.rules;
+      const priorityMode = isPriorityScript(script);
 
-      scriptLibrary.ensureCharacter(charId, rules);
+      scriptLibrary.ensureCharacter(charId, script);
       const library = scriptLibrary.getCharacter(charId);
       if (library) {
         const libraryBar = document.createElement('div');
@@ -287,7 +285,7 @@ export function showPreparationScreen(options: {
           presetSelect.appendChild(option);
         });
         presetSelect.addEventListener('change', () => {
-          scriptLibrary.updateActiveRules(charId, localScripts.get(charId) ?? []);
+          scriptLibrary.updateActiveRules(charId, localScripts.get(charId) ?? normalizeCharacterScript([]));
           scriptLibrary.setActive(charId, presetSelect.value);
           localScripts.set(charId, scriptLibrary.getActiveRules(charId));
           renderScriptEditor(charId, container);
@@ -297,7 +295,7 @@ export function showPreparationScreen(options: {
         duplicateBtn.style.cssText = SBTN('background:#8e44ad;color:#fff;');
         duplicateBtn.disabled = library.presets.length >= 5;
         duplicateBtn.addEventListener('click', () => {
-          scriptLibrary.updateActiveRules(charId, localScripts.get(charId) ?? []);
+          scriptLibrary.updateActiveRules(charId, localScripts.get(charId) ?? normalizeCharacterScript([]));
           const preset = scriptLibrary.duplicateActive(charId);
           if (!preset) return;
           localScripts.set(charId, scriptLibrary.getActiveRules(charId));
@@ -308,14 +306,14 @@ export function showPreparationScreen(options: {
       }
 
       const appliedTemplate = appliedTemplates.get(charId);
-      if (appliedTemplate && rules.length > 0) {
+      if (appliedTemplate && (rules.length > 0 || (priorityMode && script.targetPriorities.length > 0))) {
         const resetRow = document.createElement('div');
         resetRow.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px;';
         const resetBtn = document.createElement('button');
         resetBtn.textContent = 'Сбросить к шаблону';
         resetBtn.style.cssText = SBTN('background:#3a3a4a;color:#bbb;border:1px solid #555;');
         resetBtn.addEventListener('click', () => {
-          localScripts.set(charId, createTemplateRules(appliedTemplate, charId, makePrepRuleId));
+          localScripts.set(charId, createTemplateScript(appliedTemplate, charId, makePrepRuleId));
           renderScriptEditor(charId, container);
           container.style.outline = '2px solid #27ae60';
           setTimeout(() => { container.style.outline = ''; }, 500);
@@ -327,7 +325,35 @@ export function showPreparationScreen(options: {
       const rulesList = document.createElement('div');
       rulesList.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin-bottom:8px;';
 
-      if (rules.length === 0) {
+      if (!priorityMode && charId === 'archer' && showFirstEditorTutorial) {
+        const starterPanel = document.createElement('section');
+        starterPanel.dataset.editorTemplate = 'starter_focus';
+        starterPanel.style.cssText = 'border:1px solid #365b83;border-radius:10px;padding:12px;background:#182538;';
+
+        const starterTitle = document.createElement('div');
+        starterTitle.style.cssText = 'font-size:11px;font-weight:bold;color:#8fd3ff;letter-spacing:.06em;margin-bottom:6px;';
+        starterTitle.textContent = 'СТАРТОВЫЙ ШАБЛОН ЛИРЫ';
+        starterPanel.appendChild(starterTitle);
+
+        const starterBody = document.createElement('div');
+        starterBody.style.cssText = 'font-size:12px;color:#dce6f4;line-height:1.55;margin-bottom:10px;';
+        starterBody.textContent = 'Переведи старый пресет в новую модель: P1 лечащий враг, P2 любой живой враг, затем приём и атака.';
+        starterPanel.appendChild(starterBody);
+
+        const starterBtn = document.createElement('button');
+        starterBtn.dataset.editorTemplate = 'starter_focus';
+        starterBtn.textContent = 'Применить шаблон P1/P2';
+        starterBtn.style.cssText = SBTN('background:#2f8cff;color:#fff;padding:7px 12px;font-size:12px;');
+        starterBtn.addEventListener('click', () => {
+          localScripts.set(charId, createTemplateScript('starter_focus', charId, makePrepRuleId));
+          appliedTemplates.set(charId, 'starter_focus');
+          renderScriptEditor(charId, container);
+        });
+        starterPanel.appendChild(starterBtn);
+        rulesList.appendChild(starterPanel);
+      }
+
+      if (priorityMode && rules.length === 0 && script.targetPriorities.length === 0) {
         const templatePanel = document.createElement('section');
         templatePanel.dataset.templatePanel = charId;
         templatePanel.style.cssText = 'border:1px dashed #4a5b70;border-radius:7px;padding:10px;background:#202733;';
@@ -343,7 +369,7 @@ export function showPreparationScreen(options: {
           button.title = template.description;
           button.style.cssText = SBTN('background:#2d4057;color:#d7e8f7;border:1px solid #4b6b8d;padding:7px 9px;');
           button.addEventListener('click', () => {
-            localScripts.set(charId, createTemplateRules(template.id, charId, makePrepRuleId));
+            localScripts.set(charId, createTemplateScript(template.id, charId, makePrepRuleId));
             appliedTemplates.set(charId, template.id);
             renderScriptEditor(charId, container);
           });
@@ -353,35 +379,198 @@ export function showPreparationScreen(options: {
         rulesList.appendChild(templatePanel);
       }
 
-      if (charId === 'archer' && showFirstEditorTutorial) {
-        const starterPanel = document.createElement('section');
-        starterPanel.dataset.editorTemplate = 'starter_focus';
-        starterPanel.style.cssText = 'border:1px solid #365b83;border-radius:10px;padding:12px;background:#182538;';
-
-        const starterTitle = document.createElement('div');
-        starterTitle.style.cssText = 'font-size:11px;font-weight:bold;color:#8fd3ff;letter-spacing:.06em;margin-bottom:6px;';
-        starterTitle.textContent = 'СТАРТОВЫЙ ШАБЛОН ЛИРЫ';
-        starterPanel.appendChild(starterTitle);
-
-        const starterBody = document.createElement('div');
-        starterBody.style.cssText = 'font-size:12px;color:#dce6f4;line-height:1.55;margin-bottom:10px;';
-        starterBody.textContent = 'Готовый ответ на проблему L2: Лекарь первым, затем приём по готовности и базовая атака по текущей цели.';
-        starterPanel.appendChild(starterBody);
-
-        const starterBtn = document.createElement('button');
-        starterBtn.dataset.editorTemplate = 'starter_focus';
-        starterBtn.textContent = 'Применить стартовый шаблон';
-        starterBtn.style.cssText = SBTN('background:#2f8cff;color:#fff;padding:7px 12px;font-size:12px;');
-        starterBtn.addEventListener('click', () => {
-          localScripts.set(charId, createTemplateRules('starter_focus', charId, makePrepRuleId));
-          appliedTemplates.set(charId, 'starter_focus');
-          renderScriptEditor(charId, container);
-        });
-        starterPanel.appendChild(starterBtn);
-        rulesList.appendChild(starterPanel);
-      }
-
       const rerender = () => renderScriptEditor(charId, container);
+
+      if (!priorityMode) {
+        const legacyPanel = document.createElement('section');
+        legacyPanel.dataset.legacyCompat = 'true';
+        legacyPanel.style.cssText = 'border:1px solid #775f2b;border-radius:10px;padding:12px;background:#2a2417;margin-bottom:10px;';
+        const legacyTitle = document.createElement('div');
+        legacyTitle.style.cssText = 'font-size:11px;font-weight:bold;color:#f0c36a;letter-spacing:.05em;margin-bottom:6px;';
+        legacyTitle.textContent = 'СОВМЕСТИМЫЙ ПРЕСЕТ';
+        legacyPanel.appendChild(legacyTitle);
+        const legacyBody = document.createElement('div');
+        legacyBody.style.cssText = 'font-size:12px;color:#e8dcc0;line-height:1.5;margin-bottom:10px;';
+        legacyBody.textContent = 'Старые правила со «Сменить цель» продолжают работать. Для новой модели перенеси фокус в отдельный блок приоритета.';
+        legacyPanel.appendChild(legacyBody);
+        const migrated = migrateLegacyRulesToPriorityScript(rules);
+        if (migrated) {
+          const migrateBtn = document.createElement('button');
+          migrateBtn.dataset.migrateLegacy = 'true';
+          migrateBtn.textContent = 'Мигрировать в P1/P2';
+          migrateBtn.style.cssText = SBTN('background:#c6922b;color:#1f1606;padding:7px 12px;font-size:12px;');
+          migrateBtn.addEventListener('click', () => {
+            localScripts.set(charId, migrated);
+            renderScriptEditor(charId, container);
+          });
+          legacyPanel.appendChild(migrateBtn);
+        }
+        container.appendChild(legacyPanel);
+      } else {
+        const prioritySection = document.createElement('section');
+        prioritySection.style.cssText = 'margin-bottom:12px;padding:12px;border-radius:10px;background:#182538;border:1px solid #365b83;';
+
+        const title = document.createElement('div');
+        title.style.cssText = 'font-size:11px;font-weight:bold;color:#8fd3ff;letter-spacing:.06em;margin-bottom:8px;';
+        title.textContent = 'ПРИОРИТЕТ АТАКИ';
+        prioritySection.appendChild(title);
+
+        const lead = document.createElement('div');
+        lead.style.cssText = 'font-size:12px;color:#dce6f4;line-height:1.5;margin-bottom:8px;';
+        lead.textContent = 'Кого герой бьёт первым. Если P1 недоступен, берётся следующий приоритет.';
+        prioritySection.appendChild(lead);
+
+        const priorityList = document.createElement('div');
+        priorityList.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+        script.targetPriorities.forEach((priority, index) => {
+          const row = document.createElement('div');
+          row.className = 'priority-row';
+          row.dataset.priorityRow = String(index + 1);
+          row.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;background:#202e45;border:1px solid #355273;border-radius:8px;';
+
+          const badge = document.createElement('span');
+          badge.style.cssText = 'min-width:24px;font-size:11px;font-weight:bold;color:#8fd3ff;';
+          badge.textContent = `P${index + 1}`;
+          row.appendChild(badge);
+
+          const typeSel = document.createElement('select');
+          typeSel.style.cssText = SEL_P();
+          TARGET_PRIORITY_TYPE_OPTIONS.forEach((option) => {
+            const selectOption = document.createElement('option');
+            selectOption.value = option.value;
+            selectOption.textContent = option.label;
+            selectOption.selected = option.value === priority.selector.type;
+            typeSel.appendChild(selectOption);
+          });
+          typeSel.addEventListener('change', () => {
+            priority.selector = getDefaultTargetPrioritySelector(typeSel.value as TargetPrioritySelectorType);
+            rerender();
+          });
+          row.appendChild(typeSel);
+
+          const valueSel = document.createElement('select');
+          valueSel.style.cssText = SEL_P();
+          if (priority.selector.type === 'enemy_class') {
+            CLASS_OPTIONS.forEach((option) => {
+              const selectOption = document.createElement('option');
+              selectOption.value = option.value;
+              selectOption.textContent = option.label;
+              selectOption.selected = option.value === priority.selector.value;
+              valueSel.appendChild(selectOption);
+            });
+          } else if (priority.selector.type === 'skill_tag') {
+            SKILL_TAG_OPTIONS.forEach((option) => {
+              const selectOption = document.createElement('option');
+              selectOption.value = option.value;
+              selectOption.textContent = option.label;
+              selectOption.selected = option.value === priority.selector.value;
+              valueSel.appendChild(selectOption);
+            });
+          } else if (priority.selector.type === 'status_effect' || priority.selector.type === 'applies_status') {
+            APPLIED_STATUS_OPTIONS.forEach((option) => {
+              const selectOption = document.createElement('option');
+              selectOption.value = option.value;
+              selectOption.textContent = option.label;
+              selectOption.selected = option.value === priority.selector.value;
+              valueSel.appendChild(selectOption);
+            });
+          } else if (priority.selector.type === 'attack_type') {
+            ATTACK_TYPE_OPTIONS.forEach((option) => {
+              const selectOption = document.createElement('option');
+              selectOption.value = option.value;
+              selectOption.textContent = option.label;
+              selectOption.selected = option.value === priority.selector.value;
+              valueSel.appendChild(selectOption);
+            });
+          } else if (priority.selector.type === 'target_priority') {
+            [
+              { value: 'any', label: 'Любой враг' },
+              { value: 'lowest_hp', label: 'Мин. HP' },
+              { value: 'highest_hp', label: 'Макс. HP' },
+            ].forEach((option) => {
+              const selectOption = document.createElement('option');
+              selectOption.value = option.value;
+              selectOption.textContent = option.label;
+              selectOption.selected = option.value === priority.selector.value;
+              valueSel.appendChild(selectOption);
+            });
+          } else {
+            const names = enemyCards.map(enemy => enemy.name);
+            [...new Set(priority.selector.value ? [priority.selector.value, ...names] : names)].forEach((name) => {
+              const selectOption = document.createElement('option');
+              selectOption.value = name;
+              selectOption.textContent = name;
+              selectOption.selected = name === priority.selector.value;
+              valueSel.appendChild(selectOption);
+            });
+          }
+          valueSel.addEventListener('change', () => {
+            priority.selector = { ...priority.selector, value: valueSel.value } as TargetPriorityRule['selector'];
+            rerender();
+          });
+          row.appendChild(valueSel);
+
+          const preview = document.createElement('span');
+          preview.style.cssText = 'color:#c8d7ea;font-size:12px;';
+          preview.textContent = getTargetPriorityLabel(priority, index, enemyCards.map(enemy => enemy.name));
+          row.appendChild(preview);
+
+          const upBtn = document.createElement('button');
+          upBtn.textContent = '↑';
+          upBtn.disabled = index === 0;
+          upBtn.style.cssText = SBTN('background:#2b3d58;color:#cfe7ff;');
+          upBtn.addEventListener('click', () => {
+            const [moved] = script.targetPriorities.splice(index, 1);
+            script.targetPriorities.splice(index - 1, 0, moved);
+            localScripts.set(charId, script);
+            rerender();
+          });
+          row.appendChild(upBtn);
+
+          const downBtn = document.createElement('button');
+          downBtn.textContent = '↓';
+          downBtn.disabled = index === script.targetPriorities.length - 1;
+          downBtn.style.cssText = SBTN('background:#2b3d58;color:#cfe7ff;');
+          downBtn.addEventListener('click', () => {
+            const [moved] = script.targetPriorities.splice(index, 1);
+            script.targetPriorities.splice(index + 1, 0, moved);
+            localScripts.set(charId, script);
+            rerender();
+          });
+          row.appendChild(downBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.textContent = '✕';
+          delBtn.style.cssText = SBTN('background:#6b2d2d;color:#fff;');
+          delBtn.addEventListener('click', () => {
+            script.targetPriorities.splice(index, 1);
+            localScripts.set(charId, script);
+            rerender();
+          });
+          row.appendChild(delBtn);
+
+          priorityList.appendChild(row);
+        });
+        prioritySection.appendChild(priorityList);
+
+        if (script.targetPriorities.length < 3) {
+          const addPriorityBtn = document.createElement('button');
+          addPriorityBtn.textContent = '+ Добавить P';
+          addPriorityBtn.style.cssText = SBTN('background:#213752;color:#cfe7ff;border:1px dashed #43617f;padding:8px 12px;font-size:12px;margin-top:8px;');
+          addPriorityBtn.addEventListener('click', () => {
+            script.targetPriorities.push({
+              id: makePrepRuleId(),
+              enabled: true,
+              selector: getDefaultTargetPrioritySelector(script.targetPriorities.length === 0 ? 'enemy_class' : 'target_priority'),
+            });
+            localScripts.set(charId, script);
+            rerender();
+          });
+          prioritySection.appendChild(addPriorityBtn);
+        }
+
+        container.appendChild(prioritySection);
+      }
 
       rules.forEach((rule, idx) => {
         const row = document.createElement('div');
@@ -428,14 +617,13 @@ export function showPreparationScreen(options: {
         row.addEventListener('drop', (e) => {
           e.preventDefault();
           if (!dragSourceRuleId || dragSourceRuleId === rule.id) return;
-          const ruleArr = localScripts.get(charId) ?? [];
-          const fi = ruleArr.findIndex(r => r.id === dragSourceRuleId);
-          const ti = ruleArr.findIndex(r => r.id === rule.id);
+          const fi = rules.findIndex(r => r.id === dragSourceRuleId);
+          const ti = rules.findIndex(r => r.id === rule.id);
           if (fi !== -1 && ti !== -1) {
-            const [moved] = ruleArr.splice(fi, 1);
-            ruleArr.splice(ti, 0, moved);
-            localScripts.set(charId, ruleArr);
-            renderScriptEditor(charId, container);
+            const [moved] = rules.splice(fi, 1);
+            rules.splice(ti, 0, moved);
+            localScripts.set(charId, script);
+            rerender();
           }
         });
 
@@ -475,6 +663,7 @@ export function showPreparationScreen(options: {
             const newSubj = subjSel.value as ConditionSubject;
             const firstPred = PREDICATES_FOR_SUBJECT[newSubj][0];
             setPrepCondition(rule, conditionIndex, { subject: newSubj, predicate: firstPred.value, param: getDefaultParam(newSubj, firstPred.value) });
+            localScripts.set(charId, script);
             rerender();
           });
           conditionRow.appendChild(subjSel);
@@ -486,6 +675,7 @@ export function showPreparationScreen(options: {
             predSel.addEventListener('change', () => {
               const newPred = predSel.value as ConditionPredicate;
               setPrepCondition(rule, conditionIndex, { ...condition, predicate: newPred, param: getDefaultParam(condition.subject, newPred) });
+              localScripts.set(charId, script);
               rerender();
             });
             conditionRow.appendChild(predSel);
@@ -500,6 +690,7 @@ export function showPreparationScreen(options: {
             removeBtn.addEventListener('click', () => {
               rule.conditions = getRuleConditions(rule).filter((_, index) => index !== conditionIndex);
               rule.condition = rule.conditions[0];
+              localScripts.set(charId, script);
               rerender();
             });
             conditionRow.appendChild(removeBtn);
@@ -511,37 +702,37 @@ export function showPreparationScreen(options: {
           const addConditionBtn = document.createElement('button'); addConditionBtn.textContent = '+ Условие'; addConditionBtn.style.cssText = SBTN('background:#25364a;color:#8ab4d8;');
           addConditionBtn.addEventListener('click', () => {
             rule.conditions = [...getRuleConditions(rule), { subject: 'current_enemy', predicate: 'exists', param: null }];
+            localScripts.set(charId, script);
             rerender();
           });
           row.appendChild(addConditionBtn);
         }
 
-        // Arrow
         const arrow = document.createElement('span'); arrow.style.cssText = 'color:#3498db;font-size:13px;flex-shrink:0;'; arrow.textContent = '→'; row.appendChild(arrow);
-
-        // ТО
         const toL = document.createElement('span'); toL.textContent = 'ТО'; toL.style.cssText = LBL_TO; row.appendChild(toL);
 
-        // Action type
         const actSel = document.createElement('select'); actSel.style.cssText = SEL_P('flex:1;min-width:100px;');
-        ACTION_TYPE_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = opt.value === rule.action.type; actSel.appendChild(o); });
+        const availableActions = priorityMode
+          ? ACTION_TYPE_OPTIONS.filter(option => option.value !== 'switch_target')
+          : ACTION_TYPE_OPTIONS;
+        availableActions.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = opt.value === rule.action.type; actSel.appendChild(o); });
         actSel.addEventListener('change', () => {
           const newType = actSel.value as ActionType;
           rule.action = { type: newType, param: newType === 'switch_target' ? { type: 'target_priority', value: 'lowest_hp' } : null };
+          localScripts.set(charId, script);
           rerender();
         });
         row.appendChild(actSel);
 
-        // Action param
         const actParamEl = buildPrepActionParam(rule, charId);
         if (actParamEl) row.appendChild(actParamEl);
 
-        // Delete
         const delBtn = document.createElement('button');
         delBtn.textContent = '✕';
         delBtn.style.cssText = 'border:none;cursor:pointer;border-radius:4px;font-size:12px;padding:3px 7px;background:#a93226;color:#fff;flex-shrink:0;';
         delBtn.addEventListener('click', () => {
-          localScripts.get(charId)!.splice(idx, 1);
+          rules.splice(idx, 1);
+          localScripts.set(charId, script);
           rerender();
         });
         row.appendChild(delBtn);
@@ -555,9 +746,8 @@ export function showPreparationScreen(options: {
       addBtn.textContent = '+ Добавить правило';
       addBtn.style.cssText = 'border:1px dashed #555;cursor:pointer;border-radius:5px;font-size:12px;padding:6px;background:#252525;color:#aaa;width:100%;';
       addBtn.addEventListener('click', () => {
-        const r = localScripts.get(charId) ?? [];
-        r.push({ id: makePrepRuleId(), enabled: true, condition: { subject: 'current_enemy', predicate: 'exists', param: null }, action: { type: 'attack', param: null } });
-        localScripts.set(charId, r);
+        rules.push({ id: makePrepRuleId(), enabled: true, condition: { subject: 'current_enemy', predicate: 'exists', param: null }, action: { type: 'attack', param: null } });
+        localScripts.set(charId, script);
         tooltipSystem.show('first_rule', 'Первое сработавшее правило выполняется, остальные пропускаются.', addBtn);
         rerender();
       });
@@ -944,7 +1134,8 @@ export function showPreparationScreen(options: {
           onboardingBody.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:13px;color:#dce6f4;line-height:1.55;';
           [
             'Правило отвечает на вопрос: когда сделать действие?',
-            'Текущий враг — цель, которую команда сейчас бьёт.',
+            'Приоритет атаки отвечает на вопрос: кого бьём первым.',
+            'Атака и боевые приёмы применяются к приоритетной цели.',
             'Правила идут сверху вниз: сработало первое — остальные пропускаются.',
           ].forEach((line) => {
             const row = document.createElement('div');

@@ -14,12 +14,12 @@ const replay: ReplayData = {
     { entityId: 'enemy_2', name: 'Миньон', side: 'enemy', maxHp: 60, charId: 'cave_minion', spawnTimeMs: 4000 },
   ],
   scriptsByCharId: {
-    archer: [],
+    archer: { version: 1, rules: [] },
   },
   partyOrder: ['archer'],
   events: [
     { t: 0, type: 'wave_start', wave: 1 },
-    { t: 500, type: 'rule_fired', charId: 'archer', ruleId: 'r1', ruleLabel: 'Тек. враг существует → Атаковать' },
+    { t: 500, type: 'rule_fired', charId: 'archer', ruleId: 'r1', ruleLabel: 'Тек. враг существует → Атаковать приоритетную цель' },
     { t: 600, type: 'attack', from: 'hero_1', to: 'enemy_1', dmg: 14 },
     { t: 600, type: 'hp_change', who: 'enemy_1', hp: 106, maxHp: 120, delta: 14, change: 'damage' },
     { t: 3000, type: 'death', who: 'enemy_1' },

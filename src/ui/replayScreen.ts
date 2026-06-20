@@ -1,6 +1,6 @@
 import { buildReplayMarks, buildReplayState } from '../core/replayPlayer';
 import { ReplayEvent, replayRecorder } from '../core/replayRecorder';
-import { getSkillDisplayName } from '../core/scriptEngine';
+import { getSkillDisplayName, normalizeCharacterScript } from '../core/scriptEngine';
 import { renderFlowDiagram } from './flowRenderer';
 
 function formatTime(ms: number): string {
@@ -44,7 +44,12 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
 
   const names = new Map(replay.participants.map(participant => [participant.entityId, participant.name]));
   const marks = buildReplayMarks(replay);
-  const availableChars = replay.partyOrder.filter(charId => replay.scriptsByCharId[charId]?.length);
+  const availableChars = replay.partyOrder.filter((charId) => {
+    const script = replay.scriptsByCharId[charId];
+    if (!script) return false;
+    const normalized = normalizeCharacterScript(script);
+    return normalized.rules.length > 0 || ('targetPriorities' in normalized && normalized.targetPriorities.length > 0);
+  });
   let selectedCharId = availableChars[0] ?? null;
   let currentTime = 0;
   let playing = false;
@@ -241,7 +246,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
         scriptFlow.innerHTML = '<div style="color:#8ea1b8;font-size:13px;">Скрипт недоступен.</div>';
         return;
       }
-      renderFlowDiagram(replay.scriptsByCharId[selectedCharId] ?? [], scriptFlow, selectedCharId);
+      renderFlowDiagram(replay.scriptsByCharId[selectedCharId] ?? normalizeCharacterScript([]), scriptFlow, selectedCharId);
     }
 
     function syncSpeedButtons() {

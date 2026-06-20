@@ -22,7 +22,7 @@
 
 | Спринт | Цель | Доки |
 |--------|------|------|
-| 34 | Приоритет целей вместо цепочек `сменить цель` | [target-priority-and-actions](design/active/target-priority-and-actions.md) |
+| 34 | Приоритет целей вместо цепочек `сменить цель` | [target-priority-and-actions](design/reference/target-priority-and-actions.md) |
 | 35 | Подготовка прямо на арене | [arena-battle-prep](design/active/arena-battle-prep.md) |
 | 36 | Награда -> быстрый апгрейд -> следующий бой | [post-battle-summary-redesign](design/active/post-battle-summary-redesign.md), [workshop-fast-upgrades](design/active/workshop-fast-upgrades.md) |
 | 37 | Образы рекрутов и монстров Главы 2 | [chapter2-and-recruits-art-pack](design/backlog/chapter2-and-recruits-art-pack.md) |
