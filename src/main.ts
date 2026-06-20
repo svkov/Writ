@@ -231,7 +231,7 @@ async function init() {
         levelManager.loadLevel(node.levelId, selectedCharIds, node.name, nodeId, { startBattle: false });
       },
       onFocusCharacter: (charId) => {
-        focusPartyMember(charId);
+        focusPartyMember(charId, planningAutomationUnlocked);
       },
       openWorkshop: async (workshopOptions) => {
         uiManager.setScreen('workshop', node.levelId);
@@ -244,11 +244,11 @@ async function init() {
       },
     });
     planningPreviewActive = false;
-    inputSystem.setManualActionsEnabled(true);
     uiManager.exitPlanningMode();
-    uiManager.setTimeScale(resumeBattleSpeed, false);
 
     if (result.cancelled) {
+      inputSystem.setManualActionsEnabled(true);
+      uiManager.setTimeScale(resumeBattleSpeed, false);
       levelManager.abortBattle();
       await goToWorldMap();
       return;
@@ -261,6 +261,8 @@ async function init() {
     }
     pendingAutoMode = result.autoMode;
     await narrativeManager.playEvent(nodeId, 'before_level');
+    inputSystem.setManualActionsEnabled(true);
+    uiManager.setTimeScale(resumeBattleSpeed, false);
     levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
     return;
   }
@@ -449,13 +451,17 @@ async function init() {
 
   // Игровой цикл
   app.ticker.add((ticker) => {
-    if (uiManager.timeScale === 0 || levelManager.battleEnded) return;
+    if (levelManager.battleEnded) return;
 
-    const deltaTime = (ticker.deltaMS / 1000) * uiManager.timeScale;
+    const deltaTime = uiManager.timeScale === 0
+      ? 0
+      : (ticker.deltaMS / 1000) * uiManager.timeScale;
     const currentTime = performance.now() / 1000;
 
-    battleSystem.update(deltaTime, currentTime);
-    levelManager.update();
+    if (deltaTime > 0) {
+      battleSystem.update(deltaTime, currentTime);
+      levelManager.update();
+    }
     renderSystem.update(deltaTime);
     updateSkillUI();
     updatePartyTab();

@@ -1,5 +1,6 @@
 import { expect, Page, test } from 'playwright/test';
 import {
+  dismissDialogs,
   navigateToBattle,
   openPreparation,
   startBattleFromPreparation,
@@ -82,6 +83,14 @@ test.describe('arena battle prep', () => {
     expect(previewState.scriptRunning).toBe(false);
     expect(previewState.enemyNames).toContain('Громила');
 
+    await expect.poll(async () => page.evaluate(() => {
+      const debug = (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => unknown };
+      }).__AUTO_RPG_DEBUG__;
+      const renderSystem = debug?.getRenderSystem() as { entityRenderers?: Map<string, unknown> } | undefined;
+      return renderSystem?.entityRenderers?.size ?? 0;
+    })).toBeGreaterThanOrEqual(2);
+
     await clickSceneEntity(page, 'Лира');
     await expect(page.locator('#battle-script-panel')).toContainText('Первые два боя проходят вручную');
 
@@ -140,5 +149,91 @@ test.describe('arena battle prep', () => {
 
     expect(state.running).toBe(true);
     expect(state.screenTitle).toContain('Дорога разбойников');
+  });
+
+  test('клик В бой держит preview на паузе до закрытия диалога и не перезагружает бой дважды', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+
+    await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { levelManager } = await import('/src/core/levelManager.ts');
+      const originalLoadLevel = levelManager.loadLevel.bind(levelManager);
+      (window as Window & { __loadLevelCalls?: number }).__loadLevelCalls = 0;
+      levelManager.loadLevel = (...args: Parameters<typeof levelManager.loadLevel>) => {
+        (window as Window & { __loadLevelCalls?: number }).__loadLevelCalls =
+          ((window as Window & { __loadLevelCalls?: number }).__loadLevelCalls ?? 0) + 1;
+        return originalLoadLevel(...args);
+      };
+    });
+
+    await openPreparation(page, 'Дорога разбойников');
+    await expect.poll(async () => page.evaluate(() => (window as Window & { __loadLevelCalls?: number }).__loadLevelCalls ?? 0)).toBe(1);
+
+    await page.locator('[data-start-battle="true"]').click();
+    await page.waitForFunction(() => {
+      const overlay = document.getElementById('dialogue-overlay');
+      return !!overlay && window.getComputedStyle(overlay).display !== 'none';
+    });
+    await page.waitForTimeout(1000);
+
+    const duringDialogue = await page.evaluate(async () => {
+      const [{ uiManager }, { scriptEngine }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/ui/uiManager.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/scriptEngine.ts'),
+      ]);
+      return {
+        loadCalls: (window as Window & { __loadLevelCalls?: number }).__loadLevelCalls ?? 0,
+        timeScale: uiManager.timeScale,
+        battleMode: document.getElementById('bottom-bar')?.classList.contains('battle-mode') ?? false,
+        scriptRunning: scriptEngine.isRunning(),
+        resultVisible: window.getComputedStyle(document.getElementById('result-overlay')!).display !== 'none',
+      };
+    });
+
+    expect(duringDialogue).toEqual({
+      loadCalls: 1,
+      timeScale: 0,
+      battleMode: false,
+      scriptRunning: false,
+      resultVisible: false,
+    });
+
+    await dismissDialogs(page);
+    await page.waitForFunction(
+      () => document.getElementById('bottom-bar')?.classList.contains('battle-mode'),
+      { timeout: 12000 },
+    );
+
+    const afterDialogue = await page.evaluate(() => ({
+      loadCalls: (window as Window & { __loadLevelCalls?: number }).__loadLevelCalls ?? 0,
+      resultVisible: window.getComputedStyle(document.getElementById('result-overlay')!).display !== 'none',
+    }));
+    expect(afterDialogue.loadCalls).toBe(2);
+    expect(afterDialogue.resultVisible).toBe(false);
+  });
+
+  test('выбор союзника на arena prep переводит фокус в редактирование скрипта', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    await page.locator('[data-arena-prep-char="archer"]').click();
+
+    await expect(page.locator('.tab-btn.active')).toContainText('Скрипт');
+    await expect(page.locator('#battle-script-panel')).toBeVisible();
+    await expect(page.locator('#battle-script-panel-title')).toContainText('СКРИПТ');
   });
 });
