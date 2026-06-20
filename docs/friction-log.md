@@ -20,6 +20,14 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-20 · Спринт 37
+
+- **[env/auth]** dev-субагент смог сделать продуктовый коммит, но не смог выполнить второй docs-коммит из-за отклонённых escalated `git add`/`git status`, поэтому closing-docs остались в worktree · воспроизв.: раз в этом прогоне · где: шаг коммита доков sprint 37 · проверено: да · статус: fixed · действие: тимлид проверил docs-diff, поправил stale-ссылки и закоммитил closing-docs отдельным коммитом
+- **[env/auth]** полный Playwright прогон шумит proxy error `/e -> 127.0.0.1:4001`, когда локальный telemetry endpoint не поднят, но suite остаётся зелёным · воспроизв.: всегда в текущей среде · где: `npm run test:e2e` · проверено: да · статус: wontfix · действие: не блокирует приёмку; финальный e2e результат учитывается по exit code и числу passed tests
+- **[doc-inaccuracy]** после закрытия Core loop 2.0 в эпике остались ссылки на `../active/post-battle-summary-redesign.md` и `../active/workshop-fast-upgrades.md`, а `active-sprint.md` содержал пустой заголовок «Следующие спринты» · воспроизв.: раз · где: `docs/design/epics/core-loop-2.md`, `docs/active-sprint.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `reference`, пустой заголовок удалён
+
+---
+
 ## 2026-06-20 · Спринт 36
 
 - **[doc-inaccuracy]** после переноса `post-battle-summary-redesign` и `workshop-fast-upgrades` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md` и `docs/backlog.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на старый путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/post-battle-summary-redesign.md` и `design/reference/workshop-fast-upgrades.md`

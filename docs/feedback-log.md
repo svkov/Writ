@@ -63,7 +63,7 @@
 | F-42 | 🔴 | →редактор | editor | приоритет атаки врагов нельзя выразить напрямую; цепочки `сменить цель` слишком неочевидны для стратегии «сначала маг, потом лекарь, потом любой» | [PT 2026-06-20](playtests/2026-06-20-owner-redesign.md) #5-#8 | [target-priority-and-actions](design/reference/target-priority-and-actions.md) |
 | F-43 | 🟡 | →конец Гл.1 | post-battle | post-battle перегружен вкладками и статистикой, хотя игроку нужен короткий summary: level up, трофей, задачи, следующий шаг | [PT 2026-06-20](playtests/2026-06-20-owner-redesign.md) #9-#10 | [post-battle-summary-redesign](design/reference/post-battle-summary-redesign.md) |
 | F-44 | 🟡 | →конец Гл.1 | workshop | Мастерская требует слишком много кликов для частого действия после боя; UI не ведёт по цепочке к очку навыка, лучшему предмету или рекруту | [PT 2026-06-20](playtests/2026-06-20-owner-redesign.md) #11-#13 | [workshop-fast-upgrades](design/reference/workshop-fast-upgrades.md) |
-| F-45 | 🟡 | вне воронки | graphics | рекруты и монстры Главы 2 нуждаются в собственных образах; без них роли и желание пробовать новых героев читаются слабо | [PT 2026-06-20](playtests/2026-06-20-owner-redesign.md) #14 | [chapter2-and-recruits-art-pack](design/backlog/chapter2-and-recruits-art-pack.md) |
+| F-45 | 🟡 | вне воронки | graphics | рекруты и монстры Главы 2 нуждаются в собственных образах; без них роли и желание пробовать новых героев читаются слабо | [PT 2026-06-20](playtests/2026-06-20-owner-redesign.md) #14 | [chapter2-and-recruits-art-pack](design/reference/chapter2-and-recruits-art-pack.md) |
 
 ## Обработано
 

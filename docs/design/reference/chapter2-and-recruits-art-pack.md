@@ -3,7 +3,7 @@ priority: P2
 epic: core-loop-2
 tags: [graphics, combat, workshop]
 size: L
-status: ready
+status: done
 ---
 
 # chapter2-and-recruits-art-pack — Рекруты и монстры Главы 2
@@ -65,9 +65,23 @@ Success:
 ## Реализация
 
 - `src/render/characterRenderer.ts` — новые `charType`/enemy variants.
-- `src/ui/heroPortraits.ts` — портреты рекрутов, если остаются процедурными.
+- `src/ui/characterPreview.ts` — процедурный preview рекрутов в Мастерской без fallback.
 - `src/core/levelManager.ts` — убедиться, что enemy metadata ссылается на правильные визуальные типы.
 - `src/tests/e2e/` — smoke: рекруты и враги Главы 2 рендерятся без fallback-заглушек.
+
+## Art notes
+
+- Зара (`charType: 'zara'`) — тонкий battle-caster с crimson-мантией, ember-посохом и ядовитой колбой в off-hand. Любые будущие предметы должны усиливать связку `staff + vial`, а не превращать её в melee-силуэт.
+- Кайос (`charType: 'kaios'`) — forward-leaning берсерк с широким тесаком и асимметричным leather/bandage силуэтом. Его образ должен оставаться про rush и самоподдержку, а не про тяжёлую броню.
+- Грим (`charType: 'grim'`) — summon/support silhouette в холодной фиолетовой палитре с костяным staff-top и soul-lantern. Визуалы summon/debuff не должны забивать его silhouette фронтовыми деталями.
+- Шаман болот (`charType: 'swamp_shaman'`) — зелёно-тростниковый баффер с тотемом; он обязан читаться отдельно от бордового `enemy_healer`.
+- Призыватель пещер (`charType: 'cave_summoner'`) — ritual-caster из rope/stone/crystal слоёв; cue = summon/control, а не generic mage.
+- Бронебойщик (`charType: 'armor_breaker'`) и Щитовик (`charType: 'shield_bearer'`) расходятся прежде всего формой: урон = длинный острый инструмент, танк = широкий щит и закрытый фронт.
+- Маршал бездны (`charType: 'chapter2_boss'`) держит boss-cue через высокий mantle и смешанную ember/acid палитру, а не только через размер.
+
+## Исход
+
+Сработало: Зара, Кайос и Грим теперь рендерятся тем же procedural battle-preview, что и остальной ростер, без ухода в `default`. Ключевые враги Главы 2 получили собственные silhouettes и явные `roleLabel/summary/focusHint`, поэтому карточки угроз больше не путают шамана-баффера с лекарем и совпадают с визуальным archetype на арене.
 
 ## Что НЕ делаем
 
@@ -77,12 +91,12 @@ Success:
 
 ## Тест-кейсы
 
-- [ ] Зара, Кайос и Грим отображаются в ростере/Мастерской не как заглушки.
-- [ ] Те же рекруты узнаваемы в бою.
-- [ ] Ключевые враги Главы 2 визуально отличаются по роли.
-- [ ] Hover-карточка врага совпадает с его визуальным archetype и текстовой ролью.
-- [ ] Нет console error / missing renderer для новых charType.
+- [x] Зара, Кайос и Грим отображаются в ростере/Мастерской не как заглушки.
+- [x] Те же рекруты узнаваемы в бою.
+- [x] Ключевые враги Главы 2 визуально отличаются по роли.
+- [x] Hover-карточка врага совпадает с его визуальным archetype и текстовой ролью.
+- [x] Нет console error / missing renderer для новых charType.
 
 ## Открытые вопросы
 
-- Делать этот пакет до полного Core loop 2.0 или сразу после арены-подготовки, чтобы hover-карточки уже использовали новые образы.
+- Нужен ли отдельный bitmap portrait layer поверх процедурного battle-preview для store/press-kit материалов.

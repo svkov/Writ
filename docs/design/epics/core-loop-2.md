@@ -1,7 +1,7 @@
 ---
 kind: epic
 slug: core-loop-2
-status: active
+status: done
 ---
 
 # Эпик: Core loop 2.0
@@ -32,9 +32,9 @@ status: active
 
 - [arena-battle-prep](../reference/arena-battle-prep.md) — подготовка прямо на арене вместо текстового pre-battle экрана.
 - [target-priority-and-actions](../reference/target-priority-and-actions.md) — новая модель скриптов: приоритет целей отдельно, действия отдельно.
-- [post-battle-summary-redesign](../active/post-battle-summary-redesign.md) — post-battle как награда и следующий шаг, статистика вторична.
-- [workshop-fast-upgrades](../active/workshop-fast-upgrades.md) — Мастерская для быстрого апгрейда после боя, с подсветкой actionable цепочки.
-- [chapter2-and-recruits-art-pack](../backlog/chapter2-and-recruits-art-pack.md) — графика рекрутов и монстров Главы 2.
+- [post-battle-summary-redesign](../reference/post-battle-summary-redesign.md) — post-battle как награда и следующий шаг, статистика вторична.
+- [workshop-fast-upgrades](../reference/workshop-fast-upgrades.md) — Мастерская для быстрого апгрейда после боя, с подсветкой actionable цепочки.
+- [chapter2-and-recruits-art-pack](../reference/chapter2-and-recruits-art-pack.md) — графика рекрутов и монстров Главы 2.
 
 ## Границы
 
