@@ -183,7 +183,7 @@ export function showPreparationScreen(options: {
 
     function buildPrepConditionParam(rule: Rule, conditionIndex: number, condition: Rule['condition'], charId: string): HTMLElement | null {
       const { subject, predicate, param } = condition;
-      if (subject === 'skill' && predicate === 'is_ready') {
+      if (subject === 'skill' && (predicate === 'is_ready' || predicate === 'is_recharging')) {
         const sel = document.createElement('select');
         sel.style.cssText = SEL_P();
         const e = document.createElement('option'); e.value = ''; e.textContent = '— скилл —'; e.selected = !param; sel.appendChild(e);
@@ -578,7 +578,7 @@ export function showPreparationScreen(options: {
         row.style.cssText = [
           'display:flex', 'flex-wrap:wrap', 'align-items:center', 'gap:4px', 'padding:6px 8px',
           'background:#252525', 'border-radius:6px', 'border:1.5px solid #3d3d3d',
-          'transition:border-color .1s,background .1s',
+          'transition:border-color .1s,background .1s', 'align-self:flex-start', 'max-width:100%',
         ].join(';');
 
         row.draggable = true;
@@ -711,7 +711,7 @@ export function showPreparationScreen(options: {
         const arrow = document.createElement('span'); arrow.style.cssText = 'color:#3498db;font-size:13px;flex-shrink:0;'; arrow.textContent = '→'; row.appendChild(arrow);
         const toL = document.createElement('span'); toL.textContent = 'ТО'; toL.style.cssText = LBL_TO; row.appendChild(toL);
 
-        const actSel = document.createElement('select'); actSel.style.cssText = SEL_P('flex:1;min-width:100px;');
+        const actSel = document.createElement('select'); actSel.style.cssText = SEL_P('min-width:150px;max-width:230px;');
         const availableActions = priorityMode
           ? ACTION_TYPE_OPTIONS.filter(option => option.value !== 'switch_target')
           : ACTION_TYPE_OPTIONS;

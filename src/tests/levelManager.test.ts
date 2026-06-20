@@ -10,6 +10,7 @@ import {
   SkillComponent,
   StatsComponent,
   HealthComponent,
+  NameComponent,
 } from '../core/components';
 import {
   getLevelEnemyCardByName,
@@ -159,6 +160,18 @@ describe('chapter 1 challenge curve', () => {
 });
 
 describe('chapter 2 renderer coverage', () => {
+  it('материализует Колдуна главы 1 через поддержанный charType', () => {
+    levelManager.loadLevel(4, ['archer'], 'Логово главаря', 's4');
+
+    const warlock = ecs.getEntities()
+      .find(entity => ecs.getComponent<NameComponent>(entity, 'name')?.name === 'Колдун');
+    const charId = warlock ? ecs.getComponent<CharIdComponent>(warlock, 'charId')?.charId : null;
+
+    expect(charId).toBe('warlock');
+    expect(hasProceduralRenderer(charId ?? '')).toBe(true);
+    ecs.reset();
+  });
+
   it('материализует всех врагов главы 2 через поддержанные charType', () => {
     for (const levelId of [5, 6, 7, 8]) {
       levelManager.loadLevel(levelId, ['archer'], `Глава 2-${levelId}`, `chapter2-${levelId}`);

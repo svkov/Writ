@@ -14,6 +14,7 @@ export const SUPPORTED_CHAR_TYPES = [
   'thug',
   'guard',
   'enemy_healer',
+  'warlock',
   'swamp_shaman',
   'cave_summoner',
   'armor_breaker',
@@ -120,6 +121,7 @@ export class CharacterRenderer {
       case 'thug': this.drawThug(flash); break;
       case 'guard': this.drawGuard(flash); break;
       case 'enemy_healer': this.drawEnemyHealer(flash); break;
+      case 'warlock': this.drawCaveSummoner(flash); break;
       case 'swamp_shaman': this.drawSwampShaman(flash); break;
       case 'cave_summoner': this.drawCaveSummoner(flash); break;
       case 'armor_breaker': this.drawArmorBreaker(flash); break;

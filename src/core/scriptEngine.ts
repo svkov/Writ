@@ -17,6 +17,7 @@ export type ConditionSubject = 'skill' | 'current_enemy' | 'any_enemy' | 'ally' 
 
 export type ConditionPredicate =
   | 'is_ready'      // subject=skill
+  | 'is_recharging' // subject=skill
   | 'exists'        // subject=current_enemy, any_enemy
   | 'has_class'     // subject=current_enemy, any_enemy
   | 'hp_below'      // subject=current_enemy, any_enemy, ally, self
@@ -283,7 +284,10 @@ export const PREDICATES_FOR_SUBJECT: Record<
   ConditionSubject,
   Array<{ value: ConditionPredicate; label: string }>
 > = {
-  skill:         [{ value: 'is_ready',  label: 'готов' }],
+  skill: [
+    { value: 'is_ready',       label: 'готов' },
+    { value: 'is_recharging',  label: 'перезаряжается' },
+  ],
   current_enemy: [
     { value: 'exists',           label: 'существует' },
     { value: 'hp_below',         label: 'HP ниже' },
@@ -521,7 +525,7 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
     const skills = getCharacterSkillDefs(charId ?? '');
     const def = skills.find(s => s.id === skillId);
     const name = def ? `${def.icon} ${def.name}` : (skillId || '?');
-    return `${name} готов`;
+    return `${name} ${cond.predicate === 'is_recharging' ? 'перезаряжается' : 'готов'}`;
   }
 
   const subjLabels: Record<ConditionSubject, string> = {
@@ -537,7 +541,7 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
   else if (cond.param?.type === 'attack_type') paramLabel = ATTACK_TYPE_LABELS[cond.param.value] ?? cond.param.value;
 
   const predLabels: Record<ConditionPredicate, string> = {
-    is_ready: 'готов', exists: 'существует', has_class: 'класс',
+    is_ready: 'готов', is_recharging: 'перезаряжается', exists: 'существует', has_class: 'класс',
     hp_below: 'HP <', hp_above: 'HP >', has_skill_tag: 'умеет', applies_status: 'накладывает',
     has_status: 'под эффектом', has_attack_type: 'тип атаки',
   };
@@ -688,6 +692,16 @@ function enemyAppliesStatus(skill: SkillComponent | undefined, status: StatusEff
 
 function enemyHasStatus(statusEffects: StatusEffectsComponent | undefined, status: StatusEffect | null): boolean {
   return !!status && (statusEffects?.effects.some(effect => effect.type === status) ?? false);
+}
+
+function getEntitySkillCooldown(entity: Entity, skillId: string): { currentCd: number } | null {
+  const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+  const activeSkill = activeSkills?.skills.find(sk => sk.id === skillId);
+  if (activeSkill) return activeSkill;
+
+  const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+  if (!skill || skill.id !== skillId) return null;
+  return skill;
 }
 
 // ── Логика скрипта ───────────────────────────────────────────────────────────
@@ -942,15 +956,15 @@ class ScriptEngine {
       case 'skill': {
         const skillId = cond.param?.type === 'skill_id' ? cond.param.value : null;
         if (!skillId) return fail('скилл не выбран');
-        const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
-        const activeSkill = activeSkills?.skills.find(sk => sk.id === skillId);
-        if (activeSkill) {
-          const s = activeSkill;
-          return s.currentCd <= 0 ? ok() : fail(`КД ${s.currentCd.toFixed(1)}с`);
+        const skillCooldown = getEntitySkillCooldown(entity, skillId);
+        if (!skillCooldown) return fail('скилл не найден');
+        if (cond.predicate === 'is_ready') {
+          return skillCooldown.currentCd <= 0 ? ok() : fail(`КД ${skillCooldown.currentCd.toFixed(1)}с`);
         }
-        const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
-        if (!skill || skill.id !== skillId) return fail('скилл не найден');
-        return skill.currentCd <= 0 ? ok() : fail(`КД ${skill.currentCd.toFixed(1)}с`);
+        if (cond.predicate === 'is_recharging') {
+          return skillCooldown.currentCd > 0 ? ok() : fail('скилл готов');
+        }
+        return fail('неизвестный предикат');
       }
 
       case 'current_enemy': {
