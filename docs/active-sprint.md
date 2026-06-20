@@ -15,36 +15,7 @@
 
 ## Текущий спринт
 
-### Спринт 38 — Подготовка и редактор скриптов без трения
-
-Сигнал: [PT 2026-06-20 owner follow-up](playtests/2026-06-20-owner-script-editor-followup.md). Спринт чинит блокеры dogfooding после Core loop 2.0: игрок должен на арене выбрать героя, увидеть понятное окно его поведения, поменять приоритеты целей и условия навыков без наложений.
-
-- [ ] **Inspector героя в подготовке** — по клику на союзника открывается компактное окно настройки его скриптов; широкие action-блоки не растягиваются на всю сцену и не перекрывают арену.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
-- [ ] **Редактор приоритетов в prep** — приоритеты можно добавлять/менять не только для Лиры и не только в Натиске; подготовка и Натиск используют единую модель.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
-- [ ] **Условия готовности навыка** — в rule editor появляются проверки «навык готов» и «навык перезаряжается» для настройки использования скиллов.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
-- [ ] **Визуальные регрессии prep/equipment** — hover по Громиле работает, Колдун отрисован, выбранный предмет выделяется без синего фона поверх rarity color.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
-
-### Тест-кейсы спринта 38
-
-- [ ] В подготовке к бою клик по союзнику открывает настройки именно этого героя; окно не мешает видеть врагов и старт боя.
-- [ ] Для Лиры и второго героя можно изменить приоритет целей в prep; изменения применяются в бою.
-- [ ] В настройке навыка доступны условия «готов» и «перезаряжается»; они видны и работают в E2E/logic-тесте.
-- [ ] Hover по Громиле показывает карточку угрозы; Колдун не fallback-заглушка.
-- [ ] Выбор предмета подчёркивается отдельной обводкой/маркером, а цвет редкости остаётся читаемым.
-
-### Общие файлы
-
-| Файл | Почему общий |
-|------|--------------|
-| `src/ui/arenaPrepScreen.ts` | inspector героя, hover, layout подготовки |
-| `src/ui/nodeEditor.ts`, `src/ui/flowRenderer.ts` | компактный editor/rule UI |
-| `src/core/scriptEngine.ts`, `src/core/ruleTemplates.ts`, `src/core/scriptLibrary.ts` | условия навыков и сохранение/применение приоритетов |
-| `src/render/characterRenderer.ts`, `src/core/levelManager.ts` | Колдун/Громила, charType и threat data |
-| `src/ui/equipmentScreen.ts`, `src/ui/workshopScreen.ts` | item selection без конфликта с rarity |
+Нет активного спринта: спринт 38 завершён и перенесён в [docs/completed-phases.md](completed-phases.md).
 
 ## Roadmap
 
