@@ -20,6 +20,14 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-20 · Спринт 36
+
+- **[doc-inaccuracy]** после переноса `post-battle-summary-redesign` и `workshop-fast-upgrades` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md` и `docs/backlog.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на старый путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/post-battle-summary-redesign.md` и `design/reference/workshop-fast-upgrades.md`
+- **[test-flaky]** старый E2E smoke статусов иногда снимал слой до фактической отрисовки `stun`/`rallied`, из-за чего `guardHasStun` мог быть ложным отрицанием · воспроизв.: иногда · где: `src/tests/e2e/sprint23.spec.ts` · проверено: да · статус: fixed · действие: тест ждёт появления нужных badge перед freeze-проверкой; полный `npm run test:e2e` прошёл 66/66
+- **[doc-inaccuracy]** после продвижения `active-sprint.md` на спринт 37 в roadmap остался текст о том, что «Спринт 36 продолжает...» · воспроизв.: раз · где: `docs/active-sprint.md` · проверено: да · статус: fixed · действие: roadmap-copy обновлён под текущий спринт 37
+
+---
+
 ## 2026-06-20 · Спринт 35
 
 - **[doc-inaccuracy]** после переноса `arena-battle-prep` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md`, `docs/backlog.md` и `docs/design/epics/core-loop-2.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на старый путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/arena-battle-prep.md`
