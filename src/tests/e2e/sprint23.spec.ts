@@ -350,13 +350,22 @@ test.describe('Спринт 23 — формация и агр', () => {
       });
 
       battleSystem.pendingShieldImpacts.push(paladin.id);
-      const before = renderSystem.entityRenderers.get(guard.id)?.globalTime ?? 0;
       await new Promise(resolve => setTimeout(resolve, 250));
+      let guardHasStun = false;
+      let guardHasRallied = false;
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        const guardLayer = renderSystem.statusLayers.get(guard.id);
+        guardHasStun = guardLayer?.badgeEntries?.has?.('stun') ?? false;
+        guardHasRallied = guardLayer?.badgeEntries?.has?.('rallied') ?? false;
+        if (guardHasStun && guardHasRallied) break;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      const before = renderSystem.entityRenderers.get(guard.id)?.globalTime ?? 0;
       const paladinLayerBefore = renderSystem.statusLayers.get(paladin.id);
       const shieldBadge = paladinLayerBefore?.badgeEntries?.get?.('shield');
       const shieldDurationBefore = Number(shieldBadge?.durationText?.text ?? '0');
       const shieldFlash = (paladinLayerBefore?.auraEntries?.get?.('shield')?.flashTime ?? 0) > 0;
-      await new Promise(resolve => setTimeout(resolve, 1600));
+      await new Promise(resolve => setTimeout(resolve, 1100));
       const after = renderSystem.entityRenderers.get(guard.id)?.globalTime ?? 0;
       const paladinLayer = renderSystem.statusLayers.get(paladin.id);
       const badgeXs = Array.from(paladinLayer?.badgeEntries?.values?.() ?? [])
@@ -371,8 +380,8 @@ test.describe('Спринт 23 — формация и агр', () => {
         shieldDurationAfter: Number(paladinLayer?.badgeEntries?.get?.('shield')?.durationText?.text ?? '0'),
         badgeXs,
         stunFrozen: before === after,
-        guardHasStun: renderSystem.statusLayers.get(guard.id)?.badgeEntries?.has?.('stun') ?? false,
-        guardHasRallied: renderSystem.statusLayers.get(guard.id)?.badgeEntries?.has?.('rallied') ?? false,
+        guardHasStun,
+        guardHasRallied,
       };
     });
 
