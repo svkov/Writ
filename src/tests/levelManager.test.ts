@@ -20,6 +20,7 @@ import {
   levelManager,
 } from '../core/levelManager';
 import { roster } from '../core/roster';
+import { hasProceduralRenderer } from '../render/characterRenderer';
 
 beforeEach(() => {
   ecs.reset();
@@ -75,6 +76,14 @@ describe('getLevelEnemyCards', () => {
   it('раскрывает карточки новых элит и босса главы 2', () => {
     expect(getLevelEnemyCards(5)[0]).toMatchObject({ name: 'Шаман', rank: 'elite' });
     expect(getLevelEnemyCards(8)[0]).toMatchObject({ name: 'Маршал бездны', rank: 'boss' });
+  });
+
+  it('даёт главе 2 явные roleLabel, а не generic fallback по классу', () => {
+    expect(getLevelEnemyCardByName(5, 'Шаман')).toMatchObject({ roleLabel: 'Усиливает' });
+    expect(getLevelEnemyCardByName(6, 'Призыватель')).toMatchObject({ roleLabel: 'Призывает' });
+    expect(getLevelEnemyCardByName(7, 'Бронебойщик')).toMatchObject({ roleLabel: 'Опасный урон' });
+    expect(getLevelEnemyCardByName(7, 'Щитовик')).toMatchObject({ roleLabel: 'Крепкий' });
+    expect(getLevelEnemyCardByName(8, 'Маршал бездны')).toMatchObject({ roleLabel: 'Фазовый босс' });
   });
 });
 
@@ -146,6 +155,23 @@ describe('chapter 1 challenge curve', () => {
     expect(isAutomationTutorialLocked(2, false)).toBe(true);
     expect(isAutomationTutorialLocked(3, false)).toBe(false);
     expect(isAutomationTutorialLocked(1, true)).toBe(false);
+  });
+});
+
+describe('chapter 2 renderer coverage', () => {
+  it('материализует всех врагов главы 2 через поддержанные charType', () => {
+    for (const levelId of [5, 6, 7, 8]) {
+      levelManager.loadLevel(levelId, ['archer'], `Глава 2-${levelId}`, `chapter2-${levelId}`);
+
+      const enemyCharIds = ecs.getEntities()
+        .filter(entity => ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'enemy')
+        .map(entity => ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId)
+        .filter((charId): charId is string => Boolean(charId));
+
+      expect(enemyCharIds.length).toBeGreaterThan(0);
+      expect(enemyCharIds.every(charId => hasProceduralRenderer(charId))).toBe(true);
+      ecs.reset();
+    }
   });
 });
 

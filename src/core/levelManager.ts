@@ -334,6 +334,11 @@ const LEVELS: LevelDef[] = [
           tags: ['buff'],
           appliesStatus: { type: 'rallied', duration: 6 },
         },
+        preview: {
+          roleLabel: 'Усиливает',
+          summary: 'Разгоняет всю стаю эффектом rallied и делает фронт заметно опаснее.',
+          focusHint: 'Пока шаман жив, бой становится грязнее с каждым циклом баффа.',
+        },
         aiCard: {
           rank: 'elite',
           tactics: ['Каждые 6с даёт союзникам rallied', 'После смерти бафф шамана с союзников спадает'],
@@ -367,6 +372,11 @@ const LEVELS: LevelDef[] = [
           tags: ['summon'],
           summon: CHAPTER2_SUMMON,
         },
+        preview: {
+          roleLabel: 'Призывает',
+          summary: 'Пока жив, поднимает новых миньонов и забивает поле телами.',
+          focusHint: 'Затяжка против призывателя почти всегда хуже мгновенного фокуса.',
+        },
         aiCard: {
           rank: 'elite',
           tactics: ['Пока жив, подпирает фронт новыми миньонами', 'Если дать ему время, поле завалит телами'],
@@ -387,7 +397,12 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Бронебойщик', x: 315, y: 155, width: 100, height: 100, color: 0xd35400,
-        hp: 170, atk: 26, def: 8, cdSec: 1.3, characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker' },
+        hp: 170, atk: 26, def: 8, cdSec: 1.3, characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker',
+        preview: {
+          roleLabel: 'Опасный урон',
+          summary: 'Проламывает тонких героев быстрее всех в главе и наказывает за медленный старт.',
+          focusHint: 'Если не можешь быстро снять Щитовика, держи Бронебойщика под коротким фокусом.',
+        } },
       { name: 'Щитовик', x: 520, y: 170, width: 100, height: 100, color: 0xe67e22,
         hp: 210, atk: 18, def: 14, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
         skill: {
@@ -399,6 +414,11 @@ const LEVELS: LevelDef[] = [
           targetType: 'self',
           tags: ['buff'],
           appliesStatus: { type: 'shield', duration: 18, power: 38 },
+        },
+        preview: {
+          roleLabel: 'Крепкий',
+          summary: 'Открывает бой личным щитом и держит фронт, пока по нему не пробьют защиту.',
+          focusHint: 'Сначала снять shield, потом вкладывать бурст.',
         },
         aiCard: {
           rank: 'elite',
@@ -440,6 +460,11 @@ const LEVELS: LevelDef[] = [
           fallbackMultiplier: CHAPTER2_BOSS_PHASES[0].fallbackMultiplier,
         },
         bossPhases: CHAPTER2_BOSS_PHASES,
+        preview: {
+          roleLabel: 'Фазовый босс',
+          summary: 'Меняет стойку по HP: сначала жжёт, потом уходит в summon+shield, а в финале травит.',
+          focusHint: 'Смотри на текущую фазу и меняй тип ответа по уязвимости босса.',
+        },
         aiCard: {
           rank: 'boss',
           tactics: ['Меняет стойку по HP: burn → summon+shield → poison', 'В каждой фазе уязвим к своему типу контр-атаки'],

@@ -1,5 +1,5 @@
 import { Application } from 'pixi.js';
-import { CharacterRenderer, type CharType } from '../render/characterRenderer';
+import { CharacterRenderer, hasProceduralRenderer } from '../render/characterRenderer';
 import type { EquipmentVisualComponent } from '../core/components';
 
 interface CharacterPreviewOptions {
@@ -12,8 +12,13 @@ interface CharacterPreviewOptions {
 export function createCharacterPreview(options: CharacterPreviewOptions): HTMLElement {
   const width = options.width ?? 220;
   const height = options.height ?? 220;
+  const charType = hasProceduralRenderer(options.charId) ? options.charId : 'default';
   const root = document.createElement('div');
   root.dataset.characterPreview = options.charId;
+  root.dataset.characterPreviewVariant = charType;
+  if (charType === 'default' && options.charId !== 'default') {
+    root.dataset.characterPreviewFallback = 'true';
+  }
   root.style.cssText = [
     'width:100%',
     `min-height:${height}px`,
@@ -43,7 +48,7 @@ export function createCharacterPreview(options: CharacterPreviewOptions): HTMLEl
     app.canvas.style.height = 'auto';
     root.appendChild(app.canvas);
 
-    renderer = new CharacterRenderer(width * 0.72, height * 0.72, options.charId as CharType, 'player', options.equipmentVisual);
+    renderer = new CharacterRenderer(width * 0.72, height * 0.72, charType, 'player', options.equipmentVisual);
     renderer.container.x = width * 0.14;
     renderer.container.y = height * 0.1;
     app.stage.addChild(renderer.container);
