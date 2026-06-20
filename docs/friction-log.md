@@ -20,6 +20,14 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-20 · Спринт 35
+
+- **[doc-inaccuracy]** после переноса `arena-battle-prep` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md`, `docs/backlog.md` и `docs/design/epics/core-loop-2.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на старый путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/arena-battle-prep.md`
+- **[other]** `playwright.config.ts` может сам поднять `webServer`, но sprint-правило всё равно требует явный fresh Vite перед e2e · воспроизв.: всегда при запуске `npm run test:e2e` с конфигом webServer · где: шаг e2e · проверено: да · статус: wontfix · действие: независимая приёмка выполнена строгой последовательностью `pkill -f vite` -> `npm run dev` -> `npm run test:e2e`
+- **[env/auth]** sandboxed `git status` / `git log` / `git diff` продолжают печатать `xcrun_db ... Operation not permitted` из-за недоступного cache path, хотя команды возвращают полезный результат · воспроизв.: всегда в managed sandbox · где: git-команды в worktree · проверено: да · статус: wontfix · действие: постоянный подводный камень уже описан в журнале; write-шаги выполняются с escalated permissions
+
+---
+
 ## 2026-06-20 · Спринт 34
 
 - **[doc-inaccuracy]** после переноса `target-priority-and-actions` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md` и `docs/design/active/arena-battle-prep.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на несуществующий путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md`, `docs/design/active/arena-battle-prep.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/target-priority-and-actions.md`
