@@ -11,7 +11,7 @@ import {
   StatsComponent,
   HealthComponent,
 } from '../core/components';
-import { getLevelEnemyCards, isAutomationTutorialLocked, layoutParty, levelManager } from '../core/levelManager';
+import { getLevelEnemyCards, getLevelEnemySummary, isAutomationTutorialLocked, layoutParty, levelManager } from '../core/levelManager';
 import { roster } from '../core/roster';
 
 beforeEach(() => {
@@ -31,8 +31,8 @@ describe('getLevelEnemyCards', () => {
   it('возвращает карточку элитного врага с независимыми массивами', () => {
     const cards = getLevelEnemyCards(3);
 
-    expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ name: 'Страж', rank: 'elite', hp: 175, atk: 16, def: 10 });
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toMatchObject({ name: 'Страж', roleLabel: 'Мешает', rank: 'elite', hp: 175, atk: 16, def: 10 });
     cards[0].tactics.push('изменение из UI');
     expect(getLevelEnemyCards(3)[0].tactics).not.toContain('изменение из UI');
   });
@@ -40,10 +40,19 @@ describe('getLevelEnemyCards', () => {
   it('возвращает полную карточку босса', () => {
     expect(getLevelEnemyCards(4)[0]).toMatchObject({
       name: 'Колдун',
+      roleLabel: 'Опасный урон',
       rank: 'boss',
       characterClass: 'mage',
       attackType: 'magic',
     });
+  });
+
+  it('возвращает preview для лекаря на L2 и сводку состава из фактических врагов', () => {
+    expect(getLevelEnemyCards(2)[0]).toMatchObject({
+      name: 'Лекарь',
+      roleLabel: 'Лечит',
+    });
+    expect(getLevelEnemySummary(4)).toBe('Громила ×2 + Колдун + Лекарь ×2');
   });
 
   it('раскрывает карточки новых элит и босса главы 2', () => {
@@ -108,8 +117,8 @@ describe('chapter 1 challenge curve', () => {
     const enemyCounts = snapshots.map(snapshot => snapshot.enemyCount);
 
     expect(enemyCounts).toEqual([1, 2, 3, 5]);
-    expect(totalHp).toEqual([120, 245, 425, 675]);
-    expect(maxAtk).toEqual([14, 18, 18, 20]);
+    expect(totalHp).toEqual([120, 235, 425, 675]);
+    expect(maxAtk).toEqual([14, 17, 18, 20]);
     expect(snapshots[1].supportCount).toBe(1);
     expect(snapshots[2].supportCount).toBe(1);
     expect(snapshots[3].supportCount).toBe(2);

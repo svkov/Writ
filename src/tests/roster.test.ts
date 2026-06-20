@@ -319,6 +319,70 @@ describe('Автоматизация', () => {
     expect(roster.hasSeenFirstAutoWin()).toBe(true);
     expect(roster.markFirstAutoWinShown()).toBe(false);
   });
+
+  it('мигрирует старый прогресс в firstEditorTutorialSeen, чтобы не навязывать tutorial старым сейвам', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 0,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(true);
+  });
+
+  it('уважает явный firstEditorTutorialSeen=false в сохранении', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 0,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+        firstEditorTutorialSeen: false,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(false);
+  });
+
+  it('markFirstEditorTutorialSeen сохраняет флаг только один раз', () => {
+    expect(roster.hasSeenFirstEditorTutorial()).toBe(false);
+    expect(roster.markFirstEditorTutorialSeen()).toBe(true);
+    expect(roster.hasSeenFirstEditorTutorial()).toBe(true);
+    expect(roster.markFirstEditorTutorialSeen()).toBe(false);
+  });
 });
 
 describe('Эссенция и найм', () => {

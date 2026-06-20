@@ -10,6 +10,7 @@ import {
   getLevelEnemyCards,
   getLevelEnemyNames,
   getLevelObjectives,
+  getLevelEnemySummary,
   isAutomationTutorialLocked,
   levelManager,
 } from './core/levelManager';
@@ -48,7 +49,7 @@ function getAutomationLockReason(levelId: number): string {
   if (levelId === 1) {
     return 'Первые два боя проходят вручную: почувствуй цену фокуса и тайминга. Скрипты откроются после лагеря лекаря.';
   }
-  return 'Сначала пройди лагерь лекаря вручную. После этой победы откроются скрипты, авто-режим и быстрые прогоны.';
+  return 'Сначала выбери Лекаря целью: нажми Tab или кликни по Лекарю, чтобы вся команда била его. После этой победы откроются скрипты и авто-режим.';
 }
 
 async function init() {
@@ -135,7 +136,7 @@ async function init() {
       levelId: node.levelId,
       scripts,
       missionName: node.name,
-      missionEnemies: node.enemies,
+      missionEnemies: node.levelId === 999 ? node.enemies : getLevelEnemySummary(node.levelId),
       enemyCards: getLevelEnemyCards(node.levelId),
       objectives: getLevelObjectives(node.levelId),
       automationUnlocked: !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked()),
@@ -288,6 +289,11 @@ async function init() {
         tooltipSystem.show(
           'first_battle',
           'Нажми [Пробел] для атаки. [Tab] — сменить цель, [1][2] — скиллы.',
+        );
+      } else if (levelManager.currentLevel === 2 && !pendingAutoMode && battleAutomationLocked) {
+        tooltipSystem.show(
+          'healer_unlock',
+          'Нажми Tab или кликни по Лекарю, чтобы вся команда била его.',
         );
       }
     },

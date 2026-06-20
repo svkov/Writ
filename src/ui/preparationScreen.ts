@@ -19,30 +19,14 @@ let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
 
 function makeDefaultArcherRules(): Rule[] {
-  return [
-    {
-      id: makePrepRuleId(), enabled: true,
-      condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
-      action:    { type: 'switch_target', param: { type: 'enemy_class', value: 'support' } },
-    },
-    {
-      id: makePrepRuleId(), enabled: true,
-      condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: 'precise_shot' } },
-      action:    { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
-    },
-    {
-      id: makePrepRuleId(), enabled: true,
-      condition: { subject: 'current_enemy', predicate: 'exists', param: null },
-      action:    { type: 'attack', param: null },
-    },
-  ];
+  return createTemplateRules('starter_focus', 'archer', makePrepRuleId);
 }
 
 const LEVEL_INFO: Record<number, { name: string; enemies: string }> = {
   1: { name: 'Первая стычка',        enemies: '1 Громила' },
   2: { name: 'Логово бандитов',      enemies: 'Громила + Лекарь' },
-  3: { name: 'Разбойничий лагерь',   enemies: '2 Громилы + Лекарь' },
-  4: { name: 'Логово главаря',       enemies: '3 Громилы + 2 Лекаря' },
+  3: { name: 'Разбойничий лагерь',   enemies: 'Громила + Страж + Лекарь' },
+  4: { name: 'Логово главаря',       enemies: 'Громила ×2 + Колдун + Лекарь ×2' },
 };
 
 export interface PrepResult {
@@ -140,6 +124,8 @@ export function showPreparationScreen(options: {
     let scriptViewMode: 'list' | 'flow' = 'list';
     let dragSourceRuleId: string | null = null;
     const appliedTemplates = new Map<string, RuleTemplateId>();
+    const showFirstEditorTutorial = automationUnlocked && !roster.hasSeenFirstEditorTutorial();
+    let firstEditorTutorialMarked = false;
 
     const overlay = document.createElement('div');
     overlay.style.cssText = [
@@ -184,10 +170,6 @@ export function showPreparationScreen(options: {
       const equipped = roster.getEquippedItems(charId);
       if (equipped.length === 0) return 'Без экипировки';
       return equipped.map(item => item.name).join(' · ');
-    }
-
-    function getThreatSummary(enemy: LevelEnemyCard): string {
-      return enemy.tactics[0] ?? `${enemy.name} давит фронт.`;
     }
 
     // ── Script editor list view (editable) ──────────────────────────────
@@ -369,6 +351,34 @@ export function showPreparationScreen(options: {
         }
         templatePanel.appendChild(buttons);
         rulesList.appendChild(templatePanel);
+      }
+
+      if (charId === 'archer' && showFirstEditorTutorial) {
+        const starterPanel = document.createElement('section');
+        starterPanel.dataset.editorTemplate = 'starter_focus';
+        starterPanel.style.cssText = 'border:1px solid #365b83;border-radius:10px;padding:12px;background:#182538;';
+
+        const starterTitle = document.createElement('div');
+        starterTitle.style.cssText = 'font-size:11px;font-weight:bold;color:#8fd3ff;letter-spacing:.06em;margin-bottom:6px;';
+        starterTitle.textContent = 'СТАРТОВЫЙ ШАБЛОН ЛИРЫ';
+        starterPanel.appendChild(starterTitle);
+
+        const starterBody = document.createElement('div');
+        starterBody.style.cssText = 'font-size:12px;color:#dce6f4;line-height:1.55;margin-bottom:10px;';
+        starterBody.textContent = 'Готовый ответ на проблему L2: Лекарь первым, затем приём по готовности и базовая атака по текущей цели.';
+        starterPanel.appendChild(starterBody);
+
+        const starterBtn = document.createElement('button');
+        starterBtn.dataset.editorTemplate = 'starter_focus';
+        starterBtn.textContent = 'Применить стартовый шаблон';
+        starterBtn.style.cssText = SBTN('background:#2f8cff;color:#fff;padding:7px 12px;font-size:12px;');
+        starterBtn.addEventListener('click', () => {
+          localScripts.set(charId, createTemplateRules('starter_focus', charId, makePrepRuleId));
+          appliedTemplates.set(charId, 'starter_focus');
+          renderScriptEditor(charId, container);
+        });
+        starterPanel.appendChild(starterBtn);
+        rulesList.appendChild(starterPanel);
       }
 
       const rerender = () => renderScriptEditor(charId, container);
@@ -627,18 +637,35 @@ export function showPreparationScreen(options: {
 
       if (enemyCards.length > 0) {
         const threatList = document.createElement('div');
-        threatList.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+        threatList.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
         enemyCards.forEach(enemy => {
           const row = document.createElement('div');
           row.dataset.enemyAiCard = enemy.name;
-          row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:8px 10px;border-radius:8px;background:#26293a;';
+          row.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:12px;padding:10px;border-radius:8px;background:#26293a;border:1px solid #313b53;';
+
+          const top = document.createElement('div');
+          top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;';
           const name = document.createElement('span');
           name.style.cssText = 'font-weight:bold;color:#fff;';
           name.textContent = enemy.name;
-          const summary = document.createElement('span');
-          summary.style.cssText = 'color:#aeb9cf;text-align:right;';
-          summary.textContent = getThreatSummary(enemy);
-          row.append(name, summary);
+          const role = document.createElement('span');
+          role.style.cssText = 'color:#f0c36a;font-size:11px;font-weight:bold;white-space:nowrap;';
+          role.textContent = enemy.roleLabel;
+          top.append(name, role);
+          row.appendChild(top);
+
+          const summary = document.createElement('div');
+          summary.style.cssText = 'color:#d9e1f0;line-height:1.5;';
+          summary.textContent = enemy.summary;
+          row.appendChild(summary);
+
+          if (enemy.focusHint) {
+            const focus = document.createElement('div');
+            focus.style.cssText = 'color:#8fd3ff;font-size:11px;font-weight:bold;';
+            focus.textContent = enemy.focusHint;
+            row.appendChild(focus);
+          }
+
           threatList.appendChild(row);
         });
         threatBox.appendChild(threatList);
@@ -898,10 +925,35 @@ export function showPreparationScreen(options: {
 
       // ── Скрипты (только в режиме Авто) ────────────────────────────────
       if (autoMode && automationUnlocked) {
-        tooltipSystem.show(
-          'open_editor',
-          'Правила проверяются сверху вниз. Первое сработавшее — выполняется, остальные пропускаются.',
-        );
+        if (showFirstEditorTutorial && !firstEditorTutorialMarked) {
+          roster.markFirstEditorTutorialSeen();
+          firstEditorTutorialMarked = true;
+        }
+
+        if (showFirstEditorTutorial) {
+          const onboarding = document.createElement('section');
+          onboarding.dataset.editorOnboarding = 'true';
+          onboarding.style.cssText = 'margin-bottom:14px;padding:14px 16px;border-radius:12px;background:#152337;border:1px solid #2f8cff;';
+
+          const onboardingTitle = document.createElement('div');
+          onboardingTitle.style.cssText = 'font-size:12px;font-weight:bold;letter-spacing:.06em;color:#8fd3ff;margin-bottom:8px;';
+          onboardingTitle.textContent = 'ПЕРВОЕ ПРАВИЛО';
+          onboarding.appendChild(onboardingTitle);
+
+          const onboardingBody = document.createElement('div');
+          onboardingBody.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:13px;color:#dce6f4;line-height:1.55;';
+          [
+            'Правило отвечает на вопрос: когда сделать действие?',
+            'Текущий враг — цель, которую команда сейчас бьёт.',
+            'Правила идут сверху вниз: сработало первое — остальные пропускаются.',
+          ].forEach((line) => {
+            const row = document.createElement('div');
+            row.textContent = line;
+            onboardingBody.appendChild(row);
+          });
+          onboarding.appendChild(onboardingBody);
+          box.appendChild(onboarding);
+        }
 
         // Заголовок секции + переключатель Список/Поток
         const scriptHeader = document.createElement('div');

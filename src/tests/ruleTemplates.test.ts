@@ -7,6 +7,23 @@ function idFactory() {
 }
 
 describe('rule templates', () => {
+  it('создаёт стартовый шаблон первого правила', () => {
+    expect(createTemplateRules('starter_focus', 'archer', idFactory())).toEqual([
+      expect.objectContaining({
+        label: 'Если есть Лекарь -> выбрать Лекаря',
+        action: { type: 'switch_target', param: { type: 'enemy_class', value: 'support' } },
+      }),
+      expect.objectContaining({
+        label: 'Если приём готов -> использовать приём',
+        action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+      }),
+      expect.objectContaining({
+        label: 'Атаковать текущего врага',
+        action: { type: 'attack', param: null },
+      }),
+    ]);
+  });
+
   it('создаёт правило на каждый скилл персонажа', () => {
     const rules = createTemplateRules('skill_rotation', 'archer', idFactory());
     expect(rules.map(rule => rule.action.param)).toEqual([

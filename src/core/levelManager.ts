@@ -35,6 +35,12 @@ export interface EnemyAiCard {
   weaknesses?: string[];
 }
 
+interface EnemyPreview {
+  roleLabel: string;
+  summary: string;
+  focusHint?: string;
+}
+
 interface EnemyConfig {
   name: string;
   x: number;
@@ -56,6 +62,7 @@ interface EnemyConfig {
   damageAffinity?: DamageAffinityComponent;
   bossPhases?: BossPhaseDef[];
   aiCard?: EnemyAiCard;
+  preview?: EnemyPreview;
 }
 
 interface LevelDef {
@@ -202,13 +209,18 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Громила', x: 410, y: 160, width: 100, height: 100, color: 0xe74c3c,
-        hp: 150, atk: 18, def: 8, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 145, atk: 17, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Лекарь', x: 560, y: 300, width: 100, height: 100, color: 0x9b59b6,
-        hp: 95, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.28, cooldown: 3.2 }, charKind: 'enemy_healer' },
+        hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.6 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.',
+          focusHint: 'Сначала выбери его целью.',
+        } },
     ],
     defeatHint: 'Убей Лекаря первым!',
-    victoryHint: 'На следующем бою уже можно включить скрипты: фокус и тайминг пора автоматизировать.',
+    victoryHint: 'Такой фокус можно записать правилом: «если есть Лекарь -> выбрать Лекаря».',
   },
   {
     id: 3,
@@ -226,6 +238,11 @@ const LEVELS: LevelDef[] = [
       { name: 'Страж', x: 530, y: 150, width: 100, height: 100, color: 0xc0392b,
         hp: 175, atk: 16, def: 10, cdSec: 1.7, characterClass: 'warrior', attackType: 'melee',
         statusSkill: { type: 'stun', duration: 1.5, cooldown: 5.2 }, charKind: 'guard',
+        preview: {
+          roleLabel: 'Мешает',
+          summary: 'Может оглушить героя и сорвать ритм навыков.',
+          focusHint: 'Держи его под контролем после Лекаря.',
+        },
         aiCard: {
           rank: 'elite',
           tactics: ['Периодически оглушает текущую цель', 'Пока цель оглушена, продолжает атаковать её'],
@@ -233,7 +250,12 @@ const LEVELS: LevelDef[] = [
         } },
       { name: 'Лекарь', x: 445, y: 305, width: 100, height: 100, color: 0x9b59b6,
         hp: 95, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.6 }, charKind: 'enemy_healer' },
+        heal: { value: 0.24, cooldown: 3.6 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Поднимает союзников обратно в бой, если не выбить его первым.',
+          focusHint: 'Обычно это первая цель.',
+        } },
     ],
     defeatHint: 'Стражник умеет оглушать! Скрипт: «я под оглушением → ждать»',
     victoryHint: 'Теперь без скриптов уже дорого: автоматизируй фокус цели и прожим скиллов.',
@@ -256,6 +278,11 @@ const LEVELS: LevelDef[] = [
       { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
         hp: 130, atk: 20, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
         statusSkill: { type: 'burn', duration: 3.0, power: 10, cooldown: 4.2 },
+        preview: {
+          roleLabel: 'Опасный урон',
+          summary: 'Поджигает текущую цель и быстро прожигает тонких героев.',
+          focusHint: 'Либо добей быстро, либо сократи время под его кастом.',
+        },
         aiCard: {
           rank: 'boss',
           tactics: ['Каждые 5с накладывает горение на текущую цель', 'Горение наносит 8 урона в течение 3с'],
@@ -263,10 +290,20 @@ const LEVELS: LevelDef[] = [
         } },
       { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
         hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer' },
+        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
+          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+        } },
       { name: 'Лекарь 2', x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
         hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer' },
+        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
+          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+        } },
     ],
     defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
     victoryHint: 'Это был первый бой, где ручной APM уже реально давит. Дальше ставка на хорошие скрипты только растёт.',
@@ -414,29 +451,82 @@ const LEVELS: LevelDef[] = [
   },
 ];
 
-export interface LevelEnemyCard extends EnemyAiCard {
+export interface LevelEnemyCard {
   name: string;
+  roleLabel: string;
+  summary: string;
+  focusHint?: string;
+  count: number;
   hp: number;
   atk: number;
   def: number;
   characterClass?: CharacterClass;
   attackType?: AttackType;
+  rank?: 'elite' | 'boss';
+  tactics: string[];
+  weaknesses?: string[];
+}
+
+function normalizeEnemyPreviewName(name: string): string {
+  return name.replace(/\s+\d+$/, '');
+}
+
+function getFallbackRoleLabel(enemy: EnemyConfig): string {
+  if (enemy.characterClass === 'support') return 'Лечит';
+  if (enemy.characterClass === 'mage') return 'Опасный урон';
+  if (enemy.characterClass === 'warrior') return 'Крепкий фронт';
+  return 'Угроза';
 }
 
 export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
   const level = LEVELS.find(candidate => candidate.id === levelId);
   if (!level) return [];
-  return level.enemies.flatMap(enemy => enemy.aiCard ? [{
-    name: enemy.name,
-    hp: enemy.hp,
-    atk: enemy.atk,
-    def: enemy.def,
-    characterClass: enemy.characterClass,
-    attackType: enemy.attackType,
-    rank: enemy.aiCard.rank,
-    tactics: [...enemy.aiCard.tactics],
-    weaknesses: enemy.aiCard.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
-  }] : []);
+
+  const cards = new Map<string, LevelEnemyCard>();
+  for (const enemy of level.enemies) {
+    if (!enemy.aiCard && !enemy.preview) continue;
+    const key = normalizeEnemyPreviewName(enemy.name);
+    const existing = cards.get(key);
+    if (existing) {
+      existing.count += 1;
+      existing.name = `${key} ×${existing.count}`;
+      continue;
+    }
+
+    const tactics = enemy.aiCard?.tactics ? [...enemy.aiCard.tactics] : [enemy.preview?.summary ?? `${key} давит фронт.`];
+    cards.set(key, {
+      name: key,
+      roleLabel: enemy.preview?.roleLabel ?? getFallbackRoleLabel(enemy),
+      summary: enemy.preview?.summary ?? tactics[0],
+      focusHint: enemy.preview?.focusHint,
+      count: 1,
+      hp: enemy.hp,
+      atk: enemy.atk,
+      def: enemy.def,
+      characterClass: enemy.characterClass,
+      attackType: enemy.attackType,
+      rank: enemy.aiCard?.rank,
+      tactics,
+      weaknesses: enemy.aiCard?.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
+    });
+  }
+
+  return [...cards.values()];
+}
+
+export function getLevelEnemySummary(levelId: number): string {
+  const level = LEVELS.find(candidate => candidate.id === levelId);
+  if (!level) return '?';
+
+  const counts = new Map<string, number>();
+  for (const enemy of level.enemies) {
+    const key = normalizeEnemyPreviewName(enemy.name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  return [...counts.entries()]
+    .map(([name, count]) => count > 1 ? `${name} ×${count}` : name)
+    .join(' + ');
 }
 
 export function getLevelEnemyNames(levelId: number): string[] {

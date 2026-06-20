@@ -7,6 +7,7 @@ import {
 } from '../core/scriptEngine';
 import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
+import { createTemplateRules } from '../core/ruleTemplates';
 
 let ruleCounter = 0;
 function makeRuleId(): string { return `rule_${++ruleCounter}`; }
@@ -86,6 +87,9 @@ class NodeEditor {
         </div>
         <span id="readonly-badge" style="display:none;font-size:10px;color:#888;background:#252525;border:1px solid #444;border-radius:4px;padding:2px 7px;white-space:nowrap;">только просмотр</span>
         <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
+      </div>
+      <div style="margin:-2px 0 10px;font-size:11px;color:#8fa4bf;line-height:1.45;">
+        Текущий враг = цель, которую команда сейчас бьёт.
       </div>
       <div id="rules-list" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
       <div id="flow-view" style="display:none;flex-direction:column;gap:0;margin-bottom:8px;"></div>
@@ -197,23 +201,7 @@ class NodeEditor {
   }
 
   private makeDefaultRules(): Rule[] {
-    return [
-      {
-        id: makeRuleId(), enabled: true,
-        condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
-        action:    { type: 'switch_target', param: { type: 'enemy_class', value: 'support' } },
-      },
-      {
-        id: makeRuleId(), enabled: true,
-        condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: 'precise_shot' } },
-        action:    { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
-      },
-      {
-        id: makeRuleId(), enabled: true,
-        condition: { subject: 'current_enemy', predicate: 'exists', param: null },
-        action:    { type: 'attack', param: null },
-      },
-    ];
+    return createTemplateRules('starter_focus', 'archer', makeRuleId);
   }
 
   private renderCharTabs() {

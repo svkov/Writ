@@ -56,6 +56,7 @@ interface RosterSaveData {
   essence: number;
   automationUnlocked?: boolean;
   firstAutoWinShown?: boolean;
+  firstEditorTutorialSeen?: boolean;
 }
 
 export interface CharacterCombatStatsView {
@@ -209,6 +210,7 @@ export class Roster {
   private essence = 0;
   private automationUnlocked = false;
   private firstAutoWinShown = false;
+  private firstEditorTutorialSeen = false;
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -221,6 +223,7 @@ export class Roster {
     this.essence = 0;
     this.automationUnlocked = false;
     this.firstAutoWinShown = false;
+    this.firstEditorTutorialSeen = false;
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
         id: def.id,
@@ -286,9 +289,20 @@ export class Roster {
     return this.firstAutoWinShown;
   }
 
+  hasSeenFirstEditorTutorial(): boolean {
+    return this.firstEditorTutorialSeen;
+  }
+
   markFirstAutoWinShown(): boolean {
     if (this.firstAutoWinShown) return false;
     this.firstAutoWinShown = true;
+    this.save();
+    return true;
+  }
+
+  markFirstEditorTutorialSeen(): boolean {
+    if (this.firstEditorTutorialSeen) return false;
+    this.firstEditorTutorialSeen = true;
     this.save();
     return true;
   }
@@ -534,6 +548,7 @@ export class Roster {
       this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
       this.automationUnlocked = this.resolveAutomationUnlocked(parsed, restoredStates);
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
+      this.firstEditorTutorialSeen = this.resolveFirstEditorTutorialSeen(parsed, restoredStates);
     } catch {
       this.reset();
     }
@@ -567,6 +582,17 @@ export class Roster {
     return this.resolveAutomationUnlocked(parsed, restoredStates);
   }
 
+  private resolveFirstEditorTutorialSeen(
+    parsed: Partial<RosterSaveData>,
+    restoredStates: Map<string, CharacterState>,
+  ): boolean {
+    if (typeof parsed.firstEditorTutorialSeen === 'boolean') {
+      return parsed.firstEditorTutorialSeen;
+    }
+
+    return this.resolveAutomationUnlocked(parsed, restoredStates);
+  }
+
   private save() {
     this.storage?.setItem(STORAGE_KEY, JSON.stringify({
       states: Array.from(this.states.values()),
@@ -574,6 +600,7 @@ export class Roster {
       essence: this.essence,
       automationUnlocked: this.automationUnlocked,
       firstAutoWinShown: this.firstAutoWinShown,
+      firstEditorTutorialSeen: this.firstEditorTutorialSeen,
     } satisfies RosterSaveData));
   }
 }
