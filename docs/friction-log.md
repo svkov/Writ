@@ -20,6 +20,13 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-20 · Спринт 33
+
+- **[env/auth]** новый sprint-worktree стартовал без `node_modules`, из-за чего `npm test` / `npm run build` / `npm run test:e2e` падают на отсутствующих `vitest`/`tsc` до подключения зависимостей · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_tl_33_37` · проверено: да · статус: wontfix · действие: для независимой приёмки подключён symlink на существующий `node_modules`; постоянное правило worktree не менялось
+- **[doc-inaccuracy]** после переноса design-doc из `active` в `reference` `lint:feedback` блокирует коммит, если ссылки в `docs/feedback-log.md` продолжают указывать на старые `design/active/*` пути · воспроизв.: всегда после переноса спринтовых доков без обновления feedback-ссылок · где: `docs/feedback-log.md`, `git commit` · проверено: да · статус: fixed · действие: ссылки F-16/F-27/F-28/F-33/F-37/F-39 обновлены на `design/reference/*`
+
+---
+
 ## 2026-06-14 · Спринт 31
 
 - **[code-smell]** `RenderSystem` регистрирует `window.addEventListener('resize', this._onResize)` в конструкторе, но не имеет `destroy()`-метода с `removeEventListener` — при создании более одного экземпляра (тесты, hot-reload) листенеры накапливаются · воспроизв.: нет в текущем single-instance использовании · где: `src/render/renderSystem.ts:45` · проверено: да · статус: backlog · действие: tech-debt; при введении destroy-жизненного-цикла добавить `removeEventListener`
