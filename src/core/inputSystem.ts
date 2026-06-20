@@ -8,6 +8,7 @@ class InputSystem {
   private playerEntityId: string | null = null;
   private selectedEntityId: string | null = null;
   private listenersAttached: boolean = false;
+  private manualActionsEnabled = true;
   public onAllySelected: ((entityId: string) => void) | null = null;
 
   setPlayer(playerEntityId: string) {
@@ -17,6 +18,10 @@ class InputSystem {
 
   setSelectedEntity(entityId: string) {
     this.selectedEntityId = entityId;
+  }
+
+  setManualActionsEnabled(value: boolean) {
+    this.manualActionsEnabled = value;
   }
 
   init(canvas: HTMLCanvasElement, playerEntityId: string) {
@@ -35,10 +40,13 @@ class InputSystem {
         const dialogueOverlay = document.getElementById('dialogue-overlay');
         if (dialogueOverlay && dialogueOverlay.style.display !== 'none') return;
         e.preventDefault();
+        if (!this.manualActionsEnabled) return;
         this.triggerBasicAttack();
       } else if (e.code === 'Digit1') {
+        if (!this.manualActionsEnabled) return;
         this.activateSkillSlot(0);
       } else if (e.code === 'Digit2') {
+        if (!this.manualActionsEnabled) return;
         this.activateSkillSlot(1);
       }
     });

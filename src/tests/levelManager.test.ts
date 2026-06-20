@@ -11,7 +11,14 @@ import {
   StatsComponent,
   HealthComponent,
 } from '../core/components';
-import { getLevelEnemyCards, getLevelEnemySummary, isAutomationTutorialLocked, layoutParty, levelManager } from '../core/levelManager';
+import {
+  getLevelEnemyCardByName,
+  getLevelEnemyCards,
+  getLevelEnemySummary,
+  isAutomationTutorialLocked,
+  layoutParty,
+  levelManager,
+} from '../core/levelManager';
 import { roster } from '../core/roster';
 
 beforeEach(() => {
@@ -53,6 +60,16 @@ describe('getLevelEnemyCards', () => {
       roleLabel: 'Лечит',
     });
     expect(getLevelEnemySummary(4)).toBe('Громила ×2 + Колдун + Лекарь ×2');
+  });
+
+  it('находит карточку врага по имени сущности из сцены', () => {
+    expect(getLevelEnemyCardByName(4, 'Лекарь 2')).toMatchObject({
+      name: 'Лекарь ×2',
+      roleLabel: 'Лечит',
+    });
+    expect(getLevelEnemyCardByName(4, 'Колдун')).toMatchObject({
+      roleLabel: 'Опасный урон',
+    });
   });
 
   it('раскрывает карточки новых элит и босса главы 2', () => {

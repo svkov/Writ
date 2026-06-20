@@ -261,7 +261,12 @@ export async function openPreparation(page: Page, nodeName = 'Дорога') {
     (btn as HTMLElement | undefined)?.click();
   });
   await page.waitForTimeout(1200);
-  await page.waitForSelector('[data-prep-threats="true"]');
+  await page.waitForFunction(() =>
+    Boolean(
+      document.querySelector('[data-arena-planning="true"]') ||
+      document.querySelector('[data-prep-threats="true"]'),
+    ),
+  );
 }
 
 export async function startBattleFromPreparation(
@@ -288,7 +293,7 @@ export async function startBattleFromPreparation(
       autoBtn?.click();
     }
     const btn = [...document.querySelectorAll('button')]
-      .find(button => button.textContent?.includes('НАЧАТЬ БОЙ'));
+      .find(button => button.textContent?.includes('В бой') || button.textContent?.includes('НАЧАТЬ БОЙ'));
     (btn as HTMLElement | undefined)?.click();
   }, autoMode);
   await page.waitForTimeout(1800);
@@ -446,7 +451,7 @@ export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВ�
  * Полный путь от загрузки страницы до активного боя.
  *
  * Флоу: карта мира → выбор ноды → НАЧАТЬ (сайд-панель)
- *       → экран подготовки → НАЧАТЬ БОЙ → закрыть нарративы → бой запущен.
+ *       → арена-планирование → В бой → закрыть нарративы → бой запущен.
  *
  * @param autoMode     включить автоматический режим скрипта (default: true)
  * @param nodeName     подстрока имени ноды на карте (default: 'Дорога')

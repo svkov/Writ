@@ -1,12 +1,13 @@
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
-import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent } from './core/components';
+import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent, NameComponent } from './core/components';
 import { battleSystem } from './core/battleSystem';
 import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import {
+  getLevelEnemyCardByName,
   getLevelEnemyCards,
   getLevelEnemyNames,
   getLevelObjectives,
@@ -16,6 +17,7 @@ import {
 } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
+import { showArenaPrepScreen } from './ui/arenaPrepScreen';
 import { worldMap } from './core/worldMap';
 import { showWorldMap } from './ui/worldMapScreen';
 import { narrativeManager } from './core/narrativeManager';
@@ -37,6 +39,7 @@ import { analyticsTracker } from './analytics/track';
 import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
+import type { CharacterScriptInput } from './core/scriptEngine';
 
 const app = new Application();
 
@@ -44,6 +47,35 @@ let renderSystem: RenderSystem;
 let currentParty: PartyMemberInfo[] = [];
 let pendingAutoMode = false;
 let battleAutomationLocked = false;
+let planningPreviewActive = false;
+let planningScripts = new Map<string, CharacterScriptInput>();
+let planningAutomationUnlocked = false;
+let planningAutomationLockReason = '';
+
+function focusPartyMember(charId: string, openScriptTab = false) {
+  const member = currentParty.find(candidate => candidate.charId === charId);
+  if (!member) return;
+  inputSystem.setSelectedEntity(member.entityId);
+  renderSystem.selectedAllyId = member.entityId;
+  nodeEditor.selectCharacterByEntityId(member.entityId);
+  uiManager.switchToCharacter(member.charId, member.entityId);
+
+  if (planningPreviewActive) {
+    if (planningAutomationUnlocked) {
+      uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(member.charId), member.charId);
+      if (openScriptTab) uiManager.switchTab('script');
+    } else {
+      uiManager.setBattleScriptLockedState(planningAutomationLockReason);
+    }
+    return;
+  }
+
+  if (battleAutomationLocked) {
+    uiManager.setBattleScriptLockedState(getAutomationLockReason(levelManager.currentLevel));
+  } else {
+    uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(member.charId), member.charId);
+  }
+}
 
 function getAutomationLockReason(levelId: number): string {
   if (levelId === 1) {
@@ -95,25 +127,29 @@ async function init() {
   inputSystem.onAllySelected = (entityId) => {
     const charId = levelManager.getCharIdForEntity(entityId);
     if (!charId) return;
-    inputSystem.setSelectedEntity(entityId);
-    renderSystem.selectedAllyId = entityId;
-    nodeEditor.selectCharacterByEntityId(entityId);
-    uiManager.switchToCharacter(charId, entityId);
-    if (battleAutomationLocked) {
-      uiManager.setBattleScriptLockedState(getAutomationLockReason(levelManager.currentLevel));
-    } else {
-      uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(charId), charId);
+    focusPartyMember(charId, planningPreviewActive && planningAutomationUnlocked);
+    if (planningPreviewActive && !planningAutomationUnlocked) {
+      uiManager.switchTab('skills');
     }
   };
 
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
-  uiManager.onPassiveSkillActivate = (entityId) => battleSystem.activateEntitySkill(entityId);
+  uiManager.onPassiveSkillActivate = (entityId) => {
+    if (planningPreviewActive) return;
+    battleSystem.activateEntitySkill(entityId);
+  };
 
   // Клик по активному слоту — запуск древесного/активного навыка выбранного героя
-  uiManager.onActiveSkillActivate = (entityId, skillIndex) => battleSystem.activateSkill(entityId, skillIndex);
+  uiManager.onActiveSkillActivate = (entityId, skillIndex) => {
+    if (planningPreviewActive) return;
+    battleSystem.activateSkill(entityId, skillIndex);
+  };
 
   // Клик по слоту базовой атаки (Лира) — ручная атака
-  uiManager.onBasicAttack = (entityId) => battleSystem.triggerBasicAttack(entityId);
+  uiManager.onBasicAttack = (entityId) => {
+    if (planningPreviewActive) return;
+    battleSystem.triggerBasicAttack(entityId);
+  };
 
   // Клик по союзнику в вкладке E — то же что клик на поле
   uiManager.onPartyMemberSelected = (entityId) => inputSystem.onAllySelected?.(entityId);
@@ -132,37 +168,101 @@ async function init() {
     const currentScripts = nodeEditor.getCharScripts();
     for (const [charId, rules] of currentScripts) scriptLibrary.ensureCharacter(charId, rules);
     const scripts = new Map([...currentScripts.keys()].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
-    const result = await showPreparationScreen({
+
+    if (node.levelId === 999) {
+      const result = await showPreparationScreen({
+        levelId: node.levelId,
+        scripts,
+        missionName: node.name,
+        missionEnemies: node.enemies,
+        enemyCards: getLevelEnemyCards(node.levelId),
+        objectives: getLevelObjectives(node.levelId),
+        automationUnlocked: !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked()),
+        defaultAutoMode: roster.isAutomationUnlocked(),
+        automationLockReason: getAutomationLockReason(node.levelId),
+        openWorkshop: async (workshopOptions) => {
+          uiManager.setScreen('workshop', node.levelId);
+          await showWorkshopScreen({
+            closeLabel: '← К подготовке',
+            initialSection: workshopOptions?.initialSection,
+            initialCharId: workshopOptions?.initialCharId,
+          });
+          uiManager.setScreen('preparation', node.levelId);
+        },
+      });
+      if (result.cancelled) { await goToWorldMap(); return; }
+      nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
+      nodeEditor.setCharScripts(result.scripts);
+      for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
+      pendingAutoMode = result.autoMode;
+      levelManager.loadEndlessRun(result.selectedCharIds, node.name, nodeId);
+      return;
+    }
+
+    planningScripts = new Map(scripts);
+    planningAutomationUnlocked = !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked());
+    planningAutomationLockReason = getAutomationLockReason(node.levelId);
+    const initialSelectedCharIds = roster.getUnlocked().map(state => state.id);
+    const resumeBattleSpeed = uiManager.timeScale === 0 ? 1 : uiManager.timeScale;
+    planningPreviewActive = true;
+    inputSystem.setManualActionsEnabled(false);
+    uiManager.setTimeScale(0, false);
+    nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
+    levelManager.loadLevel(node.levelId, initialSelectedCharIds, node.name, nodeId, { startBattle: false });
+
+    const result = await showArenaPrepScreen({
       levelId: node.levelId,
-      scripts,
       missionName: node.name,
-      missionEnemies: node.levelId === 999 ? node.enemies : getLevelEnemySummary(node.levelId),
+      missionEnemies: getLevelEnemySummary(node.levelId),
       enemyCards: getLevelEnemyCards(node.levelId),
       objectives: getLevelObjectives(node.levelId),
-      automationUnlocked: !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked()),
+      automationUnlocked: planningAutomationUnlocked,
       defaultAutoMode: roster.isAutomationUnlocked(),
-      automationLockReason: getAutomationLockReason(node.levelId),
+      automationLockReason: planningAutomationLockReason,
+      initialSelectedCharIds,
+      getEnemyCardForEntity: (entityId) => {
+        const enemy = ecs.getEntity(entityId);
+        const enemyName = enemy ? ecs.getComponent<NameComponent>(enemy, 'name')?.name ?? '' : '';
+        return getLevelEnemyCardByName(node.levelId, enemyName);
+      },
+      onSelectionChanged: (selectedCharIds) => {
+        planningScripts = nodeEditor.getCharScripts();
+        uiManager.setTimeScale(0, false);
+        levelManager.loadLevel(node.levelId, selectedCharIds, node.name, nodeId, { startBattle: false });
+      },
+      onFocusCharacter: (charId) => {
+        focusPartyMember(charId);
+      },
       openWorkshop: async (workshopOptions) => {
         uiManager.setScreen('workshop', node.levelId);
         await showWorkshopScreen({
-          closeLabel: '← К подготовке',
+          closeLabel: '← К арене',
           initialSection: workshopOptions?.initialSection,
           initialCharId: workshopOptions?.initialCharId,
         });
         uiManager.setScreen('preparation', node.levelId);
       },
     });
-    if (result.cancelled) { await goToWorldMap(); return; }
-    nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
-    nodeEditor.setCharScripts(result.scripts);
-    for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
-    pendingAutoMode = result.autoMode;
-    if (node.levelId === 999) {
-      levelManager.loadEndlessRun(result.selectedCharIds, node.name, nodeId);
+    planningPreviewActive = false;
+    inputSystem.setManualActionsEnabled(true);
+    uiManager.exitPlanningMode();
+    uiManager.setTimeScale(resumeBattleSpeed, false);
+
+    if (result.cancelled) {
+      levelManager.abortBattle();
+      await goToWorldMap();
       return;
     }
+
+    planningScripts = nodeEditor.getCharScripts();
+    nodeEditor.setCharScripts(planningScripts);
+    for (const [charId, rules] of planningScripts) {
+      scriptLibrary.updateActiveRules(charId, rules);
+    }
+    pendingAutoMode = result.autoMode;
     await narrativeManager.playEvent(nodeId, 'before_level');
     levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
+    return;
   }
 
   async function goToWorldMap() {
@@ -203,6 +303,8 @@ async function init() {
     onBeforeLoad: () => {
       renderSystem.reset();
       uiManager.resetAllCooldowns();
+      inputSystem.setManualActionsEnabled(true);
+      uiManager.exitPlanningMode();
       uiManager.exitBattleMode();
       battleSystem.reset();
       scriptEngine.stop();
@@ -217,6 +319,23 @@ async function init() {
       // heroId теперь не нужен отдельно — используем onPartyCreated
     },
     onPartyCreated: (party) => {
+      if (planningPreviewActive) {
+        uiManager.setScreen('preparation', levelManager.currentLevel);
+        currentParty = party;
+        nodeEditor.setEnemyNames(getLevelEnemyNames(levelManager.currentLevel));
+        nodeEditor.setParty(party);
+        nodeEditor.setCharScripts(planningScripts);
+        nodeEditor.setReadOnly(!planningAutomationUnlocked);
+        uiManager.initPartyTab(party);
+        uiManager.enterPlanningMode();
+
+        const primary = party.find(p => p.charId === 'archer') ?? party[0];
+        if (primary) {
+          focusPartyMember(primary.charId);
+        }
+        return;
+      }
+
       uiManager.setScreen('battle', levelManager.currentLevel);
       currentParty = party;
       nodeEditor.setEnemyNames(getLevelEnemyNames(levelManager.currentLevel));

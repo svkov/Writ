@@ -177,8 +177,11 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
     await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
-    await expect(page.locator('text=СКРИПТЫ:')).toBeVisible();
-    await expect(page.locator('[data-priority-row]')).toHaveCount(2);
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    await expect(page.locator('#tab-script')).toContainText('⚡ Скрипт');
+    await expect(page.locator('#priority-summary')).toContainText('P1');
+    await expect(page.locator('#priority-summary')).toContainText('P2');
+    await expect(page.locator('#priority-summary')).toContainText('Лекарь');
     await expect(page.locator('.rule-row')).toHaveCount(2);
   });
 

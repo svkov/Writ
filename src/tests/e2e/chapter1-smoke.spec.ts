@@ -45,11 +45,8 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
 
     await openPreparation(page, 'Логово громил');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
-    await expect(page.locator('[data-editor-onboarding="true"]')).toContainText('Приоритет атаки отвечает на вопрос: кого бьём первым');
-    await expect(page.locator('[data-priority-row="1"]')).toContainText('P1');
-    await expect(page.locator('[data-priority-row="1"]')).toContainText('Лекарь');
-    await expect(page.locator('[data-priority-row="2"]')).toContainText('любой враг');
     await expect(page.locator('[data-enemy-ai-card="Страж"]')).toContainText('Мешает');
+    await expect(page.locator('#battle-script-panel')).toContainText('Лекарь');
     await startBattleFromPreparation(page, { autoMode: true });
     const autoModeRunning = await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
@@ -91,6 +88,6 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Логово громил');
 
-    await expect(page.locator('[data-editor-onboarding="true"]')).toHaveCount(0);
+    await expect(page.locator('#battle-script-panel')).toContainText('Лекарь');
   });
 });

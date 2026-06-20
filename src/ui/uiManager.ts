@@ -247,6 +247,64 @@ export class UIManager {
     this.switchTab('skills');
   }
 
+  public enterPlanningMode() {
+    this.inBattleMode = false;
+    this.battleScriptFlow = document.getElementById('battle-script-flow');
+    this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
+
+    const bottomBar = document.getElementById('bottom-bar');
+    bottomBar?.classList.remove('battle-mode');
+
+    const navBtns = document.getElementById('battle-nav-btns');
+    navBtns?.classList.remove('visible');
+
+    const backBtn = document.getElementById('battle-back-btn') as HTMLButtonElement | null;
+    const restartBtn = document.getElementById('battle-restart-btn') as HTMLButtonElement | null;
+    const skipBtn = document.getElementById('battle-skip-btn') as HTMLButtonElement | null;
+    if (backBtn) {
+      backBtn.onclick = null;
+      backBtn.style.display = 'none';
+    }
+    if (restartBtn) {
+      restartBtn.onclick = null;
+      restartBtn.style.display = 'none';
+    }
+    if (skipBtn) {
+      skipBtn.onclick = null;
+      skipBtn.style.display = 'none';
+    }
+
+    const panel = document.getElementById('battle-script-panel');
+    panel?.classList.add('visible');
+  }
+
+  public exitPlanningMode() {
+    const navBtns = document.getElementById('battle-nav-btns');
+    navBtns?.classList.remove('visible');
+
+    const backBtn = document.getElementById('battle-back-btn') as HTMLButtonElement | null;
+    const restartBtn = document.getElementById('battle-restart-btn') as HTMLButtonElement | null;
+    const skipBtn = document.getElementById('battle-skip-btn') as HTMLButtonElement | null;
+    if (backBtn) {
+      backBtn.onclick = null;
+      backBtn.style.display = '';
+    }
+    if (restartBtn) {
+      restartBtn.onclick = null;
+      restartBtn.style.display = '';
+    }
+    if (skipBtn) {
+      skipBtn.onclick = null;
+      skipBtn.style.display = 'none';
+    }
+
+    const panel = document.getElementById('battle-script-panel');
+    panel?.classList.remove('visible');
+
+    this.battleScriptFlow = null;
+    this.battleScriptTitleEl = null;
+  }
+
   public exitBattleMode() {
     this.inBattleMode = false;
 

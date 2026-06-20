@@ -95,7 +95,7 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await expect(page.locator('[data-prep-hero-preview="true"]')).toBeVisible();
     await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
     await expect(page.locator('button').filter({ hasText: '🎮 Вручную' })).toBeVisible();
-    await expect(page.locator('button').filter({ hasText: 'НАЧАТЬ БОЙ' })).toBeVisible();
+    await expect(page.locator('button').filter({ hasText: 'В бой' })).toBeVisible();
     await expect(page.locator('[data-prep-equipment-section="true"]')).toHaveCount(0);
     await expect(page.locator('[data-recruit-card]')).toHaveCount(0);
     await expect(page.locator('[data-open-workshop="true"]')).toBeVisible();
@@ -112,11 +112,11 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
 
     await page.locator('[data-open-workshop="true"]').click();
     await expect(page.locator('text=МАСТЕРСКАЯ')).toBeVisible();
-    await page.getByRole('button', { name: '← К подготовке' }).click();
+    await page.getByRole('button', { name: '← К арене' }).click();
 
     await expect(page.locator('[data-prep-threats="true"]')).toBeVisible();
     await expect(page.locator('[data-prep-char="archer"]')).toContainText('Лира');
-    await expect(page.locator('button').filter({ hasText: 'НАЧАТЬ БОЙ' })).toBeVisible();
+    await expect(page.locator('button').filter({ hasText: 'В бой' })).toBeVisible();
   });
 
   test('карточки инвентаря показывают владельца и фильтр "Можно надеть" учитывает героя', async ({ page }) => {

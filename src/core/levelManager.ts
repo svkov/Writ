@@ -468,7 +468,7 @@ export interface LevelEnemyCard {
 }
 
 function normalizeEnemyPreviewName(name: string): string {
-  return name.replace(/\s+\d+$/, '');
+  return name.replace(/\s+×\d+$/, '').replace(/\s+\d+$/, '');
 }
 
 function getFallbackRoleLabel(enemy: EnemyConfig): string {
@@ -512,6 +512,11 @@ export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
   }
 
   return [...cards.values()];
+}
+
+export function getLevelEnemyCardByName(levelId: number, enemyName: string): LevelEnemyCard | null {
+  const normalizedName = normalizeEnemyPreviewName(enemyName);
+  return getLevelEnemyCards(levelId).find(card => normalizeEnemyPreviewName(card.name) === normalizedName) ?? null;
 }
 
 export function getLevelEnemySummary(levelId: number): string {
@@ -793,8 +798,11 @@ class LevelManager {
     this.primaryHeroId = primaryHeroId ?? this.heroIds[0] ?? null;
   }
 
-  private finalizeBattleLoad(charsToUse: CharacterState[]) {
-    battleSystem.beginBattle();
+  private finalizeBattleLoad(charsToUse: CharacterState[], startBattle = true) {
+    if (startBattle) {
+      this.startTime = performance.now();
+      battleSystem.beginBattle();
+    }
     battleSystem.onVictory = () => this.handleVictory();
     battleSystem.onDefeat = () => this.handleDefeat();
     battleSystem.onAllEnemiesDefeated = () => this.runMode === 'endless' ? this.beginEndlessIntermission() : false;
@@ -815,19 +823,26 @@ class LevelManager {
     console.log(`${this.currentNodeName} загружен. Пачка: ${charsToUse.map(char => char.id).join(', ')}`);
   }
 
-  loadLevel(levelId: number, selectedCharIds?: string[], displayName?: string, nodeId?: string) {
+  loadLevel(
+    levelId: number,
+    selectedCharIds?: string[],
+    displayName?: string,
+    nodeId?: string,
+    options: { startBattle?: boolean } = {},
+  ) {
     const def = LEVELS.find(l => l.id === levelId);
     if (!def) {
       console.error(`Уровень ${levelId} не найден`);
       return;
     }
+    const { startBattle = true } = options;
 
     this._battleEnded = false;
     this.currentLevel = levelId;
     this.currentNodeName = displayName ?? `Уровень ${levelId}`;
     this.currentNodeId = nodeId ?? '';
     this.currentSelectedCharIds = selectedCharIds ?? [];
-    this.startTime = performance.now();
+    this.startTime = startBattle ? performance.now() : 0;
     this.runMode = this.sandboxMode ? 'sandbox' : 'story';
     this.endlessRun = null;
     this.pendingResultNotes = [];
@@ -845,7 +860,7 @@ class LevelManager {
     this.callbacks?.onSetBackground?.(def.biome ?? 'meadow', bgSeed);
     this.materializeParty(charsToUse);
     this.spawnEnemyGroup(def.enemies);
-    this.finalizeBattleLoad(charsToUse);
+    this.finalizeBattleLoad(charsToUse, startBattle);
     console.log(`Уровень ${levelId} загружен. Пачка: ${charsToUse.map(char => char.id).join(', ')} vs ${def.enemies.map(enemy => enemy.name).join(', ')}`);
   }
 

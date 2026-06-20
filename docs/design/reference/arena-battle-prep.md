@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, combat, onboarding]
 size: L
-status: ready
+status: done
 ---
 
 # arena-battle-prep — Подготовка прямо на арене
@@ -71,12 +71,12 @@ Hover или click по врагу показывает компактную к�
 
 ## Реализация
 
-- `src/ui/preparationScreen.ts` — заменить/пересобрать экран как режим планирования на арене или создать отдельный `arenaPrepScreen`.
-- `src/core/levelManager.ts` — уметь материализовать encounter без старта таймера/AI до нажатия `В бой`.
-- `src/render/renderSystem.ts` и `src/ui/uiManager.ts` — корректно показывать сцену в paused/planning state.
-- `src/ui/nodeEditor.ts` — открываться из героя на арене в режиме планирования.
-- `src/tests/e2e/helpers.ts` — обновить `navigateToBattle(page)` под новый flow.
-- `src/tests/e2e/arena-battle-prep.spec.ts` — golden path и hover по врагу.
+- `src/ui/arenaPrepScreen.ts` — отдельный planning-overlay поверх живой сцены вместо старого modal-подготовительного шага.
+- `src/core/levelManager.ts` — умеет материализовать encounter без старта таймера/AI до нажатия `В бой`.
+- `src/render/renderSystem.ts` и `src/ui/uiManager.ts` — корректно показывают арену и боковую карточку тактики в planning state.
+- `src/ui/nodeEditor.ts` — открывается из героя на арене в режиме планирования через нижнюю панель.
+- `src/tests/e2e/helpers.ts` — `navigateToBattle(page)` обновлён под новый flow.
+- `src/tests/e2e/arena-battle-prep.spec.ts` — golden path и hover/click по врагу.
 
 ## Что НЕ делаем
 
@@ -85,13 +85,17 @@ Hover или click по врагу показывает компактную к�
 - Не превращаем подготовку в отдельную стратегическую фазу; это быстрый pre-flight на живой сцене.
 - Не решаем новую модель скриптов внутри этого дока; она в [target-priority-and-actions](../reference/target-priority-and-actions.md).
 
+## Исход
+
+Сработало: карта мира теперь сначала ведёт в `arena planning`, где бой реально стоит на паузе, состав выбирается прямо на сцене, а клик по союзнику открывает тактику или locked-state автоматизации без возврата к старому modal-prep. Hover/click по врагу показывает карточку угрозы из того же source of truth, что и [level-preview-enemy-roles](level-preview-enemy-roles.md), поэтому роли, статы и ключевые способности не расходятся между картой и ареной.
+
 ## Тест-кейсы
 
-- [ ] Новый профиль: выбрать L1 -> открывается арена в режиме планирования, бой не идёт до кнопки `В бой`.
-- [ ] L2: до старта боя виден Лекарь, hover/click показывает, что он лечит союзников.
-- [ ] Клик по союзнику открывает его тактику или locked-состояние автоматизации.
-- [ ] Выбор состава не ломает старт боя и фактический состав на арене.
-- [ ] `navigateToBattle(page)` проходит новый flow без brittle-селекторов старого экрана.
+- [x] Новый профиль: выбрать L1 -> открывается арена в режиме планирования, бой не идёт до кнопки `В бой`.
+- [x] L2: до старта боя виден Лекарь, hover/click показывает, что он лечит союзников.
+- [x] Клик по союзнику открывает его тактику или locked-состояние автоматизации.
+- [x] Выбор состава не ломает старт боя и фактический состав на арене.
+- [x] `navigateToBattle(page)` проходит новый flow без brittle-селекторов старого экрана.
 
 ## Открытые вопросы
 
