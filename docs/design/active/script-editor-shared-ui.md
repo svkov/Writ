@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [editor, ui, tech-debt]
 size: L
-status: ready
+status: needs-architecture
 ---
 
 # Script editor shared UI
@@ -49,6 +49,10 @@ status: ready
 - `src/ui/nodeEditor.ts` — переиспользовать shared condition/action controls; priority summary/read-only блок привести к тем же labels/data-attributes.
 - `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts` — использовать общий read-only priority row/атрибуты, оставить подсветку по `priorityId`.
 - `src/tests/e2e/arena-battle-prep.spec.ts`, `src/tests/e2e/target-priority-and-actions.spec.ts` — закрепить оба UI-пути и отсутствие регрессии в flow highlight.
+
+## Архитектурный план
+
+Ждёт архитектора. До статуса `ready` нужно явно определить boundary shared UI-слоя, DOM/data-attribute контракт, последовательность миграции `arenaPrepScreen`/`preparationScreen`/`nodeEditor`/`flowRenderer` и записи в `docs/architecture/decision-log.md`.
 
 ## Что НЕ делаем
 

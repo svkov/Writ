@@ -69,6 +69,12 @@ src/
   main.ts               # точка входа: инициализирует системы, запускает game loop
 ```
 
+## Архитектурные решения
+
+Долгоживущие системные инварианты фиксируются в [`docs/architecture/decision-log.md`](architecture/decision-log.md). Design-doc описывает фичу и success-метрику; decision-log фиксирует, какое архитектурное правило теперь действует, где оно проверяется и не было ли решение `superseded`/`abandoned`.
+
+Системные задачи проходят статус `needs-architecture` перед `ready`: архитектор добавляет в design-doc раздел «Архитектурный план», а tech-lead не запускает dev, пока architecture gate не пройден.
+
 ## ECS
 
 Синглтон `ecs` из `core/ecs.ts`. Компоненты — plain objects, добавляются и читаются по строковому ключу.
