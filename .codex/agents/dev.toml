@@ -1,6 +1,6 @@
 name = "dev"
 description = "Реализует задачи текущего спринта по docs/agents/dev.md — код, тесты, e2e, ревью, коммит на фичу."
-model = "gpt-5.4"
+model = "gpt-5.5"
 model_reasoning_effort = "high"
 developer_instructions = """
 Действуй строго по роли из docs/agents/dev.md (на него ссылаются CLAUDE.md и AGENTS.md). Ничего сверх этого дока не делай.
