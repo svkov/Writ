@@ -121,6 +121,28 @@ type RuleLike = {
   };
 };
 
+type TargetPriorityLike = {
+  id: string;
+  enabled: boolean;
+  selector: {
+    type: 'enemy_class' | 'target_priority' | 'enemy_name' | 'applies_status' | 'attack_type' | 'status_effect' | 'skill_tag';
+    value: string;
+  };
+  label?: string;
+};
+
+type ScriptLike =
+  | RuleLike[]
+  | {
+    version: 1;
+    rules: RuleLike[];
+  }
+  | {
+    version: 2;
+    targetPriorities: TargetPriorityLike[];
+    rules: RuleLike[];
+  };
+
 const defaultAttackRules: RuleLike[] = [
   {
     id: 'target-support',
@@ -239,7 +261,12 @@ export async function openPreparation(page: Page, nodeName = 'Дорога') {
     (btn as HTMLElement | undefined)?.click();
   });
   await page.waitForTimeout(1200);
-  await page.waitForSelector('[data-prep-threats="true"]');
+  await page.waitForFunction(() =>
+    Boolean(
+      document.querySelector('[data-arena-planning="true"]') ||
+      document.querySelector('[data-prep-threats="true"]'),
+    ),
+  );
 }
 
 export async function startBattleFromPreparation(
@@ -266,7 +293,7 @@ export async function startBattleFromPreparation(
       autoBtn?.click();
     }
     const btn = [...document.querySelectorAll('button')]
-      .find(button => button.textContent?.includes('НАЧАТЬ БОЙ'));
+      .find(button => button.textContent?.includes('В бой') || button.textContent?.includes('НАЧАТЬ БОЙ'));
     (btn as HTMLElement | undefined)?.click();
   }, autoMode);
   await page.waitForTimeout(1800);
@@ -295,7 +322,7 @@ export async function loadBattleDirect(
     nodeId?: string;
     selectedCharIds?: string[];
     saveData?: E2ERosterSave | null;
-    rulesByCharId?: Record<string, RuleLike[]>;
+    rulesByCharId?: Record<string, ScriptLike>;
   } = {},
 ) {
   await page.addInitScript((injectedSaveData) => {
@@ -327,6 +354,7 @@ export async function loadBattleDirect(
       window.getComputedStyle(element).position === 'fixed',
     );
     overlay?.remove();
+    document.querySelector('[data-title-screen="true"]')?.remove();
     document.getElementById('dialogue-overlay')?.remove();
 
     levelManager.configureSandbox(false);
@@ -417,6 +445,28 @@ export async function forceVictory(page: Page) {
 
 export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВА 1') {
   await page.locator('#result-btn').click();
+  let workshopVisible = false;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    workshopVisible = await page.evaluate(() =>
+      document.body.innerText.includes('МАСТЕРСКАЯ'),
+    );
+    const worldMapVisible = await page.evaluate(
+      (heading: string) => document.body.innerText.includes(heading),
+      chapterHeading,
+    );
+    if (workshopVisible || worldMapVisible) break;
+    await page.waitForTimeout(100);
+  }
+  if (workshopVisible) {
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll<HTMLButtonElement>('button')]
+        .find((candidate) =>
+          candidate.textContent?.includes('следующему бою') ||
+          candidate.textContent?.includes('На карту'),
+        );
+      button?.click();
+    });
+  }
   await waitForWorldMap(page, chapterHeading);
 }
 
@@ -424,7 +474,7 @@ export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВ�
  * Полный путь от загрузки страницы до активного боя.
  *
  * Флоу: карта мира → выбор ноды → НАЧАТЬ (сайд-панель)
- *       → экран подготовки → НАЧАТЬ БОЙ → закрыть нарративы → бой запущен.
+ *       → арена-планирование → В бой → закрыть нарративы → бой запущен.
  *
  * @param autoMode     включить автоматический режим скрипта (default: true)
  * @param nodeName     подстрока имени ноды на карте (default: 'Дорога')

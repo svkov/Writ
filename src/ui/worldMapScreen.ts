@@ -1,4 +1,5 @@
 import { worldMap, WorldNode, NodeState, NodeType, NODE_ICONS, NODE_TYPE_LABELS } from '../core/worldMap';
+import { getLevelEnemyCards, getLevelEnemySummary } from '../core/levelManager';
 
 const TYPE_COLORS: Record<NodeType, string> = {
   story: '#3498db',
@@ -23,7 +24,10 @@ const STATE_COLOR: Record<NodeState, string> = {
 
 export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
   return new Promise<string>((resolve) => {
-    let selectedNodeId: string | null = null;
+    const suggestedNodeId = worldMap.getNodes().find((node) =>
+      node.type === 'story' && worldMap.getState(node.id) === 'available',
+    )?.id ?? null;
+    let selectedNodeId: string | null = suggestedNodeId;
 
     const overlay = document.createElement('div');
     overlay.style.cssText = [
@@ -49,7 +53,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
     const workshopBtn = document.createElement('button');
     workshopBtn.textContent = '🔨 Мастерская';
     workshopBtn.style.cssText =
-      'background:#1a5276;color:#fff;border:0;border-radius:7px;padding:9px 14px;font-weight:bold;cursor:pointer;';
+      'background:#101823;color:#9fb5cf;border:1px solid #29405a;border-radius:7px;padding:9px 14px;font-weight:bold;cursor:pointer;';
     workshopBtn.addEventListener('click', () => { overlay.remove(); resolve('workshop'); });
     btnGroup.appendChild(workshopBtn);
 
@@ -127,6 +131,13 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       stateEl.textContent = stateText;
       detailPanel.appendChild(stateEl);
 
+      if (selectedNodeId === suggestedNodeId && state === 'available') {
+        const nextStep = document.createElement('div');
+        nextStep.style.cssText = 'display:inline-flex;align-self:flex-start;padding:6px 10px;border-radius:999px;background:#14263d;border:1px solid #2f8cff;font-size:11px;font-weight:bold;color:#8fd3ff;margin-bottom:14px;';
+        nextStep.textContent = 'СЛЕДУЮЩАЯ МИССИЯ';
+        detailPanel.appendChild(nextStep);
+      }
+
       // Enemies
       const eLabel = document.createElement('div');
       eLabel.style.cssText = 'color:#555;font-size:10px;font-weight:bold;letter-spacing:.08em;margin-bottom:4px;';
@@ -134,8 +145,44 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       detailPanel.appendChild(eLabel);
       const eEl = document.createElement('div');
       eEl.style.cssText = 'color:#ccc;font-size:13px;margin-bottom:20px;';
-      eEl.textContent = node.enemies;
+      eEl.textContent = node.levelId === 999 ? node.enemies : getLevelEnemySummary(node.levelId);
       detailPanel.appendChild(eEl);
+
+      const enemyCards = getLevelEnemyCards(node.levelId);
+      if (enemyCards.length > 0) {
+        const threatList = document.createElement('div');
+        threatList.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:20px;';
+        enemyCards.forEach((enemy) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'padding:10px;border-radius:10px;background:#161d28;border:1px solid #273246;';
+
+          const top = document.createElement('div');
+          top.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:flex-start;';
+          const name = document.createElement('div');
+          name.style.cssText = 'font-size:13px;font-weight:bold;color:#eef5ff;';
+          name.textContent = enemy.name;
+          const role = document.createElement('div');
+          role.style.cssText = 'font-size:10px;font-weight:bold;color:#f0c36a;letter-spacing:.04em;';
+          role.textContent = enemy.roleLabel;
+          top.append(name, role);
+          row.appendChild(top);
+
+          const summary = document.createElement('div');
+          summary.style.cssText = 'font-size:12px;color:#c4d1e3;line-height:1.5;margin-top:6px;';
+          summary.textContent = enemy.summary;
+          row.appendChild(summary);
+
+          if (enemy.focusHint) {
+            const focus = document.createElement('div');
+            focus.style.cssText = 'font-size:11px;color:#8fd3ff;font-weight:bold;margin-top:6px;';
+            focus.textContent = enemy.focusHint;
+            row.appendChild(focus);
+          }
+
+          threatList.appendChild(row);
+        });
+        detailPanel.appendChild(threatList);
+      }
 
       // Action
       if (state === 'locked') {

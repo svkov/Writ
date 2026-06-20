@@ -230,7 +230,8 @@ export class BattleSystem {
 
       // Если у бойца есть правила скрипта и скрипт запущен — он полностью управляется им;
       // если правил нет (или скрипт остановлен) — используется автономное поведение (skill / базовая атака)
-      if (faction?.side === 'player' && scriptEngine.isRunning() && scriptEngine.getEntityRules(entity.id).length > 0) {
+      const entityScript = scriptEngine.getEntityRules(entity.id);
+      if (faction?.side === 'player' && scriptEngine.isRunning() && entityScript.rules.length > 0) {
         const action = scriptEngine.evaluateScript(entity.id);
         if (action) {
           this.executeScriptAction(entity, action, name, faction);
@@ -799,7 +800,7 @@ export class BattleSystem {
   private recordRuleFired(entity: Entity, ruleId: string) {
     const charId = ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId;
     if (!charId) return;
-    const rule = scriptEngine.getEntityRules(entity.id).find(candidate => candidate.id === ruleId);
+    const rule = scriptEngine.getEntityRules(entity.id).rules.find(candidate => candidate.id === ruleId);
     replayRecorder.record({
       type: 'rule_fired',
       charId,

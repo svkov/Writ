@@ -2,6 +2,8 @@ import { CHARACTER_DEFS, roster, type OwnedItemContext } from '../core/roster';
 import {
   EquipmentItem,
   EquipmentSlot,
+  findBestObviousEquipmentUpgrade,
+  getEquipmentItem,
   getItemStatSummary,
 } from '../core/equipment';
 
@@ -9,6 +11,7 @@ interface EquipmentPanelOptions {
   activeCharId: string;
   onActiveCharChange: (charId: string) => void;
   onEquipmentChanged: () => void;
+  actionableItemId?: string | null;
 }
 
 type InventoryFilter = 'all' | 'weapon' | 'armor' | 'relic' | 'equippable';
@@ -114,8 +117,35 @@ function sortContexts(left: OwnedItemContext, right: OwnedItemContext): number {
   return left.item.name.localeCompare(right.item.name, 'ru');
 }
 
+interface EquipmentUpgradeHint {
+  slot: EquipmentSlot;
+  itemId: string;
+  itemName: string;
+}
+
+export function getCharacterEquipmentUpgradeHint(charId: string): EquipmentUpgradeHint | null {
+  const state = roster.getState(charId);
+  if (!state) return null;
+
+  const contexts = roster.getOwnedItemsForCharacter(charId).sort(sortContexts);
+  for (const slot of SLOT_ORDER) {
+    const currentItem = getEquipmentItem(state.equipment[slot]);
+    const candidates = contexts
+      .filter((context) => context.item.slot === slot && context.canEquip && !context.isEquippedByChar)
+      .map((context) => context.item);
+    const bestUpgrade = findBestObviousEquipmentUpgrade(currentItem, candidates);
+    if (!bestUpgrade) continue;
+    return {
+      slot,
+      itemId: bestUpgrade.id,
+      itemName: bestUpgrade.name,
+    };
+  }
+  return null;
+}
+
 export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElement {
-  const { activeCharId, onActiveCharChange, onEquipmentChanged } = options;
+  const { activeCharId, onActiveCharChange, onEquipmentChanged, actionableItemId = null } = options;
   const section = document.createElement('section');
   section.dataset.workshopEquipment = 'true';
   section.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
@@ -147,6 +177,12 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
     subtitle.style.cssText = 'font-size:12px;color:#8da0ba;margin-top:3px;';
     subtitle.textContent = `${activeDef.name}: надень предмет кликом по карточке. Повторный клик снимает вещь.`;
     titleWrap.append(title, subtitle);
+    if (actionableItemId) {
+      const hint = document.createElement('div');
+      hint.style.cssText = 'font-size:12px;color:#f0c36a;margin-top:6px;';
+      hint.textContent = 'Подсвечен очевидный апгрейд для быстрого возврата в бой.';
+      titleWrap.appendChild(hint);
+    }
     header.appendChild(titleWrap);
 
     const counter = document.createElement('div');
@@ -293,11 +329,14 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
 
     visibleContexts.forEach(context => {
       const state = getCardState(context);
+      const isActionable = actionableItemId === context.item.id;
       const borderColor =
+        isActionable ? '#f7d774' :
         state === 'equipped' ? '#f0c36a' :
         state === 'available' ? '#4d91ff' :
         state === 'occupied' ? '#56708d' : '#394a61';
       const background =
+        isActionable ? 'linear-gradient(160deg,#2a2414,#171d28)' :
         state === 'equipped' ? 'linear-gradient(160deg,#1f2432,#18243a)' :
         state === 'available' ? 'linear-gradient(160deg,#182538,#141f30)' :
         'linear-gradient(160deg,#121927,#101621)';
@@ -305,6 +344,9 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       const card = document.createElement('article');
       card.dataset.itemCard = context.item.id;
       card.dataset.itemState = state;
+      if (isActionable) {
+        card.dataset.workshopActionableItem = 'true';
+      }
       card.title = context.reason ?? '';
       card.style.cssText = [
         'border-radius:14px',
@@ -317,6 +359,7 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
         `cursor:${context.canEquip || context.isEquippedByChar ? 'pointer' : 'default'}`,
         `opacity:${state === 'locked' ? '0.7' : '1'}`,
         'min-height:220px',
+        `box-shadow:${isActionable ? '0 0 0 1px rgba(247,215,116,0.28), 0 0 22px rgba(247,215,116,0.12)' : 'none'}`,
       ].join(';');
       if (context.canEquip || context.isEquippedByChar) {
         card.addEventListener('click', () => {
@@ -421,13 +464,13 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       action.style.cssText = [
         'padding:6px 10px',
         'border-radius:999px',
-        `background:${state === 'equipped' ? '#f0c36a' : context.canEquip ? '#2d7cff' : '#1b2536'}`,
-        `color:${state === 'equipped' ? '#1b2230' : context.canEquip ? '#fff' : '#7c8da5'}`,
+        `background:${isActionable ? '#f0c36a' : state === 'equipped' ? '#f0c36a' : context.canEquip ? '#2d7cff' : '#1b2536'}`,
+        `color:${isActionable || state === 'equipped' ? '#1b2230' : context.canEquip ? '#fff' : '#7c8da5'}`,
         'font-size:11px',
         'font-weight:bold',
         'white-space:nowrap',
       ].join(';');
-      action.textContent = context.isEquippedByChar ? 'Снять' : context.canEquip ? 'Надеть' : 'Недоступно';
+      action.textContent = context.isEquippedByChar ? 'Снять' : isActionable ? 'Быстрый апгрейд' : context.canEquip ? 'Надеть' : 'Недоступно';
       footer.appendChild(action);
 
       card.appendChild(footer);

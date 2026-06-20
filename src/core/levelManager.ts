@@ -35,6 +35,12 @@ export interface EnemyAiCard {
   weaknesses?: string[];
 }
 
+interface EnemyPreview {
+  roleLabel: string;
+  summary: string;
+  focusHint?: string;
+}
+
 interface EnemyConfig {
   name: string;
   x: number;
@@ -56,6 +62,7 @@ interface EnemyConfig {
   damageAffinity?: DamageAffinityComponent;
   bossPhases?: BossPhaseDef[];
   aiCard?: EnemyAiCard;
+  preview?: EnemyPreview;
 }
 
 interface LevelDef {
@@ -202,13 +209,18 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Громила', x: 410, y: 160, width: 100, height: 100, color: 0xe74c3c,
-        hp: 150, atk: 18, def: 8, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 145, atk: 17, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Лекарь', x: 560, y: 300, width: 100, height: 100, color: 0x9b59b6,
-        hp: 95, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.28, cooldown: 3.2 }, charKind: 'enemy_healer' },
+        hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.6 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.',
+          focusHint: 'Сначала выбери его целью.',
+        } },
     ],
     defeatHint: 'Убей Лекаря первым!',
-    victoryHint: 'На следующем бою уже можно включить скрипты: фокус и тайминг пора автоматизировать.',
+    victoryHint: 'Такой фокус можно записать приоритетом: «P1: Лекарь», «P2: любой враг».',
   },
   {
     id: 3,
@@ -226,6 +238,11 @@ const LEVELS: LevelDef[] = [
       { name: 'Страж', x: 530, y: 150, width: 100, height: 100, color: 0xc0392b,
         hp: 175, atk: 16, def: 10, cdSec: 1.7, characterClass: 'warrior', attackType: 'melee',
         statusSkill: { type: 'stun', duration: 1.5, cooldown: 5.2 }, charKind: 'guard',
+        preview: {
+          roleLabel: 'Мешает',
+          summary: 'Может оглушить героя и сорвать ритм навыков.',
+          focusHint: 'Держи его под контролем после Лекаря.',
+        },
         aiCard: {
           rank: 'elite',
           tactics: ['Периодически оглушает текущую цель', 'Пока цель оглушена, продолжает атаковать её'],
@@ -233,7 +250,12 @@ const LEVELS: LevelDef[] = [
         } },
       { name: 'Лекарь', x: 445, y: 305, width: 100, height: 100, color: 0x9b59b6,
         hp: 95, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.6 }, charKind: 'enemy_healer' },
+        heal: { value: 0.24, cooldown: 3.6 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Поднимает союзников обратно в бой, если не выбить его первым.',
+          focusHint: 'Обычно это первая цель.',
+        } },
     ],
     defeatHint: 'Стражник умеет оглушать! Скрипт: «я под оглушением → ждать»',
     victoryHint: 'Теперь без скриптов уже дорого: автоматизируй фокус цели и прожим скиллов.',
@@ -256,6 +278,11 @@ const LEVELS: LevelDef[] = [
       { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
         hp: 130, atk: 20, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
         statusSkill: { type: 'burn', duration: 3.0, power: 10, cooldown: 4.2 },
+        preview: {
+          roleLabel: 'Опасный урон',
+          summary: 'Поджигает текущую цель и быстро прожигает тонких героев.',
+          focusHint: 'Либо добей быстро, либо сократи время под его кастом.',
+        },
         aiCard: {
           rank: 'boss',
           tactics: ['Каждые 5с накладывает горение на текущую цель', 'Горение наносит 8 урона в течение 3с'],
@@ -263,10 +290,20 @@ const LEVELS: LevelDef[] = [
         } },
       { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
         hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer' },
+        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
+          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+        } },
       { name: 'Лекарь 2', x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
         hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer' },
+        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
+          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+        } },
     ],
     defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
     victoryHint: 'Это был первый бой, где ручной APM уже реально давит. Дальше ставка на хорошие скрипты только растёт.',
@@ -296,6 +333,11 @@ const LEVELS: LevelDef[] = [
           targetType: 'all_allies',
           tags: ['buff'],
           appliesStatus: { type: 'rallied', duration: 6 },
+        },
+        preview: {
+          roleLabel: 'Усиливает',
+          summary: 'Разгоняет всю стаю эффектом rallied и делает фронт заметно опаснее.',
+          focusHint: 'Пока шаман жив, бой становится грязнее с каждым циклом баффа.',
         },
         aiCard: {
           rank: 'elite',
@@ -330,6 +372,11 @@ const LEVELS: LevelDef[] = [
           tags: ['summon'],
           summon: CHAPTER2_SUMMON,
         },
+        preview: {
+          roleLabel: 'Призывает',
+          summary: 'Пока жив, поднимает новых миньонов и забивает поле телами.',
+          focusHint: 'Затяжка против призывателя почти всегда хуже мгновенного фокуса.',
+        },
         aiCard: {
           rank: 'elite',
           tactics: ['Пока жив, подпирает фронт новыми миньонами', 'Если дать ему время, поле завалит телами'],
@@ -350,7 +397,12 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Бронебойщик', x: 315, y: 155, width: 100, height: 100, color: 0xd35400,
-        hp: 170, atk: 26, def: 8, cdSec: 1.3, characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker' },
+        hp: 170, atk: 26, def: 8, cdSec: 1.3, characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker',
+        preview: {
+          roleLabel: 'Опасный урон',
+          summary: 'Проламывает тонких героев быстрее всех в главе и наказывает за медленный старт.',
+          focusHint: 'Если не можешь быстро снять Щитовика, держи Бронебойщика под коротким фокусом.',
+        } },
       { name: 'Щитовик', x: 520, y: 170, width: 100, height: 100, color: 0xe67e22,
         hp: 210, atk: 18, def: 14, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
         skill: {
@@ -362,6 +414,11 @@ const LEVELS: LevelDef[] = [
           targetType: 'self',
           tags: ['buff'],
           appliesStatus: { type: 'shield', duration: 18, power: 38 },
+        },
+        preview: {
+          roleLabel: 'Крепкий',
+          summary: 'Открывает бой личным щитом и держит фронт, пока по нему не пробьют защиту.',
+          focusHint: 'Сначала снять shield, потом вкладывать бурст.',
         },
         aiCard: {
           rank: 'elite',
@@ -403,6 +460,11 @@ const LEVELS: LevelDef[] = [
           fallbackMultiplier: CHAPTER2_BOSS_PHASES[0].fallbackMultiplier,
         },
         bossPhases: CHAPTER2_BOSS_PHASES,
+        preview: {
+          roleLabel: 'Фазовый босс',
+          summary: 'Меняет стойку по HP: сначала жжёт, потом уходит в summon+shield, а в финале травит.',
+          focusHint: 'Смотри на текущую фазу и меняй тип ответа по уязвимости босса.',
+        },
         aiCard: {
           rank: 'boss',
           tactics: ['Меняет стойку по HP: burn → summon+shield → poison', 'В каждой фазе уязвим к своему типу контр-атаки'],
@@ -414,29 +476,87 @@ const LEVELS: LevelDef[] = [
   },
 ];
 
-export interface LevelEnemyCard extends EnemyAiCard {
+export interface LevelEnemyCard {
   name: string;
+  roleLabel: string;
+  summary: string;
+  focusHint?: string;
+  count: number;
   hp: number;
   atk: number;
   def: number;
   characterClass?: CharacterClass;
   attackType?: AttackType;
+  rank?: 'elite' | 'boss';
+  tactics: string[];
+  weaknesses?: string[];
+}
+
+function normalizeEnemyPreviewName(name: string): string {
+  return name.replace(/\s+×\d+$/, '').replace(/\s+\d+$/, '');
+}
+
+function getFallbackRoleLabel(enemy: EnemyConfig): string {
+  if (enemy.characterClass === 'support') return 'Лечит';
+  if (enemy.characterClass === 'mage') return 'Опасный урон';
+  if (enemy.characterClass === 'warrior') return 'Крепкий фронт';
+  return 'Угроза';
 }
 
 export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
   const level = LEVELS.find(candidate => candidate.id === levelId);
   if (!level) return [];
-  return level.enemies.flatMap(enemy => enemy.aiCard ? [{
-    name: enemy.name,
-    hp: enemy.hp,
-    atk: enemy.atk,
-    def: enemy.def,
-    characterClass: enemy.characterClass,
-    attackType: enemy.attackType,
-    rank: enemy.aiCard.rank,
-    tactics: [...enemy.aiCard.tactics],
-    weaknesses: enemy.aiCard.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
-  }] : []);
+
+  const cards = new Map<string, LevelEnemyCard>();
+  for (const enemy of level.enemies) {
+    if (!enemy.aiCard && !enemy.preview) continue;
+    const key = normalizeEnemyPreviewName(enemy.name);
+    const existing = cards.get(key);
+    if (existing) {
+      existing.count += 1;
+      existing.name = `${key} ×${existing.count}`;
+      continue;
+    }
+
+    const tactics = enemy.aiCard?.tactics ? [...enemy.aiCard.tactics] : [enemy.preview?.summary ?? `${key} давит фронт.`];
+    cards.set(key, {
+      name: key,
+      roleLabel: enemy.preview?.roleLabel ?? getFallbackRoleLabel(enemy),
+      summary: enemy.preview?.summary ?? tactics[0],
+      focusHint: enemy.preview?.focusHint,
+      count: 1,
+      hp: enemy.hp,
+      atk: enemy.atk,
+      def: enemy.def,
+      characterClass: enemy.characterClass,
+      attackType: enemy.attackType,
+      rank: enemy.aiCard?.rank,
+      tactics,
+      weaknesses: enemy.aiCard?.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
+    });
+  }
+
+  return [...cards.values()];
+}
+
+export function getLevelEnemyCardByName(levelId: number, enemyName: string): LevelEnemyCard | null {
+  const normalizedName = normalizeEnemyPreviewName(enemyName);
+  return getLevelEnemyCards(levelId).find(card => normalizeEnemyPreviewName(card.name) === normalizedName) ?? null;
+}
+
+export function getLevelEnemySummary(levelId: number): string {
+  const level = LEVELS.find(candidate => candidate.id === levelId);
+  if (!level) return '?';
+
+  const counts = new Map<string, number>();
+  for (const enemy of level.enemies) {
+    const key = normalizeEnemyPreviewName(enemy.name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  return [...counts.entries()]
+    .map(([name, count]) => count > 1 ? `${name} ×${count}` : name)
+    .join(' + ');
 }
 
 export function getLevelEnemyNames(levelId: number): string[] {
@@ -521,6 +641,7 @@ interface LevelManagerCallbacks {
   onBeforeLoad: () => void;
   onHeroCreated: (heroId: string) => void;
   onPartyCreated?: (party: PartyInfo[]) => void;
+  onOpenWorkshop?: (options?: { initialCharId?: string; initialSection?: 'characters' | 'skills' | 'equipment' }) => Promise<void>;
   onNextLevel?: (levelId: number) => void;
   onRetry?: (levelId: number) => void;
   onSetBackground?: (biome: BiomeId, seed: number) => void;
@@ -703,8 +824,11 @@ class LevelManager {
     this.primaryHeroId = primaryHeroId ?? this.heroIds[0] ?? null;
   }
 
-  private finalizeBattleLoad(charsToUse: CharacterState[]) {
-    battleSystem.beginBattle();
+  private finalizeBattleLoad(charsToUse: CharacterState[], startBattle = true) {
+    if (startBattle) {
+      this.startTime = performance.now();
+      battleSystem.beginBattle();
+    }
     battleSystem.onVictory = () => this.handleVictory();
     battleSystem.onDefeat = () => this.handleDefeat();
     battleSystem.onAllEnemiesDefeated = () => this.runMode === 'endless' ? this.beginEndlessIntermission() : false;
@@ -725,19 +849,26 @@ class LevelManager {
     console.log(`${this.currentNodeName} загружен. Пачка: ${charsToUse.map(char => char.id).join(', ')}`);
   }
 
-  loadLevel(levelId: number, selectedCharIds?: string[], displayName?: string, nodeId?: string) {
+  loadLevel(
+    levelId: number,
+    selectedCharIds?: string[],
+    displayName?: string,
+    nodeId?: string,
+    options: { startBattle?: boolean } = {},
+  ) {
     const def = LEVELS.find(l => l.id === levelId);
     if (!def) {
       console.error(`Уровень ${levelId} не найден`);
       return;
     }
+    const { startBattle = true } = options;
 
     this._battleEnded = false;
     this.currentLevel = levelId;
     this.currentNodeName = displayName ?? `Уровень ${levelId}`;
     this.currentNodeId = nodeId ?? '';
     this.currentSelectedCharIds = selectedCharIds ?? [];
-    this.startTime = performance.now();
+    this.startTime = startBattle ? performance.now() : 0;
     this.runMode = this.sandboxMode ? 'sandbox' : 'story';
     this.endlessRun = null;
     this.pendingResultNotes = [];
@@ -755,7 +886,7 @@ class LevelManager {
     this.callbacks?.onSetBackground?.(def.biome ?? 'meadow', bgSeed);
     this.materializeParty(charsToUse);
     this.spawnEnemyGroup(def.enemies);
-    this.finalizeBattleLoad(charsToUse);
+    this.finalizeBattleLoad(charsToUse, startBattle);
     console.log(`Уровень ${levelId} загружен. Пачка: ${charsToUse.map(char => char.id).join(', ')} vs ${def.enemies.map(enemy => enemy.name).join(', ')}`);
   }
 
@@ -1230,12 +1361,13 @@ class LevelManager {
 
     replayRecorder.finishRecording({ resultLabel: 'Победа' });
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
+    const nextWorkshopAction = roster.getNextWorkshopActionable();
     const pickedItem = await showPostBattleOverlay({
       outcome: 'victory',
       battleLabel: this.currentNodeName,
       elapsedSec: timeSec,
       partyHp: heroStats,
-      primaryLabel: 'Дальше →',
+      primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'Следующий бой',
       summaryLines: [
         ...this.consumePendingResultNotes(),
         `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
@@ -1259,10 +1391,30 @@ class LevelManager {
       grantedLootItems: lootResolution.autoGrantedItems,
       lootItems: lootResolution.choiceItems,
       growth,
+      nextStep: nextWorkshopAction
+        ? {
+          label: 'Быстрый апгрейд готов',
+          description: nextWorkshopAction.description,
+        }
+        : {
+          label: 'Можно идти дальше',
+          description: 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай следующий бой.',
+        },
       celebration: celebrateFirstAutoWin ? {
         title: 'Ты автоматизировал бой!',
         body: 'Пати победила по твоему скрипту, без единого ручного действия.',
       } : undefined,
+      onPrimary: nextWorkshopAction
+        ? async ({ lootChoice }) => {
+          if (lootChoice) {
+            roster.addItem(lootChoice);
+          }
+          await this.callbacks?.onOpenWorkshop?.({
+            initialCharId: nextWorkshopAction.charId,
+            initialSection: nextWorkshopAction.section,
+          });
+        }
+        : undefined,
       replayAvailable: !!replayRecorder.getLastBattle(),
       onReplay: async () => {
         await showReplayScreen();

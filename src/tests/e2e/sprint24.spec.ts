@@ -154,7 +154,6 @@ test.describe('Спринт 24 — онбординг и поток сессии
     });
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
     await forceVictory(page);
-    await page.getByRole('button', { name: 'Рост' }).click();
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
 
     const automationUnlocked = await page.evaluate(async () => {
@@ -177,8 +176,12 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
     await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
-    await expect(page.locator('text=СКРИПТЫ:')).toBeVisible();
-    await expect(page.locator('.rule-row')).toHaveCount(3);
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    await expect(page.locator('#tab-script')).toContainText('⚡ Скрипт');
+    await expect(page.locator('#priority-summary')).toContainText('P1');
+    await expect(page.locator('#priority-summary')).toContainText('P2');
+    await expect(page.locator('#priority-summary')).toContainText('Лекарь');
+    await expect(page.locator('.rule-row')).toHaveCount(2);
   });
 
   test('skip на unlocked-профиле использует тот же result overlay и начисляет прогресс', async ({ page }) => {

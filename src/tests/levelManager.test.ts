@@ -11,8 +11,16 @@ import {
   StatsComponent,
   HealthComponent,
 } from '../core/components';
-import { getLevelEnemyCards, isAutomationTutorialLocked, layoutParty, levelManager } from '../core/levelManager';
+import {
+  getLevelEnemyCardByName,
+  getLevelEnemyCards,
+  getLevelEnemySummary,
+  isAutomationTutorialLocked,
+  layoutParty,
+  levelManager,
+} from '../core/levelManager';
 import { roster } from '../core/roster';
+import { hasProceduralRenderer } from '../render/characterRenderer';
 
 beforeEach(() => {
   ecs.reset();
@@ -31,8 +39,8 @@ describe('getLevelEnemyCards', () => {
   it('возвращает карточку элитного врага с независимыми массивами', () => {
     const cards = getLevelEnemyCards(3);
 
-    expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ name: 'Страж', rank: 'elite', hp: 175, atk: 16, def: 10 });
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toMatchObject({ name: 'Страж', roleLabel: 'Мешает', rank: 'elite', hp: 175, atk: 16, def: 10 });
     cards[0].tactics.push('изменение из UI');
     expect(getLevelEnemyCards(3)[0].tactics).not.toContain('изменение из UI');
   });
@@ -40,15 +48,42 @@ describe('getLevelEnemyCards', () => {
   it('возвращает полную карточку босса', () => {
     expect(getLevelEnemyCards(4)[0]).toMatchObject({
       name: 'Колдун',
+      roleLabel: 'Опасный урон',
       rank: 'boss',
       characterClass: 'mage',
       attackType: 'magic',
     });
   });
 
+  it('возвращает preview для лекаря на L2 и сводку состава из фактических врагов', () => {
+    expect(getLevelEnemyCards(2)[0]).toMatchObject({
+      name: 'Лекарь',
+      roleLabel: 'Лечит',
+    });
+    expect(getLevelEnemySummary(4)).toBe('Громила ×2 + Колдун + Лекарь ×2');
+  });
+
+  it('находит карточку врага по имени сущности из сцены', () => {
+    expect(getLevelEnemyCardByName(4, 'Лекарь 2')).toMatchObject({
+      name: 'Лекарь ×2',
+      roleLabel: 'Лечит',
+    });
+    expect(getLevelEnemyCardByName(4, 'Колдун')).toMatchObject({
+      roleLabel: 'Опасный урон',
+    });
+  });
+
   it('раскрывает карточки новых элит и босса главы 2', () => {
     expect(getLevelEnemyCards(5)[0]).toMatchObject({ name: 'Шаман', rank: 'elite' });
     expect(getLevelEnemyCards(8)[0]).toMatchObject({ name: 'Маршал бездны', rank: 'boss' });
+  });
+
+  it('даёт главе 2 явные roleLabel, а не generic fallback по классу', () => {
+    expect(getLevelEnemyCardByName(5, 'Шаман')).toMatchObject({ roleLabel: 'Усиливает' });
+    expect(getLevelEnemyCardByName(6, 'Призыватель')).toMatchObject({ roleLabel: 'Призывает' });
+    expect(getLevelEnemyCardByName(7, 'Бронебойщик')).toMatchObject({ roleLabel: 'Опасный урон' });
+    expect(getLevelEnemyCardByName(7, 'Щитовик')).toMatchObject({ roleLabel: 'Крепкий' });
+    expect(getLevelEnemyCardByName(8, 'Маршал бездны')).toMatchObject({ roleLabel: 'Фазовый босс' });
   });
 });
 
@@ -108,8 +143,8 @@ describe('chapter 1 challenge curve', () => {
     const enemyCounts = snapshots.map(snapshot => snapshot.enemyCount);
 
     expect(enemyCounts).toEqual([1, 2, 3, 5]);
-    expect(totalHp).toEqual([120, 245, 425, 675]);
-    expect(maxAtk).toEqual([14, 18, 18, 20]);
+    expect(totalHp).toEqual([120, 235, 425, 675]);
+    expect(maxAtk).toEqual([14, 17, 18, 20]);
     expect(snapshots[1].supportCount).toBe(1);
     expect(snapshots[2].supportCount).toBe(1);
     expect(snapshots[3].supportCount).toBe(2);
@@ -120,6 +155,23 @@ describe('chapter 1 challenge curve', () => {
     expect(isAutomationTutorialLocked(2, false)).toBe(true);
     expect(isAutomationTutorialLocked(3, false)).toBe(false);
     expect(isAutomationTutorialLocked(1, true)).toBe(false);
+  });
+});
+
+describe('chapter 2 renderer coverage', () => {
+  it('материализует всех врагов главы 2 через поддержанные charType', () => {
+    for (const levelId of [5, 6, 7, 8]) {
+      levelManager.loadLevel(levelId, ['archer'], `Глава 2-${levelId}`, `chapter2-${levelId}`);
+
+      const enemyCharIds = ecs.getEntities()
+        .filter(entity => ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'enemy')
+        .map(entity => ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId)
+        .filter((charId): charId is string => Boolean(charId));
+
+      expect(enemyCharIds.length).toBeGreaterThan(0);
+      expect(enemyCharIds.every(charId => hasProceduralRenderer(charId))).toBe(true);
+      ecs.reset();
+    }
   });
 });
 

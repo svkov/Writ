@@ -319,6 +319,70 @@ describe('Автоматизация', () => {
     expect(roster.hasSeenFirstAutoWin()).toBe(true);
     expect(roster.markFirstAutoWinShown()).toBe(false);
   });
+
+  it('мигрирует старый прогресс в firstEditorTutorialSeen, чтобы не навязывать tutorial старым сейвам', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 0,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(true);
+  });
+
+  it('уважает явный firstEditorTutorialSeen=false в сохранении', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 0,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+        firstEditorTutorialSeen: false,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(false);
+  });
+
+  it('markFirstEditorTutorialSeen сохраняет флаг только один раз', () => {
+    expect(roster.hasSeenFirstEditorTutorial()).toBe(false);
+    expect(roster.markFirstEditorTutorialSeen()).toBe(true);
+    expect(roster.hasSeenFirstEditorTutorial()).toBe(true);
+    expect(roster.markFirstEditorTutorialSeen()).toBe(false);
+  });
 });
 
 describe('Эссенция и найм', () => {
@@ -383,6 +447,47 @@ describe('Контекст экипировки', () => {
         reason: null,
       }),
     ]));
+  });
+});
+
+describe('Быстрые апгрейды мастерской', () => {
+  it('ведёт сначала к первому доступному очку навыка', () => {
+    roster.unlock('healer');
+    roster.addXp('healer', 100);
+    roster.levelUp('healer');
+    roster.addItem('hunter_bow');
+
+    expect(roster.getNextWorkshopActionable()).toEqual(expect.objectContaining({
+      charId: 'healer',
+      section: 'skills',
+      kind: 'skill',
+      nodeId: 'healer_light_1',
+    }));
+  });
+
+  it('подсвечивает очевидный предмет, если слот пустой', () => {
+    roster.addItem('hunter_bow');
+
+    expect(roster.getNextWorkshopActionable()).toEqual(expect.objectContaining({
+      charId: 'archer',
+      section: 'equipment',
+      kind: 'equipment',
+      itemId: 'hunter_bow',
+      slot: 'weapon',
+    }));
+  });
+
+  it('после экипировки очевидного предмета actionable исчезает', () => {
+    roster.addItem('hunter_bow');
+    roster.setEquipment('archer', 'weapon', 'hunter_bow');
+
+    expect(roster.getNextWorkshopActionable()).toBeNull();
+  });
+
+  it('видит доступного рекрута для кнопки + Добавить', () => {
+    roster.addEssence(80);
+
+    expect(roster.getRecruitOpportunity()?.id).toBe('zara');
   });
 });
 

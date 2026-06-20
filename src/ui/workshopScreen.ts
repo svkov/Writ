@@ -1,10 +1,14 @@
-import { roster } from '../core/roster';
+import {
+  roster,
+  type WorkshopActionableState,
+} from '../core/roster';
 import { canUnlock, describeSkillNode, getTree, type SkillNode } from '../core/skillTree';
-import { renderSkillTree } from './skillTreeScreen';
-import { createEquipmentPanel } from './equipmentScreen';
 import { createCharacterPreview } from './characterPreview';
+import { createEquipmentPanel, getCharacterEquipmentUpgradeHint } from './equipmentScreen';
+import { renderSkillTree } from './skillTreeScreen';
 
 type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'recruits';
+type VisibleWorkshopSection = Exclude<WorkshopSection, 'recruits'>;
 
 export interface WorkshopScreenOptions {
   closeLabel?: string;
@@ -12,15 +16,11 @@ export interface WorkshopScreenOptions {
   initialSection?: WorkshopSection;
 }
 
-const SECTION_LABELS: Record<WorkshopSection, string> = {
-  characters: 'Персонажи',
+const SECTION_LABELS: Record<VisibleWorkshopSection, string> = {
+  characters: 'Герой',
   skills: 'Навыки',
   equipment: 'Экипировка',
-  recruits: 'Рекруты',
 };
-
-const HERO_SECTIONS: WorkshopSection[] = ['characters', 'skills', 'equipment'];
-const ROSTER_SECTIONS: WorkshopSection[] = ['recruits'];
 
 const CLASS_LABELS = {
   archer: 'Стрелок',
@@ -28,6 +28,11 @@ const CLASS_LABELS = {
   mage: 'Маг',
   warrior: 'Воин',
 } as const;
+
+function toVisibleSection(section: WorkshopSection | undefined): VisibleWorkshopSection {
+  if (section === 'skills' || section === 'equipment') return section;
+  return 'characters';
+}
 
 export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
   return new Promise(resolve => {
@@ -37,6 +42,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       initialSection = 'characters',
     } = options;
 
+    const initialActionable = roster.getNextWorkshopActionable();
     const overlay = document.createElement('div');
     overlay.style.cssText = [
       'position:fixed', 'inset:0', 'background:#090f18', 'z-index:500',
@@ -62,7 +68,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     title.textContent = 'МАСТЕРСКАЯ';
     const subtitle = document.createElement('div');
     subtitle.style.cssText = 'font-size:12px;color:#7890ac;';
-    subtitle.textContent = 'Дом для долгой настройки: герои, навыки, экипировка и найм.';
+    subtitle.textContent = 'После боя здесь должен быть один понятный шаг: усилить героя и вернуться в цикл.';
     titleWrap.append(title, subtitle);
     header.appendChild(titleWrap);
 
@@ -90,7 +96,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     const leftPanel = document.createElement('div');
     leftPanel.style.cssText = [
-      'width:210px;flex-shrink:0;background:#0b111b;',
+      'width:238px;flex-shrink:0;background:#0b111b;',
       'border-right:1px solid #182233;',
       'display:flex;flex-direction:column;padding:14px 10px;gap:8px;overflow-y:auto;',
     ].join('');
@@ -100,19 +106,42 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     rightPanel.style.cssText = 'flex:1;padding:20px 24px;overflow-y:auto;';
     body.appendChild(rightPanel);
 
-    let selectedCharId = '';
-    let activeSection: WorkshopSection = initialSection;
+    let selectedCharId = initialCharId ?? initialActionable?.charId ?? roster.getUnlocked()[0]?.id ?? '';
+    let activeSection: VisibleWorkshopSection = initialSection === 'characters' && initialActionable
+      ? initialActionable.section
+      : toVisibleSection(initialSection);
     let selectedSkillNodeId: string | null = null;
+    let recruitPanelOpen = initialSection === 'recruits';
 
     function refreshEssence() {
       essenceBadge.textContent = `Эссенция: ${roster.getEssence()}`;
     }
 
-    function syncSelectedSkillNode() {
+    function getActionablesByChar() {
+      const map = new Map<string, WorkshopActionableState[]>();
+      roster.getWorkshopActionables().forEach((actionable) => {
+        const list = map.get(actionable.charId) ?? [];
+        list.push(actionable);
+        map.set(actionable.charId, list);
+      });
+      return map;
+    }
+
+    function getSelectedActionable(): WorkshopActionableState | null {
+      const actionable = roster.getNextWorkshopActionable();
+      if (!actionable) return null;
+      return actionable;
+    }
+
+    function syncSelectedSkillNode(preferredNodeId?: string | null) {
       const tree = selectedCharId ? getTree(selectedCharId) : null;
       const allNodes = tree?.branches.flatMap(branch => branch.nodes) ?? [];
       if (!allNodes.length) {
         selectedSkillNodeId = null;
+        return;
+      }
+      if (preferredNodeId && allNodes.some(node => node.id === preferredNodeId)) {
+        selectedSkillNodeId = preferredNodeId;
         return;
       }
       if (!selectedSkillNodeId || !allNodes.some(node => node.id === selectedSkillNodeId)) {
@@ -120,15 +149,36 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       }
     }
 
+    function syncFocusToActionable(forceSection = false) {
+      const actionable = roster.getNextWorkshopActionable();
+      if (!actionable) return;
+      selectedCharId = actionable.charId;
+      if (forceSection) {
+        activeSection = actionable.section;
+        recruitPanelOpen = false;
+      }
+      if (actionable.kind === 'skill') {
+        syncSelectedSkillNode(actionable.nodeId ?? null);
+      }
+    }
+
     function selectChar(charId: string) {
       selectedCharId = charId;
-      syncSelectedSkillNode();
+      const actionable = roster.getNextWorkshopActionable();
+      syncSelectedSkillNode(actionable?.charId === charId && actionable.kind === 'skill' ? actionable.nodeId ?? null : null);
       renderRoster();
       renderRight();
     }
 
-    function selectSection(section: WorkshopSection) {
+    function selectSection(section: VisibleWorkshopSection) {
       activeSection = section;
+      recruitPanelOpen = false;
+      renderRight();
+    }
+
+    function toggleRecruitPanel() {
+      recruitPanelOpen = !recruitPanelOpen;
+      renderRoster();
       renderRight();
     }
 
@@ -163,36 +213,47 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       return 'Пока недоступно';
     }
 
-    function describeNodePayoff(node: SkillNode): string[] {
-      return describeSkillNode(node);
-    }
-
     function renderRoster() {
       leftPanel.innerHTML = '';
+      const actionablesByChar = getActionablesByChar();
+      const nextActionable = getSelectedActionable();
+      const recruitOpportunity = roster.getRecruitOpportunity();
 
       const label = document.createElement('div');
-      label.style.cssText = 'font-size:10px;font-weight:bold;color:#576980;letter-spacing:.08em;padding:0 6px 8px;';
-      label.textContent = 'ПЕРСОНАЖИ';
+      label.style.cssText = 'font-size:10px;font-weight:bold;color:#576980;letter-spacing:.08em;padding:0 6px 4px;';
+      label.textContent = 'РОСТЕР';
       leftPanel.appendChild(label);
+
+      const note = document.createElement('div');
+      note.style.cssText = 'font-size:12px;color:#8da0ba;line-height:1.5;padding:0 6px 10px;';
+      note.textContent = nextActionable
+        ? `Подсвечен следующий шаг: ${nextActionable.label}.`
+        : 'Свободных skill point или очевидных предметов нет.';
+      leftPanel.appendChild(note);
 
       for (const state of roster.getUnlocked()) {
         const def = roster.getDef(state.id);
         if (!def) continue;
 
         const isSelected = state.id === selectedCharId;
+        const heroActions = actionablesByChar.get(state.id) ?? [];
+        const isActionable = nextActionable?.charId === state.id;
         const button = document.createElement('button');
         button.dataset.workshopRoster = state.id;
+        if (isActionable) button.dataset.workshopActionableHero = 'true';
         button.style.cssText = [
           'padding:12px 12px',
-          'border-radius:12px',
+          'border-radius:14px',
           'cursor:pointer',
           'border:1px solid transparent',
           'background:transparent',
           'color:#fff',
           'text-align:left',
-          isSelected
-            ? 'background:#121d2d;border-color:#3c5f84;box-shadow:inset 0 0 0 1px rgba(79,127,173,0.16);'
-            : 'background:transparent;border-color:transparent;',
+          isActionable
+            ? 'background:#1b2430;border-color:#f0c36a;box-shadow:0 0 0 1px rgba(240,195,106,0.18), 0 0 18px rgba(240,195,106,0.08);'
+            : isSelected
+              ? 'background:#121d2d;border-color:#3c5f84;box-shadow:inset 0 0 0 1px rgba(79,127,173,0.16);'
+              : 'background:transparent;border-color:transparent;',
         ].join(';');
         button.addEventListener('click', () => selectChar(state.id));
 
@@ -202,6 +263,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         name.style.cssText = 'font-size:14px;font-weight:bold;';
         name.textContent = def.name;
         top.appendChild(name);
+
         const level = document.createElement('span');
         level.style.cssText = 'font-size:11px;color:#8da0ba;';
         level.textContent = `ур. ${state.level}`;
@@ -209,7 +271,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         button.appendChild(top);
 
         const role = document.createElement('div');
-        role.style.cssText = 'font-size:11px;color:#6f87a5;';
+        role.style.cssText = 'font-size:11px;color:#6f87a5;line-height:1.5;';
         role.textContent = `${CLASS_LABELS[def.characterClass]} · ${def.passiveName}`;
         button.appendChild(role);
 
@@ -218,108 +280,114 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           badge.style.cssText = 'font-size:11px;color:#f1c40f;margin-top:6px;';
           badge.textContent = `✦ ${state.skillPoints} оч. навыка`;
           button.appendChild(badge);
+        } else if (heroActions.length > 0) {
+          const badge = document.createElement('div');
+          badge.style.cssText = 'font-size:11px;color:#8fd3ff;margin-top:6px;';
+          badge.textContent = heroActions[0].kind === 'equipment' ? 'Есть быстрый предмет' : 'Есть шаг в навыках';
+          button.appendChild(badge);
         }
 
         leftPanel.appendChild(button);
       }
+
+      const addBtn = document.createElement('button');
+      addBtn.dataset.workshopTab = 'recruits';
+      addBtn.dataset.workshopAddRecruit = 'true';
+      addBtn.style.cssText = [
+        'margin-top:8px',
+        'padding:12px 12px',
+        'border-radius:14px',
+        'cursor:pointer',
+        'text-align:left',
+        `border:1px solid ${recruitPanelOpen || recruitOpportunity ? '#4d91ff' : '#26374f'}`,
+        `background:${recruitPanelOpen ? '#14263f' : '#101925'}`,
+        'color:#eef5ff',
+        `box-shadow:${recruitOpportunity ? '0 0 0 1px rgba(77,145,255,0.18)' : 'none'}`,
+      ].join(';');
+      addBtn.addEventListener('click', () => toggleRecruitPanel());
+
+      const addTitle = document.createElement('div');
+      addTitle.style.cssText = 'font-size:15px;font-weight:800;';
+      addTitle.textContent = '+ Добавить';
+      addBtn.appendChild(addTitle);
+
+      const addHint = document.createElement('div');
+      addHint.style.cssText = 'font-size:12px;color:#9fb2c9;line-height:1.5;margin-top:6px;';
+      addHint.textContent = recruitOpportunity
+        ? `${recruitOpportunity.name} доступен за ${recruitOpportunity.recruitCost ?? 0} эсс.`
+        : 'Открывает доступных рекрутов без отдельной вкладки.';
+      addBtn.appendChild(addHint);
+      leftPanel.appendChild(addBtn);
     }
 
-    function renderSectionTabs(container: HTMLElement) {
+    function renderSectionTabs(container: HTMLElement, actionable: WorkshopActionableState | null) {
       const tabs = document.createElement('div');
-      tabs.style.cssText = 'display:flex;flex-direction:column;gap:12px;margin-bottom:18px;';
+      tabs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px;';
 
-      const renderGroup = (groupId: 'hero' | 'roster', labelText: string, hintText: string, sections: WorkshopSection[]) => {
-        const group = document.createElement('div');
-        group.setAttribute('data-workshop-tabgroup', groupId);
-        group.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
-
-        const label = document.createElement('div');
-        label.setAttribute('data-workshop-tabgroup-label', groupId);
-        label.style.cssText = 'display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;';
-        label.innerHTML = `<span style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${labelText}</span><span style="font-size:12px;color:#6f87a5;">${hintText}</span>`;
-        group.appendChild(label);
-
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
-        sections.forEach(section => {
-          const button = document.createElement('button');
-          button.dataset.workshopTab = section;
-          button.textContent = SECTION_LABELS[section];
-          button.style.cssText = [
-            'border:none',
-            'border-radius:999px',
-            'padding:8px 14px',
-            'font-size:12px',
-            'font-weight:bold',
-            'cursor:pointer',
-            activeSection === section
-              ? 'background:#f0c36a;color:#1b2230;'
+      (Object.keys(SECTION_LABELS) as VisibleWorkshopSection[]).forEach((section) => {
+        const isActionable = actionable?.charId === selectedCharId && actionable.section === section;
+        const button = document.createElement('button');
+        button.dataset.workshopTab = section;
+        if (isActionable) button.dataset.workshopActionableSection = 'true';
+        button.textContent = SECTION_LABELS[section];
+        button.style.cssText = [
+          'border:none',
+          'border-radius:999px',
+          'padding:8px 14px',
+          'font-size:12px',
+          'font-weight:bold',
+          'cursor:pointer',
+          activeSection === section
+            ? 'background:#f0c36a;color:#1b2230;'
+            : isActionable
+              ? 'background:#243142;color:#f7d774;border:1px solid rgba(240,195,106,0.45);'
               : 'background:#121b2b;color:#95a2b8;border:1px solid #26374f;',
-          ].join(';');
-          button.addEventListener('click', () => selectSection(section));
-          row.appendChild(button);
-        });
+        ].join(';');
+        button.addEventListener('click', () => selectSection(section));
+        tabs.appendChild(button);
+      });
 
-        group.appendChild(row);
-        tabs.appendChild(group);
-      };
-
-      renderGroup('hero', 'ВЫБРАННЫЙ ГЕРОЙ', 'детали, навыки и экипировка', HERO_SECTIONS);
-      renderGroup('roster', 'РОСТЕР', 'глобальные решения мастерской', ROSTER_SECTIONS);
       container.appendChild(tabs);
     }
 
-    function renderHeroShowcase(container: HTMLElement, charId: string) {
+    function renderHeroHeader(container: HTMLElement, charId: string, actionable: WorkshopActionableState | null) {
       const hero = getHeroStats(charId);
       if (!hero) return;
-
       const { state, def, stats } = hero;
-      const showcase = document.createElement('section');
-      showcase.dataset.workshopHero = 'true';
-      showcase.style.cssText = 'display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:18px;align-items:stretch;';
 
-      const portrait = document.createElement('div');
-      portrait.style.cssText = [
-        'border-radius:18px',
-        'padding:20px',
-        'background:radial-gradient(circle at top, rgba(90,140,190,0.35), rgba(19,28,42,0.98) 58%)',
-        'border:1px solid #2c435f',
-        'display:flex',
-        'flex-direction:column',
-        'justify-content:space-between',
-        'min-height:280px',
-      ].join(';');
+      const headerCard = document.createElement('section');
+      headerCard.dataset.workshopHero = 'true';
+      headerCard.style.cssText = 'display:grid;grid-template-columns:minmax(180px,220px) minmax(0,1fr);gap:18px;padding:18px;border-radius:18px;background:linear-gradient(160deg,#111a29,#0d131f);border:1px solid #26374f;';
+
+      const portraitWrap = document.createElement('div');
+      portraitWrap.style.cssText = 'border-radius:16px;padding:14px;background:radial-gradient(circle at top, rgba(90,140,190,0.35), rgba(19,28,42,0.98) 58%);border:1px solid #2c435f;display:flex;align-items:center;justify-content:center;min-height:200px;';
       const weaponStyle = roster.getEquippedItems(charId).find(item => item.slot === 'weapon')?.weaponVisual;
       const armorWeight = roster.getEquippedItems(charId).find(item => item.slot === 'armor')?.armorWeight;
-      const portraitArt = createCharacterPreview({
+      portraitWrap.appendChild(createCharacterPreview({
         charId,
-        width: 260,
-        height: 240,
+        width: 180,
+        height: 180,
         equipmentVisual: { weaponStyle, armorWeight },
-      });
-      portrait.appendChild(portraitArt);
-      const roleRibbon = document.createElement('div');
-      roleRibbon.style.cssText = 'font-size:11px;color:#dfeaff;letter-spacing:.08em;font-weight:bold;text-transform:uppercase;';
-      roleRibbon.textContent = CLASS_LABELS[def.characterClass].toUpperCase();
-      portrait.appendChild(roleRibbon);
-      const quote = document.createElement('div');
-      quote.style.cssText = 'font-size:13px;color:#d7e4f5;line-height:1.6;max-width:220px;';
-      quote.textContent = `“${def.quote}”`;
-      portrait.appendChild(quote);
-      showcase.appendChild(portrait);
+      }));
+      headerCard.appendChild(portraitWrap);
 
-      const details = document.createElement('div');
-      details.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+      const info = document.createElement('div');
+      info.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
 
       const heading = document.createElement('div');
-      const name = document.createElement('div');
-      name.style.cssText = 'font-size:28px;font-weight:bold;color:#fff;';
-      name.textContent = def.name;
-      const meta = document.createElement('div');
-      meta.style.cssText = 'font-size:13px;color:#8fa4bf;margin-top:4px;';
-      meta.textContent = `${CLASS_LABELS[def.characterClass]} · ур. ${state.level} · ${def.passiveName}`;
-      heading.append(name, meta);
-      details.appendChild(heading);
+      heading.innerHTML = `
+        <div style="font-size:30px;font-weight:bold;color:#fff;">${def.name}</div>
+        <div style="font-size:13px;color:#8fa4bf;margin-top:4px;">${CLASS_LABELS[def.characterClass]} · ур. ${state.level} · ${def.passiveName}</div>
+      `;
+      info.appendChild(heading);
+
+      if (actionable?.charId === charId) {
+        const quickPath = document.createElement('div');
+        quickPath.dataset.workshopQuickPath = 'true';
+        quickPath.style.cssText = 'padding:10px 12px;border-radius:12px;background:rgba(240,195,106,0.12);border:1px solid rgba(240,195,106,0.36);font-size:12px;color:#f7d774;line-height:1.55;';
+        quickPath.textContent = `Следующий шаг: ${actionable.label}`;
+        info.appendChild(quickPath);
+      }
 
       const statsGrid = document.createElement('div');
       statsGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;';
@@ -331,40 +399,137 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       ].forEach(([labelText, valueText]) => {
         const tile = document.createElement('div');
         tile.style.cssText = 'padding:12px;border-radius:12px;background:#111927;border:1px solid #24364d;';
-        const label = document.createElement('div');
-        label.style.cssText = 'font-size:10px;color:#6f87a5;font-weight:bold;letter-spacing:.05em;';
-        label.textContent = labelText;
-        const value = document.createElement('div');
-        value.style.cssText = 'font-size:18px;color:#fff;margin-top:4px;';
-        value.textContent = valueText;
-        tile.append(label, value);
+        tile.innerHTML = `<div style="font-size:10px;color:#6f87a5;font-weight:bold;letter-spacing:.05em;">${labelText}</div><div style="font-size:18px;color:#fff;margin-top:4px;">${valueText}</div>`;
         statsGrid.appendChild(tile);
       });
-      details.appendChild(statsGrid);
+      info.appendChild(statsGrid);
+
+      const summaryRow = document.createElement('div');
+      summaryRow.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;';
+      const gearCard = document.createElement('div');
+      gearCard.style.cssText = 'padding:12px;border-radius:12px;background:#121b2b;border:1px solid #26374f;';
+      gearCard.innerHTML = `<div style="font-size:10px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">ЭКИПИРОВКА</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${getEquipmentSummary(charId)}</div>`;
+      summaryRow.appendChild(gearCard);
 
       const passiveCard = document.createElement('div');
-      passiveCard.style.cssText = 'padding:14px;border-radius:14px;background:#121b2b;border:1px solid #26374f;';
-      passiveCard.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">КЛЮЧЕВАЯ ПАССИВКА</div><div style="font-size:15px;font-weight:bold;color:#fff;margin-top:6px;">${def.passiveName}</div><div style="font-size:13px;color:#c8d3e1;line-height:1.55;margin-top:6px;">${def.passiveDesc}</div>`;
-      details.appendChild(passiveCard);
+      passiveCard.style.cssText = 'padding:12px;border-radius:12px;background:#121b2b;border:1px solid #26374f;';
+      passiveCard.innerHTML = `<div style="font-size:10px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">ПАССИВКА</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${def.passiveDesc}</div>`;
+      summaryRow.appendChild(passiveCard);
+      info.appendChild(summaryRow);
 
-      const equipmentCard = document.createElement('div');
-      equipmentCard.style.cssText = 'padding:14px;border-radius:14px;background:#121b2b;border:1px solid #26374f;';
-      equipmentCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">ЭКИПИРОВКА</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${getEquipmentSummary(charId)}</div>`;
-      details.appendChild(equipmentCard);
+      if (state.skillPoints > 0) {
+        const skillPoints = document.createElement('div');
+        skillPoints.style.cssText = 'font-size:12px;color:#f1c40f;';
+        skillPoints.textContent = `✦ Доступно очков навыка: ${state.skillPoints}`;
+        info.appendChild(skillPoints);
+      }
 
-      showcase.appendChild(details);
-      container.appendChild(showcase);
+      headerCard.appendChild(info);
+      container.appendChild(headerCard);
     }
 
-    function renderSkillsSection(container: HTMLElement, charId: string) {
-      syncSelectedSkillNode();
+    function renderCharactersSection(container: HTMLElement, charId: string) {
+      const hero = getHeroStats(charId);
+      if (!hero) return;
+      const { def } = hero;
+
+      const content = document.createElement('div');
+      content.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;';
+
+      const roleCard = document.createElement('section');
+      roleCard.style.cssText = 'padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;';
+      roleCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">РОЛЬ В БОЮ</div><div style="font-size:14px;color:#dce6f4;line-height:1.6;margin-top:8px;">${CLASS_LABELS[def.characterClass]}: ${def.quote}</div>`;
+      content.appendChild(roleCard);
+
+      const gearCard = document.createElement('section');
+      gearCard.style.cssText = 'padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;';
+      gearCard.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">ПОЧЕМУ ЭТОТ ГЕРОЙ В ЦИКЛЕ</div><div style="font-size:14px;color:#dce6f4;line-height:1.6;margin-top:8px;">Следи за пассивкой и текущей экипировкой: после боя именно здесь видно, куда лучше вложить награду.</div>`;
+      content.appendChild(gearCard);
+
+      container.appendChild(content);
+    }
+
+    function renderRecruitPanel(container: HTMLElement) {
+      const headerCard = document.createElement('section');
+      headerCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
+      headerCard.dataset.workshopRosterScope = 'true';
+      headerCard.innerHTML = '<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">+ ДОБАВИТЬ В РОСТЕР</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Рекрут теперь добавляется прямо из ростера. После найма герой сразу появится слева и станет активным.</div>';
+      container.appendChild(headerCard);
+
+      const recruitList = document.createElement('div');
+      recruitList.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:18px;';
+      container.appendChild(recruitList);
+
+      const lockedRecruits = roster.getRecruitable().filter((recruit) => !roster.getState(recruit.id)?.unlocked);
+      if (lockedRecruits.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:16px;border-radius:14px;background:#101724;border:1px dashed #2f4056;color:#8fa4bf;font-size:13px;';
+        empty.textContent = 'Все доступные рекруты уже в ростере.';
+        recruitList.appendChild(empty);
+        return;
+      }
+
+      for (const recruit of lockedRecruits) {
+        const recruitState = roster.getState(recruit.id);
+        if (!recruitState) continue;
+
+        const card = document.createElement('section');
+        card.dataset.recruitCard = recruit.id;
+        card.style.cssText = 'border:1px solid #253044;border-radius:14px;background:#131b28;padding:16px;display:flex;flex-direction:column;gap:10px;';
+
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;';
+        top.innerHTML = `<div><div style="font-size:17px;font-weight:bold;">${recruit.name}</div><div style="font-size:11px;color:#7f96b2;line-height:1.5;">${CLASS_LABELS[recruit.characterClass]} · ${recruit.passiveName}</div></div><div style="font-size:12px;color:#8fd3ff;font-weight:bold;">${recruit.recruitCost ?? 0} эсс.</div>`;
+        card.appendChild(top);
+
+        const desc = document.createElement('div');
+        desc.style.cssText = 'font-size:12px;color:#c0c8d5;line-height:1.6;min-height:54px;';
+        desc.textContent = recruit.passiveDesc;
+        card.appendChild(desc);
+
+        const actionRow = document.createElement('div');
+        actionRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+        const stateLabel = document.createElement('div');
+        stateLabel.style.cssText = 'font-size:12px;color:#7f96b2;';
+        stateLabel.textContent = 'Добавить в ростер';
+        actionRow.appendChild(stateLabel);
+
+        const hireBtn = document.createElement('button');
+        hireBtn.dataset.recruitHire = recruit.id;
+        hireBtn.textContent = 'Нанять';
+        hireBtn.disabled = roster.getEssence() < (recruit.recruitCost ?? 0);
+        hireBtn.style.cssText = [
+          'border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:bold;',
+          `background:${hireBtn.disabled ? '#2a3340' : '#1f8f55'}`,
+          `color:${hireBtn.disabled ? '#6b7686' : '#fff'}`,
+          `cursor:${hireBtn.disabled ? 'default' : 'pointer'}`,
+        ].join(';');
+        hireBtn.addEventListener('click', () => {
+          if (!roster.recruit(recruit.id)) return;
+          selectedCharId = recruit.id;
+          activeSection = 'characters';
+          recruitPanelOpen = false;
+          syncSelectedSkillNode();
+          refreshEssence();
+          renderRoster();
+          renderRight();
+        });
+        actionRow.appendChild(hireBtn);
+
+        card.appendChild(actionRow);
+        recruitList.appendChild(card);
+      }
+    }
+
+    function renderSkillsSection(container: HTMLElement, charId: string, actionable: WorkshopActionableState | null) {
+      syncSelectedSkillNode(actionable?.charId === charId && actionable.kind === 'skill' ? actionable.nodeId ?? null : null);
       const tree = getTree(charId);
       const state = roster.getState(charId);
       if (!tree || !state) return;
 
       const topCard = document.createElement('section');
       topCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
-      topCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">НАВЫКИ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Выбери узел слева, чтобы увидеть требования и полный payoff. Текущий герой сохраняется при переключении разделов.</div>`;
+      topCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">НАВЫКИ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Выбери узел слева, чтобы увидеть payoff. Если после боя есть очко навыка, следующий рекомендуемый узел уже подсвечен.</div>`;
       container.appendChild(topCard);
 
       const layout = document.createElement('div');
@@ -382,6 +547,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           renderRight();
         },
         onUpdate: () => {
+          syncFocusToActionable(true);
           renderRoster();
           renderRight();
         },
@@ -410,17 +576,17 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         requirement.textContent = getNodeRequirement(charId, activeNode);
         detailCard.appendChild(requirement);
 
-        const lines = document.createElement('div');
-        lines.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
-        describeNodePayoff(activeNode).forEach(line => {
+        describeSkillNode(activeNode).forEach(line => {
           const row = document.createElement('div');
           row.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.5;';
           row.textContent = line;
-          lines.appendChild(row);
+          detailCard.appendChild(row);
         });
-        detailCard.appendChild(lines);
 
         const unlockBtn = document.createElement('button');
+        if (actionable?.kind === 'skill' && actionable.charId === charId && actionable.nodeId === activeNode.id) {
+          unlockBtn.dataset.workshopActionableNode = 'true';
+        }
         unlockBtn.textContent = state.unlockedNodes.includes(activeNode.id) ? 'Узел уже изучен' : 'Изучить узел';
         unlockBtn.disabled = !canUnlock(state, activeNode.id);
         unlockBtn.style.cssText = [
@@ -430,13 +596,14 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           'padding:12px 14px',
           'font-size:13px',
           'font-weight:bold',
-          `background:${unlockBtn.disabled ? '#243041' : '#1f8f55'}`,
-          `color:${unlockBtn.disabled ? '#6f87a5' : '#fff'}`,
+          `background:${unlockBtn.disabled ? '#243041' : actionable?.nodeId === activeNode.id ? '#f0c36a' : '#1f8f55'}`,
+          `color:${unlockBtn.disabled ? '#6f87a5' : actionable?.nodeId === activeNode.id ? '#1b2230' : '#fff'}`,
           `cursor:${unlockBtn.disabled ? 'default' : 'pointer'}`,
         ].join(';');
         if (!unlockBtn.disabled) {
           unlockBtn.addEventListener('click', () => {
             if (!roster.unlockSkillNode(charId, activeNode.id)) return;
+            syncFocusToActionable(true);
             renderRoster();
             renderRight();
           });
@@ -448,90 +615,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       container.appendChild(layout);
     }
 
-    function renderRecruitsSection(container: HTMLElement) {
-      const headerCard = document.createElement('section');
-      headerCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
-      headerCard.dataset.workshopRosterScope = 'true';
-      headerCard.innerHTML = '<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">РЕКРУТЫ И РОСТЕР</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Найм расходует общую эссенцию и расширяет весь ростер. Выбранный слева герой не меняется: здесь ты принимаешь глобальное решение для мастерской.</div>';
-      container.appendChild(headerCard);
-
-      const recruitList = document.createElement('div');
-      recruitList.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;';
-      container.appendChild(recruitList);
-
-      for (const recruit of roster.getRecruitable()) {
-        const recruitState = roster.getState(recruit.id);
-        if (!recruitState) continue;
-
-        const card = document.createElement('section');
-        card.dataset.recruitCard = recruit.id;
-        card.style.cssText = 'border:1px solid #253044;border-radius:14px;background:#131b28;padding:16px;display:flex;flex-direction:column;gap:10px;';
-
-        const top = document.createElement('div');
-        top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;';
-
-        const nameWrap = document.createElement('div');
-        const name = document.createElement('div');
-        name.style.cssText = 'font-size:17px;font-weight:bold;';
-        name.textContent = recruit.name;
-        const role = document.createElement('div');
-        role.style.cssText = 'font-size:11px;color:#7f96b2;line-height:1.5;';
-        role.textContent = `${CLASS_LABELS[recruit.characterClass]} · ${recruit.passiveName}`;
-        nameWrap.append(name, role);
-        top.appendChild(nameWrap);
-
-        const price = document.createElement('div');
-        price.style.cssText = 'font-size:12px;color:#8fd3ff;font-weight:bold;';
-        price.textContent = `${recruit.recruitCost ?? 0} эсс.`;
-        top.appendChild(price);
-        card.appendChild(top);
-
-        const desc = document.createElement('div');
-        desc.style.cssText = 'font-size:12px;color:#c0c8d5;line-height:1.6;min-height:54px;';
-        desc.textContent = recruit.passiveDesc;
-        card.appendChild(desc);
-
-        const actionRow = document.createElement('div');
-        actionRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
-
-        const stateLabel = document.createElement('div');
-        stateLabel.style.cssText = `font-size:12px;color:${recruitState.unlocked ? '#6ed18d' : '#7f96b2'};`;
-        stateLabel.textContent = recruitState.unlocked ? 'Уже в ростере' : 'Требует найма';
-        actionRow.appendChild(stateLabel);
-
-        const hireBtn = document.createElement('button');
-        hireBtn.dataset.recruitHire = recruit.id;
-        hireBtn.textContent = recruitState.unlocked ? 'Нанят' : 'Нанять';
-        hireBtn.disabled = recruitState.unlocked || roster.getEssence() < (recruit.recruitCost ?? 0);
-        hireBtn.style.cssText = [
-          'border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:bold;',
-          `background:${hireBtn.disabled ? '#2a3340' : '#1f8f55'}`,
-          `color:${hireBtn.disabled ? '#6b7686' : '#fff'}`,
-          `cursor:${hireBtn.disabled ? 'default' : 'pointer'}`,
-        ].join(';');
-        hireBtn.addEventListener('click', () => {
-          if (!roster.recruit(recruit.id)) return;
-          selectedCharId = recruit.id;
-          syncSelectedSkillNode();
-          refreshEssence();
-          renderRoster();
-          renderRight();
-        });
-        actionRow.appendChild(hireBtn);
-
-        card.appendChild(actionRow);
-        recruitList.appendChild(card);
-      }
-    }
-
     function renderRight() {
       rightPanel.innerHTML = '';
-      renderSectionTabs(rightPanel);
-
-      if (activeSection === 'recruits') {
-        renderRecruitsSection(rightPanel);
-        return;
-      }
+      const actionable = getSelectedActionable();
 
       if (!selectedCharId) {
         const hint = document.createElement('div');
@@ -541,39 +627,46 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         return;
       }
 
+      renderHeroHeader(rightPanel, selectedCharId, actionable);
+      renderSectionTabs(rightPanel, actionable);
+
+      if (recruitPanelOpen) {
+        renderRecruitPanel(rightPanel);
+      }
+
       if (activeSection === 'characters') {
-        renderHeroShowcase(rightPanel, selectedCharId);
+        renderCharactersSection(rightPanel, selectedCharId);
         return;
       }
 
       if (activeSection === 'skills') {
-        renderSkillsSection(rightPanel, selectedCharId);
+        renderSkillsSection(rightPanel, selectedCharId, actionable);
         return;
       }
 
-      if (activeSection === 'equipment') {
-        rightPanel.appendChild(createEquipmentPanel({
-          activeCharId: selectedCharId,
-          onActiveCharChange: (charId) => selectChar(charId),
-          onEquipmentChanged: () => renderRight(),
-        }));
-        return;
-      }
-
+      const equipmentHint = getCharacterEquipmentUpgradeHint(selectedCharId);
+      rightPanel.appendChild(createEquipmentPanel({
+        activeCharId: selectedCharId,
+        onActiveCharChange: (charId) => selectChar(charId),
+        onEquipmentChanged: () => {
+          syncFocusToActionable(true);
+          renderRoster();
+          renderRight();
+        },
+        actionableItemId: actionable?.charId === selectedCharId && actionable.kind === 'equipment'
+          ? actionable.itemId ?? null
+          : equipmentHint?.itemId ?? null,
+      }));
     }
 
-    const first = roster.getUnlocked()[0];
-    if (initialCharId && roster.getState(initialCharId)?.unlocked) {
-      selectedCharId = initialCharId;
-    } else if (first) {
-      selectedCharId = first.id;
-    }
-    syncSelectedSkillNode();
-
-    renderRoster();
     refreshEssence();
+    if (selectedCharId) {
+      syncSelectedSkillNode(initialActionable?.charId === selectedCharId && initialActionable.kind === 'skill'
+        ? initialActionable.nodeId ?? null
+        : null);
+    }
+    renderRoster();
     renderRight();
-
     document.body.appendChild(overlay);
   });
 }

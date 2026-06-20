@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ScriptLibrary } from '../core/scriptLibrary';
 import { Rule } from '../core/scriptEngine';
+import { createPriorityScript } from '../core/scriptEngine';
 
 class MemoryStorage {
   private values = new Map<string, string>();
@@ -22,7 +23,7 @@ describe('ScriptLibrary', () => {
     const copy = library.duplicateActive('archer', 'Против босса');
     expect(copy?.name).toBe('Против босса');
     expect(library.getCharacter('archer')?.active).toBe(copy?.id);
-    expect(library.getActiveRules('archer')).toEqual(rules);
+    expect(library.getActiveRules('archer')).toEqual({ version: 1, rules });
   });
 
   it('ограничивает библиотеку пятью пресетами', () => {
@@ -41,5 +42,14 @@ describe('ScriptLibrary', () => {
 
     expect(library.getCharacter('archer')).toBeNull();
     expect(storage.getItem('automate_rpg_script_library_v1')).toBeNull();
+  });
+
+  it('нормализует новый формат с приоритетами', () => {
+    const library = new ScriptLibrary(new MemoryStorage());
+    const script = createPriorityScript([{ id: 'p1', enabled: true, selector: { type: 'enemy_class', value: 'support' } }], rules);
+
+    library.ensureCharacter('archer', script);
+
+    expect(library.getActiveRules('archer')).toEqual(script);
   });
 });

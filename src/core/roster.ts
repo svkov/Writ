@@ -1,11 +1,13 @@
 import { AttackType, CharacterClass } from './components';
-import { canUnlock, applyNodeBonus } from './skillTree';
+import { canUnlock, applyNodeBonus, getTree, type SkillNode } from './skillTree';
 import {
   applyEquipmentStats,
   canEquipItem,
   createEmptyLoadout,
   EquipmentItem,
+  EquipmentSlot,
   EquipmentLoadout,
+  findBestObviousEquipmentUpgrade,
   getConditionUnlockKeys,
   getEquipmentItem,
   getEquipmentItems,
@@ -56,6 +58,7 @@ interface RosterSaveData {
   essence: number;
   automationUnlocked?: boolean;
   firstAutoWinShown?: boolean;
+  firstEditorTutorialSeen?: boolean;
 }
 
 export interface CharacterCombatStatsView {
@@ -73,6 +76,21 @@ export interface OwnedItemContext {
   reason: string | null;
 }
 
+export type WorkshopActionableSection = 'characters' | 'skills' | 'equipment';
+
+export interface WorkshopActionableState {
+  charId: string;
+  charName: string;
+  section: WorkshopActionableSection;
+  kind: 'skill' | 'equipment';
+  label: string;
+  description: string;
+  nodeId?: string;
+  slot?: EquipmentSlot;
+  itemId?: string;
+  itemName?: string;
+}
+
 const STORAGE_KEY = 'automate_rpg_roster_v1';
 const CLASS_LABELS: Record<CharacterClass, string> = {
   archer: 'Стрелок',
@@ -88,6 +106,12 @@ const OWNER_LABELS: Record<string, string> = {
   kaios: 'Кайосе',
   grim: 'Гриме',
 };
+const EQUIPMENT_SLOT_LABELS: Record<EquipmentSlot, string> = {
+  weapon: 'Оружие',
+  armor: 'Броня',
+  relic: 'Реликвия',
+};
+const EQUIPMENT_SLOT_ORDER: EquipmentSlot[] = ['weapon', 'armor', 'relic'];
 
 export const CHARACTER_DEFS: CharacterDef[] = [
   {
@@ -209,6 +233,7 @@ export class Roster {
   private essence = 0;
   private automationUnlocked = false;
   private firstAutoWinShown = false;
+  private firstEditorTutorialSeen = false;
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -221,6 +246,7 @@ export class Roster {
     this.essence = 0;
     this.automationUnlocked = false;
     this.firstAutoWinShown = false;
+    this.firstEditorTutorialSeen = false;
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
         id: def.id,
@@ -286,9 +312,20 @@ export class Roster {
     return this.firstAutoWinShown;
   }
 
+  hasSeenFirstEditorTutorial(): boolean {
+    return this.firstEditorTutorialSeen;
+  }
+
   markFirstAutoWinShown(): boolean {
     if (this.firstAutoWinShown) return false;
     this.firstAutoWinShown = true;
+    this.save();
+    return true;
+  }
+
+  markFirstEditorTutorialSeen(): boolean {
+    if (this.firstEditorTutorialSeen) return false;
+    this.firstEditorTutorialSeen = true;
     this.save();
     return true;
   }
@@ -378,6 +415,13 @@ export class Roster {
       if (s.unlocked) total += s.skillPoints;
     }
     return total;
+  }
+
+  getRecruitOpportunity(): CharacterDef | null {
+    return this.getRecruitable().find((recruit) => {
+      const state = this.getState(recruit.id);
+      return !state?.unlocked && (recruit.recruitCost ?? 0) <= this.essence;
+    }) ?? null;
   }
 
   getOwnedItemIds(): string[] {
@@ -499,6 +543,92 @@ export class Roster {
     return false;
   }
 
+  getNextWorkshopActionable(): WorkshopActionableState | null {
+    for (const state of this.getUnlocked()) {
+      const skillAction = this.getSkillActionableForChar(state.id);
+      if (skillAction) return skillAction;
+    }
+
+    for (const state of this.getUnlocked()) {
+      const equipmentAction = this.getEquipmentActionableForChar(state.id);
+      if (equipmentAction) return equipmentAction;
+    }
+
+    return null;
+  }
+
+  getWorkshopActionables(): WorkshopActionableState[] {
+    const actions: WorkshopActionableState[] = [];
+    for (const state of this.getUnlocked()) {
+      const skillAction = this.getSkillActionableForChar(state.id);
+      if (skillAction) actions.push(skillAction);
+      const equipmentAction = this.getEquipmentActionableForChar(state.id);
+      if (equipmentAction) actions.push(equipmentAction);
+    }
+    return actions;
+  }
+
+  private getSkillActionableForChar(charId: string): WorkshopActionableState | null {
+    const state = this.getState(charId);
+    const def = this.getDef(charId);
+    const node = this.getFirstUnlockableSkillNode(charId);
+    if (!state || !def || !node || state.skillPoints <= 0) return null;
+
+    return {
+      charId,
+      charName: def.name,
+      section: 'skills',
+      kind: 'skill',
+      label: `${def.name} -> Навыки -> ${node.name}`,
+      description: `${def.name}: изучи ${node.name} за 1 очко навыка.`,
+      nodeId: node.id,
+    };
+  }
+
+  private getEquipmentActionableForChar(charId: string): WorkshopActionableState | null {
+    const state = this.getState(charId);
+    const def = this.getDef(charId);
+    if (!state || !def) return null;
+
+    const contexts = this.getOwnedItemsForCharacter(charId);
+    for (const slot of EQUIPMENT_SLOT_ORDER) {
+      const currentItem = getEquipmentItem(state.equipment[slot]);
+      const candidates = contexts
+        .filter((context) => context.item.slot === slot && context.canEquip && !context.isEquippedByChar)
+        .map((context) => context.item);
+      const bestUpgrade = findBestObviousEquipmentUpgrade(currentItem, candidates);
+      if (!bestUpgrade) continue;
+
+      return {
+        charId,
+        charName: def.name,
+        section: 'equipment',
+        kind: 'equipment',
+        label: `${def.name} -> ${EQUIPMENT_SLOT_LABELS[slot]} -> ${bestUpgrade.name}`,
+        description: `${def.name}: надень ${bestUpgrade.name} в разделе «${EQUIPMENT_SLOT_LABELS[slot]}».`,
+        slot,
+        itemId: bestUpgrade.id,
+        itemName: bestUpgrade.name,
+      };
+    }
+
+    return null;
+  }
+
+  private getFirstUnlockableSkillNode(charId: string): SkillNode | null {
+    const state = this.getState(charId);
+    const tree = getTree(charId);
+    if (!state || !tree || state.skillPoints <= 0) return null;
+
+    for (const branch of tree.branches) {
+      for (const node of branch.nodes) {
+        if (canUnlock(state, node.id)) return node;
+      }
+    }
+
+    return null;
+  }
+
   private load() {
     const raw = this.storage?.getItem(STORAGE_KEY);
     if (!raw) return;
@@ -534,6 +664,7 @@ export class Roster {
       this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
       this.automationUnlocked = this.resolveAutomationUnlocked(parsed, restoredStates);
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
+      this.firstEditorTutorialSeen = this.resolveFirstEditorTutorialSeen(parsed, restoredStates);
     } catch {
       this.reset();
     }
@@ -567,6 +698,17 @@ export class Roster {
     return this.resolveAutomationUnlocked(parsed, restoredStates);
   }
 
+  private resolveFirstEditorTutorialSeen(
+    parsed: Partial<RosterSaveData>,
+    restoredStates: Map<string, CharacterState>,
+  ): boolean {
+    if (typeof parsed.firstEditorTutorialSeen === 'boolean') {
+      return parsed.firstEditorTutorialSeen;
+    }
+
+    return this.resolveAutomationUnlocked(parsed, restoredStates);
+  }
+
   private save() {
     this.storage?.setItem(STORAGE_KEY, JSON.stringify({
       states: Array.from(this.states.values()),
@@ -574,6 +716,7 @@ export class Roster {
       essence: this.essence,
       automationUnlocked: this.automationUnlocked,
       firstAutoWinShown: this.firstAutoWinShown,
+      firstEditorTutorialSeen: this.firstEditorTutorialSeen,
     } satisfies RosterSaveData));
   }
 }

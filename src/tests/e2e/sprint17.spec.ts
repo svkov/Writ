@@ -19,12 +19,11 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
     await loadBattleDirect(page);
     await forceVictory(page);
 
-    // Ждём итоговый overlay после победы и открываем вкладку роста
+    // Ждём итоговый overlay после победы: рост теперь на первом экране summary
     await page.waitForFunction(() => {
       const el = document.getElementById('result-overlay');
       return el ? window.getComputedStyle(el).display !== 'none' : false;
     }, { timeout: 120000 });
-    await page.getByRole('button', { name: 'Рост' }).click();
 
     await expect(page.locator('#result-detail')).toContainText('очко скиллов');
     await expect(page.locator('#levelup-bonuses')).toHaveCount(0);

@@ -1,4 +1,5 @@
-import type { Rule } from './scriptEngine';
+import { cloneCharacterScript, normalizeCharacterScript } from './scriptEngine';
+import type { CharacterScript, CharacterScriptInput } from './scriptEngine';
 
 export type ReplayEvent =
   | { t: number; type: 'attack'; from: string; to: string; dmg: number }
@@ -30,7 +31,7 @@ export interface ReplayData {
   startedAt: number;
   durationMs: number;
   participants: ReplayParticipant[];
-  scriptsByCharId: Record<string, Rule[]>;
+  scriptsByCharId: Record<string, CharacterScript>;
   partyOrder: string[];
   events: ReplayEvent[];
 }
@@ -39,30 +40,12 @@ interface ReplayStartPayload {
   mode: ReplayData['mode'];
   battleLabel: string;
   participants: ReplayParticipant[];
-  scriptsByCharId: Record<string, Rule[]>;
+  scriptsByCharId: Record<string, CharacterScriptInput>;
   partyOrder: string[];
 }
 
 interface ReplayFinishPayload {
   resultLabel: string;
-}
-
-function cloneRules(rules: Rule[]): Rule[] {
-  return rules.map(rule => ({
-    ...rule,
-    condition: {
-      ...rule.condition,
-      param: rule.condition.param ? { ...rule.condition.param } : null,
-    },
-    conditions: rule.conditions?.map(condition => ({
-      ...condition,
-      param: condition.param ? { ...condition.param } : null,
-    })),
-    action: {
-      ...rule.action,
-      param: rule.action.param ? { ...rule.action.param } : null,
-    },
-  }));
 }
 
 function cloneReplayEvent(event: ReplayEvent): ReplayEvent {
@@ -92,7 +75,7 @@ class ReplayRecorder {
           spawnTimeMs: participant.spawnTimeMs ?? 0,
         })),
         scriptsByCharId: Object.fromEntries(
-          Object.entries(payload.scriptsByCharId).map(([charId, rules]) => [charId, cloneRules(rules)]),
+          Object.entries(payload.scriptsByCharId).map(([charId, script]) => [charId, normalizeCharacterScript(script)]),
         ),
         partyOrder: [...payload.partyOrder],
         events: [],
@@ -143,7 +126,7 @@ class ReplayRecorder {
       ...this.lastBattle,
       participants: this.lastBattle.participants.map(participant => ({ ...participant })),
       scriptsByCharId: Object.fromEntries(
-        Object.entries(this.lastBattle.scriptsByCharId).map(([charId, rules]) => [charId, cloneRules(rules)]),
+        Object.entries(this.lastBattle.scriptsByCharId).map(([charId, script]) => [charId, cloneCharacterScript(script)]),
       ),
       partyOrder: [...this.lastBattle.partyOrder],
       events: this.lastBattle.events.map(cloneReplayEvent),

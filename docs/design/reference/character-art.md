@@ -31,7 +31,15 @@ particleContainer
 ### Обновить конструктор
 
 ```ts
-type CharType = 'archer' | 'healer' | 'paladin' | 'thug' | 'enemy_healer' | 'default';
+type CharType =
+  | 'archer' | 'healer' | 'paladin'
+  | 'zara' | 'kaios' | 'grim'
+  | 'thug' | 'guard' | 'enemy_healer'
+  | 'swamp_shaman' | 'cave_summoner'
+  | 'armor_breaker' | 'shield_bearer'
+  | 'chapter2_boss'
+  | 'cave_minion' | 'bone_guard_minion'
+  | 'default';
 
 constructor(
   private w: number,
@@ -54,7 +62,7 @@ const charType = (charIdComp?.charId ?? 'default') as CharType;
 renderer = new CharacterRenderer(transform.width, transform.height, charType, faction?.side ?? 'enemy');
 ```
 
-Текущие значения `charId` у игроков: `'archer'`, `'healer'`, `'paladin'` — точно совпадают с `CharType`.
+Текущие значения `charId` у игроков: `'archer'`, `'healer'`, `'paladin'`, `'zara'`, `'kaios'`, `'grim'` — совпадают с `CharType`.
 
 ### charId для врагов
 
@@ -69,6 +77,8 @@ if (config.charKind) {
 Назначить существующим врагам в `LEVELS`:
 - Громила (type warrior с саблей) → `charKind: 'thug'`
 - Враг с лечением (`heal` поле задано) → `charKind: 'enemy_healer'`
+- Элитки/босс Главы 2 → `swamp_shaman`, `cave_summoner`, `armor_breaker`, `shield_bearer`, `chapter2_boss`
+- Суммоны → `cave_minion`, `bone_guard_minion`
 
 ---
 
@@ -221,6 +231,58 @@ Faction: enemy, facing left. **Худощавый** в отличие от Гр�
 **Основная рука** (`armGfx`) — кадило: рука поднята. Цепь — серия маленьких точек или маленьких прямоугольников (3–4 звена, тёмно-коричневые). Кадило на конце — скруглённый прямоугольник или овал бронзового цвета. При анимации spell: armGfx раскачивается (`rotation` ±0.3 рад).
 
 **Офф-рука** (`offArmGfx`) — зелье: рука чуть приподнята. Флакон: маленький `roundRect` (красный), горлышко — маленький прямоугольник сверху (тёмный), пробка — крошечный квадрат.
+
+---
+
+## Спринт 37 — новые role cues
+
+### Зара (`charType: 'zara'`)
+
+- Силуэт: тонкий battle-caster с высоким воротом, ember-посохом и ядовитой колбой в off-hand.
+- Палитра: `0x92343b` robe, `0xffd48c` lining, `0x5dd1c2` poison accent, `0xffd95c` ember.
+- Art note: любые weapon/skill overrides должны продолжать связку `staff + vial`, не превращая Зару в melee-юнита.
+
+### Кайос (`charType: 'kaios'`)
+
+- Силуэт: forward-leaning берсерк, широкий тесак, открытые руки и грубая red-brown броня.
+- Палитра: `0x5b2119` leather, `0xd8c3a4` bandage, `0xa8a39b` blade, `0x7b1f16` blood accent.
+- Art note: апгрейды должны усиливать ощущение rush/berserk, а не танкового frontliner.
+
+### Грим (`charType: 'grim'`)
+
+- Силуэт: призыватель-саппорт в фиолетовой мантии, костяной headpiece staff-а и soul-lantern в off-hand.
+- Палитра: `0x43306e` robe, `0xb7abff` trim, `0x9ff7de` soul glow, `0xe7ebff` bone.
+- Art note: summon/debuff-визуалы должны держать cold necro cue и не забивать silhouette фронтовыми деталями.
+
+### Шаман болот (`charType: 'swamp_shaman'`)
+
+- Силуэт: hooded buff-support с reed-плечами, тотемом и зелёным rally-glow.
+- Палитра: `0x536d43`, `0x91af6a`, `0xa8f574`.
+- Art note: не путать с `enemy_healer`; у шамана зелёная/тростниковая читаемость, а не бордово-лоскутная.
+
+### Призыватель пещер (`charType: 'cave_summoner'`)
+
+- Силуэт: ritual mage из камня и rope-слоёв, crystal focus в обеих руках.
+- Палитра: `0x6c5848`, `0x8c7964`, `0x6ec8ff`.
+- Art note: главное cue — summon/control, а не raw spell damage.
+
+### Бронебойщик (`charType: 'armor_breaker'`) и Щитовик (`charType: 'shield_bearer'`)
+
+- Бронебойщик: длинный spike-tool, острые ember-акценты, читается как `dangerous damage`.
+- Щитовик: широкий фронт, массивный shield с lava-линиями, читается как `tank defender`.
+- Art note: различие по форме важнее цвета; урон = длинный и острый, танк = широкий и закрытый.
+
+### Маршал бездны (`charType: 'chapter2_boss'`)
+
+- Силуэт: высокий phase-boss с horned mantle, dual ember/acid сигилами и посохом-командиром.
+- Палитра: `0x4b3b6b`, `0x7b65a8`, `0xff8d5d`, `0x87f0b3`.
+- Art note: даже при будущих фазовых эффектах должен оставаться читаем как boss, а не очередной mage.
+
+### Суммоны (`charType: 'cave_minion'`, `charType: 'bone_guard_minion'`)
+
+- `cave_minion`: низкий stony skirmisher с синим cave-glow.
+- `bone_guard_minion`: компактный skeletal guard с маленьким щитом/копьём и мятным свечением.
+- Art note: это вторичные silhouettes, но они всё равно не должны падать в `default`.
 
 ---
 

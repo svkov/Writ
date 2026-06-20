@@ -63,14 +63,11 @@ test.describe('Спринт 28 — мастерская читабельна и 
 
     await page.locator('[data-workshop-roster="healer"]').click();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
-    await expect(page.locator('[data-workshop-tabgroup-label="hero"]')).toContainText('ВЫБРАННЫЙ ГЕРОЙ');
-    await expect(page.locator('[data-workshop-tabgroup-label="roster"]')).toContainText('РОСТЕР');
 
     await page.locator('[data-workshop-tab="recruits"]').click();
-    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('весь ростер');
-    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('Выбранный слева герой не меняется');
+    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('добавляется прямо из ростера');
+    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('сразу появится слева');
 
-    await page.locator('[data-workshop-tab="characters"]').click();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
   });
 });

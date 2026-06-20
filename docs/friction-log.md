@@ -20,6 +20,44 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-20 · Спринт 37
+
+- **[env/auth]** dev-субагент смог сделать продуктовый коммит, но не смог выполнить второй docs-коммит из-за отклонённых escalated `git add`/`git status`, поэтому closing-docs остались в worktree · воспроизв.: раз в этом прогоне · где: шаг коммита доков sprint 37 · проверено: да · статус: fixed · действие: тимлид проверил docs-diff, поправил stale-ссылки и закоммитил closing-docs отдельным коммитом
+- **[env/auth]** полный Playwright прогон шумит proxy error `/e -> 127.0.0.1:4001`, когда локальный telemetry endpoint не поднят, но suite остаётся зелёным · воспроизв.: всегда в текущей среде · где: `npm run test:e2e` · проверено: да · статус: wontfix · действие: не блокирует приёмку; финальный e2e результат учитывается по exit code и числу passed tests
+- **[doc-inaccuracy]** после закрытия Core loop 2.0 в эпике остались ссылки на `../active/post-battle-summary-redesign.md` и `../active/workshop-fast-upgrades.md`, а `active-sprint.md` содержал пустой заголовок «Следующие спринты» · воспроизв.: раз · где: `docs/design/epics/core-loop-2.md`, `docs/active-sprint.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `reference`, пустой заголовок удалён
+
+---
+
+## 2026-06-20 · Спринт 36
+
+- **[doc-inaccuracy]** после переноса `post-battle-summary-redesign` и `workshop-fast-upgrades` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md` и `docs/backlog.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на старый путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/post-battle-summary-redesign.md` и `design/reference/workshop-fast-upgrades.md`
+- **[test-flaky]** старый E2E smoke статусов иногда снимал слой до фактической отрисовки `stun`/`rallied`, из-за чего `guardHasStun` мог быть ложным отрицанием · воспроизв.: иногда · где: `src/tests/e2e/sprint23.spec.ts` · проверено: да · статус: fixed · действие: тест ждёт появления нужных badge перед freeze-проверкой; полный `npm run test:e2e` прошёл 66/66
+- **[doc-inaccuracy]** после продвижения `active-sprint.md` на спринт 37 в roadmap остался текст о том, что «Спринт 36 продолжает...» · воспроизв.: раз · где: `docs/active-sprint.md` · проверено: да · статус: fixed · действие: roadmap-copy обновлён под текущий спринт 37
+
+---
+
+## 2026-06-20 · Спринт 35
+
+- **[doc-inaccuracy]** после переноса `arena-battle-prep` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md`, `docs/backlog.md` и `docs/design/epics/core-loop-2.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на старый путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/arena-battle-prep.md`
+- **[other]** `playwright.config.ts` может сам поднять `webServer`, но sprint-правило всё равно требует явный fresh Vite перед e2e · воспроизв.: всегда при запуске `npm run test:e2e` с конфигом webServer · где: шаг e2e · проверено: да · статус: wontfix · действие: независимая приёмка выполнена строгой последовательностью `pkill -f vite` -> `npm run dev` -> `npm run test:e2e`
+- **[env/auth]** sandboxed `git status` / `git log` / `git diff` продолжают печатать `xcrun_db ... Operation not permitted` из-за недоступного cache path, хотя команды возвращают полезный результат · воспроизв.: всегда в managed sandbox · где: git-команды в worktree · проверено: да · статус: wontfix · действие: постоянный подводный камень уже описан в журнале; write-шаги выполняются с escalated permissions
+
+---
+
+## 2026-06-20 · Спринт 34
+
+- **[doc-inaccuracy]** после переноса `target-priority-and-actions` из `design/active` в `design/reference` ссылки в `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md` и `docs/design/active/arena-battle-prep.md` должны обновляться в том же спринте, иначе pre-commit `lint:feedback`/ручная навигация указывают на несуществующий путь · воспроизв.: всегда после переноса без обновления ссылок · где: `git commit`, `docs/feedback-log.md`, `docs/backlog.md`, `docs/design/epics/core-loop-2.md`, `docs/design/active/arena-battle-prep.md` · проверено: да · статус: fixed · действие: ссылки обновлены на `design/reference/target-priority-and-actions.md`
+- **[env/auth]** sandboxed `git status` / `git log` / `git diff` продолжают печатать `xcrun_db ... Operation not permitted` из-за недоступного cache path, хотя команды возвращают полезный результат · воспроизв.: всегда в managed sandbox · где: git-команды в worktree · проверено: да · статус: wontfix · действие: постоянный подводный камень уже описан в журнале; write-шаги выполняются с escalated permissions
+
+---
+
+## 2026-06-20 · Спринт 33
+
+- **[env/auth]** новый sprint-worktree стартовал без `node_modules`, из-за чего `npm test` / `npm run build` / `npm run test:e2e` падают на отсутствующих `vitest`/`tsc` до подключения зависимостей · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_tl_33_37` · проверено: да · статус: wontfix · действие: для независимой приёмки подключён symlink на существующий `node_modules`; постоянное правило worktree не менялось
+- **[doc-inaccuracy]** после переноса design-doc из `active` в `reference` `lint:feedback` блокирует коммит, если ссылки в `docs/feedback-log.md` продолжают указывать на старые `design/active/*` пути · воспроизв.: всегда после переноса спринтовых доков без обновления feedback-ссылок · где: `docs/feedback-log.md`, `git commit` · проверено: да · статус: fixed · действие: ссылки F-16/F-27/F-28/F-33/F-37/F-39 обновлены на `design/reference/*`
+
+---
+
 ## 2026-06-14 · Спринт 31
 
 - **[code-smell]** `RenderSystem` регистрирует `window.addEventListener('resize', this._onResize)` в конструкторе, но не имеет `destroy()`-метода с `removeEventListener` — при создании более одного экземпляра (тесты, hot-reload) листенеры накапливаются · воспроизв.: нет в текущем single-instance использовании · где: `src/render/renderSystem.ts:45` · проверено: да · статус: backlog · действие: tech-debt; при введении destroy-жизненного-цикла добавить `removeEventListener`

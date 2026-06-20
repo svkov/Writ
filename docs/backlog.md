@@ -22,10 +22,9 @@
 
 | Спринт | Цель | Доки |
 |--------|------|------|
-| 34 | Приоритет целей вместо цепочек `сменить цель` | [target-priority-and-actions](design/active/target-priority-and-actions.md) |
-| 35 | Подготовка прямо на арене | [arena-battle-prep](design/active/arena-battle-prep.md) |
-| 36 | Награда -> быстрый апгрейд -> следующий бой | [post-battle-summary-redesign](design/active/post-battle-summary-redesign.md), [workshop-fast-upgrades](design/active/workshop-fast-upgrades.md) |
-| 37 | Образы рекрутов и монстров Главы 2 | [chapter2-and-recruits-art-pack](design/backlog/chapter2-and-recruits-art-pack.md) |
+| 34 | Приоритет целей вместо цепочек `сменить цель` | [target-priority-and-actions](design/reference/target-priority-and-actions.md) |
+| 35 | Подготовка прямо на арене | [arena-battle-prep](design/reference/arena-battle-prep.md) |
+| 36 | Награда -> быстрый апгрейд -> следующий бой | [post-battle-summary-redesign](design/reference/post-battle-summary-redesign.md), [workshop-fast-upgrades](design/reference/workshop-fast-upgrades.md) |
 
 Старые доки про разгрузку подготовки, team tactics и Мастерскую 2.0 остаются историей/контекстом, но новые задачи брать из Core loop 2.0: они отражают текущую продуктовую модель после последних плейтестов.
 

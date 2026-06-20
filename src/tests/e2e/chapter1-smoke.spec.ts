@@ -4,6 +4,7 @@ import {
   forceVictory,
   openPreparation,
   startBattleFromPreparation,
+  unlockedProfileSave,
   waitForAppReady,
   waitForWorldMap,
 } from './helpers';
@@ -32,18 +33,19 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Лагерь с лекарем');
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('лагерь лекаря');
+    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Tab или кликни по Лекарю');
+    await expect(page.locator('[data-enemy-ai-card="Лекарь"]')).toContainText('Лечит');
+    await expect(page.locator('[data-enemy-ai-card="Лекарь"]')).toContainText('Сначала выбери его целью');
     await startBattleFromPreparation(page);
     await forceVictory(page);
-    await page.getByRole('button', { name: 'Рост' }).click();
+    await expect(page.locator('#result-detail')).toContainText('P1: Лекарь');
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Логово громил');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
-    await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
-    const rulesCount = await page.locator('.rule-row').count();
-    expect(rulesCount).toBeGreaterThan(0);
+    await expect(page.locator('[data-enemy-ai-card="Страж"]')).toContainText('Мешает');
+    await expect(page.locator('#battle-script-panel')).toContainText('Лекарь');
     await startBattleFromPreparation(page, { autoMode: true });
     const autoModeRunning = await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
@@ -65,5 +67,26 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await closeResultOverlay(page, 'ГЛАВА 2');
 
     await expect(page.locator('text=ГЛАВА 2')).toBeVisible();
+  });
+
+  test('старый профиль с открытой автоматизацией не получает onboarding первого правила заново', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+        nodes: {
+          s1: 'completed',
+          s2: 'completed',
+          side1: 'available',
+          s3: 'available',
+        },
+      }));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Логово громил');
+
+    await expect(page.locator('#battle-script-panel')).toContainText('Лекарь');
   });
 });

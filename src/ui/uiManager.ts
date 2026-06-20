@@ -1,7 +1,8 @@
 // Менеджер пользовательского интерфейса
 
 import { renderFlowDiagram } from './flowRenderer';
-import { scriptEngine, Rule, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
+import { scriptEngine, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
+import type { CharacterScriptInput } from '../core/scriptEngine';
 import { playerSettings, type BattleSpeed } from '../core/playerSettings';
 
 export type TimeScale = BattleSpeed;
@@ -246,6 +247,64 @@ export class UIManager {
     this.switchTab('skills');
   }
 
+  public enterPlanningMode() {
+    this.inBattleMode = false;
+    this.battleScriptFlow = document.getElementById('battle-script-flow');
+    this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
+
+    const bottomBar = document.getElementById('bottom-bar');
+    bottomBar?.classList.remove('battle-mode');
+
+    const navBtns = document.getElementById('battle-nav-btns');
+    navBtns?.classList.remove('visible');
+
+    const backBtn = document.getElementById('battle-back-btn') as HTMLButtonElement | null;
+    const restartBtn = document.getElementById('battle-restart-btn') as HTMLButtonElement | null;
+    const skipBtn = document.getElementById('battle-skip-btn') as HTMLButtonElement | null;
+    if (backBtn) {
+      backBtn.onclick = null;
+      backBtn.style.display = 'none';
+    }
+    if (restartBtn) {
+      restartBtn.onclick = null;
+      restartBtn.style.display = 'none';
+    }
+    if (skipBtn) {
+      skipBtn.onclick = null;
+      skipBtn.style.display = 'none';
+    }
+
+    const panel = document.getElementById('battle-script-panel');
+    panel?.classList.add('visible');
+  }
+
+  public exitPlanningMode() {
+    const navBtns = document.getElementById('battle-nav-btns');
+    navBtns?.classList.remove('visible');
+
+    const backBtn = document.getElementById('battle-back-btn') as HTMLButtonElement | null;
+    const restartBtn = document.getElementById('battle-restart-btn') as HTMLButtonElement | null;
+    const skipBtn = document.getElementById('battle-skip-btn') as HTMLButtonElement | null;
+    if (backBtn) {
+      backBtn.onclick = null;
+      backBtn.style.display = '';
+    }
+    if (restartBtn) {
+      restartBtn.onclick = null;
+      restartBtn.style.display = '';
+    }
+    if (skipBtn) {
+      skipBtn.onclick = null;
+      skipBtn.style.display = 'none';
+    }
+
+    const panel = document.getElementById('battle-script-panel');
+    panel?.classList.remove('visible');
+
+    this.battleScriptFlow = null;
+    this.battleScriptTitleEl = null;
+  }
+
   public exitBattleMode() {
     this.inBattleMode = false;
 
@@ -272,10 +331,10 @@ export class UIManager {
     this.battleScriptTitleEl = null;
   }
 
-  public setScriptPanelContent(rules: Rule[], charId: string) {
+  public setScriptPanelContent(script: CharacterScriptInput, charId: string) {
     if (!this.battleScriptFlow) return;
     if (this.battleScriptTitleEl) this.battleScriptTitleEl.textContent = '⚡ СКРИПТ';
-    renderFlowDiagram(rules, this.battleScriptFlow, charId);
+    renderFlowDiagram(script, this.battleScriptFlow, charId);
   }
 
   public setBattleScriptLockedState(reason: string, title = '🔒 АВТОМАТИЗАЦИЯ') {
@@ -305,6 +364,19 @@ export class UIManager {
     this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
       el.style.color = '#333';
     });
+    this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-priority').forEach(priorityRow => {
+      priorityRow.style.borderColor = '#324562';
+      priorityRow.style.background = '#1b2334';
+    });
+
+    const selectedPriorityId = scriptEngine.getSelectedPriorityId(entityId);
+    if (selectedPriorityId) {
+      const priorityRow = this.battleScriptFlow.querySelector<HTMLElement>(`.flow-priority[data-priority-id="${selectedPriorityId}"]`);
+      if (priorityRow) {
+        priorityRow.style.borderColor = '#27ae60';
+        priorityRow.style.background = 'rgba(39,174,96,0.08)';
+      }
+    }
 
     if (!running || path.length === 0) return;
 
