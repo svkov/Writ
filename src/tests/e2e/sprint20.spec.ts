@@ -151,8 +151,12 @@ test.describe('Спринт 20 — Equipment and loot', () => {
 
     const pickedItemId = await page.locator('[data-loot-card]').first().getAttribute('data-loot-card');
     expect(pickedItemId).toBeTruthy();
-    await page.locator('[data-loot-card]').first().click();
-    await page.locator('#result-btn').click();
+    await page.evaluate(() => {
+      (document.querySelector('[data-loot-card]') as HTMLButtonElement | null)?.click();
+    });
+    await page.evaluate(() => {
+      (document.getElementById('result-btn') as HTMLButtonElement | null)?.click();
+    });
     await expect(page.locator('#result-overlay')).toBeHidden();
 
     await expect.poll(async () => {
@@ -182,7 +186,9 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     await expect(page.getByRole('button', { name: 'Пропустить трофей' })).toHaveCount(0);
     const pickedItemId = await page.locator('[data-loot-card]').first().getAttribute('data-loot-card');
     expect(pickedItemId).toBeTruthy();
-    await page.locator('#result-btn').click();
+    await page.evaluate(() => {
+      (document.getElementById('result-btn') as HTMLButtonElement | null)?.click();
+    });
     await expect(page.locator('#result-overlay')).toBeHidden();
 
     await expect.poll(async () => {

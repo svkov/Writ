@@ -39,7 +39,6 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await startBattleFromPreparation(page);
     await forceVictory(page);
     await expect(page.locator('#result-detail')).toContainText('P1: Лекарь');
-    await page.getByRole('button', { name: 'Рост' }).click();
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
     await closeResultOverlay(page, 'ГЛАВА 1');
 

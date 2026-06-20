@@ -154,7 +154,6 @@ test.describe('Спринт 24 — онбординг и поток сессии
     });
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
     await forceVictory(page);
-    await page.getByRole('button', { name: 'Рост' }).click();
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
 
     const automationUnlocked = await page.evaluate(async () => {

@@ -96,9 +96,10 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
     });
 
     await expect(page.locator('#result-overlay')).toBeVisible();
-    await expect(page.locator('#result-detail')).toContainText('ВЫБОР ТРОФЕЯ');
+    await expect(page.locator('#result-detail')).toContainText('ТРОФЕЙ / НАГРАДА');
     await expect(page.locator('[data-loot-card="hunter_bow"]')).toHaveCSS('border-top-color', 'rgb(47, 140, 255)');
     await expect(page.locator('#result-btn')).toBeEnabled();
+    await page.waitForTimeout(300);
     await page.keyboard.press('Enter');
 
     await expect.poll(async () => page.evaluate(() =>

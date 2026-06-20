@@ -616,6 +616,7 @@ interface LevelManagerCallbacks {
   onBeforeLoad: () => void;
   onHeroCreated: (heroId: string) => void;
   onPartyCreated?: (party: PartyInfo[]) => void;
+  onOpenWorkshop?: (options?: { initialCharId?: string; initialSection?: 'characters' | 'skills' | 'equipment' }) => Promise<void>;
   onNextLevel?: (levelId: number) => void;
   onRetry?: (levelId: number) => void;
   onSetBackground?: (biome: BiomeId, seed: number) => void;
@@ -1335,12 +1336,13 @@ class LevelManager {
 
     replayRecorder.finishRecording({ resultLabel: 'Победа' });
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
+    const nextWorkshopAction = roster.getNextWorkshopActionable();
     const pickedItem = await showPostBattleOverlay({
       outcome: 'victory',
       battleLabel: this.currentNodeName,
       elapsedSec: timeSec,
       partyHp: heroStats,
-      primaryLabel: 'Дальше →',
+      primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'Следующий бой',
       summaryLines: [
         ...this.consumePendingResultNotes(),
         `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
@@ -1364,10 +1366,30 @@ class LevelManager {
       grantedLootItems: lootResolution.autoGrantedItems,
       lootItems: lootResolution.choiceItems,
       growth,
+      nextStep: nextWorkshopAction
+        ? {
+          label: 'Быстрый апгрейд готов',
+          description: nextWorkshopAction.description,
+        }
+        : {
+          label: 'Можно идти дальше',
+          description: 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай следующий бой.',
+        },
       celebration: celebrateFirstAutoWin ? {
         title: 'Ты автоматизировал бой!',
         body: 'Пати победила по твоему скрипту, без единого ручного действия.',
       } : undefined,
+      onPrimary: nextWorkshopAction
+        ? async ({ lootChoice }) => {
+          if (lootChoice) {
+            roster.addItem(lootChoice);
+          }
+          await this.callbacks?.onOpenWorkshop?.({
+            initialCharId: nextWorkshopAction.charId,
+            initialSection: nextWorkshopAction.section,
+          });
+        }
+        : undefined,
       replayAvailable: !!replayRecorder.getLastBattle(),
       onReplay: async () => {
         await showReplayScreen();
