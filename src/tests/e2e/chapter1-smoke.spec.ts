@@ -38,16 +38,17 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await expect(page.locator('[data-enemy-ai-card="Лекарь"]')).toContainText('Сначала выбери его целью');
     await startBattleFromPreparation(page);
     await forceVictory(page);
-    await expect(page.locator('#result-detail')).toContainText('выбрать Лекаря');
+    await expect(page.locator('#result-detail')).toContainText('P1: Лекарь');
     await page.getByRole('button', { name: 'Рост' }).click();
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Логово громил');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
-    await expect(page.locator('[data-editor-onboarding="true"]')).toContainText('Текущий враг — цель, которую команда сейчас бьёт');
-    await expect(page.locator('[data-editor-template="starter_focus"]').first()).toBeVisible();
-    await expect(page.locator('.rule-row input[placeholder="✏ Название правила..."]').first()).toHaveValue('Если есть Лекарь -> выбрать Лекаря');
+    await expect(page.locator('[data-editor-onboarding="true"]')).toContainText('Приоритет атаки отвечает на вопрос: кого бьём первым');
+    await expect(page.locator('[data-priority-row="1"]')).toContainText('P1');
+    await expect(page.locator('[data-priority-row="1"]')).toContainText('Лекарь');
+    await expect(page.locator('[data-priority-row="2"]')).toContainText('любой враг');
     await expect(page.locator('[data-enemy-ai-card="Страж"]')).toContainText('Мешает');
     await startBattleFromPreparation(page, { autoMode: true });
     const autoModeRunning = await page.evaluate(async () => {

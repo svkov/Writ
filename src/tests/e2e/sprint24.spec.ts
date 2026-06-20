@@ -178,7 +178,8 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
     await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
     await expect(page.locator('text=СКРИПТЫ:')).toBeVisible();
-    await expect(page.locator('.rule-row')).toHaveCount(3);
+    await expect(page.locator('[data-priority-row]')).toHaveCount(2);
+    await expect(page.locator('.rule-row')).toHaveCount(2);
   });
 
   test('skip на unlocked-профиле использует тот же result overlay и начисляет прогресс', async ({ page }) => {
