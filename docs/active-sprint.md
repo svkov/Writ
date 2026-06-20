@@ -15,40 +15,57 @@
 
 ## Текущий спринт
 
-### Спринт 38 — Подготовка и редактор скриптов без трения
+### Спринт 39 — Единый UI-компонент редактора скриптов
 
-Сигнал: [PT 2026-06-20 owner follow-up](playtests/2026-06-20-owner-script-editor-followup.md). Спринт чинит блокеры dogfooding после Core loop 2.0: игрок должен на арене выбрать героя, увидеть понятное окно его поведения, поменять приоритеты целей и условия навыков без наложений.
+Сигнал: техническая приёмка после [script-editor-prep-ux](design/reference/script-editor-prep-ux.md) и owner-observation 2026-06-21. В коде есть общая модель скриптов, но UI приоритетов/правил рендерится отдельно в arena prep, full preparation editor, node editor и flow view. Спринт убирает дублирование перед следующим dogfooding, не меняя семантику ScriptEngine.
 
-- [ ] **Inspector героя в подготовке** — по клику на союзника открывается компактное окно настройки его скриптов; широкие action-блоки не растягиваются на всю сцену и не перекрывают арену.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
-- [ ] **Редактор приоритетов в prep** — приоритеты можно добавлять/менять не только для Лиры и не только в Натиске; подготовка и Натиск используют единую модель.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
-- [ ] **Условия готовности навыка** — в rule editor появляются проверки «навык готов» и «навык перезаряжается» для настройки использования скиллов.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
-- [ ] **Визуальные регрессии prep/equipment** — hover по Громиле работает, Колдун отрисован, выбранный предмет выделяется без синего фона поверх rarity color.
-  → [script-editor-prep-ux](design/active/script-editor-prep-ux.md)
+**Статус:** blocked до worktree reconciliation и архитектурного плана. Не запускать dev/tech-lead на shared UI, пока первый блокер не закрыт и [script-editor-shared-ui](design/active/script-editor-shared-ui.md) не переведён из `needs-architecture` в `ready`.
 
-### Тест-кейсы спринта 38
+- [ ] **ГОРИТ: reconcile active worktrees** — смержить или явно закрыть все активные worktree (`main`, `automate_rpg_sprint33`, `automate_rpg_tl_33_37`, `automate_rpg_sprint38`), восстановить/решить судьбу потерянного text registry из `feat/sprints-33-34`, убрать фантомные `done`-спринты перед новой разработкой.
+  → [decision-log: Worktree reconciliation before new sprint work](architecture/decision-log.md)
+- [ ] **Architecture gate для shared script editor UI** — запустить архитектора по [script-editor-shared-ui](design/active/script-editor-shared-ui.md), добавить архитектурный план, boundaries, sequencing и decision-log; только после этого статус design-doc может стать `ready`.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
 
-- [ ] В подготовке к бою клик по союзнику открывает настройки именно этого героя; окно не мешает видеть врагов и старт боя.
-- [ ] Для Лиры и второго героя можно изменить приоритет целей в prep; изменения применяются в бою.
-- [ ] В настройке навыка доступны условия «готов» и «перезаряжается»; они видны и работают в E2E/logic-тесте.
-- [ ] Hover по Громиле показывает карточку угрозы; Колдун не fallback-заглушка.
-- [ ] Выбор предмета подчёркивается отдельной обводкой/маркером, а цвет редкости остаётся читаемым.
+- [ ] **Shared priority editor controls** — вынести общий builder/component для строк `P1/P2/P3`, value-select по типу селектора, add/remove/reorder callbacks и стабильных `data-*`.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Arena prep + full prep на одном priority UI** — `arenaPrepScreen.ts` и `preparationScreen.ts` используют общий priority editor, сохраняя compact/full layout.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Общие rule condition/action controls** — `nodeEditor.ts` и `preparationScreen.ts` используют shared builders для subject/predicate/param и action/param, включая условия «готов»/«перезаряжается».
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Read-only flow/summary contract** — `flowRenderer.ts`, priority summary и battle highlight используют единые labels/data-attributes для priority/rule rows.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+- [ ] **Регрессии editor UI** — E2E закрепляют оба editable пути и read-only highlight; старые тесты спринта 38 остаются зелёными.
+  → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
+
+### Тест-кейсы спринта 39
+
+- [ ] `git worktree list --porcelain` не показывает активных незакрытых worktree с `done`-работой вне текущей принятой линии.
+- [ ] Потерянный text registry из `feat/sprints-33-34` либо восстановлен/смёржен, либо явно помечен `abandoned` с причиной в decision-log.
+- [ ] Design-doc shared UI содержит архитектурный план и статус `ready` до старта dev.
+- [ ] В arena prep inspector можно изменить `P1/P2` для Лиры и второго героя; изменения применяются в бою.
+- [ ] В full preparation editor можно добавить, удалить и переставить приоритеты; результат совпадает с arena prep model.
+- [ ] В `nodeEditor` и full preparation editor список условий навыка одинаково показывает «готов» и «перезаряжается».
+- [ ] Flow/read-only view показывает те же labels приоритетов, а подсветка выбранного `priorityId` в бою работает.
+- [ ] Полный `npm run test:e2e` зелёный после удаления дублированной разметки.
 
 ### Общие файлы
 
 | Файл | Почему общий |
 |------|--------------|
-| `src/ui/arenaPrepScreen.ts` | inspector героя, hover, layout подготовки |
-| `src/ui/nodeEditor.ts`, `src/ui/flowRenderer.ts` | компактный editor/rule UI |
-| `src/core/scriptEngine.ts`, `src/core/ruleTemplates.ts`, `src/core/scriptLibrary.ts` | условия навыков и сохранение/применение приоритетов |
-| `src/render/characterRenderer.ts`, `src/core/levelManager.ts` | Колдун/Громила, charType и threat data |
-| `src/ui/equipmentScreen.ts`, `src/ui/workshopScreen.ts` | item selection без конфликта с rarity |
+| `docs/architecture/decision-log.md` | фиксирует worktree reconciliation и architecture gate |
+| `docs/agents/architect.md`, `docs/agents/pm.md`, `docs/agents/tech-lead.md` | новый процесс PM → architect → tech-lead |
+| `docs/agent-workflow.md`, `AGENTS.md`, `CLAUDE.md` | статус `needs-architecture` и агентные инструкции |
+| `src/ui/scriptEditorControls.ts` | новый общий UI-слой для priority/rule controls |
+| `src/ui/arenaPrepScreen.ts` | compact inspector должен перейти на shared priority editor |
+| `src/ui/preparationScreen.ts` | full editor содержит дубли priority/rule controls |
+| `src/ui/nodeEditor.ts` | node editor содержит отдельные rule controls и priority summary |
+| `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts` | read-only view и подсветка priority/rule rows |
+| `src/core/scriptEngine.ts` | источник типов/labels; семантику менять нельзя |
+| `src/tests/e2e/arena-battle-prep.spec.ts`, `src/tests/e2e/target-priority-and-actions.spec.ts` | регрессии editable/read-only editor UI |
 
 ## Roadmap
 
-Ближайший блок [Core loop 2.0](design/epics/core-loop-2.md) закрыт: после живой подготовки на арене, новой модели тактики, быстрого reward-loop и art pack для рекрутов/Главы 2 команда переходит к dogfooding и внешним воротам валидации.
+Ближайший блок [Core loop 2.0](design/epics/core-loop-2.md) закрыт функционально, но перед следующим dogfooding нужен короткий тех/UX-стабилизационный спринт редактора: единый UI-слой для приоритетов и правил, чтобы полировка не расходилась между четырьмя экранами.
 
 ### Ворота после Core loop 2.0
 

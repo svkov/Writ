@@ -20,6 +20,7 @@ describe('CharacterRenderer supported char types', () => {
       'zara',
       'kaios',
       'grim',
+      'warlock',
       'swamp_shaman',
       'cave_summoner',
       'armor_breaker',

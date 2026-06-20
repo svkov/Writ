@@ -326,7 +326,7 @@ class NodeEditor {
     row.style.cssText =
       'display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px;' +
       'background:#252525;border-radius:6px;border:1.5px solid #3d3d3d;' +
-      'transition:border-color .15s,background .15s;cursor:default;';
+      'transition:border-color .15s,background .15s;cursor:default;align-self:flex-start;max-width:100%;';
 
     // Drag handle
     const dragHandle = document.createElement('span');
@@ -512,7 +512,7 @@ class NodeEditor {
   private buildConditionParamEl(rule: Rule, conditionIndex: number, condition: Rule['condition'], charId: string): HTMLElement | null {
     const { subject, predicate, param } = condition;
 
-    if (subject === 'skill' && predicate === 'is_ready') {
+    if (subject === 'skill' && (predicate === 'is_ready' || predicate === 'is_recharging')) {
       const sel = document.createElement('select');
       sel.style.cssText = SEL();
       sel.disabled = this.readOnly;
@@ -669,7 +669,7 @@ class NodeEditor {
 
     // Action type select
     const actSel = document.createElement('select');
-    actSel.style.cssText = SEL('flex:1;min-width:100px;');
+    actSel.style.cssText = SEL('min-width:150px;max-width:230px;');
     actSel.disabled = this.readOnly;
     const actionOptions = this.priorityMode
       ? ACTION_TYPE_OPTIONS.filter(option => option.value !== 'switch_target')

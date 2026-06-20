@@ -277,6 +277,7 @@ const LEVELS: LevelDef[] = [
         hp: 170, atk: 20, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
         hp: 130, atk: 20, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
+        charKind: 'warlock',
         statusSkill: { type: 'burn', duration: 3.0, power: 10, cooldown: 4.2 },
         preview: {
           roleLabel: 'Опасный урон',
@@ -541,7 +542,25 @@ export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
 
 export function getLevelEnemyCardByName(levelId: number, enemyName: string): LevelEnemyCard | null {
   const normalizedName = normalizeEnemyPreviewName(enemyName);
-  return getLevelEnemyCards(levelId).find(card => normalizeEnemyPreviewName(card.name) === normalizedName) ?? null;
+  const explicitCard = getLevelEnemyCards(levelId)
+    .find(card => normalizeEnemyPreviewName(card.name) === normalizedName);
+  if (explicitCard) return explicitCard;
+
+  const enemy = LEVELS.find(candidate => candidate.id === levelId)?.enemies
+    .find(candidate => normalizeEnemyPreviewName(candidate.name) === normalizedName);
+  if (!enemy) return null;
+  return {
+    name: normalizedName,
+    roleLabel: getFallbackRoleLabel(enemy),
+    summary: `${normalizedName} давит фронт.`,
+    count: 1,
+    hp: enemy.hp,
+    atk: enemy.atk,
+    def: enemy.def,
+    characterClass: enemy.characterClass,
+    attackType: enemy.attackType,
+    tactics: [`${normalizedName} давит фронт.`],
+  };
 }
 
 export function getLevelEnemySummary(levelId: number): string {

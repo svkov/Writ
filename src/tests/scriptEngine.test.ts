@@ -197,6 +197,14 @@ describe('ScriptEngine — dynamic skill defs', () => {
     expect(scriptEngine.checkCondition(healer.id, cond('skill', 'is_ready', { type: 'skill_id', value: 'ally_heal' }))).toBe(true);
     expect(scriptEngine.checkCondition(healer.id, cond('skill', 'is_ready', { type: 'skill_id', value: 'faith_shield' }))).toBe(true);
   });
+
+  it('проверяет готовность и перезарядку навыка разными predicates', () => {
+    const p = makePlayer(); // precise_shot ready, volley currentCd=5
+    expect(scriptEngine.checkCondition(p.id, cond('skill', 'is_ready', { type: 'skill_id', value: 'precise_shot' }))).toBe(true);
+    expect(scriptEngine.checkCondition(p.id, cond('skill', 'is_recharging', { type: 'skill_id', value: 'precise_shot' }))).toBe(false);
+    expect(scriptEngine.checkCondition(p.id, cond('skill', 'is_ready', { type: 'skill_id', value: 'volley' }))).toBe(false);
+    expect(scriptEngine.checkCondition(p.id, cond('skill', 'is_recharging', { type: 'skill_id', value: 'volley' }))).toBe(true);
+  });
 });
 
 // ── Условия ──────────────────────────────────────────────────────────────────

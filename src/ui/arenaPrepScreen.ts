@@ -3,6 +3,24 @@ import { FactionComponent, NameComponent, TransformComponent } from '../core/com
 import { CHARACTER_DEFS, roster } from '../core/roster';
 import type { LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
+import {
+  APPLIED_STATUS_OPTIONS,
+  ATTACK_TYPE_OPTIONS,
+  CLASS_OPTIONS,
+  getDefaultTargetPrioritySelector,
+  getRuleLabel,
+  getTargetPriorityLabel,
+  isPriorityScript,
+  normalizeCharacterScript,
+  SKILL_TAG_OPTIONS,
+  TARGET_PRIORITY_TYPE_OPTIONS,
+} from '../core/scriptEngine';
+import type {
+  CharacterScript,
+  CharacterScriptInput,
+  TargetPriorityRule,
+  TargetPrioritySelectorType,
+} from '../core/scriptEngine';
 
 interface ArenaPrepResult {
   selectedCharIds: string[];
@@ -28,11 +46,15 @@ interface ArenaPrepScreenOptions {
   getEnemyCardForEntity?: (entityId: string) => LevelEnemyCard | null;
   onSelectionChanged?: (selectedCharIds: string[]) => void;
   onFocusCharacter?: (charId: string) => void;
+  getScriptForChar?: (charId: string) => CharacterScriptInput;
+  updateScriptForChar?: (charId: string, script: CharacterScript) => void;
   openWorkshop?: (options?: ArenaPrepWorkshopOptions) => Promise<void>;
 }
 
 const BTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:10px;font-weight:bold;font-size:12px;padding:9px 12px;${extra}`;
+
+let arenaPrepPriorityCounter = 0;
 
 function getCanvasPoint(event: MouseEvent, canvas: HTMLCanvasElement) {
   const rect = canvas.getBoundingClientRect();
@@ -64,6 +86,16 @@ function getEquipmentSummary(charId: string): string {
   return equipped.map(item => item.name).join(' · ');
 }
 
+function createEmptyPriorityScript(rules: CharacterScript['rules'] = []): CharacterScript {
+  return {
+    version: 2,
+    targetPriorities: [
+      { id: `prep_priority_${++arenaPrepPriorityCounter}`, enabled: true, selector: { type: 'target_priority', value: 'any' } },
+    ],
+    rules: [...rules],
+  };
+}
+
 export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<ArenaPrepResult> {
   return new Promise<ArenaPrepResult>((resolve) => {
     const {
@@ -79,6 +111,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       getEnemyCardForEntity,
       onSelectionChanged,
       onFocusCharacter,
+      getScriptForChar,
+      updateScriptForChar,
       openWorkshop,
     } = options;
 
@@ -117,6 +151,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       'display:flex',
       'flex-direction:column',
       'gap:12px',
+      'overflow-y:auto',
+      'padding-right:4px',
       'pointer-events:auto',
     ].join(';');
     overlay.appendChild(rightPanel);
@@ -186,6 +222,196 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     const notifySelectionChanged = () => {
       onSelectionChanged?.([...selectedIds]);
+    };
+
+    const persistScript = (charId: string, script: CharacterScript) => {
+      updateScriptForChar?.(charId, script);
+      render();
+    };
+
+    const createPriorityValueSelect = (priority: TargetPriorityRule, enemyNames: string[]): HTMLSelectElement => {
+      const valueSel = document.createElement('select');
+      valueSel.style.cssText = 'background:#111722;color:#d7e5f5;border:1px solid #39516d;border-radius:7px;padding:7px 8px;font-size:12px;min-width:118px;';
+      const addOption = (value: string, label: string) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        option.selected = priority.selector.value === value;
+        valueSel.appendChild(option);
+      };
+
+      if (priority.selector.type === 'enemy_class') {
+        CLASS_OPTIONS.forEach(option => addOption(option.value, option.label));
+      } else if (priority.selector.type === 'skill_tag') {
+        SKILL_TAG_OPTIONS.forEach(option => addOption(option.value, option.label));
+      } else if (priority.selector.type === 'status_effect' || priority.selector.type === 'applies_status') {
+        APPLIED_STATUS_OPTIONS.forEach(option => addOption(option.value, option.label));
+      } else if (priority.selector.type === 'attack_type') {
+        ATTACK_TYPE_OPTIONS.forEach(option => addOption(option.value, option.label));
+      } else if (priority.selector.type === 'target_priority') {
+        [
+          { value: 'any', label: 'Любой враг' },
+          { value: 'lowest_hp', label: 'Мин. HP' },
+          { value: 'highest_hp', label: 'Макс. HP' },
+        ].forEach(option => addOption(option.value, option.label));
+      } else {
+        [...new Set(priority.selector.value ? [priority.selector.value, ...enemyNames] : enemyNames)]
+          .forEach(name => addOption(name, name));
+      }
+      return valueSel;
+    };
+
+    const renderHeroInspector = (): HTMLElement => {
+      const section = document.createElement('section');
+      section.dataset.heroScriptInspector = focusedCharId;
+      section.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(8,12,18,0.94);border:1px solid rgba(127,188,255,0.5);box-shadow:0 14px 40px rgba(0,0,0,0.32);';
+
+      const def = roster.getDef(focusedCharId);
+      const state = roster.getState(focusedCharId);
+      const stats = roster.getEffectiveStats(focusedCharId);
+      if (!def || !state || !stats) {
+        section.textContent = 'Выбери доступного героя.';
+        return section;
+      }
+
+      const script = normalizeCharacterScript(getScriptForChar?.(focusedCharId) ?? []);
+      const enemyNames = enemyCards.map(enemy => enemy.name);
+      const title = document.createElement('div');
+      title.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;';
+      title.innerHTML = `
+        <div>
+          <div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;">НАСТРОЙКА ГЕРОЯ</div>
+          <div style="font-size:19px;font-weight:bold;margin-top:4px;">${def.name}</div>
+          <div style="font-size:11px;color:#8ea6c4;margin-top:2px;">${def.characterClass.toUpperCase()} · ур. ${state.level}</div>
+        </div>
+        <div style="font-size:11px;color:#d7e5f5;text-align:right;line-height:1.45;">HP ${Math.round(stats.maxHp)}<br>ATK ${Math.round(stats.atk * 10) / 10}<br>DEF ${Math.round(stats.def * 10) / 10}</div>
+      `;
+      section.appendChild(title);
+
+      const equip = document.createElement('div');
+      equip.style.cssText = 'font-size:12px;color:#c8d7ea;line-height:1.5;margin-top:10px;';
+      equip.textContent = `Экипировка: ${getEquipmentSummary(focusedCharId)}`;
+      section.appendChild(equip);
+
+      const priorityTitle = document.createElement('div');
+      priorityTitle.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-top:12px;margin-bottom:7px;';
+      priorityTitle.textContent = 'ПРИОРИТЕТЫ ЦЕЛЕЙ';
+      section.appendChild(priorityTitle);
+
+      if (!isPriorityScript(script)) {
+        const legacy = document.createElement('div');
+        legacy.style.cssText = 'padding:10px;border-radius:10px;background:#251f16;border:1px solid #6d5729;color:#e8dcc0;font-size:12px;line-height:1.5;';
+        legacy.textContent = automationUnlocked
+          ? 'У героя старый пресет. Включи P1/P2, чтобы редактировать приоритеты прямо здесь.'
+          : 'Скрипты откроются после ручного обучения.';
+        section.appendChild(legacy);
+        if (automationUnlocked && updateScriptForChar) {
+          const convert = document.createElement('button');
+          convert.dataset.prepEnablePriority = focusedCharId;
+          convert.textContent = 'Включить P1/P2';
+          convert.style.cssText = BTN('background:#c6922b;color:#1f1606;margin-top:8px;');
+          convert.addEventListener('click', () => persistScript(focusedCharId, createEmptyPriorityScript(script.rules)));
+          section.appendChild(convert);
+        }
+      } else {
+        const list = document.createElement('div');
+        list.style.cssText = 'display:flex;flex-direction:column;gap:7px;';
+        script.targetPriorities.forEach((priority, index) => {
+          const row = document.createElement('div');
+          row.dataset.prepPriorityRow = String(index + 1);
+          row.style.cssText = 'display:grid;grid-template-columns:28px minmax(0,1fr);gap:6px;align-items:center;padding:8px;border-radius:10px;background:#121b29;border:1px solid #2e4360;';
+
+          const badge = document.createElement('div');
+          badge.style.cssText = 'font-size:12px;font-weight:bold;color:#8fd3ff;';
+          badge.textContent = `P${index + 1}`;
+          row.appendChild(badge);
+
+          const controls = document.createElement('div');
+          controls.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0;';
+
+          const typeSel = document.createElement('select');
+          typeSel.style.cssText = 'background:#111722;color:#d7e5f5;border:1px solid #39516d;border-radius:7px;padding:7px 8px;font-size:12px;min-width:132px;';
+          typeSel.disabled = !automationUnlocked || !updateScriptForChar;
+          TARGET_PRIORITY_TYPE_OPTIONS.forEach(option => {
+            const selectOption = document.createElement('option');
+            selectOption.value = option.value;
+            selectOption.textContent = option.label;
+            selectOption.selected = option.value === priority.selector.type;
+            typeSel.appendChild(selectOption);
+          });
+          typeSel.addEventListener('change', () => {
+            priority.selector = getDefaultTargetPrioritySelector(typeSel.value as TargetPrioritySelectorType);
+            persistScript(focusedCharId, script);
+          });
+          controls.appendChild(typeSel);
+
+          const valueSel = createPriorityValueSelect(priority, enemyNames);
+          valueSel.disabled = !automationUnlocked || !updateScriptForChar;
+          valueSel.addEventListener('change', () => {
+            priority.selector = { ...priority.selector, value: valueSel.value } as TargetPriorityRule['selector'];
+            persistScript(focusedCharId, script);
+          });
+          controls.appendChild(valueSel);
+
+          const preview = document.createElement('div');
+          preview.style.cssText = 'font-size:11px;color:#9fb4cc;line-height:1.35;flex-basis:100%;';
+          preview.textContent = getTargetPriorityLabel(priority, index, enemyNames);
+          controls.appendChild(preview);
+
+          if (automationUnlocked && updateScriptForChar) {
+            const remove = document.createElement('button');
+            remove.textContent = '✕';
+            remove.style.cssText = BTN('background:#5c2530;color:#fff;padding:6px 9px;');
+            remove.addEventListener('click', () => {
+              script.targetPriorities.splice(index, 1);
+              persistScript(focusedCharId, script);
+            });
+            controls.appendChild(remove);
+          }
+
+          row.appendChild(controls);
+          list.appendChild(row);
+        });
+        section.appendChild(list);
+
+        if (automationUnlocked && updateScriptForChar && script.targetPriorities.length < 3) {
+          const add = document.createElement('button');
+          add.dataset.prepAddPriority = focusedCharId;
+          add.textContent = '+ Добавить P';
+          add.style.cssText = BTN('background:#213752;color:#cfe7ff;border:1px dashed #43617f;margin-top:8px;');
+          add.addEventListener('click', () => {
+            script.targetPriorities.push({
+              id: `prep_priority_${++arenaPrepPriorityCounter}`,
+              enabled: true,
+              selector: getDefaultTargetPrioritySelector(script.targetPriorities.length === 0 ? 'enemy_class' : 'target_priority'),
+            });
+            persistScript(focusedCharId, script);
+          });
+          section.appendChild(add);
+        }
+      }
+
+      const ruleTitle = document.createElement('div');
+      ruleTitle.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-top:12px;margin-bottom:7px;';
+      ruleTitle.textContent = 'ПРАВИЛА';
+      section.appendChild(ruleTitle);
+
+      const rules = script.rules.slice(0, 3);
+      if (rules.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'font-size:12px;color:#8ea6c4;line-height:1.45;';
+        empty.textContent = 'Правил пока нет. Полный список открыт во вкладке W.';
+        section.appendChild(empty);
+      } else {
+        rules.forEach((rule, index) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'padding:7px 9px;border-radius:8px;background:#111722;border:1px solid #26384f;color:#d7e5f5;font-size:12px;line-height:1.4;margin-top:5px;';
+          row.textContent = `${index + 1}. ${getRuleLabel(rule, focusedCharId)}`;
+          section.appendChild(row);
+        });
+      }
+
+      return section;
     };
 
     const render = () => {
@@ -270,6 +496,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       }
 
       rightPanel.appendChild(header);
+      rightPanel.appendChild(renderHeroInspector());
 
       const threats = document.createElement('section');
       threats.dataset.prepThreats = 'true';
@@ -347,9 +574,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           `;
           card.addEventListener('click', () => {
             focusedCharId = def.id;
-            if (isSelected && selectedIds.size > 1) {
-              selectedIds.delete(def.id);
-            } else {
+            if (!isSelected) {
               selectedIds.add(def.id);
             }
             if (!selectedIds.has(focusedCharId)) {

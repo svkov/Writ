@@ -20,6 +20,13 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-20 · Спринт 38
+
+- **[env/auth]** свежий sprint-worktree снова стартовал без `node_modules`, из-за чего первый `npm test` у dev-субагента упал на `vitest: command not found` до установки зависимостей · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprint38` · проверено: да · статус: wontfix · действие: dev установил зависимости и выполнил DoD; постоянное правило worktree не менялось
+- **[code-smell]** старый E2E-оракул считал вызовы `loadLevel` через Vite module graph и оказался слишком привязан к внутреннему механизму загрузки; проверка заменена на поведение planning/dialogue/battle state · воспроизв.: раз · где: `src/tests/e2e/arena-battle-prep.spec.ts` · проверено: да · статус: fixed · действие: полный `npm run test:e2e` прошёл 74/74
+
+---
+
 ## 2026-06-20 · Спринт 37
 
 - **[env/auth]** dev-субагент смог сделать продуктовый коммит, но не смог выполнить второй docs-коммит из-за отклонённых escalated `git add`/`git status`, поэтому closing-docs остались в worktree · воспроизв.: раз в этом прогоне · где: шаг коммита доков sprint 37 · проверено: да · статус: fixed · действие: тимлид проверил docs-diff, поправил stale-ссылки и закоммитил closing-docs отдельным коммитом

@@ -63,12 +63,19 @@
 ### Алгоритм
 
 0. **Перечитать [`feedback-log.md`](feedback-log.md) целиком** (см. «Обработка фидбека игроков»). 🔴-пункты на текущем горизонте (см. [launch-plan.md](launch-plan.md)) идут **вперёд новых фич** — чинить core-петлю важнее, чем добавлять контент. 🟡 — по ценности/усилию. ⚪ — копятся до пост-валидации.
-1. Взять P1-задачи из `docs/design/active/` (status: ready)
-2. Определить доминантный тег P1-задач
-3. Добавить P2-задачи того же тега (size: S или M) — тестируются «заодно»
-4. Итого: 1–2 P1 + 1–2 P2 одного тега
+1. Проверить [`docs/audits/codebase-inventory/index.md`](audits/codebase-inventory/index.md): если `Last run` старше 3-5 спринтов, равен `never` перед крупным циклом, или текущий скоуп меняет архитектурный boundary, сначала запустить [`docs/agents/codebase-auditor.md`](agents/codebase-auditor.md). Findings превращаются в backlog/design-docs отдельным PM-шагом, не напрямую в спринт.
+2. Взять P1-задачи из `docs/design/active/` (status: ready)
+3. Определить доминантный тег P1-задач
+4. Добавить P2-задачи того же тега (size: S или M) — тестируются «заодно»
+5. Итого: 1–2 P1 + 1–2 P2 одного тега
 
 Пример: P1 = `combat-ui-redesign` ([ui, combat]) → добавляем `combat-log` и `battle-stats` (тоже [ui]). Одна сессия тестирования, три фичи.
+
+### Codebase inventory cadence
+
+[`docs/agents/codebase-auditor.md`](agents/codebase-auditor.md) — read-only роль для периодического снимка реальной кодовой базы: major systems, дубли ответственности, deprecated paths, high-risk modules, frequently changed files, missing tests и candidate refactors.
+
+Жёсткая память cadence хранится в [`docs/audits/codebase-inventory/index.md`](audits/codebase-inventory/index.md). Каждый запуск обязан создать отчёт `docs/audits/codebase-inventory/YYYY-MM-DD.md` и обновить `Last run`, `Last report`, `Next due` и `Run History`. Если отчёт не создан или index не обновлён, аудит считается незавершённым.
 
 ---
 
@@ -80,11 +87,24 @@ priority: P1   # P1 (следующий спринт) | P2 (скоро) | P3 (к
 epic: campaign # опц. — слаг эпика из docs/design/epics/ (группировка/роллап на доске)
 tags: [ui, combat]  # ui | combat | editor | gameplay | graphics | backend | progression | dx | tech-debt
 size: M        # S (≤50 строк, ≤2 файла) | M (1 задача, 1–3 файла) | L (много файлов) | XL (архитектура)
-status: ready  # draft | ready | in-progress | done
+status: needs-architecture  # draft | needs-architecture | ready | in-progress | done | blocked
 ---
 ```
 
 **Эпик** (опционально) — большая продуктовая цель, группирующая несколько стори-доков. Тонкий док в [`docs/design/epics/`](design/epics/) хранит Цель / Success-метрику / список стори; на доске (`npm run board`) — фильтр и роллап «N/M готово». Поле `epic:` необязательно; стори без эпика валидна.
+
+### Статусы design-doc
+
+| Статус | Значение |
+|--------|----------|
+| `draft` | продуктовый скоуп ещё обсуждается, в спринт не брать |
+| `needs-architecture` | продуктовый скоуп понятен, но нужен архитектор до разработки |
+| `ready` | PM + architect gate пройдены, dev может стартовать |
+| `in-progress` | задача в разработке |
+| `done` | доставлено и перенесено в `reference/` с `Исход:` |
+| `blocked` | нельзя двигаться без merge/reconciliation/решения пользователя |
+
+Системные задачи по умолчанию начинают с `needs-architecture`: новые `src/`-слои, общие UI-компоненты, миграции сохранений, изменения ScriptEngine, storage, analytics, контентные registry и всё, что может породить вторую реализацию уже существующей системы.
 
 ---
 
@@ -96,6 +116,7 @@ status: ready  # draft | ready | in-progress | done
 - **Гипотеза и success-метрика** — «верим, что [изменение] даст [эффект]; проверим через [наблюдаемую метрику/поведение]». Метрика наблюдаемая: шаг воронки обучения, время до первой автоматизации, доходимость уровня — а не «стало лучше». У эпиков success-метрика уже обязательна; на уровне стори она такая же норма.
 - **Решение** — выбранный вариант и почему он, а не альтернатива.
 - **Реализация** — какие узлы кода/системы затрагиваются.
+- **Архитектурный план** — обязателен для `needs-architecture`: затронутые системы, boundaries, новые/общие модули, последовательность, что можно параллелить, что нельзя делать, какие docs/tests обновить.
 - **Тест-кейсы** — золотой путь + 2–3 границы (формат — в разделе «Тест-кейсы для пользователя» ниже).
 - **Открытые вопросы** — незакрытые допущения и риски.
 
@@ -112,11 +133,15 @@ status: ready  # draft | ready | in-progress | done
 | Новый файл в `src/` | `docs/ARCHITECTURE.md` — добавить в структуру |
 | Удалён файл из `src/` | `docs/ARCHITECTURE.md` — убрать упоминание |
 | Изменения в `src/systems/` или `src/components/` | Соответствующий `docs/design/reference/*.md` |
+| Новый долгоживущий архитектурный инвариант | `docs/architecture/decision-log.md` — запись `accepted` |
+| Решение заменено/отменено | `docs/architecture/decision-log.md` — запись `superseded` или `abandoned` |
 | Завершена фаза | Переместить реализованные дизайн-доки из `design/active/` или `design/backlog/` → `reference/`, обновить `completed-phases.md` |
 
 `npm run lint:docs` ловит самые частые промахи гигиены: доставленный док со `status: done` вне `reference/`, а также одинаковый slug design-doc в нескольких дорожках (`active/backlog/reference`).
 
 `npm run lint:feedback` ловит гигиену [`feedback-log.md`](feedback-log.md): битые ссылки пунктов (на несуществующий док/отчёт) и пункт со статусом «отгружено» без подтверждения «проверено»/«отклонено» в разделе «Обработано». Оба линтера — в pre-commit (`lefthook.yml`).
+
+`npm run lint:process` ловит гигиену новых процессных ворот: design-doc со `status: needs-architecture` обязан иметь раздел «Архитектурный план»; крупные `ready`/`in-progress` задачи не могут оставаться с пустым/заглушечным архитектурным планом; записи `decision-log` должны иметь обязательные поля; codebase-auditor не считается завершённым без отчёта и обновлённого `docs/audits/codebase-inventory/index.md`.
 
 `npm run lint:exports` ловит внутренние типы/константы/функции, случайно оставленные как публичные named exports. Динамические импорты `import('/src/...')` считаются консервативно: весь модуль считается используемым, чтобы не ломать браузерные E2E-сценарии ложными срабатываниями.
 

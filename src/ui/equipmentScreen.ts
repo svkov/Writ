@@ -333,17 +333,20 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       const borderColor =
         isActionable ? '#f7d774' :
         state === 'equipped' ? '#f0c36a' :
-        state === 'available' ? '#4d91ff' :
+        state === 'available' ? '#52657d' :
         state === 'occupied' ? '#56708d' : '#394a61';
       const background =
         isActionable ? 'linear-gradient(160deg,#2a2414,#171d28)' :
-        state === 'equipped' ? 'linear-gradient(160deg,#1f2432,#18243a)' :
-        state === 'available' ? 'linear-gradient(160deg,#182538,#141f30)' :
+        state === 'equipped' ? 'linear-gradient(160deg,#1f2432,#171d28)' :
+        state === 'available' ? 'linear-gradient(160deg,#151d2a,#111925)' :
         'linear-gradient(160deg,#121927,#101621)';
 
       const card = document.createElement('article');
       card.dataset.itemCard = context.item.id;
       card.dataset.itemState = state;
+      if (state === 'equipped') {
+        card.dataset.itemSelected = 'true';
+      }
       if (isActionable) {
         card.dataset.workshopActionableItem = 'true';
       }
@@ -359,7 +362,7 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
         `cursor:${context.canEquip || context.isEquippedByChar ? 'pointer' : 'default'}`,
         `opacity:${state === 'locked' ? '0.7' : '1'}`,
         'min-height:220px',
-        `box-shadow:${isActionable ? '0 0 0 1px rgba(247,215,116,0.28), 0 0 22px rgba(247,215,116,0.12)' : 'none'}`,
+        `box-shadow:${isActionable ? '0 0 0 1px rgba(247,215,116,0.28), 0 0 22px rgba(247,215,116,0.12)' : state === 'equipped' ? 'inset 0 0 0 2px rgba(240,195,106,0.24)' : 'none'}`,
       ].join(';');
       if (context.canEquip || context.isEquippedByChar) {
         card.addEventListener('click', () => {
@@ -464,8 +467,9 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       action.style.cssText = [
         'padding:6px 10px',
         'border-radius:999px',
-        `background:${isActionable ? '#f0c36a' : state === 'equipped' ? '#f0c36a' : context.canEquip ? '#2d7cff' : '#1b2536'}`,
-        `color:${isActionable || state === 'equipped' ? '#1b2230' : context.canEquip ? '#fff' : '#7c8da5'}`,
+        `background:${isActionable || state === 'equipped' ? '#f0c36a' : '#1b2536'}`,
+        `color:${isActionable || state === 'equipped' ? '#1b2230' : context.canEquip ? '#9fcbff' : '#7c8da5'}`,
+        `border:${context.canEquip && !isActionable && state !== 'equipped' ? '1px solid #52657d' : '1px solid transparent'}`,
         'font-size:11px',
         'font-weight:bold',
         'white-space:nowrap',

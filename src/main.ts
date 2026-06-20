@@ -233,6 +233,13 @@ async function init() {
       onFocusCharacter: (charId) => {
         focusPartyMember(charId, planningAutomationUnlocked);
       },
+      getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
+      updateScriptForChar: (charId, script) => {
+        planningScripts = nodeEditor.getCharScripts();
+        planningScripts.set(charId, script);
+        nodeEditor.setCharScripts(planningScripts);
+        focusPartyMember(charId, planningAutomationUnlocked);
+      },
       openWorkshop: async (workshopOptions) => {
         uiManager.setScreen('workshop', node.levelId);
         await showWorkshopScreen({

@@ -96,7 +96,8 @@ function readCards(dirs: string[], forceDone = false): Card[] {
       const priority = (meta.priority as string) || 'P3';
       const rawStatus = (meta.status as string) || 'draft';
       const status = forceDone ? 'done' : rawStatus;
-      const column = forceDone ? 'done' : (rawStatus === 'in-progress' ? 'in-progress' : priority);
+      const column = forceDone ? 'done' :
+        (rawStatus === 'needs-architecture' || rawStatus === 'in-progress' ? rawStatus : priority);
       cards.push({
         filename: basename(file, '.md'),
         title: extractTitle(body),
@@ -124,7 +125,7 @@ interface BoardData {
 }
 
 function renderColumns(cards: Card[]): string {
-  const columns = ['P1', 'P2', 'P3', 'in-progress', 'done'];
+  const columns = ['needs-architecture', 'P1', 'P2', 'P3', 'in-progress', 'done'];
   return columns.map(col => {
     const colCards = cards.filter(c => c.column === col);
     const cardsHtml = colCards.map(card => {
@@ -141,7 +142,7 @@ function renderColumns(cards: Card[]): string {
       </div>`;
     }).join('\n');
 
-    const colTitle = col === 'done' ? '✓ Done' : col;
+    const colTitle = col === 'done' ? '✓ Done' : col === 'needs-architecture' ? 'Architecture' : col;
     const colClass = col === 'done' ? 'column col-done' : 'column';
     return `    <div class="${colClass}" data-col="${esc(col)}">
       <h2 class="col-title">${esc(colTitle)}</h2>
