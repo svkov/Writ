@@ -141,6 +141,8 @@ status: needs-architecture  # draft | needs-architecture | ready | in-progress |
 
 `npm run lint:feedback` ловит гигиену [`feedback-log.md`](feedback-log.md): битые ссылки пунктов (на несуществующий док/отчёт) и пункт со статусом «отгружено» без подтверждения «проверено»/«отклонено» в разделе «Обработано». Оба линтера — в pre-commit (`lefthook.yml`).
 
+`npm run lint:process` ловит гигиену новых процессных ворот: design-doc со `status: needs-architecture` обязан иметь раздел «Архитектурный план»; крупные `ready`/`in-progress` задачи не могут оставаться с пустым/заглушечным архитектурным планом; записи `decision-log` должны иметь обязательные поля; codebase-auditor не считается завершённым без отчёта и обновлённого `docs/audits/codebase-inventory/index.md`.
+
 `npm run lint:exports` ловит внутренние типы/константы/функции, случайно оставленные как публичные named exports. Динамические импорты `import('/src/...')` считаются консервативно: весь модуль считается используемым, чтобы не ломать браузерные E2E-сценарии ложными срабатываниями.
 
 ---

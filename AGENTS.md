@@ -54,6 +54,7 @@ npm run preview    # превью production-сборки
 npm test           # запуск тестов (vitest)
 npm run test:watch # тесты в watch-режиме
 npm run lint:exports # неиспользуемые named exports в src/
+npm run lint:process # guardrails для architect/codebase-auditor: architecture gate, decision-log, inventory registry
 npm run test:e2e   # Playwright E2E — браузерные тесты (нужен запущенный dev-сервер)
 npm run test:e2e -- --grep "pattern"  # запустить конкретный тест
 ```
