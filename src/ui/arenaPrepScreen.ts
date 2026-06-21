@@ -50,6 +50,12 @@ const BTN = (extra = '') =>
 
 let arenaPrepPriorityCounter = 0;
 
+function setsEqual<T>(a: Set<T>, b: Set<T>): boolean {
+  if (a.size !== b.size) return false;
+  for (const item of a) if (!b.has(item)) return false;
+  return true;
+}
+
 function getCanvasPoint(event: MouseEvent, canvas: HTMLCanvasElement) {
   const rect = canvas.getBoundingClientRect();
   const x = (event.clientX - rect.left) * (window.innerWidth / rect.width);
@@ -123,6 +129,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     let focusedCharId = [...selectedIds][0] ?? initialUnlocked[0]?.id ?? 'archer';
     let autoMode = automationUnlocked ? defaultAutoMode : false;
     let pinnedEnemyId: string | null = null;
+    let prevSelectedIds: Set<string> = new Set(selectedIds);
 
     const overlay = document.createElement('div');
     overlay.dataset.arenaPlanning = 'true';
@@ -214,7 +221,12 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       `;
     };
 
-    const notifySelectionChanged = () => {
+    const notifySelectionChanged = (options: { force?: boolean } = {}) => {
+      const { force = false } = options;
+      if (!force && setsEqual(prevSelectedIds, selectedIds)) return;
+      prevSelectedIds = new Set(selectedIds);
+      // Состав меняется → levelManager.loadLevel пере-загрузит ECS; старый entityId больше не валиден.
+      pinnedEnemyId = null;
       onSelectionChanged?.([...selectedIds]);
     };
 
@@ -372,7 +384,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           await openWorkshop({ initialSection: 'characters', initialCharId: focusedCharId });
           overlay.style.visibility = 'visible';
           render();
-          notifySelectionChanged();
+          notifySelectionChanged({ force: true });
         });
         workshopRow.appendChild(workshopChars);
 
@@ -385,7 +397,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           await openWorkshop({ initialSection: 'equipment', initialCharId: focusedCharId });
           overlay.style.visibility = 'visible';
           render();
-          notifySelectionChanged();
+          notifySelectionChanged({ force: true });
         });
         workshopRow.appendChild(workshopGear);
 
@@ -606,8 +618,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       selectedIds.add(charId);
       if (!wasFocused) render();
       if (!wasSelected) notifySelectionChanged();
-    };
-    window.addEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus);
+    };    window.addEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus);
     cleanupSceneListeners.push(() => window.removeEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus));
 
     if (getEnemyCardForEntity) {

@@ -1,13 +1,12 @@
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
-import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent, NameComponent } from './core/components';
+import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent } from './core/components';
 import { battleSystem } from './core/battleSystem';
 import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import {
-  getLevelEnemyCardByName,
   getLevelEnemyCards,
   getLevelEnemyNames,
   getLevelObjectives,
@@ -221,11 +220,7 @@ async function init() {
       defaultAutoMode: roster.isAutomationUnlocked(),
       automationLockReason: planningAutomationLockReason,
       initialSelectedCharIds,
-      getEnemyCardForEntity: (entityId) => {
-        const enemy = ecs.getEntity(entityId);
-        const enemyName = enemy ? ecs.getComponent<NameComponent>(enemy, 'name')?.name ?? '' : '';
-        return getLevelEnemyCardByName(node.levelId, enemyName);
-      },
+      getEnemyCardForEntity: (entityId) => levelManager.getEnemyCardByEntityId(entityId),
       onSelectionChanged: (selectedCharIds) => {
         planningScripts = nodeEditor.getCharScripts();
         uiManager.setTimeScale(0, false);

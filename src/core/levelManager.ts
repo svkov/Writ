@@ -504,6 +504,28 @@ function getFallbackRoleLabel(enemy: EnemyConfig): string {
   return 'Угроза';
 }
 
+function buildEnemyCardFromConfig(enemy: EnemyConfig): LevelEnemyCard {
+  const baseName = normalizeEnemyPreviewName(enemy.name);
+  const tactics = enemy.aiCard?.tactics
+    ? [...enemy.aiCard.tactics]
+    : [enemy.preview?.summary ?? `${baseName} давит фронт.`];
+  return {
+    name: enemy.name,
+    roleLabel: enemy.preview?.roleLabel ?? getFallbackRoleLabel(enemy),
+    summary: enemy.preview?.summary ?? tactics[0],
+    focusHint: enemy.preview?.focusHint,
+    count: 1,
+    hp: enemy.hp,
+    atk: enemy.atk,
+    def: enemy.def,
+    characterClass: enemy.characterClass,
+    attackType: enemy.attackType,
+    rank: enemy.aiCard?.rank,
+    tactics,
+    weaknesses: enemy.aiCard?.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
+  };
+}
+
 export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
   const level = LEVELS.find(candidate => candidate.id === levelId);
   if (!level) return [];
@@ -674,6 +696,8 @@ class LevelManager {
   private primaryHeroId: string | null = null;
   private heroIds: string[] = [];
   private heroCharMap: Map<string, string> = new Map(); // entityId → charId
+  private enemyCardByEntityId: Map<string, LevelEnemyCard> = new Map();
+  private loadLevelCount: number = 0;
   private callbacks: LevelManagerCallbacks | null = null;
   private currentNodeName: string = '';
   private currentNodeId: string = '';
@@ -725,6 +749,14 @@ class LevelManager {
 
   getCharIdForEntity(entityId: string): string | null {
     return this.heroCharMap.get(entityId) ?? null;
+  }
+
+  getEnemyCardByEntityId(entityId: string): LevelEnemyCard | null {
+    return this.enemyCardByEntityId.get(entityId) ?? null;
+  }
+
+  getLoadLevelCount(): number {
+    return this.loadLevelCount;
   }
 
   init(callbacks: LevelManagerCallbacks) {
@@ -894,6 +926,7 @@ class LevelManager {
     this.currentBattleSkipped = false;
     this.heroIds = [];
     this.heroCharMap.clear();
+    this.loadLevelCount += 1;
 
     this.callbacks?.onBeforeLoad();
     ecs.reset();
@@ -910,6 +943,7 @@ class LevelManager {
   }
 
   private spawnEnemyGroup(enemyConfigs: EnemyConfig[]): Entity[] {
+    this.enemyCardByEntityId.clear();
     const enemies = enemyConfigs.map(cfg => {
       const entity = ecs.createEntity();
       ecs.addComponent<TransformComponent>(entity, 'transform', { x: cfg.x, y: cfg.y, width: cfg.width, height: cfg.height, color: cfg.color });
@@ -988,6 +1022,11 @@ class LevelManager {
         });
       }
       return entity;
+    });
+
+    enemyConfigs.forEach((cfg, index) => {
+      const entity = enemies[index];
+      if (entity) this.enemyCardByEntityId.set(entity.id, buildEnemyCardFromConfig(cfg));
     });
 
     this.assignTargetsForWave(enemies);
