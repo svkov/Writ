@@ -3,7 +3,12 @@
 import { renderFlowDiagram } from './flowRenderer';
 import { scriptEngine, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
 import type { CharacterScriptInput } from '../core/scriptEngine';
-import { playerSettings, type BattleSpeed } from '../core/playerSettings';
+import {
+  playerSettings,
+  PREP_RIGHT_PANEL_WIDTH_MAX,
+  PREP_RIGHT_PANEL_WIDTH_MIN,
+  type BattleSpeed,
+} from '../core/playerSettings';
 
 export type TimeScale = BattleSpeed;
 
@@ -78,6 +83,7 @@ export class UIManager {
     this.initSpeedControls();
     this.initTabs();
     this.initResizeHandle();
+    this.initRightPanelResizeHandle();
   }
 
   private createTooltip() {
@@ -140,6 +146,48 @@ export class UIManager {
         document.body.style.userSelect = '';
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      e.preventDefault();
+    });
+  }
+
+  private initRightPanelResizeHandle() {
+    const handle = document.getElementById('right-panel-resize-handle');
+    const panel = document.getElementById('battle-script-panel');
+    if (!handle || !panel) return;
+
+    handle.addEventListener('mousedown', (e) => {
+      // resize активен только в planning-режиме (в бою ширина панели фиксирована 220px).
+      if (!panel.classList.contains('planning-mode')) return;
+
+      const startX = e.clientX;
+      const startWidth = panel.offsetWidth;
+      handle.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+
+      const onMove = (ev: MouseEvent) => {
+        // Handle на левом краю панели: тянем влево → ширина растёт.
+        const delta = startX - ev.clientX;
+        const newWidth = Math.max(
+          PREP_RIGHT_PANEL_WIDTH_MIN,
+          Math.min(PREP_RIGHT_PANEL_WIDTH_MAX, startWidth + delta),
+        );
+        panel.style.width = `${newWidth}px`;
+      };
+
+      const onUp = () => {
+        handle.classList.remove('dragging');
+        document.body.style.userSelect = '';
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        // Persist финальной ширины.
+        const finalWidth = panel.offsetWidth;
+        if (finalWidth >= PREP_RIGHT_PANEL_WIDTH_MIN && finalWidth <= PREP_RIGHT_PANEL_WIDTH_MAX) {
+          playerSettings.setPrepRightPanelWidth(finalWidth);
+        }
       };
 
       window.addEventListener('mousemove', onMove);
@@ -274,8 +322,17 @@ export class UIManager {
       skipBtn.style.display = 'none';
     }
 
+    // Planning-mode: панель получает класс `planning-mode` (CSS расширяет до 380px и
+    // поднимает bottom над #bottom-bar). Persist-ированная ширина из playerSettings
+    // переопределяет дефолт через inline style (drag-resize handle её меняет).
     const panel = document.getElementById('battle-script-panel');
-    panel?.classList.add('visible');
+    if (panel) {
+      panel.classList.add('visible', 'planning-mode');
+      const persistedWidth = playerSettings.getPrepRightPanelWidth();
+      if (persistedWidth >= PREP_RIGHT_PANEL_WIDTH_MIN && persistedWidth <= PREP_RIGHT_PANEL_WIDTH_MAX) {
+        panel.style.width = `${persistedWidth}px`;
+      }
+    }
   }
 
   public exitPlanningMode() {
@@ -299,7 +356,12 @@ export class UIManager {
     }
 
     const panel = document.getElementById('battle-script-panel');
-    panel?.classList.remove('visible');
+    if (panel) {
+      panel.classList.remove('visible', 'planning-mode');
+      // Сбрасываем inline-ширину — боевой CSS (#battle-script-panel { width: 220px })
+      // снова контролирует размер.
+      panel.style.width = '';
+    }
 
     this.battleScriptFlow = null;
     this.battleScriptTitleEl = null;
