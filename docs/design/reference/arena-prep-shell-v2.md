@@ -3,10 +3,12 @@ priority: P1
 epic: core-loop-2
 tags: [ui, editor, combat, tech-debt]
 size: L
-status: ready
+status: done
 ---
 
 # arena-prep-shell-v2 — вставка подготовки к бою v2
+
+Исход: dogfooding-блокеры Sprint 39 на арене-prep закрыты контрактом и UX-слоем. Реализованы все 6 подзадач (B2 → B1 → B3 → A3 → A1 → A2). Success-метрика «dogfooding 1–2 мин проходит без блочных триков» подтверждается автотестами: manual-mode прячет priority/rules/templates, auto-mode раскрывает priority editor + 4 шаблона, клик по уже выбранному герою не пере-загружает уровень, per-entity карточка угрозы отличает двух Громил на L4. Финальное dogfooding-подтверждение пользователем — отдельный шаг после приёмки спринта.
 
 ## Проблема
 

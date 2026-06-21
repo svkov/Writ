@@ -6,6 +6,36 @@
 
 ---
 
+## Спринт 40 — arena-prep shell v2: inspector mode-aware + templates back + layout reorder
+
+**Тема:** закрыть dogfooding-блокеры после Sprint 39 на аренa-prep: inspector героя раскрывается только в auto-режиме, кнопки 4 шаблонов возвращаются, состав подымается в верх правой панели, дублирующий блок «ФОКУС ГЕРОЯ» убирается; параллельно починить контракты — `notifySelectionChanged` не пере-загружает уровень на пустом клике, `entity→card` мапится по стабильному id, а не по имени-строке, `threat-card` отрисовывается одним shared builder.
+
+- [x] **B2: entity→card stable mapping** — `levelManager` сторит `Map<entityId, LevelEnemyCard>` при каждом `spawnEnemyGroup`, отдаёт `getEnemyCardByEntityId()` и `getLoadLevelCount()`; per-entity карточка не агрегирует одинаковые имена
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **B1: selection events split** — `notifySelectionChanged`/`onFocusCharacter` разделены в `arenaPrepScreen`+`main.ts`; кэш `prevSelectedIds` глушит `onSelectionChanged` при клике без изменения состава; `pinnedEnemyId` сбрасывается только при реальном изменении состава
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **B3: threat-card single builder** — новый `src/ui/prepSharedControls.ts` владеет `createThreatCard(enemy, mode)`; `inspectCard` (scene) и `enemyList` (compact) в аренa-prep используют общий builder
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **A3: layout reorder + footer cleanup** — правая панель: header → composition → inspector → threats (compact chip) → footer; дублирующий блок «ФОКУС ГЕРОЯ» убран из footer
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **A1: inspector mode-aware** — `renderHeroInspector` ветвится по `autoMode`: `manual` = статы+экип+пассив+hint; `auto` = + priority editor + rules preview + templates; DOM: `data-prep-inspector-mode="manual|auto"`
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **A2: templates back** — в auto-mode 4 кнопки (`starter_focus`, `skill_rotation`, `focus_weakest`, `anti_healer`) через `RULE_TEMPLATES`/`createTemplateScript`; до `roster.hasSeenFirstEditorTutorial()` — onboarding starter_focus, после — все 4 в общем блоке
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+
+### Тест-кейсы спринта 40
+
+- [x] manual-mode inspector прячет priority editor и блок правил/шаблонов (auto E2E).
+- [x] auto-mode inspector показывает priority editor и 4 кнопки шаблонов; `skill_rotation` добавляет `use_skill` правила (auto E2E).
+- [x] клик по уже выбранному герою не пере-загружает `levelManager.loadLevel` (auto E2E через `getLoadLevelCount`).
+- [x] per-entity карточка угрозы для двух Громил на L4 показывает разные статы (HP 175 vs 170) (auto E2E).
+- [x] layout: composition перед inspector, threats перед footer, footer не дублирует «ФОКУС ГЕРОЯ» (auto E2E).
+- [x] `starter_focus` onboarding не дублируется: до tutorial — 1 кнопка, после клика — 4 (auto E2E).
+- [ ] Финальное dogfooding 1–2 мин пользователем (ручная приёмка после merge).
+- [x] Полный `npm run test:e2e` зелёный (83/83); `npm run lint:process`/`lint:docs`/`lint:exports` зелёные.
+
+---
+
 ## Спринт 39 — Единый UI-компонент редактора скриптов
 
 **Тема:** убрать дублирование UI приоритетов/правил между arena prep, full preparation editor, node editor и read-only flow, не меняя семантику `ScriptEngine`.

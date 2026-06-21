@@ -17,6 +17,15 @@
 - **Затронутые системы:** git/worktree workflow, `docs/active-sprint.md`, `docs/backlog.md`, future text registry sprint.
 - **Ссылки:** [docs/active-sprint.md](../active-sprint.md), [text-registry-and-plain-language](../design/backlog/text-registry-and-plain-language.md)
 
+## 2026-06-21 — Arena-prep DOM attribute unification (data-prep-char primary)
+
+- **Статус:** accepted
+- **Контекст:** после Sprint 39 в `arenaPrepScreen` держались два параллельных атрибута для выбора героя — `data-arena-prep-char` и `data-prep-char`. E2E-селекторы расходились: одни тесты использовали `data-arena-prep-char`, другие `data-prep-char`, что затрудняло унификацию аренa-prep и sandbox-prep в будущем.
+- **Решение:** `data-prep-char="<charId>"` — primary; `data-arena-prep-char` остаётся как alias на переходный период (до Sprint 41+). Новые E2E-тесты Sprint 40 (`arena-battle-prep.spec.ts`) используют `data-prep-char`. Новые атрибуты inspector/templates: `data-prep-inspector-mode="manual|auto"`, `data-prep-template="<templateId>"`, `data-prep-threat-mode="compact|scene"`, `data-prep-composition="true"`. Sprint 39 invariant (`data-priority-*`, `data-rule-*`, `data-script-mode`) не меняется.
+- **Инвариант:** новые prep-контейнеры в `arenaPrepScreen` / `preparationScreen` / будущий sandbox-prep используют `data-prep-char` как primary; `data-arena-prep-char` можно снять только после миграции всех E2E-селекторов (отдельный tech-debt спринт).
+- **Затронутые системы:** `src/ui/arenaPrepScreen.ts`, `src/ui/prepSharedControls.ts`, `src/tests/e2e/arena-battle-prep.spec.ts`, `src/tests/e2e/sprint25.spec.ts`, будущий `prep-model-unify`.
+- **Ссылки:** [arena-prep-shell-v2](../design/reference/arena-prep-shell-v2.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md)
+
 ## 2026-06-21 — Shared script editor DOM contract
 
 - **Статус:** accepted

@@ -399,4 +399,171 @@ test.describe('arena battle prep', () => {
     await expect(page.locator('#battle-script-panel')).toBeVisible();
     await expect(page.locator('#battle-script-panel-title')).toContainText('СКРИПТ');
   });
+
+  test('manual-mode inspector прячет priority editor и блок правил/шаблонов', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const manualBtn = page.locator('button').filter({ hasText: '🎮 Вручную' });
+    await manualBtn.click();
+
+    const inspector = page.locator('[data-prep-inspector-mode="manual"]');
+    await expect(inspector).toBeVisible();
+    await expect(inspector.locator('[data-priority-id]')).toHaveCount(0);
+    await expect(inspector.locator('[data-prep-template]')).toHaveCount(0);
+    await expect(inspector).toContainText('Экипировка');
+  });
+
+  test('auto-mode inspector показывает priority editor и 4 кнопки шаблонов; skill_rotation добавляет правила', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      const save = { ...saveData, firstEditorTutorialSeen: true };
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const inspector = page.locator('[data-prep-inspector-mode="auto"]');
+    await expect(inspector).toBeVisible();
+    await expect(inspector.locator('[data-priority-id]')).not.toHaveCount(0);
+    await expect(inspector.locator('[data-prep-template="starter_focus"]')).toBeVisible();
+    await expect(inspector.locator('[data-prep-template="skill_rotation"]')).toBeVisible();
+    await expect(inspector.locator('[data-prep-template="focus_weakest"]')).toBeVisible();
+    await expect(inspector.locator('[data-prep-template="anti_healer"]')).toBeVisible();
+
+    await page.locator('[data-prep-template="skill_rotation"]').click();
+
+    const ruleRows = await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { nodeEditor } = await import('/src/ui/nodeEditor.ts');
+      const scripts = nodeEditor.getCharScripts();
+      const archer = scripts.get('archer');
+      return archer?.rules?.map((rule: { action: { type: string } }) => rule.action.type) ?? [];
+    });
+    expect(ruleRows.some((type: string) => type === 'use_skill')).toBe(true);
+    await expect(inspector).toContainText('ПРАВИЛА');
+  });
+
+  test('клик по уже выбранному герою не пере-загружает levelManager.loadLevel', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const countBefore = await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { levelManager } = await import('/src/core/levelManager.ts');
+      return levelManager.getLoadLevelCount();
+    });
+
+    await page.locator('[data-prep-char="archer"]').click();
+    await page.waitForTimeout(200);
+
+    const countAfter = await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { levelManager } = await import('/src/core/levelManager.ts');
+      return levelManager.getLoadLevelCount();
+    });
+
+    expect(countAfter).toBe(countBefore);
+  });
+
+  test('per-entity карточка угрозы для двух Громил на L4 показывает разные статы', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+        nodes: {
+          s1: 'completed',
+          s2: 'completed',
+          side1: 'completed',
+          s3: 'completed',
+          s4: 'available',
+          boss1: 'locked',
+        },
+      }));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Крепость');
+
+    await clickSceneEntity(page, 'Громила');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('175');
+
+    await clickSceneEntity(page, 'Громила 2');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('170');
+  });
+
+  test('layout: состав идёт перед inspector; footer не дублирует inspector', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const order = await page.evaluate(() => {
+      const panel = document.querySelector('[data-arena-planning="true"] > div');
+      if (!panel) return null;
+      const children = [...panel.children];
+      return children.map(child => ({
+        tag: child.tagName,
+        composition: child.hasAttribute('data-prep-composition') || child.querySelector('[data-prep-composition]') !== null,
+        inspector: child.hasAttribute('data-hero-script-inspector') || child.querySelector('[data-hero-script-inspector]') !== null,
+        threats: child.hasAttribute('data-prep-threats') || child.querySelector('[data-prep-threats]') !== null,
+        startBattle: child.querySelector('[data-start-battle]') !== null,
+        text: child.textContent?.slice(0, 24) ?? '',
+      }));
+    });
+
+    expect(order).not.toBeNull();
+    const compositionIdx = order!.findIndex(node => node.composition);
+    const inspectorIdx = order!.findIndex(node => node.inspector);
+    const threatsIdx = order!.findIndex(node => node.threats);
+    const footerIdx = order!.findIndex(node => node.startBattle);
+
+    expect(compositionIdx).toBeGreaterThanOrEqual(0);
+    expect(inspectorIdx).toBeGreaterThan(compositionIdx);
+    expect(threatsIdx).toBeGreaterThan(inspectorIdx);
+    expect(footerIdx).toBeGreaterThan(threatsIdx);
+
+    const footerNode = order![footerIdx];
+    expect(footerNode.text).not.toContain('ФОКУС ГЕРОЯ');
+  });
+
+  test('starter_focus onboarding не дублируется: до tutorial — только starter_focus, после — все 4', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      const save = { ...saveData, firstEditorTutorialSeen: false };
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const inspector = page.locator('[data-prep-inspector-mode="auto"]');
+    await expect(inspector).toBeVisible();
+    await expect(inspector.locator('[data-prep-template]')).toHaveCount(1);
+    await expect(inspector.locator('[data-prep-template="starter_focus"]')).toBeVisible();
+
+    await page.locator('[data-prep-template="starter_focus"]').click();
+
+    await expect(inspector.locator('[data-prep-template]')).toHaveCount(4);
+  });
 });
