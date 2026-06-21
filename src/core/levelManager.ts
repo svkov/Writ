@@ -1410,6 +1410,7 @@ class LevelManager {
       firstAutoWinShown: roster.hasSeenFirstAutoWin(),
     }, {
       runMode: this.runMode,
+      levelId,
       wonWithoutInput: battleResultFlags.wonWithoutInput,
       scriptRunning: scriptEngine.isRunning(),
       skipped: this.currentBattleSkipped,
