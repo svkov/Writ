@@ -20,7 +20,12 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
-## 2026-06-21 · Спринт 39
+## 2026-06-21 · Спринт 40
+
+- **[tooling/screenshot]** `lint:exports` поймал неиспользуемый `BTN` export в новом `src/ui/prepSharedControls.ts` на pre-commit hook — первый коммит B3 упал, dev убрал export и повторил · воспроизв.: раз · где: `scripts/check-unused-exports.mjs`, pre-commit hook · проверено: да (тимлид подтвердил через `npm run lint:exports` зелёный) · статус: fixed · действие: при копировании helper-констант в новый UI-модуль проверять, какие из них реально нужны; разовый шум, в постоянные инструкции не поднимаем
+- **[design-gap]** soft-gap по тест-кейсу «`pinnedEnemyId` после пере-выбора состава обновляется на первый враг нового состава»: после реального `loadLevel` `pinnedEnemyId` сбрасывается в `null`, но initial-hover блок сразу показывает первого врага через `updateInspectedEnemy` без пина — визуально эквивалентно, но строго по тексту тест-кейса не совпадает · воспроизв.: всегда при оправданном `loadLevel` из prep · где: `src/ui/arenaPrepScreen.ts` (обработка `onSelectionChanged`), `src/main.ts:229` · проверено: да · статус: backlog · действие: заведён как часть будущего `prep-model-unify` (backlog); не блокирует dogfooding, визуально карточка видна
+- **[other]** полный Playwright прогон снова шумит proxy error `/e -> 127.0.0.1:4001`, когда локальный telemetry endpoint не поднят — повтор известного неблокирующего шума Sprint 37/39 · воспроизв.: всегда в текущей среде · где: `npm run test:e2e`, Vite dev server log · проверено: да · статус: wontfix · действие: не блокирует приёмку; Sprint 40 e2e прошёл 83/83
+
 
 - **[env/auth]** свежий sprint-worktree стартовал без `node_modules`, из-за чего первый `npm run build` у dev-субагента упал на `tsc: command not found` до установки зависимостей · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprint39` · проверено: да · статус: wontfix · действие: dev выполнил `npm ci`, тимлид независимо прогнал `npm test`, `npm run build` и полный E2E
 - **[other]** полный Playwright прогон снова шумит proxy error `/e -> 127.0.0.1:4001`, когда локальный telemetry endpoint не поднят, но suite остаётся зелёным · воспроизв.: всегда в текущей среде · где: `npm run test:e2e`, Vite dev server log · проверено: да · статус: wontfix · действие: не блокирует приёмку; Sprint 39 e2e прошёл 76/76, повторяет известный неблокирующий шум Sprint 37
