@@ -34,6 +34,8 @@ const TARGET_PRIORITY_VALUE_OPTIONS = [
   { value: 'highest_hp', label: 'Макс. HP' },
 ];
 
+const MAX_TARGET_PRIORITIES = 10;
+
 function appendOption(select: HTMLSelectElement, value: string, label: string, selected: boolean) {
   const option = document.createElement('option');
   option.value = value;
@@ -214,7 +216,7 @@ export function createEditablePriorityList(options: {
     list.appendChild(row);
   });
 
-  if (!disabled && priorities.length < 3) {
+  if (!disabled && priorities.length < MAX_TARGET_PRIORITIES) {
     const addButton = document.createElement('button');
     addButton.dataset.prepAddPriority = 'true';
     addButton.textContent = '+ Добавить P';

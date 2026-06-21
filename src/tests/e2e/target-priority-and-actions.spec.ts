@@ -187,6 +187,7 @@ test.describe('target priority and actions', () => {
 
     await page.locator('[data-prep-add-priority="true"]').click();
     await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2)).toContainText('P3');
 
     await rows.first().getByText('↓').click();
     await expect(rows.first()).toHaveAttribute('data-priority-id', 'p2');
@@ -204,6 +205,46 @@ test.describe('target priority and actions', () => {
     });
 
     expect(savedPriorityIds).toEqual(['p2', 'p1']);
+  });
+
+  test('full preparation editor поддерживает до десяти priority rows', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('__noTrack', '1');
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await page.evaluate(async (script) => {
+      // @ts-expect-error browser-side Vite source import
+      const { showPreparationScreen } = await import('/src/ui/preparationScreen.ts');
+      const worldOverlay = Array.from(document.body.children).find((element) =>
+        element.textContent?.includes('ГЛАВА') &&
+        window.getComputedStyle(element).position === 'fixed',
+      );
+      worldOverlay?.remove();
+      void showPreparationScreen({
+        levelId: 3,
+        scripts: new Map([['archer', script]]),
+        missionName: 'Priority limit',
+        missionEnemies: 'Громила + Страж + Лекарь',
+        automationUnlocked: true,
+        defaultAutoMode: true,
+      });
+    }, priorityScript);
+    await page.waitForSelector('[data-prep-threats="true"]');
+
+    const rows = page.locator('.script-priority-row[data-script-mode="editable"]');
+    const addPriority = page.locator('[data-prep-add-priority="true"]');
+    await expect(rows).toHaveCount(2);
+
+    for (let expectedCount = 3; expectedCount <= 10; expectedCount += 1) {
+      await addPriority.click();
+      await expect(rows).toHaveCount(expectedCount);
+      await expect(rows.nth(expectedCount - 1)).toContainText(`P${expectedCount}`);
+    }
+
+    await expect(addPriority).toHaveCount(0);
   });
 
   test('full preparation editor condition controls exposes same skill predicates', async ({ page }) => {
