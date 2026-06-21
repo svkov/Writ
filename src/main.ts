@@ -203,6 +203,7 @@ async function init() {
     const initialSelectedCharIds = roster.getUnlocked().map(state => state.id);
     const resumeBattleSpeed = uiManager.timeScale === 0 ? 1 : uiManager.timeScale;
     planningPreviewActive = true;
+    uiManager.setPlanningModeActive(true);
     inputSystem.setManualActionsEnabled(false);
     uiManager.setTimeScale(0, false);
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
@@ -245,6 +246,7 @@ async function init() {
       },
     });
     planningPreviewActive = false;
+    uiManager.setPlanningModeActive(false);
     uiManager.exitPlanningMode();
 
     if (result.cancelled) {

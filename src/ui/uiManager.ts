@@ -90,6 +90,7 @@ export class UIManager {
 
   private partyMemberEls: Map<string, HTMLElement> = new Map();
   private inBattleMode: boolean = false;
+  private inPlanningMode: boolean = false;
   private battleScriptFlow: HTMLElement | null = null;
   private battleScriptTitleEl: HTMLElement | null = null;
   private currentScreen: UIScreenId = 'boot';
@@ -228,15 +229,25 @@ export class UIManager {
   }
 
   setTimeScale(speed: TimeScale, persist = true) {
+    // Planning-mode guard (Sprint 42 B): пользовательский клик по speed-btn
+    // (persist=true по умолчанию) в planning НЕ должен снимать паузу —
+    // timeScale остаётся 0, game loop не тикает. Persist-им выбор в настройки
+    // (он применится к следующему бою) и обновляем визуал кнопок под выбранный speed.
+    // Внутренние вызовы pause (persist=false из main.ts) проходят без guard.
+    if (this.inPlanningMode && persist) {
+      playerSettings.setBattleSpeed(speed);
+      this.syncSpeedButtons(document.querySelectorAll('.speed-btn'), speed);
+      return;
+    }
     this.timeScale = speed;
     if (persist) playerSettings.setBattleSpeed(speed);
     this.syncSpeedButtons(document.querySelectorAll('.speed-btn'));
   }
 
-  private syncSpeedButtons(buttons: NodeListOf<Element>) {
+  private syncSpeedButtons(buttons: NodeListOf<Element>, targetSpeed: TimeScale = this.timeScale) {
     buttons.forEach(button => {
       const el = button as HTMLElement;
-      el.classList.toggle('active', Number(el.dataset.speed || '1') === this.timeScale);
+      el.classList.toggle('active', Number(el.dataset.speed || '1') === targetSpeed);
     });
   }
 
@@ -312,8 +323,16 @@ export class UIManager {
     this.switchTab('skills');
   }
 
+  // Лёгкий setter для planning-флага (без DOM-работы enterPlanningMode/exitPlanningMode).
+  // Нужен, чтобы main.ts синхронно выставлял флаг в момент `planningPreviewActive = true/false`,
+  // закрывая race window до первого срабатывания updatePartyTab → enterPlanningMode.
+  public setPlanningModeActive(flag: boolean) {
+    this.inPlanningMode = flag;
+  }
+
   public enterPlanningMode() {
     this.inBattleMode = false;
+    this.inPlanningMode = true;
     this.battleScriptFlow = document.getElementById('battle-script-flow');
     this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
 
@@ -357,6 +376,9 @@ export class UIManager {
   }
 
   public exitPlanningMode() {
+    // Флаг inPlanningMode не сбрасываем тут — onBeforeLoad вызывает этот метод
+    // при каждом loadLevel, включая planning-preview reload (startBattle:false).
+    // Сброс идёт через setPlanningModeActive(false) из main.ts при выходе из planning.
     const navBtns = document.getElementById('battle-nav-btns');
     navBtns?.classList.remove('visible');
 
