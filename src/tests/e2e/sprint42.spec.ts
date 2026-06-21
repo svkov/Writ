@@ -241,4 +241,41 @@ test.describe('Sprint 42 — arena-prep fixes v4', () => {
     expect(handleRectAfter).not.toBeNull();
     expect(Math.round(handleRectAfter!.y)).toBe(Math.round(handleRectInitial!.y));
   });
+
+  test('G: Натиск (endless, L999) открывается через арену-prep (#battle-script-panel.planning-mode), не старый modal', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+        nodes: {
+          s1: 'completed', s2: 'completed', side1: 'completed',
+          s3: 'completed', s4: 'completed', boss1: 'completed',
+          s5: 'completed', side2: 'completed', s6: 'completed',
+          s7: 'completed', s8: 'completed', boss2: 'completed',
+          endless1: 'available',
+        },
+      }));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА');
+
+    await page.evaluate(() => {
+      const nodes = [...document.querySelectorAll<HTMLElement>('[style*="cursor: pointer"]')];
+      const endlessNode = nodes.find(n => n.textContent?.includes('Натиск'));
+      endlessNode?.click();
+    });
+    await page.waitForTimeout(500);
+
+    await page.evaluate(() => {
+      const btn = [...document.querySelectorAll('button')]
+        .find(b => b.textContent?.trim() === 'НАЧАТЬ');
+      (btn as HTMLElement | undefined)?.click();
+    });
+    await page.waitForTimeout(1500);
+
+    // Открылся аренa-prep (planning-mode), а не старый modal.
+    await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
+    await expect(page.locator('[data-arena-planning="true"]')).toBeVisible();
+  });
 });
