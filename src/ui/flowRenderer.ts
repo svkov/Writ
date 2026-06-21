@@ -3,11 +3,11 @@ import {
   getActionLabel,
   getRuleLabel,
   getRuleConditions,
-  getTargetPriorityLabel,
   isPriorityScript,
   normalizeCharacterScript,
 } from '../core/scriptEngine';
 import type { CharacterScriptInput, Rule } from '../core/scriptEngine';
+import { createReadonlyPriorityRow } from './scriptEditorControls';
 
 function renderRuleFlow(rules: Rule[], container: HTMLElement, charId?: string): void {
   if (rules.length === 0) {
@@ -101,23 +101,7 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
       prioritySection.appendChild(empty);
     } else {
       script.targetPriorities.forEach((priority, index) => {
-        const row = document.createElement('div');
-        row.className = 'flow-priority';
-        row.dataset.priorityId = priority.id;
-        row.style.cssText =
-          'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;' +
-          'background:#1b2334;border:1.5px solid #324562;transition:border-color .15s,background .15s;';
-
-        const badge = document.createElement('span');
-        badge.style.cssText = 'min-width:28px;color:#8fd3ff;font-size:11px;font-weight:bold;';
-        badge.textContent = `P${index + 1}`;
-
-        const text = document.createElement('span');
-        text.style.cssText = 'color:#dce6f4;font-size:12px;';
-        text.textContent = getTargetPriorityLabel(priority, index);
-
-        row.append(badge, text);
-        prioritySection.appendChild(row);
+        prioritySection.appendChild(createReadonlyPriorityRow({ priority, index }));
       });
     }
 

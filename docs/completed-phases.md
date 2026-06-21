@@ -6,6 +6,38 @@
 
 ---
 
+## Спринт 39 — Единый UI-компонент редактора скриптов
+
+**Тема:** убрать дублирование UI приоритетов/правил между arena prep, full preparation editor, node editor и read-only flow, не меняя семантику `ScriptEngine`.
+
+- [x] **ГОРИТ: reconcile active worktrees** — активные stale worktree приняты в `main` или явно закрыты; потерянный text registry из `feat/sprints-33-34` помечен `abandoned`
+  → [decision-log: Worktree reconciliation before new sprint work](architecture/decision-log.md)
+- [x] **Architecture gate для shared script editor UI** — архитектурный план и DOM-инвариант зафиксированы до разработки
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Shared priority editor controls** — общий builder для строк `P1/P2/P3`, type/value selects, add/remove/reorder callbacks и стабильных `data-*`
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Arena prep + full prep на одном priority UI** — `arenaPrepScreen.ts` и `preparationScreen.ts` используют shared editable priority list, сохраняя compact/full layout
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Общие rule condition/action controls** — `nodeEditor.ts` и `preparationScreen.ts` используют shared condition/action builders, включая условия «готов»/«перезаряжается»
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Read-only flow/summary contract** — flow view и priority summary используют общий readonly priority row contract, совместимый с подсветкой `priorityId`
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Регрессии editor UI** — E2E закрепляют оба editable пути и read-only highlight; старые тесты спринта 38 остаются зелёными
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+
+### Тест-кейсы спринта 39
+
+- [x] `git worktree list --porcelain` не показывает активных незакрытых worktree с `done`-работой вне текущей принятой линии.
+- [x] Потерянный text registry из `feat/sprints-33-34` либо восстановлен/смёржен, либо явно помечен `abandoned` с причиной в decision-log.
+- [x] Design-doc shared UI содержит архитектурный план и статус `ready` до старта dev.
+- [x] В arena prep inspector можно изменить `P1/P2` для Лиры и второго героя; изменения применяются в бою.
+- [x] В full preparation editor можно добавить, удалить и переставить приоритеты; результат совпадает с arena prep model.
+- [x] В `nodeEditor` и full preparation editor список условий навыка одинаково показывает «готов» и «перезаряжается».
+- [x] Flow/read-only view показывает те же labels приоритетов, а подсветка выбранного `priorityId` в бою работает.
+- [x] Полный `npm run test:e2e` зелёный после удаления дублированной разметки.
+
+---
+
 ## Спринт 38 — Подготовка и редактор скриптов без трения
 
 **Тема:** закрыть dogfooding-блокеры после Core loop 2.0: настройка героя прямо на арене, единые приоритеты целей, условия готовности навыков и визуальные регрессии prep/equipment.

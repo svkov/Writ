@@ -24,7 +24,7 @@
 - **Решение:** UI строк приоритетов, condition/action controls, labels и стабильные DOM hooks редактора принадлежат shared UI-слою `src/ui/scriptEditorControls.ts` или его внутренним модулям. Экраны могут отличаться layout-ом, но не должны заново собирать grammar controls.
 - **Инвариант:** новые priority/rule controls не добавляются локально в `arenaPrepScreen`, `preparationScreen`, `nodeEditor`, `flowRenderer` или `uiManager`; они проходят через shared editor UI contract и проверяются E2E/contract tests.
 - **Затронутые системы:** `src/core/scriptEngine.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/preparationScreen.ts`, `src/ui/nodeEditor.ts`, `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts`, Playwright editor specs.
-- **Ссылки:** [script-editor-shared-ui](../design/active/script-editor-shared-ui.md), [codebase inventory 2026-06-21](../audits/codebase-inventory/2026-06-21.md)
+- **Ссылки:** [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md), [codebase inventory 2026-06-21](../audits/codebase-inventory/2026-06-21.md)
 
 ## 2026-06-21 — Architect gate before development
 

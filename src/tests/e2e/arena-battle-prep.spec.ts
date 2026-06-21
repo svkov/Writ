@@ -62,6 +62,9 @@ test.describe('arena battle prep', () => {
     await expect(page.locator('[data-hero-script-inspector="archer"]')).toContainText('ПРИОРИТЕТЫ ЦЕЛЕЙ');
 
     const archerP1 = page.locator('[data-hero-script-inspector="archer"] [data-prep-priority-row="1"]');
+    await expect(archerP1).toHaveClass(/script-priority-row/);
+    await expect(archerP1).toHaveAttribute('data-script-mode', 'editable');
+    await expect(archerP1).toHaveAttribute('data-priority-index', '0');
     await archerP1.locator('select').first().selectOption('target_priority');
     await archerP1.locator('select').nth(1).selectOption('highest_hp');
 
@@ -70,6 +73,7 @@ test.describe('arena battle prep', () => {
     await page.locator('[data-prep-enable-priority="healer"]').click();
 
     const healerP1 = page.locator('[data-hero-script-inspector="healer"] [data-prep-priority-row="1"]');
+    await expect(healerP1).toHaveClass(/script-priority-row/);
     await healerP1.locator('select').first().selectOption('enemy_class');
     await healerP1.locator('select').nth(1).selectOption('support');
     await expect(page.locator('#priority-summary')).toContainText('P1');

@@ -30,11 +30,11 @@
 
 ### Технический ускоряющий бэклог — 2026-06-21
 
-Источник: [codebase inventory 2026-06-21](audits/codebase-inventory/2026-06-21.md) + architecture review текущего [Sprint 39](active-sprint.md). Цель не «навести красоту», а убрать узкие места, которые уже замедляют editor/dogfooding work. Эти спринты идут после закрытия worktree reconciliation и shared editor UI; если внешний dogfooding найдёт P0/P1 продуктовый разрыв, продуктовая правка имеет приоритет.
+Источник: [codebase inventory 2026-06-21](audits/codebase-inventory/2026-06-21.md) + architecture review [Sprint 39](completed-phases.md#спринт-39--единый-ui-компонент-редактора-скриптов). Цель не «навести красоту», а убрать узкие места, которые уже замедляют editor/dogfooding work. Эти спринты идут после закрытия worktree reconciliation и shared editor UI; если внешний dogfooding найдёт P0/P1 продуктовый разрыв, продуктовая правка имеет приоритет.
 
 | Порядок | Спринт | Цель | Почему сейчас | Док/статус |
 |---------|--------|------|---------------|------------|
-| 39 | Единый UI-компонент редактора скриптов | Один DOM/data contract для priority/rule controls во всех редакторах и flow view | P1 из аудита: четыре реализации одного редактора уже расходятся | [script-editor-shared-ui](design/active/script-editor-shared-ui.md) — `ready`, blocked только worktree reconciliation |
+| 39 | Единый UI-компонент редактора скриптов | Один DOM/data contract для priority/rule controls во всех редакторах и flow view | P1 из аудита: четыре реализации одного редактора уже расходятся | [script-editor-shared-ui](design/reference/script-editor-shared-ui.md) — `done` |
 | 40 | Flow contract + process guardrails | Вынести shared flow/highlight helper и добавить guard, который не даёт стартовать спринту поверх незакрытых done-worktree | P2 из аудита + текущий процессный блокер повторится снова без машинной проверки | [script-flow-contract-and-worktree-guard](design/backlog/script-flow-contract-and-worktree-guard.md) — `draft` |
 | 41 | Level/session orchestration split | Вынести level catalog/preview helpers и первый app-level battle/session coordinator из `levelManager` | `levelManager.ts` — 1662 строки и второй главный bottleneck после редактора; следующий post-battle/dogfooding polish будет снова упираться в него | [level-session-orchestration-split](design/backlog/level-session-orchestration-split.md) — `draft` |
 | позже | Skill effect dispatch table | Инкрементально заменить ветвления `activateSkill` на registry/handler table | Нужно перед новыми героями/Гл.3, но рискованно до стабилизации UI и session flow | [battle-skill-dispatch-table](design/backlog/battle-skill-dispatch-table.md) — `draft` |

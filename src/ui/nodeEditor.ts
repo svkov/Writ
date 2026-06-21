@@ -1,14 +1,15 @@
 import {
-  scriptEngine, Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
-  SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, APPLIED_STATUS_OPTIONS,
-  ATTACK_TYPE_OPTIONS, getCharacterSkillDefs, getConditionStatusOptions, getDefaultParam,
-  getRuleConditions, getTargetPriorityLabel, isPriorityScript, normalizeCharacterScript,
+  scriptEngine, Rule,
+  getRuleConditions, isPriorityScript, normalizeCharacterScript,
 } from '../core/scriptEngine';
 import type { CharacterScript, CharacterScriptInput, TargetPriorityRule } from '../core/scriptEngine';
-import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
 import { renderFlowDiagram } from './flowRenderer';
 import { createTemplateScript } from '../core/ruleTemplates';
+import {
+  appendActionControls,
+  appendConditionControls,
+  createReadonlyPriorityRow,
+} from './scriptEditorControls';
 
 let ruleCounter = 0;
 function makeRuleId(): string { return `rule_${++ruleCounter}`; }
@@ -24,27 +25,6 @@ const SBTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
 
 const LBL = 'color:#5b8db8;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
-
-function appendSkillOptions(select: HTMLSelectElement, charId: string, selectedSkillId: string | null) {
-  const skills = getCharacterSkillDefs(charId);
-  skills.forEach(skill => {
-    const option = document.createElement('option');
-    option.value = skill.id;
-    option.textContent = `${skill.icon} ${skill.name}`;
-    option.selected = selectedSkillId === skill.id;
-    select.appendChild(option);
-  });
-
-  if (selectedSkillId && !skills.some(skill => skill.id === selectedSkillId)) {
-    const locked = document.createElement('option');
-    locked.value = selectedSkillId;
-    locked.textContent = `🔒 ${selectedSkillId}`;
-    locked.selected = true;
-    locked.disabled = true;
-    locked.title = 'Навык больше не доступен для этого персонажа';
-    select.appendChild(locked);
-  }
-}
 
 export interface PartyMember {
   entityId: string;
@@ -300,9 +280,12 @@ class NodeEditor {
         title.textContent = 'ПРИОРИТЕТ АТАКИ';
         this.prioritySummary.appendChild(title);
         this.targetPriorities.forEach((priority, index) => {
-          const row = document.createElement('div');
-          row.style.cssText = 'padding:7px 9px;border-radius:7px;background:#1b2334;border:1px solid #324562;color:#dce6f4;font-size:12px;';
-          row.textContent = getTargetPriorityLabel(priority, index, this.enemyNames);
+          const row = createReadonlyPriorityRow({
+            priority,
+            index,
+            enemyNames: this.enemyNames,
+            compact: true,
+          });
           this.prioritySummary?.appendChild(row);
         });
         if (!this.readOnly) {
@@ -375,7 +358,19 @@ class NodeEditor {
       ifLabel.textContent = conditionIndex === 0 ? 'ЕСЛИ' : 'И';
       ifLabel.style.cssText = LBL;
       conditionRow.appendChild(ifLabel);
-      this.appendConditionUI(conditionRow, rule, conditionIndex, condition);
+      appendConditionControls(conditionRow, {
+        rule,
+        conditionIndex,
+        condition,
+        charId: this.selectedCharId ?? '',
+        disabled: this.readOnly,
+        selectStyle: SEL(),
+        lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
+        onChange: ({ rerender: shouldRerender } = {}) => {
+          this.syncRules();
+          if (shouldRerender) this.renderCurrentView();
+        },
+      });
 
       if (!this.readOnly && conditionIndex > 0) {
         const removeBtn = document.createElement('button');
@@ -419,8 +414,19 @@ class NodeEditor {
     toLabel.style.cssText = LBL.replace('#5b8db8', '#5baa7a');
     row.appendChild(toLabel);
 
-    // Action selects
-    this.appendActionUI(row, rule);
+    appendActionControls(row, {
+      rule,
+      charId: this.selectedCharId ?? '',
+      enemyNames: this.enemyNames,
+      priorityMode: this.priorityMode,
+      disabled: this.readOnly,
+      selectStyle: SEL(),
+      lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
+      onChange: ({ rerender: shouldRerender } = {}) => {
+        this.syncRules();
+        if (shouldRerender) this.renderCurrentView();
+      },
+    });
 
     // Delete button
     if (!this.readOnly) {
@@ -433,320 +439,6 @@ class NodeEditor {
 
     if (!this.readOnly) this.addDragHandlers(row, rule.id);
     return row;
-  }
-
-  private appendConditionUI(container: HTMLElement, rule: Rule, conditionIndex: number, condition: Rule['condition']) {
-    const charId = this.selectedCharId ?? '';
-
-    // Subject select
-    const subjSel = document.createElement('select');
-    subjSel.style.cssText = SEL();
-    subjSel.disabled = this.readOnly;
-    SUBJECT_OPTIONS.forEach(opt => {
-      const o = document.createElement('option');
-      o.value = opt.value;
-      o.textContent = opt.label;
-      o.selected = opt.value === condition.subject;
-      subjSel.appendChild(o);
-    });
-    if (!this.readOnly) {
-      subjSel.addEventListener('change', () => {
-        const newSubj = subjSel.value as ConditionSubject;
-        const firstPred = PREDICATES_FOR_SUBJECT[newSubj][0];
-        this.setCondition(rule, conditionIndex, {
-          subject: newSubj,
-          predicate: firstPred.value,
-          param: getDefaultParam(newSubj, firstPred.value),
-        });
-        this.syncRules();
-        this.renderCurrentView();
-      });
-    }
-    container.appendChild(subjSel);
-
-    // Predicate select (если больше одного варианта — показываем выпадающий список, иначе лейбл)
-    const predicates = PREDICATES_FOR_SUBJECT[condition.subject] ?? [];
-    if (predicates.length > 1) {
-      const predSel = document.createElement('select');
-      predSel.style.cssText = SEL();
-      predSel.disabled = this.readOnly;
-      predicates.forEach(p => {
-        const o = document.createElement('option');
-        o.value = p.value;
-        o.textContent = p.label;
-        o.selected = p.value === condition.predicate;
-        predSel.appendChild(o);
-      });
-      if (!this.readOnly) {
-        predSel.addEventListener('change', () => {
-          const newPred = predSel.value as ConditionPredicate;
-          this.setCondition(rule, conditionIndex, {
-            ...condition,
-            predicate: newPred,
-            param: getDefaultParam(condition.subject, newPred),
-          });
-          this.syncRules();
-          this.renderCurrentView();
-        });
-      }
-      container.appendChild(predSel);
-    } else if (predicates.length === 1) {
-      const predLbl = document.createElement('span');
-      predLbl.textContent = predicates[0].label;
-      predLbl.style.cssText = 'color:#888;font-size:11px;flex-shrink:0;';
-      container.appendChild(predLbl);
-    }
-
-    // Param: зависит от predicate
-    const paramEl = this.buildConditionParamEl(rule, conditionIndex, condition, charId);
-    if (paramEl) container.appendChild(paramEl);
-  }
-
-  private setCondition(rule: Rule, index: number, condition: Rule['condition']) {
-    const conditions = [...getRuleConditions(rule)];
-    conditions[index] = condition;
-    rule.condition = conditions[0];
-    rule.conditions = conditions.length > 1 ? conditions : undefined;
-  }
-
-  private buildConditionParamEl(rule: Rule, conditionIndex: number, condition: Rule['condition'], charId: string): HTMLElement | null {
-    const { subject, predicate, param } = condition;
-
-    if (subject === 'skill' && (predicate === 'is_ready' || predicate === 'is_recharging')) {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      const empty = document.createElement('option');
-      empty.value = '';
-      empty.textContent = '— скилл —';
-      empty.selected = !param;
-      sel.appendChild(empty);
-      appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null;
-          this.setCondition(rule, conditionIndex, condition);
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    if (predicate === 'has_class') {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      CLASS_OPTIONS.forEach(opt => {
-        const o = document.createElement('option');
-        o.value = opt.value;
-        o.textContent = opt.label;
-        o.selected = param?.type === 'enemy_class' && param.value === opt.value;
-        sel.appendChild(o);
-      });
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          condition.param = { type: 'enemy_class', value: sel.value as CharacterClass };
-          this.setCondition(rule, conditionIndex, condition);
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    if (predicate === 'hp_below' || predicate === 'hp_above') {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      PERCENTAGE_OPTIONS.forEach(pct => {
-        const o = document.createElement('option');
-        o.value = String(pct);
-        o.textContent = `${pct}%`;
-        o.selected = param?.type === 'percentage' && param.value === pct;
-        sel.appendChild(o);
-      });
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          condition.param = { type: 'percentage', value: +sel.value };
-          this.setCondition(rule, conditionIndex, condition);
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    if (predicate === 'has_skill_tag') {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      SKILL_TAG_OPTIONS.forEach(opt => {
-        const o = document.createElement('option');
-        o.value = opt.value;
-        o.textContent = opt.label;
-        o.selected = param?.type === 'skill_tag' && param.value === opt.value;
-        sel.appendChild(o);
-      });
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          condition.param = { type: 'skill_tag', value: sel.value as SkillTag };
-          this.setCondition(rule, conditionIndex, condition);
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    if (predicate === 'applies_status') {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      APPLIED_STATUS_OPTIONS.forEach(opt => {
-        const o = document.createElement('option');
-        o.value = opt.value;
-        o.textContent = opt.label;
-        o.selected = param?.type === 'status_effect' && param.value === opt.value;
-        sel.appendChild(o);
-      });
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          condition.param = { type: 'status_effect', value: sel.value as StatusEffect };
-          this.setCondition(rule, conditionIndex, condition);
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    if (predicate === 'has_status') {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      getConditionStatusOptions(charId, subject).forEach(opt => {
-        const o = document.createElement('option');
-        o.value = opt.value;
-        o.textContent = opt.label;
-        o.selected = param?.type === 'status_effect' && param.value === opt.value;
-        o.disabled = opt.disabled;
-        if (opt.disabled) o.textContent = `${opt.label} 🔒`;
-        if (opt.title) o.title = opt.title;
-        sel.appendChild(o);
-      });
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          condition.param = { type: 'status_effect', value: sel.value as StatusEffect };
-          this.setCondition(rule, conditionIndex, condition);
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    if (predicate === 'has_attack_type') {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      ATTACK_TYPE_OPTIONS.forEach(opt => {
-        const o = document.createElement('option');
-        o.value = opt.value;
-        o.textContent = opt.label;
-        o.selected = param?.type === 'attack_type' && param.value === opt.value;
-        sel.appendChild(o);
-      });
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          condition.param = { type: 'attack_type', value: sel.value as AttackType };
-          this.setCondition(rule, conditionIndex, condition);
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    return null;
-  }
-
-  private appendActionUI(container: HTMLElement, rule: Rule) {
-    const charId = this.selectedCharId ?? '';
-
-    // Action type select
-    const actSel = document.createElement('select');
-    actSel.style.cssText = SEL('min-width:150px;max-width:230px;');
-    actSel.disabled = this.readOnly;
-    const actionOptions = this.priorityMode
-      ? ACTION_TYPE_OPTIONS.filter(option => option.value !== 'switch_target')
-      : ACTION_TYPE_OPTIONS;
-    actionOptions.forEach(opt => {
-      const o = document.createElement('option');
-      o.value = opt.value;
-      o.textContent = opt.label;
-      o.selected = opt.value === rule.action.type;
-      actSel.appendChild(o);
-    });
-    if (!this.readOnly) {
-      actSel.addEventListener('change', () => {
-        const newType = actSel.value as ActionType;
-        rule.action = { type: newType, param: this.defaultActionParam(newType) };
-        this.syncRules();
-        this.renderCurrentView();
-      });
-    }
-    container.appendChild(actSel);
-
-    // Action param
-    const paramEl = this.buildActionParamEl(rule, charId);
-    if (paramEl) container.appendChild(paramEl);
-  }
-
-  private defaultActionParam(type: ActionType): ActionParam {
-    if (type === 'switch_target') return { type: 'target_priority', value: 'lowest_hp' };
-    return null;
-  }
-
-  private buildActionParamEl(rule: Rule, charId: string): HTMLElement | null {
-    const { type, param } = rule.action;
-
-    if (type === 'use_skill') {
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      const empty = document.createElement('option');
-      empty.value = '';
-      empty.textContent = '— скилл —';
-      empty.selected = !param;
-      sel.appendChild(empty);
-      appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          rule.action.param = sel.value ? { type: 'skill_id', value: sel.value } : null;
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    if (type === 'switch_target') {
-      const options = getSwitchTargetParamOptions(this.enemyNames);
-      const sel = document.createElement('select');
-      sel.style.cssText = SEL();
-      sel.disabled = this.readOnly;
-      options.forEach((opt) => {
-        const o = document.createElement('option');
-        o.value = opt.key;
-        o.textContent = opt.label;
-        o.selected = param?.type === opt.param?.type && (param as any)?.value === (opt.param as any)?.value;
-        sel.appendChild(o);
-      });
-      if ([...sel.options].every(o => !o.selected)) sel.selectedIndex = 0;
-      if (!this.readOnly) {
-        sel.addEventListener('change', () => {
-          const found = options.find(o => o.key === sel.value);
-          if (found) rule.action.param = { ...found.param } as ActionParam;
-          this.syncRules();
-        });
-      }
-      return sel;
-    }
-
-    return null;
   }
 
   // ── Flow view ──────────────────────────────────────────────────────────
