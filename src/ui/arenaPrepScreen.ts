@@ -16,6 +16,8 @@ import { createEditablePriorityList } from './scriptEditorControls';
 import { createThreatCard } from './prepSharedControls';
 import { RULE_TEMPLATES, createTemplateScript } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
+import type { PrepPartyCard } from './uiManager';
+import { uiManager } from './uiManager';
 
 export const ARENA_PREP_FOCUS_CHARACTER_EVENT = 'auto-rpg:arena-prep-focus-character';
 
@@ -145,22 +147,6 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       'color:#fff',
     ].join(';');
 
-    const rightPanel = document.createElement('div');
-    rightPanel.style.cssText = [
-      'position:absolute',
-      'top:66px',
-      'right:16px',
-      'bottom:196px',
-      'width:min(390px, calc(100vw - 32px))',
-      'display:flex',
-      'flex-direction:column',
-      'gap:12px',
-      'overflow-y:auto',
-      'padding-right:4px',
-      'pointer-events:auto',
-    ].join(';');
-    overlay.appendChild(rightPanel);
-
     const inspectCard = document.createElement('div');
     inspectCard.dataset.enemySceneCard = 'true';
     inspectCard.style.cssText = [
@@ -178,6 +164,12 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       'display:none',
     ].join(';');
     overlay.appendChild(inspectCard);
+
+    // Правая панель — это `#battle-script-panel.planning-mode` (Sprint 41 layout ownership).
+    // `enterPlanningMode` навешивает класс; inspector/header/threats/footer рендерятся
+    // в `#battle-script-flow`. Состав отряда уехал в `#tab-party` через `fillPartyTabForPrep`.
+    const getRightFlow = (): HTMLElement | null =>
+      document.getElementById('battle-script-flow');
 
     const cleanupSceneListeners: Array<() => void> = [];
 
@@ -221,80 +213,48 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       render();
     };
 
-    const renderComposition = (unlockedStates: ReturnType<typeof syncUnlocked>): HTMLElement => {
-      const composition = document.createElement('section');
-      composition.dataset.prepComposition = 'true';
-      composition.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(9,12,18,0.9);border:1px solid rgba(91,141,184,0.3);overflow:auto;';
-      composition.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:10px;">СОСТАВ ОТРЯДА</div>';
-
-      const partyGrid = document.createElement('div');
-      partyGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(164px,1fr));gap:10px;';
-
+    const buildPartyCards = (unlockedStates: ReturnType<typeof syncUnlocked>): PrepPartyCard[] => {
+      const cards: PrepPartyCard[] = [];
       for (const def of CHARACTER_DEFS) {
         const state = roster.getState(def.id);
         const isUnlocked = unlockedStates.some(char => char.id === def.id);
         const isSelected = selectedIds.has(def.id);
         const isFocused = focusedCharId === def.id;
         const effectiveStats = isUnlocked ? roster.getEffectiveStats(def.id) : null;
+        const lockedText = def.recruitCost
+          ? `Нанимается в Мастерской за ${def.recruitCost} эсс.`
+          : `Открывается после ур. ${def.unlockAfterLevel}.`;
 
-        const card = document.createElement('button');
-        card.dataset.arenaPrepChar = def.id;
-        card.dataset.prepChar = def.id;
-        card.style.cssText = [
-          'text-align:left',
-          'padding:12px',
-          'border-radius:14px',
-          `border:1px solid ${isFocused ? '#7bbcff' : isSelected ? '#4f92d5' : '#283646'}`,
-          `background:${isFocused ? 'rgba(29, 60, 92, 0.95)' : isSelected ? 'rgba(21, 45, 72, 0.92)' : 'rgba(18, 25, 36, 0.92)'}`,
-          `opacity:${isUnlocked ? '1' : '0.55'}`,
-          `cursor:${isUnlocked ? 'pointer' : 'default'}`,
-          'color:#fff',
-        ].join(';');
-        card.disabled = !isUnlocked;
-
-        if (isUnlocked && state && effectiveStats) {
-          card.innerHTML = `
-            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
-              <div>
-                <div style="font-size:15px;font-weight:bold;">${def.name}</div>
-                <div style="font-size:11px;color:#8ea6c4;margin-top:2px;">${def.characterClass.toUpperCase()} · ур. ${state.level}</div>
-              </div>
-              <div style="font-size:18px;color:${isSelected ? '#8fd3ff' : '#41566f'};">${isSelected ? '✓' : '○'}</div>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;">
-              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">HP ${Math.round(effectiveStats.maxHp)}</div>
-              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">ATK ${Math.round(effectiveStats.atk * 10) / 10}</div>
-              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">DEF ${Math.round(effectiveStats.def * 10) / 10}</div>
-            </div>
-            <div style="font-size:11px;color:#d3dfef;line-height:1.5;margin-top:10px;">${def.passiveName}</div>
-          `;
-          card.addEventListener('click', () => {
-            focusedCharId = def.id;
-            if (!isSelected) {
-              selectedIds.add(def.id);
-            }
-            if (!selectedIds.has(focusedCharId)) {
-              focusedCharId = [...selectedIds][0] ?? focusedCharId;
-            }
-            onFocusCharacter?.(focusedCharId);
-            render();
-            notifySelectionChanged();
-          });
-        } else {
-          const lockedText = def.recruitCost
-            ? `Нанимается в Мастерской за ${def.recruitCost} эсс.`
-            : `Открывается после уровня ${def.unlockAfterLevel}.`;
-          card.innerHTML = `
-            <div style="font-size:15px;font-weight:bold;color:#7a8899;">🔒 ${def.name}</div>
-            <div style="font-size:11px;color:#5f6e80;line-height:1.5;margin-top:10px;">${lockedText}</div>
-          `;
-        }
-
-        partyGrid.appendChild(card);
+        cards.push({
+          charId: def.id,
+          name: def.name,
+          characterClass: def.characterClass,
+          level: state?.level ?? 1,
+          stats: effectiveStats
+            ? { maxHp: effectiveStats.maxHp, atk: effectiveStats.atk, def: effectiveStats.def }
+            : { maxHp: def.baseHp, atk: def.baseAtk, def: def.baseDef },
+          passiveName: def.passiveName,
+          unlocked: isUnlocked,
+          selected: isSelected,
+          focused: isFocused,
+          lockedText: isUnlocked ? undefined : lockedText,
+        });
       }
+      return cards;
+    };
 
-      composition.appendChild(partyGrid);
-      return composition;
+    const handlePartyCardClick = (charId: string, unlocked: boolean) => {
+      if (!unlocked) return;
+      focusedCharId = charId;
+      if (!selectedIds.has(charId)) {
+        selectedIds.add(charId);
+      }
+      if (!selectedIds.has(focusedCharId)) {
+        focusedCharId = [...selectedIds][0] ?? focusedCharId;
+      }
+      onFocusCharacter?.(focusedCharId);
+      render();
+      notifySelectionChanged();
     };
 
     const renderHeroInspector = (): HTMLElement => {
@@ -341,7 +301,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         manualNote.style.cssText = 'margin-top:12px;font-size:11px;color:#8ea6c4;line-height:1.5;';
         manualNote.textContent = automationUnlocked
           ? 'Переключи режим на «⚡ Скрипты», чтобы открыть приоритеты целей, правила и шаблоны.'
-          : 'Скрипты откроются после ручного обучения.';
+          : (automationLockReason || 'Скрипты откроются после ручного обучения.');
         section.appendChild(manualNote);
         return section;
       }
@@ -447,19 +407,32 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         focusedCharId = [...selectedIds][0] ?? unlockedStates[0]?.id ?? focusedCharId;
       }
 
-      rightPanel.innerHTML = '';
+      // Состав отряда — в нижнюю панель E — Отряд (через uiManager.fillPartyTabForPrep).
+      // Импортируем лениво, чтобы не плодить цикл на старте модуля.
+      const flow = getRightFlow();
+      if (flow) {
+        flow.innerHTML = '';
+        flow.style.gap = '8px';
+      }
+
+      // Состав — в #tab-party.
+      uiManager.fillPartyTabForPrep(buildPartyCards(unlockedStates), {
+        onCardClick: handlePartyCardClick,
+      });
+
+      if (!flow) return;
 
       const header = document.createElement('section');
-      header.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(9,12,18,0.9);border:1px solid rgba(91,141,184,0.42);box-shadow:0 14px 40px rgba(0,0,0,0.32);backdrop-filter:blur(10px);';
+      header.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.42);';
 
       const topRow = document.createElement('div');
       topRow.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:flex-start;';
 
       const titleWrap = document.createElement('div');
       titleWrap.innerHTML = `
-        <div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;">АРЕНА: ПЛАНИРОВАНИЕ</div>
-        <div style="font-size:22px;font-weight:bold;margin-top:4px;">${missionName ?? `Уровень ${levelId}`}</div>
-        <div style="font-size:12px;color:#9db1cb;line-height:1.55;margin-top:6px;">Враги уже на позиции. Выбери состав, кликни по союзнику для тактики и нажми <strong>В бой</strong>.</div>
+        <div style="font-size:10px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;">АРЕНА: ПЛАНИРОВАНИЕ</div>
+        <div style="font-size:18px;font-weight:bold;margin-top:3px;">${missionName ?? `Уровень ${levelId}`}</div>
+        <div style="font-size:11px;color:#9db1cb;line-height:1.5;margin-top:4px;">Состав во вкладке <strong>E — Отряд</strong>. Клик по союзнику — тактика здесь.</div>
       `;
       topRow.appendChild(titleWrap);
 
@@ -472,14 +445,14 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       header.appendChild(topRow);
 
       const summary = document.createElement('div');
-      summary.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;';
+      summary.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;';
       [
         `Противники: ${missionEnemies}`,
         automationUnlocked ? 'Автоматизация доступна' : 'Этот бой обучающий: пока вручную',
-        'Клик по врагу покажет роль, статы и способности',
+        'Клик по врагу на арене покажет его роль',
       ].forEach((text) => {
         const chip = document.createElement('div');
-        chip.style.cssText = 'padding:7px 10px;border-radius:999px;background:#121924;border:1px solid #243244;font-size:11px;color:#d7e5f5;';
+        chip.style.cssText = 'padding:6px 9px;border-radius:999px;background:#121924;border:1px solid #243244;font-size:10px;color:#d7e5f5;';
         chip.textContent = text;
         summary.appendChild(chip);
       });
@@ -487,12 +460,12 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
       if (openWorkshop) {
         const workshopRow = document.createElement('div');
-        workshopRow.style.cssText = 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;';
+        workshopRow.style.cssText = 'display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;';
 
         const workshopChars = document.createElement('button');
         workshopChars.dataset.openWorkshop = 'true';
-        workshopChars.textContent = 'Настроить в Мастерской';
-        workshopChars.style.cssText = BTN('background:#213752;color:#cfe7ff;border:1px solid #43617f;');
+        workshopChars.textContent = 'Мастерская';
+        workshopChars.style.cssText = BTN('background:#213752;color:#cfe7ff;border:1px solid #43617f;font-size:11px;padding:7px 10px;');
         workshopChars.addEventListener('click', async () => {
           workshopChars.disabled = true;
           overlay.style.visibility = 'hidden';
@@ -504,8 +477,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         workshopRow.appendChild(workshopChars);
 
         const workshopGear = document.createElement('button');
-        workshopGear.textContent = 'Экипировка и навыки';
-        workshopGear.style.cssText = BTN('background:#18263a;color:#bcd1ea;border:1px solid #38516d;');
+        workshopGear.textContent = 'Экипировка';
+        workshopGear.style.cssText = BTN('background:#18263a;color:#bcd1ea;border:1px solid #38516d;font-size:11px;padding:7px 10px;');
         workshopGear.addEventListener('click', async () => {
           workshopGear.disabled = true;
           overlay.style.visibility = 'hidden';
@@ -519,38 +492,40 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         header.appendChild(workshopRow);
       }
 
-      rightPanel.appendChild(header);
-      rightPanel.appendChild(renderComposition(unlockedStates));
-      rightPanel.appendChild(renderHeroInspector());
+      flow.appendChild(header);
 
+      // PM-рекомендация: compact threats НАД inspector (угрозы и цели, не состав).
       const threats = document.createElement('section');
       threats.dataset.prepThreats = 'true';
-      threats.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(9,12,18,0.9);border:1px solid rgba(91,141,184,0.3);overflow:auto;';
-      threats.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:10px;">УГРОЗЫ И ЦЕЛИ</div>';
+      threats.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
+      threats.innerHTML = '<div style="font-size:10px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:8px;">УГРОЗЫ И ЦЕЛИ</div>';
 
       const threatLead = document.createElement('div');
-      threatLead.style.cssText = 'font-size:12px;color:#d7e5f5;line-height:1.55;margin-bottom:10px;';
+      threatLead.style.cssText = 'font-size:11px;color:#d7e5f5;line-height:1.5;margin-bottom:8px;';
       threatLead.textContent = missionEnemies;
       threats.appendChild(threatLead);
 
       const enemyList = document.createElement('div');
-      enemyList.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+      enemyList.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
       enemyCards.forEach((enemy) => {
         enemyList.appendChild(createThreatCard(enemy, 'compact'));
       });
       threats.appendChild(enemyList);
-      rightPanel.appendChild(threats);
+      flow.appendChild(threats);
+
+      // Inspector героя — под threats.
+      flow.appendChild(renderHeroInspector());
 
       const footer = document.createElement('section');
-      footer.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(9,12,18,0.9);border:1px solid rgba(91,141,184,0.3);';
+      footer.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
 
       if (objectives.length > 0) {
         const objectiveList = document.createElement('div');
-        objectiveList.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-top:12px;';
+        objectiveList.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin-top:10px;';
         objectives.forEach((objective) => {
           const row = document.createElement('div');
           row.dataset.objectiveId = objective.id;
-          row.style.cssText = 'padding:8px 10px;border-radius:10px;background:#121924;border:1px solid #243244;font-size:12px;color:#d7e5f5;line-height:1.5;';
+          row.style.cssText = 'padding:7px 9px;border-radius:9px;background:#121924;border:1px solid #243244;font-size:11px;color:#d7e5f5;line-height:1.45;';
           row.textContent = `○ ${objective.description}`;
           objectiveList.appendChild(row);
         });
@@ -558,14 +533,14 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       }
 
       const modeRow = document.createElement('div');
-      modeRow.style.cssText = 'display:flex;gap:8px;margin-top:14px;';
+      modeRow.style.cssText = 'display:flex;gap:6px;margin-top:10px;';
 
       const manualBtn = document.createElement('button');
       manualBtn.textContent = '🎮 Вручную';
       manualBtn.style.cssText = BTN(
         autoMode
-          ? 'flex:1;background:#111722;color:#7d90a8;border:1px solid #243244;'
-          : 'flex:1;background:#17304a;color:#8fd3ff;border:1px solid #4f92d5;',
+          ? 'flex:1;background:#111722;color:#7d90a8;border:1px solid #243244;font-size:11px;padding:8px 10px;'
+          : 'flex:1;background:#17304a;color:#8fd3ff;border:1px solid #4f92d5;font-size:11px;padding:8px 10px;',
       );
       manualBtn.addEventListener('click', () => {
         autoMode = false;
@@ -577,8 +552,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       autoBtn.textContent = automationUnlocked ? '⚡ Скрипты' : '🔒 Скрипты';
       autoBtn.style.cssText = BTN(
         autoMode
-          ? 'flex:1;background:#183824;color:#8df0b2;border:1px solid #2f9f63;'
-          : `flex:1;background:${automationUnlocked ? '#111722' : '#10131a'};color:${automationUnlocked ? '#95a8bf' : '#5b6b7f'};border:1px solid #243244;`,
+          ? 'flex:1;background:#183824;color:#8df0b2;border:1px solid #2f9f63;font-size:11px;padding:8px 10px;'
+          : `flex:1;background:${automationUnlocked ? '#111722' : '#10131a'};color:${automationUnlocked ? '#95a8bf' : '#5b6b7f'};border:1px solid #243244;font-size:11px;padding:8px 10px;`,
       );
       autoBtn.disabled = !automationUnlocked;
       if (automationUnlocked) {
@@ -593,31 +568,31 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       if (!automationUnlocked) {
         const lockBox = document.createElement('div');
         lockBox.dataset.automationLocked = 'true';
-        lockBox.style.cssText = 'margin-top:12px;padding:10px 12px;border-radius:12px;background:#162233;border:1px solid #324866;font-size:12px;color:#d7e5f5;line-height:1.55;';
+        lockBox.style.cssText = 'margin-top:10px;padding:9px 11px;border-radius:11px;background:#162233;border:1px solid #324866;font-size:11px;color:#d7e5f5;line-height:1.5;';
         lockBox.textContent = automationLockReason;
         footer.appendChild(lockBox);
       }
 
       const controls = document.createElement('div');
-      controls.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:14px;';
+      controls.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:12px;';
 
       const startBtn = document.createElement('button');
       startBtn.textContent = 'В бой';
       startBtn.dataset.startBattle = 'true';
-      startBtn.style.cssText = BTN('flex:1;background:#27ae60;color:#fff;font-size:15px;padding:12px 14px;');
+      startBtn.style.cssText = BTN('flex:1;background:#27ae60;color:#fff;font-size:14px;padding:11px 13px;');
       startBtn.disabled = selectedIds.size === 0;
       startBtn.addEventListener('click', () => finish({ selectedCharIds: [...selectedIds], autoMode }));
       controls.appendChild(startBtn);
 
       const hint = document.createElement('div');
-      hint.style.cssText = 'font-size:11px;color:#8ea6c4;line-height:1.45;max-width:132px;';
+      hint.style.cssText = 'font-size:10px;color:#8ea6c4;line-height:1.4;max-width:120px;';
       hint.textContent = automationUnlocked
-        ? 'Клик по союзнику раскроет его тактику в inspector выше.'
+        ? 'Клик по союзнику в E — Отряд раскроет тактику здесь.'
         : 'Клик по союзнику покажет locked-состояние автоматизации.';
       controls.appendChild(hint);
 
       footer.appendChild(controls);
-      rightPanel.appendChild(footer);
+      flow.appendChild(footer);
     };
 
     document.body.appendChild(overlay);

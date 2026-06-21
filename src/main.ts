@@ -61,11 +61,12 @@ function focusPartyMember(charId: string, openScriptTab = false) {
 
   if (planningPreviewActive) {
     window.dispatchEvent(new CustomEvent(ARENA_PREP_FOCUS_CHARACTER_EVENT, { detail: { charId: member.charId } }));
-    if (planningAutomationUnlocked) {
-      uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(member.charId), member.charId);
-      if (openScriptTab) uiManager.switchTab('script');
-    } else {
-      uiManager.setBattleScriptLockedState(planningAutomationLockReason);
+    // Sprint 41: inspector героя в planning-режиме рендерится в `#battle-script-flow`
+    // самим `arenaPrepScreen` (через `onFocusCharacter` callback → `render()`).
+    // Не вызываем `setScriptPanelContent`/`setBattleScriptLockedState` тут — иначе
+    // flow-скрипт затрёт inspector.
+    if (planningAutomationUnlocked && openScriptTab) {
+      uiManager.switchTab('script');
     }
     return;
   }
