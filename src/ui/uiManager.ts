@@ -102,6 +102,19 @@ export class UIManager {
     this.initTabs();
     this.initResizeHandle();
     this.initRightPanelResizeHandle();
+    this.initPanelLayoutSync();
+  }
+
+  // Sprint 42 A: слушаем resize #bottom-bar и адаптируем bottom правой панели
+  // в planning-mode (раньше был статичный calc(180px + 8px) в CSS).
+  private initPanelLayoutSync() {
+    window.addEventListener('auto-rpg:panel-layout-changed', (event) => {
+      const panel = document.getElementById('battle-script-panel');
+      if (!panel || !panel.classList.contains('planning-mode')) return;
+      const detail = (event as CustomEvent).detail as { bottomBarHeight?: number } | undefined;
+      const barHeight = detail?.bottomBarHeight ?? document.getElementById('bottom-bar')?.offsetHeight ?? 180;
+      panel.style.bottom = `${barHeight + 8}px`;
+    });
   }
 
   private createTooltip() {
@@ -148,6 +161,14 @@ export class UIManager {
     const bar = document.getElementById('bottom-bar');
     if (!handle || !bar) return;
 
+    const emitPanelLayoutChanged = () => {
+      // Sprint 42 A: уведомляем #battle-script-panel и других слушателей о новой
+      // высоте #bottom-bar, чтобы planning-mode панель адаптировала bottom.
+      window.dispatchEvent(new CustomEvent('auto-rpg:panel-layout-changed', {
+        detail: { bottomBarHeight: bar.offsetHeight },
+      }));
+    };
+
     handle.addEventListener('mousedown', (e) => {
       const startY = e.clientY;
       const startHeight = bar.offsetHeight;
@@ -157,6 +178,7 @@ export class UIManager {
       const onMove = (ev: MouseEvent) => {
         const newHeight = Math.max(80, Math.min(500, startHeight + startY - ev.clientY));
         bar.style.height = `${newHeight}px`;
+        emitPanelLayoutChanged();
       };
 
       const onUp = () => {
@@ -164,6 +186,7 @@ export class UIManager {
         document.body.style.userSelect = '';
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+        emitPanelLayoutChanged();
       };
 
       window.addEventListener('mousemove', onMove);
@@ -368,6 +391,10 @@ export class UIManager {
       if (persistedWidth >= PREP_RIGHT_PANEL_WIDTH_MIN && persistedWidth <= PREP_RIGHT_PANEL_WIDTH_MAX) {
         panel.style.width = `${persistedWidth}px`;
       }
+      // Sprint 42 A: синхронизируем bottom с текущей высотой #bottom-bar
+      // (она могла измениться через #bottom-resize-handle до входа в planning).
+      const barHeight = document.getElementById('bottom-bar')?.offsetHeight ?? 180;
+      panel.style.bottom = `${barHeight + 8}px`;
     }
 
     // Состав отряда живёт в #tab-party — открываем её по умолчанию, чтобы игрок
@@ -402,8 +429,9 @@ export class UIManager {
     if (panel) {
       panel.classList.remove('visible', 'planning-mode');
       // Сбрасываем inline-ширину — боевой CSS (#battle-script-panel { width: 220px })
-      // снова контролирует размер.
+      // снова контролирует размер. Sprint 42 A: сбрасываем и inline-bottom.
       panel.style.width = '';
+      panel.style.bottom = '';
     }
 
     // Очищаем prep-карточки из #tab-party (battle-режим перерисует через initPartyTab).

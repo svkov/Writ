@@ -174,4 +174,71 @@ test.describe('Sprint 42 — arena-prep fixes v4', () => {
     await clickSceneEntity(page, 'Громила');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toBeVisible();
   });
+
+  test('A: drag #bottom-bar вверх → #battle-script-panel адаптирует bottom (нет наложения)', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const panel = page.locator('#battle-script-panel');
+    const bar = page.locator('#bottom-bar');
+    await expect(panel).toHaveClass(/planning-mode/);
+
+    const initialBarHeight = await bar.evaluate((el) => (el as HTMLElement).offsetHeight);
+    const initialPanelBottom = await panel.evaluate((el) => parseInt((el as HTMLElement).style.bottom || '0', 10));
+    expect(initialPanelBottom).toBe(initialBarHeight + 8);
+
+    // Drag #bottom-bar вверх → увеличиваем высоту.
+    const handle = page.locator('#bottom-resize-handle');
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
+    await page.mouse.down();
+    // Тянем вверх на 60px → высота бар растёт на ~60.
+    await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y - 60, { steps: 5 });
+    await page.mouse.up();
+
+    const newBarHeight = await bar.evaluate((el) => (el as HTMLElement).offsetHeight);
+    expect(newBarHeight).toBeGreaterThan(initialBarHeight);
+
+    // Панель адаптировала bottom под новую высоту.
+    const newPanelBottom = await panel.evaluate((el) => parseInt((el as HTMLElement).style.bottom || '0', 10));
+    expect(newPanelBottom).toBe(newBarHeight + 8);
+    expect(newPanelBottom).toBeGreaterThan(initialPanelBottom);
+  });
+
+  test('A: #right-panel-resize-handle доступен при скролле контента панели', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const flow = page.locator('#battle-script-flow');
+    const handle = page.locator('#right-panel-resize-handle');
+
+    // Sprint 42 A: handle вне scroll-контейнера (#battle-script-flow скроллится,
+    // #right-panel-resize-handle — sibling, не скроллится).
+    const handleRectInitial = await handle.boundingBox();
+    expect(handleRectInitial).not.toBeNull();
+
+    // Скроллим #battle-script-flow вниз.
+    await flow.evaluate((el) => {
+      (el as HTMLElement).scrollTop = 500;
+    });
+    await page.waitForTimeout(100);
+
+    // Handle остался на месте (не ушел со скроллом).
+    const handleRectAfter = await handle.boundingBox();
+    expect(handleRectAfter).not.toBeNull();
+    expect(Math.round(handleRectAfter!.y)).toBe(Math.round(handleRectInitial!.y));
+  });
 });

@@ -396,7 +396,7 @@
       width: 220px;
       background: #1a1a28;
       border-left: 2px solid #333;
-      overflow-y: auto;
+      overflow: hidden;
       z-index: 9;
       padding: 8px 8px 0;
       box-sizing: border-box;
@@ -406,13 +406,22 @@
     #battle-script-panel.visible {
       display: flex;
     }
+    /* Sprint 42 A: #battle-script-flow — scroll-контейнер контента панели.
+       Handle и title остаются вне скролла (всегда доступны). */
+    #battle-script-flow {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
     /* Planning-mode: правая панель аренa-prep расширяется и отступает от #bottom-bar.
        Width управляется через inline style (initRightPanelResizeHandle persist-ит его
-       в playerSettings.prepRightPanelWidth). CSS-переменная --bottom-bar-height
-       синхронизирована с дефолтом 180px (#bottom-bar height, боевой контракт). */
+       в playerSettings.prepRightPanelWidth). Sprint 42 A: bottom обновляется через
+       panel-layout-changed event при resize #bottom-bar (не статичный calc). */
     #battle-script-panel.planning-mode {
       width: 380px;
-      bottom: calc(180px + 8px);
+      bottom: 188px;
       right: 0;
       padding: 10px 12px;
       gap: 8px;
