@@ -51,7 +51,7 @@ let planningScripts = new Map<string, CharacterScriptInput>();
 let planningAutomationUnlocked = false;
 let planningAutomationLockReason = '';
 
-function focusPartyMember(charId: string, openScriptTab = false) {
+function focusPartyMember(charId: string) {
   const member = currentParty.find(candidate => candidate.charId === charId);
   if (!member) return;
   inputSystem.setSelectedEntity(member.entityId);
@@ -61,12 +61,10 @@ function focusPartyMember(charId: string, openScriptTab = false) {
 
   if (planningPreviewActive) {
     window.dispatchEvent(new CustomEvent(ARENA_PREP_FOCUS_CHARACTER_EVENT, { detail: { charId: member.charId } }));
-    if (planningAutomationUnlocked) {
-      uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(member.charId), member.charId);
-      if (openScriptTab) uiManager.switchTab('script');
-    } else {
-      uiManager.setBattleScriptLockedState(planningAutomationLockReason);
-    }
+    // Sprint 41: inspector героя в planning-режиме рендерится в `#battle-script-flow`
+    // самим `arenaPrepScreen` (через `onFocusCharacter` callback → `render()`).
+    // Не вызываем `setScriptPanelContent`/`setBattleScriptLockedState`/`switchTab` тут —
+    // иначе flow-скрипт затрёт inspector, а switchTab скроет #tab-party с составом.
     return;
   }
 
@@ -127,7 +125,7 @@ async function init() {
   inputSystem.onAllySelected = (entityId) => {
     const charId = levelManager.getCharIdForEntity(entityId);
     if (!charId) return;
-    focusPartyMember(charId, planningPreviewActive && planningAutomationUnlocked);
+    focusPartyMember(charId);
     if (planningPreviewActive && !planningAutomationUnlocked) {
       uiManager.switchTab('skills');
     }
@@ -227,14 +225,14 @@ async function init() {
         levelManager.loadLevel(node.levelId, selectedCharIds, node.name, nodeId, { startBattle: false });
       },
       onFocusCharacter: (charId) => {
-        focusPartyMember(charId, planningAutomationUnlocked);
+        focusPartyMember(charId);
       },
       getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
       updateScriptForChar: (charId, script) => {
         planningScripts = nodeEditor.getCharScripts();
         planningScripts.set(charId, script);
         nodeEditor.setCharScripts(planningScripts);
-        focusPartyMember(charId, planningAutomationUnlocked);
+        focusPartyMember(charId);
       },
       openWorkshop: async (workshopOptions) => {
         uiManager.setScreen('workshop', node.levelId);
@@ -331,7 +329,10 @@ async function init() {
         nodeEditor.setParty(party);
         nodeEditor.setCharScripts(planningScripts);
         nodeEditor.setReadOnly(!planningAutomationUnlocked);
-        uiManager.initPartyTab(party);
+        // Sprint 41: #tab-party в planning-режиме заполняется prep-карточками через
+        // arenaPrepScreen.render() → fillPartyTabForPrep. Не вызываем initPartyTab
+        // (battle HP-карты) — они затёрли бы prep-карточки. enterPlanningMode
+        // навешивает planning-mode класс и открывает party-вкладку.
         uiManager.enterPlanningMode();
 
         const primary = party.find(p => p.charId === 'archer') ?? party[0];

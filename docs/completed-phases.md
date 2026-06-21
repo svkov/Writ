@@ -6,9 +6,36 @@
 
 ---
 
+## Спринт 41 — arena-prep layout v3: состав в E-таб, правая панель = скрипт-панель, персонажи выше
+
+**Тема:** закрыть layout-блокеры dogfooding после Sprint 40: «Состав отряда» переехал из сжатой правой панели в нижнюю `E — Отряд` панель; правая панель аренa-prep заменила `#battle-script-panel` и стала расширяемой через drag-resize; flow-скрипт скрыт в planning-режиме; персонажи подняты выше, чтобы `#bottom-bar` не перекрывал нижний ряд при 5+ героях.
+
+- [x] **L1: PARTY_BOTTOM_PADDING bump** — `levelManager.ts`: `110 → 200` + комментарий-инвариант про `#bottom-bar` height (180px); unit-тест на видимость 5 героев
+  → [reference/arena-prep-layout-v3.md](design/reference/arena-prep-layout-v3.md)
+- [x] **L2: planning-mode panel CSS + drag-resize + persist** — `index.html`: CSS для `#battle-script-panel.planning-mode` (width 380px default) + `#right-panel-resize-handle`; `uiManager.initRightPanelResizeHandle` по образцу `initResizeHandle`; persist в `playerSettings.prepRightPanelWidth` (min 280, max 600)
+  → [reference/arena-prep-layout-v3.md](design/reference/arena-prep-layout-v3.md)
+- [x] **L3: fillPartyTabForPrep** — отдельный метод в `uiManager` (не расширение `initPartyTab`) заполняет `#tab-party` prep-карточками (статы + toggle `✓` + locked-state); `enterPlanningMode`/`exitPlanningMode` вызывают/отчищают
+  → [reference/arena-prep-layout-v3.md](design/reference/arena-prep-layout-v3.md)
+- [x] **L4: arenaPrepScreen refactor** — удалён `rightPanel` overlay и `renderComposition` из правой панели; inspector рендерится в `#battle-script-flow`; `planning-mode` класс навешивается на `#battle-script-panel`; composition-выбор через `#tab-party` колбэки `onFocusCharacter`/`onSelectionChanged`
+  → [reference/arena-prep-layout-v3.md](design/reference/arena-prep-layout-v3.md)
+- [x] **L5: E2E** — состав в `#tab-party`, drag-resize правой панели (width changed + persist после reload), видимость 5 героев при `#bottom-bar` (boundingbox не пересекается), `.flow-rule` НЕ виден в planning-режиме
+  → [reference/arena-prep-layout-v3.md](design/reference/arena-prep-layout-v3.md)
+
+### Тест-кейсы спринта 41
+
+- [x] На арене L1 planning-режим: `#battle-script-panel.planning-mode` показывает inspector; `.flow-rule` НЕ виден (auto E2E).
+- [x] На арене L3 (5 героев) `#tab-party` содержит 5 `[data-prep-char]` карточек; клик меняет фокус (auto E2E).
+- [x] Drag `#right-panel-resize-handle` меняет ширину `#battle-script-panel` в [280, 600]; persist после reload (auto E2E).
+- [x] При 5 героях нижний ряд не пересекает boundingbox `#bottom-bar` (auto E2E).
+- [x] Locked-герои в `#tab-party` disabled с текстом «Открывается после ур. X» / «Нанимается за N эсс.» (auto E2E).
+- [ ] Финальное dogfooding 1–2 мин пользователем на L3 с 5 героями (ручная приёмка после merge).
+- [x] Полный `npm run test:e2e` зелёный (88/88); `npm run lint:process`/`lint:docs`/`lint:exports` зелёные.
+
+---
+
 ## Спринт 40 — arena-prep shell v2: inspector mode-aware + templates back + layout reorder
 
-**Тема:** закрыть dogfooding-блокеры после Sprint 39 на аренa-prep: inspector героя раскрывается только в auto-режиме, кнопки 4 шаблонов возвращаются, состав подымается в верх правой панели, дублирующий блок «ФОКУС ГЕРОЯ» убирается; параллельно починить контракты — `notifySelectionChanged` не пере-загружает уровень на пустом клике, `entity→card` мапится по стабильному id, а не по имени-строке, `threat-card` отрисовывается одним shared builder.
+**Тема:** закрыть dogfooding-блокеры после Sprint 39 на аренa-prep: inspector героя раскрывается только в auto-режиме, кнопки 4 шаблонов возвращаются, состав подымается в верх правой панели, дублирующий блок «ФОКУС ГЕРОЯ» убирается; параллельно починить контракты — `notifySelectionChanged` не пере-загружает уровень на пустом клике, `entity→card` мапится по стабильному id, а не по имени-строке, `threat-card` отрисовывается одним shared builder.**Тема:** закрыть dogfooding-блокеры после Sprint 39 на аренa-prep: inspector героя раскрывается только в auto-режиме, кнопки 4 шаблонов возвращаются, состав подымается в верх правой панели, дублирующий блок «ФОКУС ГЕРОЯ» убирается; параллельно починить контракты — `notifySelectionChanged` не пере-загружает уровень на пустом клике, `entity→card` мапится по стабильному id, а не по имени-строке, `threat-card` отрисовывается одним shared builder.
 
 - [x] **B2: entity→card stable mapping** — `levelManager` сторит `Map<entityId, LevelEnemyCard>` при каждом `spawnEnemyGroup`, отдаёт `getEnemyCardByEntityId()` и `getLoadLevelCount()`; per-entity карточка не агрегирует одинаковые имена
   → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)

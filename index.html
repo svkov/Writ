@@ -406,6 +406,33 @@
     #battle-script-panel.visible {
       display: flex;
     }
+    /* Planning-mode: правая панель аренa-prep расширяется и отступает от #bottom-bar.
+       Width управляется через inline style (initRightPanelResizeHandle persist-ит его
+       в playerSettings.prepRightPanelWidth). CSS-переменная --bottom-bar-height
+       синхронизирована с дефолтом 180px (#bottom-bar height, боевой контракт). */
+    #battle-script-panel.planning-mode {
+      width: 380px;
+      bottom: calc(180px + 8px);
+      right: 0;
+      padding: 10px 12px;
+      gap: 8px;
+      background: #12161e;
+    }
+    #right-panel-resize-handle {
+      position: absolute;
+      top: 0;
+      left: -3px;
+      bottom: 0;
+      width: 6px;
+      cursor: ew-resize;
+      background: transparent;
+      transition: background 0.15s;
+      z-index: 11;
+    }
+    #right-panel-resize-handle:hover,
+    #right-panel-resize-handle.dragging {
+      background: rgba(52, 152, 219, 0.45);
+    }
     #battle-script-panel-title {
       font-size: 11px;
       color: #5b8db8;
@@ -668,8 +695,9 @@
     <!-- Лог событий боя (показывается в бою) -->
     <div id="combat-log-panel"></div>
 
-    <!-- Правая панель скрипта (показывается в бою) -->
+    <!-- Правая панель скрипта (показывается в бою и в planning-режиме аренa-prep) -->
     <div id="battle-script-panel">
+      <div id="right-panel-resize-handle" data-prep-resize-handle="true"></div>
       <div id="battle-script-panel-title">⚡ СКРИПТ</div>
       <div id="battle-script-flow"></div>
     </div>

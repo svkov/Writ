@@ -117,6 +117,28 @@ describe('layoutParty', () => {
       }
     }
   });
+
+  it('держит нижний ряд 5 героев выше #bottom-bar (180px) с запасом', () => {
+    // Инвариант PARTY_BOTTOM_PADDING=200 (levelManager.ts): при viewport=800 и 5 героях
+    // нижний край каждой карточки (y + UNIT_SIZE) не должен пересекать верхнюю границу
+    // #bottom-bar (vh - 180 = 620). E2E (viewport 800) проверяет то же условие в браузере.
+    const BOTTOM_BAR_HEIGHT = 180;
+    const viewportHeight = 800;
+    const slots = layoutParty([
+      { characterClass: 'warrior' },
+      { characterClass: 'warrior' },
+      { characterClass: 'archer' },
+      { characterClass: 'mage' },
+      { characterClass: 'support' },
+    ], viewportHeight);
+
+    expect(slots).toHaveLength(5);
+    const bottomBarTop = viewportHeight - BOTTOM_BAR_HEIGHT;
+    for (const slot of slots) {
+      const bottomEdge = slot.y + 100; // PARTY_UNIT_SIZE
+      expect(bottomEdge).toBeLessThanOrEqual(bottomBarTop);
+    }
+  });
 });
 
 function getEnemyLevelSnapshot(levelId: number) {

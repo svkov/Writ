@@ -3,7 +3,12 @@
 import { renderFlowDiagram } from './flowRenderer';
 import { scriptEngine, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
 import type { CharacterScriptInput } from '../core/scriptEngine';
-import { playerSettings, type BattleSpeed } from '../core/playerSettings';
+import {
+  playerSettings,
+  PREP_RIGHT_PANEL_WIDTH_MAX,
+  PREP_RIGHT_PANEL_WIDTH_MIN,
+  type BattleSpeed,
+} from '../core/playerSettings';
 
 export type TimeScale = BattleSpeed;
 
@@ -43,6 +48,23 @@ export interface PartyMemberInfo {
   name: string;
 }
 
+export interface PrepPartyCard {
+  charId: string;
+  name: string;
+  characterClass: string;
+  level: number;
+  stats: { maxHp: number; atk: number; def: number };
+  passiveName: string;
+  unlocked: boolean;
+  selected: boolean;
+  focused: boolean;
+  lockedText?: string;
+}
+
+export interface PrepPartyTabCallbacks {
+  onCardClick: (charId: string, unlocked: boolean) => void;
+}
+
 export type UIScreenId =
   | 'boot'
   | 'title'
@@ -78,6 +100,7 @@ export class UIManager {
     this.initSpeedControls();
     this.initTabs();
     this.initResizeHandle();
+    this.initRightPanelResizeHandle();
   }
 
   private createTooltip() {
@@ -140,6 +163,48 @@ export class UIManager {
         document.body.style.userSelect = '';
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      e.preventDefault();
+    });
+  }
+
+  private initRightPanelResizeHandle() {
+    const handle = document.getElementById('right-panel-resize-handle');
+    const panel = document.getElementById('battle-script-panel');
+    if (!handle || !panel) return;
+
+    handle.addEventListener('mousedown', (e) => {
+      // resize активен только в planning-режиме (в бою ширина панели фиксирована 220px).
+      if (!panel.classList.contains('planning-mode')) return;
+
+      const startX = e.clientX;
+      const startWidth = panel.offsetWidth;
+      handle.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+
+      const onMove = (ev: MouseEvent) => {
+        // Handle на левом краю панели: тянем влево → ширина растёт.
+        const delta = startX - ev.clientX;
+        const newWidth = Math.max(
+          PREP_RIGHT_PANEL_WIDTH_MIN,
+          Math.min(PREP_RIGHT_PANEL_WIDTH_MAX, startWidth + delta),
+        );
+        panel.style.width = `${newWidth}px`;
+      };
+
+      const onUp = () => {
+        handle.classList.remove('dragging');
+        document.body.style.userSelect = '';
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        // Persist финальной ширины.
+        const finalWidth = panel.offsetWidth;
+        if (finalWidth >= PREP_RIGHT_PANEL_WIDTH_MIN && finalWidth <= PREP_RIGHT_PANEL_WIDTH_MAX) {
+          playerSettings.setPrepRightPanelWidth(finalWidth);
+        }
       };
 
       window.addEventListener('mousemove', onMove);
@@ -274,8 +339,21 @@ export class UIManager {
       skipBtn.style.display = 'none';
     }
 
+    // Planning-mode: панель получает класс `planning-mode` (CSS расширяет до 380px и
+    // поднимает bottom над #bottom-bar). Persist-ированная ширина из playerSettings
+    // переопределяет дефолт через inline style (drag-resize handle её меняет).
     const panel = document.getElementById('battle-script-panel');
-    panel?.classList.add('visible');
+    if (panel) {
+      panel.classList.add('visible', 'planning-mode');
+      const persistedWidth = playerSettings.getPrepRightPanelWidth();
+      if (persistedWidth >= PREP_RIGHT_PANEL_WIDTH_MIN && persistedWidth <= PREP_RIGHT_PANEL_WIDTH_MAX) {
+        panel.style.width = `${persistedWidth}px`;
+      }
+    }
+
+    // Состав отряда живёт в #tab-party — открываем её по умолчанию, чтобы игрок
+    // сразу видел карточки героев и мог выбирать состав.
+    this.switchTab('party');
   }
 
   public exitPlanningMode() {
@@ -299,7 +377,15 @@ export class UIManager {
     }
 
     const panel = document.getElementById('battle-script-panel');
-    panel?.classList.remove('visible');
+    if (panel) {
+      panel.classList.remove('visible', 'planning-mode');
+      // Сбрасываем inline-ширину — боевой CSS (#battle-script-panel { width: 220px })
+      // снова контролирует размер.
+      panel.style.width = '';
+    }
+
+    // Очищаем prep-карточки из #tab-party (battle-режим перерисует через initPartyTab).
+    this.clearPartyTabForPrep();
 
     this.battleScriptFlow = null;
     this.battleScriptTitleEl = null;
@@ -585,6 +671,82 @@ export class UIManager {
       tab.appendChild(row);
       this.partyMemberEls.set(member.entityId, row);
     }
+  }
+
+  // ── Вкладка E — Отряд в planning-режиме аренa-prep ───────────────────
+  // Отдельный метод от initPartyTab, чтобы не смешивать battle-контракт
+  // (HP-бары, скиллы, выбор по entityId) с prep-контрактом (статы + toggle
+  // выбора состава по charId + locked-state). Карточки используют тот же
+  // data-prep-char="<charId>" attribute (Sprint 40 invariant), что и прежний
+  // composition-grid в arenaPrepScreen.rightPanel.
+
+  public fillPartyTabForPrep(
+    cards: PrepPartyCard[],
+    callbacks: PrepPartyTabCallbacks,
+  ) {
+    const tab = document.getElementById('tab-party');
+    if (!tab) return;
+    tab.innerHTML = '';
+    this.partyMemberEls.clear();
+
+    const grid = document.createElement('div');
+    grid.dataset.prepComposition = 'true';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;width:100%;align-items:stretch;';
+
+    for (const card of cards) {
+      const node = document.createElement('button');
+      node.dataset.prepChar = card.charId;
+      node.style.cssText = [
+        'text-align:left',
+        'padding:10px 12px',
+        'border-radius:12px',
+        `border:1px solid ${card.focused ? '#7bbcff' : card.selected ? '#4f92d5' : '#283646'}`,
+        `background:${card.focused ? 'rgba(29, 60, 92, 0.95)' : card.selected ? 'rgba(21, 45, 72, 0.92)' : 'rgba(18, 25, 36, 0.92)'}`,
+        `opacity:${card.unlocked ? '1' : '0.55'}`,
+        `cursor:${card.unlocked ? 'pointer' : 'default'}`,
+        'color:#fff',
+        'font-family:inherit',
+      ].join(';');
+      node.disabled = !card.unlocked;
+
+      if (card.unlocked) {
+        const toggleGlyph = card.selected ? '✓' : '○';
+        const toggleColor = card.selected ? '#8fd3ff' : '#41566f';
+        node.innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+            <div>
+              <div style="font-size:14px;font-weight:bold;">${card.name}</div>
+              <div style="font-size:10px;color:#8ea6c4;margin-top:2px;">${card.characterClass.toUpperCase()} · ур. ${card.level}</div>
+            </div>
+            <div style="font-size:18px;color:${toggleColor};" data-prep-toggle="${card.charId}">${toggleGlyph}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px;">
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">HP ${Math.round(card.stats.maxHp)}</div>
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">ATK ${Math.round(card.stats.atk * 10) / 10}</div>
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">DEF ${Math.round(card.stats.def * 10) / 10}</div>
+          </div>
+          <div style="font-size:10px;color:#d3dfef;line-height:1.4;margin-top:8px;">${card.passiveName}</div>
+        `;
+        node.addEventListener('click', () => callbacks.onCardClick(card.charId, true));
+      } else {
+        node.innerHTML = `
+          <div style="font-size:14px;font-weight:bold;color:#7a8899;">🔒 ${card.name}</div>
+          <div style="font-size:10px;color:#5f6e80;line-height:1.45;margin-top:8px;">${card.lockedText ?? ''}</div>
+        `;
+      }
+
+      grid.appendChild(node);
+      this.partyMemberEls.set(card.charId, node);
+    }
+
+    tab.appendChild(grid);
+  }
+
+  public clearPartyTabForPrep() {
+    const tab = document.getElementById('tab-party');
+    if (!tab) return;
+    tab.innerHTML = '';
+    this.partyMemberEls.clear();
   }
 
   public updatePartyMemberHP(entityId: string, current: number, max: number) {

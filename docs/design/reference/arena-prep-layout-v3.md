@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, combat, editor, tech-debt]
 size: L
-status: ready
+status: done
 ---
 
 # arena-prep-layout-v3 — правая панель = скрипт-панель, состав в E-таб, персонажи выше
@@ -150,3 +150,7 @@ Locked-герои в `#tab-party` показываются, но disabled — к
 - **`initPartyTab` reuse:** текущий `initPartyTab` (`uiManager.ts:552`) заточен под battle-режим (показывает HP-бары, скиллы). Для planning-режима нужны другие карточки (статы + toggle выбора + locked-state). Создавать отдельный `fillPartyTabForPrep` или расширять `initPartyTab` флагом `mode: 'battle' | 'prep'`? PM-рекомендация — отдельный метод, чтобы не смешивать контракты.
 - **`PARTY_BOTTOM_PADDING` динамически vs статично:** статичная 200px проще, но если игрок resize-ит `#bottom-bar` до 500px, снова пересечение. Динамическое вычисление точнее, но добавляет coupling. PM-рекомендация — статичная с инвариантом в комментарии и TODO в backlog `dynamic-party-layout`; не блокирует dogfooding.
 - **`#battle-script-panel.planning-mode` width persist:** сохранять в `playerSettings` или LocalStorage напрямую? `playerSettings` уже имеет `battleSpeed` — это правильное место.
+
+## Исход
+
+Сработало по автоматической проверке: E2E покрывает состав в `#tab-party` (5 героев на L3), drag-resize правой панели с persist ширины в `playerSettings.prepRightPanelWidth`, видимость нижнего ряда героев выше `#bottom-bar` (boundingbox не пересекается), скрытие `.flow-rule` в planning-режиме. `fillPartyTabForPrep` реализован отдельным методом (PM-рекомендация), `PARTY_BOTTOM_PADDING=200` статично с комментарием-инвариантом, threats остались в правой панели над inspector. Ручной dogfooding на L3 с 5 героями — отдельный шаг после merge.

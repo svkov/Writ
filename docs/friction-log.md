@@ -20,7 +20,12 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
-## 2026-06-21 · Спринт 40
+## 2026-06-21 · Спринт 41
+
+- **[test-flaky]** dev-субагент Sprint 41 вернул пустой отчёт после L4 (L5+E2E+docs close-out остались в working tree), но `npm run build` падал на TS-ошибках в новом E2E-файле: `offsetWidth` на `HTMLElement | SVGElement` (3 места), неиспользуемые `levelManager`/`scaleX`/`scaleY` в evaluate-блоке, неиспользуемый параметр `openScriptTab` в `focusPartyMember`. Таймлид починил как тривиальный unblock: сузил тип до `HTMLElement`, удалил неиспользуемые импорты/параметр. После追问 `npm run build` зелёный · воспроизв.: раз · где: `src/tests/e2e/arena-battle-prep.spec.ts:655,676,640`, `src/main.ts:54` · проверено: да · статус: fixed · действие: dev не прогнал `npm run build` перед возвратом; при下游ей приёмке всегда `npm run build` своими руками
+- **[other]** полный Playwright прогон снова шумит proxy error `/e -> 127.0.0.1:4001` — повтор известного неблокирующего шума Sprint 37/39/40 · воспроизв.: всегда в текущей среде · где: `npm run test:e2e`, Vite dev server log · проверено: да · статус: wontfix · действие: не блокирует приёмку; Sprint 41 e2e прошёл 88/88
+
+
 
 - **[tooling/screenshot]** `lint:exports` поймал неиспользуемый `BTN` export в новом `src/ui/prepSharedControls.ts` на pre-commit hook — первый коммит B3 упал, dev убрал export и повторил · воспроизв.: раз · где: `scripts/check-unused-exports.mjs`, pre-commit hook · проверено: да (тимлид подтвердил через `npm run lint:exports` зелёный) · статус: fixed · действие: при копировании helper-констант в новый UI-модуль проверять, какие из них реально нужны; разовый шум, в постоянные инструкции не поднимаем
 - **[design-gap]** soft-gap по тест-кейсу «`pinnedEnemyId` после пере-выбора состава обновляется на первый враг нового состава»: после реального `loadLevel` `pinnedEnemyId` сбрасывается в `null`, но initial-hover блок сразу показывает первого врага через `updateInspectedEnemy` без пина — визуально эквивалентно, но строго по тексту тест-кейса не совпадает · воспроизв.: всегда при оправданном `loadLevel` из prep · где: `src/ui/arenaPrepScreen.ts` (обработка `onSelectionChanged`), `src/main.ts:229` · проверено: да · статус: backlog · действие: заведён как часть будущего `prep-model-unify` (backlog); не блокирует dogfooding, визуально карточка видна

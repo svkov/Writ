@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { PlayerSettings } from '../core/playerSettings';
+import {
+  PlayerSettings,
+  PREP_RIGHT_PANEL_WIDTH_DEFAULT,
+  PREP_RIGHT_PANEL_WIDTH_MAX,
+  PREP_RIGHT_PANEL_WIDTH_MIN,
+} from '../core/playerSettings';
 
 class MemoryStorage {
   private values = new Map<string, string>();
@@ -34,5 +39,45 @@ describe('PlayerSettings', () => {
     storage.setItem('automate_rpg_player_settings_v1', JSON.stringify({ battleSpeed: 3 }));
 
     expect(new PlayerSettings(storage).getBattleSpeed()).toBe(1);
+  });
+
+  it('сохраняет ширину правой панели prep между инстансами', () => {
+    const storage = new MemoryStorage();
+    const first = new PlayerSettings(storage);
+    first.setPrepRightPanelWidth(450);
+
+    const second = new PlayerSettings(storage);
+    expect(second.getPrepRightPanelWidth()).toBe(450);
+  });
+
+  it('claмпит ширину правой панели в [min, max]', () => {
+    const storage = new MemoryStorage();
+    const settings = new PlayerSettings(storage);
+
+    settings.setPrepRightPanelWidth(100);
+    expect(settings.getPrepRightPanelWidth()).toBe(PREP_RIGHT_PANEL_WIDTH_MIN);
+
+    settings.setPrepRightPanelWidth(9999);
+    expect(settings.getPrepRightPanelWidth()).toBe(PREP_RIGHT_PANEL_WIDTH_MAX);
+  });
+
+  it('reset возвращает ширину панели к default', () => {
+    const storage = new MemoryStorage();
+    const settings = new PlayerSettings(storage);
+    settings.setPrepRightPanelWidth(560);
+    expect(settings.getPrepRightPanelWidth()).toBe(560);
+
+    settings.reset();
+    expect(settings.getPrepRightPanelWidth()).toBe(PREP_RIGHT_PANEL_WIDTH_DEFAULT);
+  });
+
+  it('игнорирует невалидное сохранённое значение ширины', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      'automate_rpg_player_settings_v1',
+      JSON.stringify({ prepRightPanelWidth: 'wide' }),
+    );
+
+    expect(new PlayerSettings(storage).getPrepRightPanelWidth()).toBe(PREP_RIGHT_PANEL_WIDTH_DEFAULT);
   });
 });

@@ -174,7 +174,11 @@ const PARTY_FRONT_X = 150;
 const PARTY_BACK_X = 40;
 const PARTY_UNIT_SIZE = 100;
 const PARTY_TOP_Y = 80;
-const PARTY_BOTTOM_PADDING = 110;
+// Инвариант: `PARTY_BOTTOM_PADDING` должен превышать высоту `#bottom-bar` (180px, index.html)
+// с запасом, достаточным, чтобы нижний ряд героев при 5+ составе не уходил под панель.
+// 200px = 180px панели + 20px gap. Связь проверяется unit-тестом `layoutParty` на видимость 5 героев.
+// Если высоту `#bottom-bar` изменят — пересчитать эту константу (или завести `dynamic-party-layout`).
+const PARTY_BOTTOM_PADDING = 200;
 const PARTY_PREFERRED_STEP = 118;
 export const AUTOMATION_UNLOCK_LEVEL_ID = 2;
 
