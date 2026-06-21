@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-21 — Text registry branch abandoned before Sprint 39
+
+- **Статус:** abandoned
+- **Контекст:** ветка/worktree `feat/sprints-33-34` содержала ранний text registry (`src/content/texts.ts`, `scripts/check-hardcoded-texts.mjs`, `lint:texts`) и альтернативное закрытие sprint 34. Текущая принятая линия уже прошла через `feat/sprints-33-37`, sprint 38 и architecture/process gate; прямое восстановление старой ветки откатывает новые editor/process изменения и конфликтует с принятыми Sprint 35-38.
+- **Решение:** не мержить `feat/sprints-33-34` в текущую линию. Text registry/plain-language остаётся будущей задачей из roadmap/backlog и должен быть реализован заново поверх актуального UI/editor состояния.
+- **Инвариант:** старые `done`-коммиты из непрошедшей интеграцию ветки не считаются принятыми; если их идея нужна продукту, она возвращается через новый design-doc/спринт, а не cherry-pick поверх разошедшейся архитектуры.
+- **Затронутые системы:** git/worktree workflow, `docs/active-sprint.md`, `docs/backlog.md`, future text registry sprint.
+- **Ссылки:** [docs/active-sprint.md](../active-sprint.md), [text-registry-and-plain-language](../design/backlog/text-registry-and-plain-language.md)
+
 ## 2026-06-21 — Shared script editor DOM contract
 
 - **Статус:** accepted

@@ -19,9 +19,9 @@
 
 Сигнал: техническая приёмка после [script-editor-prep-ux](design/reference/script-editor-prep-ux.md) и owner-observation 2026-06-21. В коде есть общая модель скриптов, но UI приоритетов/правил рендерится отдельно в arena prep, full preparation editor, node editor и flow view. Спринт убирает дублирование перед следующим dogfooding, не меняя семантику ScriptEngine.
 
-**Статус:** blocked до worktree reconciliation. Архитектурный план готов, [script-editor-shared-ui](design/active/script-editor-shared-ui.md) переведён в `ready`; dev/tech-lead всё ещё не запускать, пока не закрыт первый блокер.
+**Статус:** ready. Worktree reconciliation закрыт: stale worktrees `feat/sprint-38` и `feat/sprints-33-37` уже приняты в `main`, а старая ветка `feat/sprints-33-34` с text registry помечена `abandoned` в decision-log. Архитектурный план готов, [script-editor-shared-ui](design/active/script-editor-shared-ui.md) переведён в `ready`.
 
-- [ ] **ГОРИТ: reconcile active worktrees** — смержить или явно закрыть все активные worktree (`main`, `automate_rpg_sprint33`, `automate_rpg_tl_33_37`, `automate_rpg_sprint38`), восстановить/решить судьбу потерянного text registry из `feat/sprints-33-34`, убрать фантомные `done`-спринты перед новой разработкой.
+- [x] **ГОРИТ: reconcile active worktrees** — смержить или явно закрыть все активные worktree (`main`, `automate_rpg_sprint33`, `automate_rpg_tl_33_37`, `automate_rpg_sprint38`), восстановить/решить судьбу потерянного text registry из `feat/sprints-33-34`, убрать фантомные `done`-спринты перед новой разработкой.
   → [decision-log: Worktree reconciliation before new sprint work](architecture/decision-log.md)
 - [x] **Architecture gate для shared script editor UI** — запустить архитектора по [script-editor-shared-ui](design/active/script-editor-shared-ui.md), добавить архитектурный план, boundaries, sequencing и decision-log; только после этого статус design-doc может стать `ready`.
   → [script-editor-shared-ui](design/active/script-editor-shared-ui.md)
@@ -39,8 +39,8 @@
 
 ### Тест-кейсы спринта 39
 
-- [ ] `git worktree list --porcelain` не показывает активных незакрытых worktree с `done`-работой вне текущей принятой линии.
-- [ ] Потерянный text registry из `feat/sprints-33-34` либо восстановлен/смёржен, либо явно помечен `abandoned` с причиной в decision-log.
+- [x] `git worktree list --porcelain` не показывает активных незакрытых worktree с `done`-работой вне текущей принятой линии.
+- [x] Потерянный text registry из `feat/sprints-33-34` либо восстановлен/смёржен, либо явно помечен `abandoned` с причиной в decision-log.
 - [x] Design-doc shared UI содержит архитектурный план и статус `ready` до старта dev.
 - [ ] В arena prep inspector можно изменить `P1/P2` для Лиры и второго героя; изменения применяются в бою.
 - [ ] В full preparation editor можно добавить, удалить и переставить приоритеты; результат совпадает с arena prep model.
