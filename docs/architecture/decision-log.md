@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-21 — First-auto-win celebration level gate invariant
+
+- **Статус:** accepted
+- **Контекст:** баг «плашка ты автоматизировал бой» показывалась на L6 (Глава 2) если геймер не видел её раньше на L3. Ломается 3-й раз: патч-level-fix в caller-е (levelManager) возвращал баг при последующих правках. Корень: `shouldCelebrateFirstAutoWin` (`src/core/firstAutoWin.ts`) не проверял `levelId` — условие `automationUnlocked && wonWithoutInput && scriptRunning && !firstAutoWinShown` срабатывало на первом авто-выигрыше ANY уровня.
+- **Решение:** `shouldCelebrateFirstAutoWin` принимает `levelId` в context и явно проверяет `levelId === AUTOMATION_UNLOCK_LEVEL_ID + 1` (L3). Это уровень, на котором впервые возможна авто-победа: автоматизация разблокируется ручной победой на L2 (`AUTOMATION_UNLOCK_LEVEL_ID = 2`, на L2 старт без скрипта → авто-победы нет); на L3 старт скрипта уже разрешён. `levelManager.handleVictory` пробрасывает `levelId` в context. Документ: «L3 = AUTOMATION_UNLOCK_LEVEL_ID» — допустимо как собирательное имя, но численно `AUTOMATION_UNLOCK_LEVEL_ID = 2`, а `L3 = AUTOMATION_UNLOCK_LEVEL_ID + 1`. Не путать.
+- **Инвариант:** плашка first-auto-win показывается ТОЛЬКО при `levelId === AUTOMATION_UNLOCK_LEVEL_ID + 1` (L3 story), никогда после (L4+) и никогда на L2 или ниже. `levelId` обязателен в `FirstAutoWinContext`. Юнит-тест `src/tests/firstAutoWin.test.ts` (L3 + !firstAutoWinShown → true; L6 → false) защищает инвариант. Не «чинить» патчем в caller-е — только правкой `shouldCelebrateFirstAutoWin`.
+- **Затронутые системы:** `src/core/firstAutoWin.ts`, `src/core/levelManager.ts` (проброс `levelId`), `src/tests/firstAutoWin.test.ts`.
+- **Ссылки:** [arena-prep-fixes-v4](../design/active/arena-prep-fixes-v4.md)
+
 ## 2026-06-21 — Text registry branch abandoned before Sprint 39
 
 - **Статус:** abandoned

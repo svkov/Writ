@@ -167,7 +167,8 @@ test.describe('Спринт 37 — образы рекрутов и монстр
     ]) {
       await openPreparation(page, scenario.nodeName);
 
-      await expect(page.locator(`[data-enemy-ai-card="${scenario.cardName}"]`)).toContainText(scenario.role);
+      // Sprint 42 D: compact threats-блок убран из правой панели. Карточка врага
+      // проверяется через canvas-hover (scene mode).
       await clickSceneEntity(page, scenario.entityName);
       await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText(scenario.role);
       await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText(scenario.summary);

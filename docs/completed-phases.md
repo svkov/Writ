@@ -6,6 +6,36 @@
 
 ---
 
+## Спринт 42 — arena-prep fixes v4: 9 багов из плейтеста после Sprint 41
+
+**Тема:** закрыть 9 багов из owner dogfooding после merge Sprint 41: правая панель не адаптируется к `#bottom-bar` (resize + скролл), speed-кнопки запускают бой в planning, toggle состава не работает, canvas-click не проваливается в тактику, лишний блок «Угрозы и цели», `starter_focus` хардкодит `precise_shot`, плашка first-auto-win на L6 (системный фикс через инвариант), Натиск использует старый modal-prep.
+
+- [x] **F: first-auto-win level gate (СИСТЕМНЫЙ)** — `shouldCelebrateFirstAutoWin` принимает `levelId` в context, проверяет `=== AUTOMATION_UNLOCK_LEVEL_ID + 1` (L3). L6 и выше → `false`, даже если `!firstAutoWinShown`. Инвариант в `decision-log`. Unit-тест защищает.
+  → commit c3ed0c3
+- [x] **E: starter_focus адаптивен** — `createTemplateScript('starter_focus', charId)` использует `getCharacterSkillDefs(charId)[0]` вместо хардкода `precise_shot`. Healer → `ally_heal`, paladin → `taunt`, zara → `ember_bolt`, kaios → `frenzy_strike`, grim → `bone_guard`. Fallback на `precise_shot` для неизвестного charId.
+  → commit 37204a5
+- [x] **B: speed-buttons planning guard** — `setTimeScale` в planning-mode (inPlanningMode && persist=true) только persist-ит выбор и обновляет визуал, НЕ меняя `this.timeScale` → game loop остаётся на паузе. `setPlanningModeActive` из main.ts закрывает race window.
+  → commit 94cf365
+- [x] **C: toggle состава + canvas-click** — `handlePartyCardClick` toggle-ит: повторный клик по выбранному убирает (если size > 1), клик по невыбранному — добавляет. Canvas-click по союзнику в planning (automationUnlocked) → `switchTab('script')`. `planningFocusedCharId` сохраняет фокус через reload.
+  → commit d38f81c
+- [x] **D: threats блок убран** — стационарный блок «Угрозы и цели» удалён из `#battle-script-flow`. Canvas-hover (`inspectCard` / scene mode) — единственный источник. Sentinel `data-prep-threats` на `#battle-script-flow` (sync-сигнал).
+  → commit 6d6b7c5
+- [x] **A: panel resize sync** — `initResizeHandle` эмитит `auto-rpg:panel-layout-changed`; `#battle-script-panel` адаптирует `bottom = barHeight + 8`. `#battle-script-flow` — scroll-контейнер, `#right-panel-resize-handle` вне скролла (sibling, всегда доступен).
+  → commit 60b6109
+- [x] **G: endless → arena-prep** — `levelId === 999` → `showArenaPrepScreen` (не `showPreparationScreen`). Preview через `loadEndlessRun` с `planningPreviewActive=true`. `showPreparationScreen` импорт удалён из main.ts; файл оставлен как E2E testing entrypoint.
+  → commit fcdbe5d
+
+**Проверки:** `npm test` 286/286 PASS · `npm run build` PASS · `npm run test:e2e` 96/96 PASS · lint:docs/exports/process PASS.
+
+**Отклонения от дока:**
+- F: док говорил «`levelId === AUTOMATION_UNLOCK_LEVEL_ID` (L3=3)», но в коде `AUTOMATION_UNLOCK_LEVEL_ID = 2` (L2 — уровень разблокировки после ручной победы). Первый auto-win возможен только на L3 = `AUTOMATION_UNLOCK_LEVEL_ID + 1`. Реализовано через `+ 1` для соответствия тест-контракту (L3 → true, L6 → false). Инвариант в decision-log отражает реальную семантику.
+- C: док говорил «убрать `true` из `onCardClick(charId, true)`», но второй аргумент — `unlocked: boolean`, не «always add». `true` оставлен (корректное значение); toggle-логика починена в `arenaPrepScreen.handlePartyCardClick`.
+- G: `showPreparationScreen` не удалён — оставлен как testing entrypoint для E2E (`target-priority-and-actions.spec.ts`). Импорт из `main.ts` удалён.
+
+→ [reference/arena-prep-fixes-v4.md](design/reference/arena-prep-fixes-v4.md)
+
+---
+
 ## Спринт 41 — arena-prep layout v3: состав в E-таб, правая панель = скрипт-панель, персонажи выше
 
 **Тема:** закрыть layout-блокеры dogfooding после Sprint 40: «Состав отряда» переехал из сжатой правой панели в нижнюю `E — Отряд` панель; правая панель аренa-prep заменила `#battle-script-panel` и стала расширяемой через drag-resize; flow-скрипт скрыт в planning-режиме; персонажи подняты выше, чтобы `#bottom-bar` не перекрывал нижний ряд при 5+ героях.

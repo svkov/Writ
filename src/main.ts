@@ -15,7 +15,6 @@ import {
   levelManager,
 } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
-import { showPreparationScreen } from './ui/preparationScreen';
 import { ARENA_PREP_FOCUS_CHARACTER_EVENT, showArenaPrepScreen } from './ui/arenaPrepScreen';
 import { worldMap } from './core/worldMap';
 import { showWorldMap } from './ui/worldMapScreen';
@@ -50,6 +49,7 @@ let planningPreviewActive = false;
 let planningScripts = new Map<string, CharacterScriptInput>();
 let planningAutomationUnlocked = false;
 let planningAutomationLockReason = '';
+let planningFocusedCharId: string | null = null;
 
 function focusPartyMember(charId: string) {
   const member = currentParty.find(candidate => candidate.charId === charId);
@@ -128,6 +128,11 @@ async function init() {
     focusPartyMember(charId);
     if (planningPreviewActive && !planningAutomationUnlocked) {
       uiManager.switchTab('skills');
+    } else if (planningPreviewActive && planningAutomationUnlocked) {
+      // Sprint 42 C: canvas-click по союзнику в planning (automationUnlocked)
+      // → провалиться в тактику: открыть вкладку скрипта. Inspector справа
+      // уже обновлён через ARENA_PREP_FOCUS_CHARACTER_EVENT из focusPartyMember.
+      uiManager.switchTab('script');
     }
   };
 
@@ -168,32 +173,81 @@ async function init() {
     const scripts = new Map([...currentScripts.keys()].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
 
     if (node.levelId === 999) {
-      const result = await showPreparationScreen({
+      // Sprint 42 G: Натиск (endless) использует аренa-prep flow (showArenaPrepScreen),
+      // не старый modal (showPreparationScreen). Состав — все разблокированные герои;
+      // preview загружается через loadEndlessRun с planningPreviewActive=true (пауза).
+      const endlessInitialCharIds = roster.getUnlocked().map(state => state.id);
+      const endlessResumeSpeed = uiManager.timeScale === 0 ? 1 : uiManager.timeScale;
+      planningAutomationUnlocked = !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked());
+      planningAutomationLockReason = getAutomationLockReason(node.levelId);
+      planningFocusedCharId = null;
+      planningScripts = new Map(scripts);
+      planningPreviewActive = true;
+      uiManager.setPlanningModeActive(true);
+      inputSystem.setManualActionsEnabled(false);
+      uiManager.setTimeScale(0, false);
+      nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
+      levelManager.loadEndlessRun(endlessInitialCharIds, node.name, nodeId);
+
+      const endlessResult = await showArenaPrepScreen({
         levelId: node.levelId,
-        scripts,
         missionName: node.name,
         missionEnemies: node.enemies,
         enemyCards: getLevelEnemyCards(node.levelId),
         objectives: getLevelObjectives(node.levelId),
-        automationUnlocked: !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked()),
+        automationUnlocked: planningAutomationUnlocked,
         defaultAutoMode: roster.isAutomationUnlocked(),
-        automationLockReason: getAutomationLockReason(node.levelId),
+        automationLockReason: planningAutomationLockReason,
+        initialSelectedCharIds: endlessInitialCharIds,
+        getEnemyCardForEntity: (entityId) => levelManager.getEnemyCardByEntityId(entityId),
+        onSelectionChanged: (selectedCharIds) => {
+          planningScripts = nodeEditor.getCharScripts();
+          uiManager.setTimeScale(0, false);
+          levelManager.loadEndlessRun(selectedCharIds, node.name, nodeId);
+        },
+        onFocusCharacter: (charId) => {
+          planningFocusedCharId = charId;
+          focusPartyMember(charId);
+        },
+        getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
+        updateScriptForChar: (charId, script) => {
+          planningScripts = nodeEditor.getCharScripts();
+          planningScripts.set(charId, script);
+          nodeEditor.setCharScripts(planningScripts);
+          focusPartyMember(charId);
+        },
         openWorkshop: async (workshopOptions) => {
           uiManager.setScreen('workshop', node.levelId);
           await showWorkshopScreen({
-            closeLabel: '← К подготовке',
+            closeLabel: '← К арене',
             initialSection: workshopOptions?.initialSection,
             initialCharId: workshopOptions?.initialCharId,
           });
           uiManager.setScreen('preparation', node.levelId);
         },
       });
-      if (result.cancelled) { await goToWorldMap(); return; }
-      nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
-      nodeEditor.setCharScripts(result.scripts);
-      for (const [charId, rules] of result.scripts) scriptLibrary.updateActiveRules(charId, rules);
-      pendingAutoMode = result.autoMode;
-      levelManager.loadEndlessRun(result.selectedCharIds, node.name, nodeId);
+      planningPreviewActive = false;
+      uiManager.setPlanningModeActive(false);
+      uiManager.exitPlanningMode();
+
+      if (endlessResult.cancelled) {
+        inputSystem.setManualActionsEnabled(true);
+        uiManager.setTimeScale(endlessResumeSpeed, false);
+        levelManager.abortBattle();
+        await goToWorldMap();
+        return;
+      }
+
+      planningScripts = nodeEditor.getCharScripts();
+      nodeEditor.setCharScripts(planningScripts);
+      for (const [charId, rules] of planningScripts) {
+        scriptLibrary.updateActiveRules(charId, rules);
+      }
+      pendingAutoMode = endlessResult.autoMode;
+      inputSystem.setManualActionsEnabled(true);
+      uiManager.setTimeScale(endlessResumeSpeed, false);
+      // Финальный loadEndlessRun с итоговым составом — запускает бой (wave 1).
+      levelManager.loadEndlessRun(endlessResult.selectedCharIds, node.name, nodeId);
       return;
     }
 
@@ -203,6 +257,7 @@ async function init() {
     const initialSelectedCharIds = roster.getUnlocked().map(state => state.id);
     const resumeBattleSpeed = uiManager.timeScale === 0 ? 1 : uiManager.timeScale;
     planningPreviewActive = true;
+    uiManager.setPlanningModeActive(true);
     inputSystem.setManualActionsEnabled(false);
     uiManager.setTimeScale(0, false);
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
@@ -225,6 +280,7 @@ async function init() {
         levelManager.loadLevel(node.levelId, selectedCharIds, node.name, nodeId, { startBattle: false });
       },
       onFocusCharacter: (charId) => {
+        planningFocusedCharId = charId;
         focusPartyMember(charId);
       },
       getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
@@ -245,6 +301,7 @@ async function init() {
       },
     });
     planningPreviewActive = false;
+    uiManager.setPlanningModeActive(false);
     uiManager.exitPlanningMode();
 
     if (result.cancelled) {
@@ -335,7 +392,12 @@ async function init() {
         // навешивает planning-mode класс и открывает party-вкладку.
         uiManager.enterPlanningMode();
 
-        const primary = party.find(p => p.charId === 'archer') ?? party[0];
+        // Sprint 42 C: preserve user's focused hero across selection-change reloads.
+        // Раньше всегда перефокусировали на archer — toggle состава ломал фокус.
+        const preserved = planningFocusedCharId
+          ? party.find(p => p.charId === planningFocusedCharId)
+          : null;
+        const primary = preserved ?? party.find(p => p.charId === 'archer') ?? party[0];
         if (primary) {
           focusPartyMember(primary.charId);
         }

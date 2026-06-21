@@ -72,9 +72,13 @@ src/
                         #   condition/action controls и read-only priority contract
     prepSharedControls.ts # общие builders для экранов подготовки к бою:
                         #   createThreatCard(enemy, mode) — единственный рендерер
-                        #   карточки угрозы (compact chip в правой панели + scene
-                        #   hover-card на canvas); arena-prep и будущий sandbox-prep
-                        #   используют его, чтобы не плодить независимые отрисовки
+                        #   карточки угрозы (scene hover-card на canvas; compact chip
+                        #   убран из правой панели в Sprint 42 D); arena-prep и
+                        #   будущий sandbox-prep используют его
+    preparationScreen.ts # DEPRECATED (Sprint 42 G): старый modal-экран подготовки.
+                        #   Прод-код больше не вызывает showPreparationScreen — endless
+                        #   переведён на arenaPrepScreen. Файл оставлен как testing
+                        #   entrypoint для E2E (target-priority-and-actions.spec.ts).
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
     unlockScreen.ts     # форматтеры summary разблокировки нового персонажа
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию

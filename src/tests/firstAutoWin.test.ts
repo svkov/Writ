@@ -8,14 +8,28 @@ const baseProfile = {
 
 const baseContext = {
   runMode: 'story' as const,
+  levelId: 3,
   wonWithoutInput: true,
   scriptRunning: true,
   skipped: false,
 };
 
 describe('shouldCelebrateFirstAutoWin', () => {
-  it('празднует первую story auto/script победу без ручного ввода', () => {
+  it('празднует первую story auto/script победу без ручного ввода на L3', () => {
     expect(shouldCelebrateFirstAutoWin(baseProfile, baseContext)).toBe(true);
+  });
+
+  it('не празднует на L6, даже если !firstAutoWinShown (инвариант уровня)', () => {
+    expect(shouldCelebrateFirstAutoWin(baseProfile, { ...baseContext, levelId: 6 })).toBe(false);
+  });
+
+  it('не празднует на L4+ (только L3 = AUTOMATION_UNLOCK_LEVEL_ID + 1)', () => {
+    expect(shouldCelebrateFirstAutoWin(baseProfile, { ...baseContext, levelId: 4 })).toBe(false);
+    expect(shouldCelebrateFirstAutoWin(baseProfile, { ...baseContext, levelId: 5 })).toBe(false);
+  });
+
+  it('не празднует на L2 = уровне разблокировки (там ещё нет авто-победы)', () => {
+    expect(shouldCelebrateFirstAutoWin(baseProfile, { ...baseContext, levelId: 2 })).toBe(false);
   });
 
   it('не празднует до unlock автоматизации', () => {

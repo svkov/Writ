@@ -90,6 +90,7 @@ export class UIManager {
 
   private partyMemberEls: Map<string, HTMLElement> = new Map();
   private inBattleMode: boolean = false;
+  private inPlanningMode: boolean = false;
   private battleScriptFlow: HTMLElement | null = null;
   private battleScriptTitleEl: HTMLElement | null = null;
   private currentScreen: UIScreenId = 'boot';
@@ -101,6 +102,19 @@ export class UIManager {
     this.initTabs();
     this.initResizeHandle();
     this.initRightPanelResizeHandle();
+    this.initPanelLayoutSync();
+  }
+
+  // Sprint 42 A: слушаем resize #bottom-bar и адаптируем bottom правой панели
+  // в planning-mode (раньше был статичный calc(180px + 8px) в CSS).
+  private initPanelLayoutSync() {
+    window.addEventListener('auto-rpg:panel-layout-changed', (event) => {
+      const panel = document.getElementById('battle-script-panel');
+      if (!panel || !panel.classList.contains('planning-mode')) return;
+      const detail = (event as CustomEvent).detail as { bottomBarHeight?: number } | undefined;
+      const barHeight = detail?.bottomBarHeight ?? document.getElementById('bottom-bar')?.offsetHeight ?? 180;
+      panel.style.bottom = `${barHeight + 8}px`;
+    });
   }
 
   private createTooltip() {
@@ -147,6 +161,14 @@ export class UIManager {
     const bar = document.getElementById('bottom-bar');
     if (!handle || !bar) return;
 
+    const emitPanelLayoutChanged = () => {
+      // Sprint 42 A: уведомляем #battle-script-panel и других слушателей о новой
+      // высоте #bottom-bar, чтобы planning-mode панель адаптировала bottom.
+      window.dispatchEvent(new CustomEvent('auto-rpg:panel-layout-changed', {
+        detail: { bottomBarHeight: bar.offsetHeight },
+      }));
+    };
+
     handle.addEventListener('mousedown', (e) => {
       const startY = e.clientY;
       const startHeight = bar.offsetHeight;
@@ -156,6 +178,7 @@ export class UIManager {
       const onMove = (ev: MouseEvent) => {
         const newHeight = Math.max(80, Math.min(500, startHeight + startY - ev.clientY));
         bar.style.height = `${newHeight}px`;
+        emitPanelLayoutChanged();
       };
 
       const onUp = () => {
@@ -163,6 +186,7 @@ export class UIManager {
         document.body.style.userSelect = '';
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+        emitPanelLayoutChanged();
       };
 
       window.addEventListener('mousemove', onMove);
@@ -228,15 +252,25 @@ export class UIManager {
   }
 
   setTimeScale(speed: TimeScale, persist = true) {
+    // Planning-mode guard (Sprint 42 B): пользовательский клик по speed-btn
+    // (persist=true по умолчанию) в planning НЕ должен снимать паузу —
+    // timeScale остаётся 0, game loop не тикает. Persist-им выбор в настройки
+    // (он применится к следующему бою) и обновляем визуал кнопок под выбранный speed.
+    // Внутренние вызовы pause (persist=false из main.ts) проходят без guard.
+    if (this.inPlanningMode && persist) {
+      playerSettings.setBattleSpeed(speed);
+      this.syncSpeedButtons(document.querySelectorAll('.speed-btn'), speed);
+      return;
+    }
     this.timeScale = speed;
     if (persist) playerSettings.setBattleSpeed(speed);
     this.syncSpeedButtons(document.querySelectorAll('.speed-btn'));
   }
 
-  private syncSpeedButtons(buttons: NodeListOf<Element>) {
+  private syncSpeedButtons(buttons: NodeListOf<Element>, targetSpeed: TimeScale = this.timeScale) {
     buttons.forEach(button => {
       const el = button as HTMLElement;
-      el.classList.toggle('active', Number(el.dataset.speed || '1') === this.timeScale);
+      el.classList.toggle('active', Number(el.dataset.speed || '1') === targetSpeed);
     });
   }
 
@@ -312,8 +346,16 @@ export class UIManager {
     this.switchTab('skills');
   }
 
+  // Лёгкий setter для planning-флага (без DOM-работы enterPlanningMode/exitPlanningMode).
+  // Нужен, чтобы main.ts синхронно выставлял флаг в момент `planningPreviewActive = true/false`,
+  // закрывая race window до первого срабатывания updatePartyTab → enterPlanningMode.
+  public setPlanningModeActive(flag: boolean) {
+    this.inPlanningMode = flag;
+  }
+
   public enterPlanningMode() {
     this.inBattleMode = false;
+    this.inPlanningMode = true;
     this.battleScriptFlow = document.getElementById('battle-script-flow');
     this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
 
@@ -349,6 +391,10 @@ export class UIManager {
       if (persistedWidth >= PREP_RIGHT_PANEL_WIDTH_MIN && persistedWidth <= PREP_RIGHT_PANEL_WIDTH_MAX) {
         panel.style.width = `${persistedWidth}px`;
       }
+      // Sprint 42 A: синхронизируем bottom с текущей высотой #bottom-bar
+      // (она могла измениться через #bottom-resize-handle до входа в planning).
+      const barHeight = document.getElementById('bottom-bar')?.offsetHeight ?? 180;
+      panel.style.bottom = `${barHeight + 8}px`;
     }
 
     // Состав отряда живёт в #tab-party — открываем её по умолчанию, чтобы игрок
@@ -357,6 +403,9 @@ export class UIManager {
   }
 
   public exitPlanningMode() {
+    // Флаг inPlanningMode не сбрасываем тут — onBeforeLoad вызывает этот метод
+    // при каждом loadLevel, включая planning-preview reload (startBattle:false).
+    // Сброс идёт через setPlanningModeActive(false) из main.ts при выходе из planning.
     const navBtns = document.getElementById('battle-nav-btns');
     navBtns?.classList.remove('visible');
 
@@ -380,8 +429,9 @@ export class UIManager {
     if (panel) {
       panel.classList.remove('visible', 'planning-mode');
       // Сбрасываем inline-ширину — боевой CSS (#battle-script-panel { width: 220px })
-      // снова контролирует размер.
+      // снова контролирует размер. Sprint 42 A: сбрасываем и inline-bottom.
       panel.style.width = '';
+      panel.style.bottom = '';
     }
 
     // Очищаем prep-карточки из #tab-party (battle-режим перерисует через initPartyTab).

@@ -3,10 +3,12 @@ priority: P1
 epic: core-loop-2
 tags: [ui, combat, editor, onboarding, tech-debt]
 size: L
-status: ready
+status: done
 ---
 
 # arena-prep-fixes-v4 — баги из плейтеста после Sprint 41
+
+Исход: Sprint 42 (feat/sprint-42, коммиты c3ed0c3 → fcdbe5d). Все 9 багов закрыты, E2E-покрытие в `src/tests/e2e/sprint42.spec.ts` (9 тестов). Инвариант first-auto-win level gate зафиксирован в `docs/architecture/decision-log.md`.
 
 ## Проблема
 

@@ -175,6 +175,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     const cleanup = () => {
       cleanupSceneListeners.forEach(dispose => dispose());
+      const flow = document.getElementById('battle-script-flow');
+      if (flow) delete flow.dataset.prepThreats;
       overlay.remove();
     };
 
@@ -245,11 +247,20 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     const handlePartyCardClick = (charId: string, unlocked: boolean) => {
       if (!unlocked) return;
-      focusedCharId = charId;
-      if (!selectedIds.has(charId)) {
+      // Toggle состава (Sprint 42 C): повторный клик по выбранному герою убирает
+      // его из отряда, если после удаления останется хотя бы один (size > 1).
+      // Клик по невыбранному — добавляет. focusedCharId всегда обновляется на
+      // кликнутого, если он остался в составе; иначе на любого оставшегося.
+      if (selectedIds.has(charId)) {
+        if (selectedIds.size > 1) {
+          selectedIds.delete(charId);
+        }
+      } else {
         selectedIds.add(charId);
       }
-      if (!selectedIds.has(focusedCharId)) {
+      if (selectedIds.has(charId)) {
+        focusedCharId = charId;
+      } else {
         focusedCharId = [...selectedIds][0] ?? focusedCharId;
       }
       onFocusCharacter?.(focusedCharId);
@@ -412,6 +423,11 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       const flow = getRightFlow();
       if (flow) {
         flow.innerHTML = '';
+        // Sprint 42 D: sentinel data-prep-threats="true" живёт на самом #battle-script-flow
+        // (не descendant). Раньше был на threats-<section> внутри flow; блок убран —
+        // canvas-hover остаётся единственным источником карточек врагов. Атрибут служит
+        // sync-сигналом для helpers.openPreparation / main.ts / titleScreen.
+        flow.dataset.prepThreats = 'true';
         flow.style.gap = '8px';
       }
 
@@ -494,26 +510,11 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
       flow.appendChild(header);
 
-      // PM-рекомендация: compact threats НАД inspector (угрозы и цели, не состав).
-      const threats = document.createElement('section');
-      threats.dataset.prepThreats = 'true';
-      threats.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
-      threats.innerHTML = '<div style="font-size:10px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:8px;">УГРОЗЫ И ЦЕЛИ</div>';
+      // Sprint 42 D: стационарный блок «Угрозы и цели» убран из правой панели —
+      // canvas-hover (inspectCard / createThreatCard scene mode) остаётся единственным
+      // источником карточек врагов. Шип «Противники: …» живёт в header выше.
 
-      const threatLead = document.createElement('div');
-      threatLead.style.cssText = 'font-size:11px;color:#d7e5f5;line-height:1.5;margin-bottom:8px;';
-      threatLead.textContent = missionEnemies;
-      threats.appendChild(threatLead);
-
-      const enemyList = document.createElement('div');
-      enemyList.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-      enemyCards.forEach((enemy) => {
-        enemyList.appendChild(createThreatCard(enemy, 'compact'));
-      });
-      threats.appendChild(enemyList);
-      flow.appendChild(threats);
-
-      // Inspector героя — под threats.
+      // Inspector героя — сразу под header.
       flow.appendChild(renderHeroInspector());
 
       const footer = document.createElement('section');
