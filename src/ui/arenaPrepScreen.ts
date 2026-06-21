@@ -14,6 +14,8 @@ import type {
 } from '../core/scriptEngine';
 import { createEditablePriorityList } from './scriptEditorControls';
 import { createThreatCard } from './prepSharedControls';
+import { RULE_TEMPLATES, createTemplateScript } from '../core/ruleTemplates';
+import type { RuleTemplateId } from '../core/ruleTemplates';
 
 export const ARENA_PREP_FOCUS_CHARACTER_EVENT = 'auto-rpg:arena-prep-focus-character';
 
@@ -219,9 +221,87 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       render();
     };
 
+    const renderComposition = (unlockedStates: ReturnType<typeof syncUnlocked>): HTMLElement => {
+      const composition = document.createElement('section');
+      composition.dataset.prepComposition = 'true';
+      composition.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(9,12,18,0.9);border:1px solid rgba(91,141,184,0.3);overflow:auto;';
+      composition.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:10px;">СОСТАВ ОТРЯДА</div>';
+
+      const partyGrid = document.createElement('div');
+      partyGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(164px,1fr));gap:10px;';
+
+      for (const def of CHARACTER_DEFS) {
+        const state = roster.getState(def.id);
+        const isUnlocked = unlockedStates.some(char => char.id === def.id);
+        const isSelected = selectedIds.has(def.id);
+        const isFocused = focusedCharId === def.id;
+        const effectiveStats = isUnlocked ? roster.getEffectiveStats(def.id) : null;
+
+        const card = document.createElement('button');
+        card.dataset.arenaPrepChar = def.id;
+        card.dataset.prepChar = def.id;
+        card.style.cssText = [
+          'text-align:left',
+          'padding:12px',
+          'border-radius:14px',
+          `border:1px solid ${isFocused ? '#7bbcff' : isSelected ? '#4f92d5' : '#283646'}`,
+          `background:${isFocused ? 'rgba(29, 60, 92, 0.95)' : isSelected ? 'rgba(21, 45, 72, 0.92)' : 'rgba(18, 25, 36, 0.92)'}`,
+          `opacity:${isUnlocked ? '1' : '0.55'}`,
+          `cursor:${isUnlocked ? 'pointer' : 'default'}`,
+          'color:#fff',
+        ].join(';');
+        card.disabled = !isUnlocked;
+
+        if (isUnlocked && state && effectiveStats) {
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+              <div>
+                <div style="font-size:15px;font-weight:bold;">${def.name}</div>
+                <div style="font-size:11px;color:#8ea6c4;margin-top:2px;">${def.characterClass.toUpperCase()} · ур. ${state.level}</div>
+              </div>
+              <div style="font-size:18px;color:${isSelected ? '#8fd3ff' : '#41566f'};">${isSelected ? '✓' : '○'}</div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;">
+              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">HP ${Math.round(effectiveStats.maxHp)}</div>
+              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">ATK ${Math.round(effectiveStats.atk * 10) / 10}</div>
+              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">DEF ${Math.round(effectiveStats.def * 10) / 10}</div>
+            </div>
+            <div style="font-size:11px;color:#d3dfef;line-height:1.5;margin-top:10px;">${def.passiveName}</div>
+          `;
+          card.addEventListener('click', () => {
+            focusedCharId = def.id;
+            if (!isSelected) {
+              selectedIds.add(def.id);
+            }
+            if (!selectedIds.has(focusedCharId)) {
+              focusedCharId = [...selectedIds][0] ?? focusedCharId;
+            }
+            onFocusCharacter?.(focusedCharId);
+            render();
+            notifySelectionChanged();
+          });
+        } else {
+          const lockedText = def.recruitCost
+            ? `Нанимается в Мастерской за ${def.recruitCost} эсс.`
+            : `Открывается после уровня ${def.unlockAfterLevel}.`;
+          card.innerHTML = `
+            <div style="font-size:15px;font-weight:bold;color:#7a8899;">🔒 ${def.name}</div>
+            <div style="font-size:11px;color:#5f6e80;line-height:1.5;margin-top:10px;">${lockedText}</div>
+          `;
+        }
+
+        partyGrid.appendChild(card);
+      }
+
+      composition.appendChild(partyGrid);
+      return composition;
+    };
+
     const renderHeroInspector = (): HTMLElement => {
       const section = document.createElement('section');
+      const inspectorMode = autoMode && automationUnlocked ? 'auto' : 'manual';
       section.dataset.heroScriptInspector = focusedCharId;
+      section.dataset.prepInspectorMode = inspectorMode;
       section.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(8,12,18,0.94);border:1px solid rgba(127,188,255,0.5);box-shadow:0 14px 40px rgba(0,0,0,0.32);';
 
       const def = roster.getDef(focusedCharId);
@@ -251,6 +331,21 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       equip.textContent = `Экипировка: ${getEquipmentSummary(focusedCharId)}`;
       section.appendChild(equip);
 
+      const passive = document.createElement('div');
+      passive.style.cssText = 'font-size:12px;color:#d3dfef;line-height:1.5;margin-top:6px;';
+      passive.innerHTML = `<strong style="color:#8fd3ff;">${def.passiveName}:</strong> ${def.passiveDesc}`;
+      section.appendChild(passive);
+
+      if (inspectorMode !== 'auto') {
+        const manualNote = document.createElement('div');
+        manualNote.style.cssText = 'margin-top:12px;font-size:11px;color:#8ea6c4;line-height:1.5;';
+        manualNote.textContent = automationUnlocked
+          ? 'Переключи режим на «⚡ Скрипты», чтобы открыть приоритеты целей, правила и шаблоны.'
+          : 'Скрипты откроются после ручного обучения.';
+        section.appendChild(manualNote);
+        return section;
+      }
+
       const priorityTitle = document.createElement('div');
       priorityTitle.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-top:12px;margin-bottom:7px;';
       priorityTitle.textContent = 'ПРИОРИТЕТЫ ЦЕЛЕЙ';
@@ -259,11 +354,9 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       if (!isPriorityScript(script)) {
         const legacy = document.createElement('div');
         legacy.style.cssText = 'padding:10px;border-radius:10px;background:#251f16;border:1px solid #6d5729;color:#e8dcc0;font-size:12px;line-height:1.5;';
-        legacy.textContent = automationUnlocked
-          ? 'У героя старый пресет. Включи P1/P2, чтобы редактировать приоритеты прямо здесь.'
-          : 'Скрипты откроются после ручного обучения.';
+        legacy.textContent = 'У героя старый пресет. Включи P1/P2, чтобы редактировать приоритеты прямо здесь.';
         section.appendChild(legacy);
-        if (automationUnlocked && updateScriptForChar) {
+        if (updateScriptForChar) {
           const convert = document.createElement('button');
           convert.dataset.prepEnablePriority = focusedCharId;
           convert.textContent = 'Включить P1/P2';
@@ -276,7 +369,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           priorities: script.targetPriorities,
           enemyNames,
           mode: 'compact',
-          disabled: !automationUnlocked || !updateScriptForChar,
+          disabled: !updateScriptForChar,
           makePriorityId: () => `prep_priority_${++arenaPrepPriorityCounter}`,
           onChange: () => persistScript(focusedCharId, script),
         });
@@ -303,6 +396,44 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           section.appendChild(row);
         });
       }
+
+      const templatesTitle = document.createElement('div');
+      templatesTitle.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-top:14px;margin-bottom:7px;';
+      templatesTitle.textContent = 'ШАБЛОНЫ СКРИПТОВ';
+      section.appendChild(templatesTitle);
+
+      const tutorialNotSeen = !roster.hasSeenFirstEditorTutorial();
+      const templatesToShow = tutorialNotSeen
+        ? RULE_TEMPLATES.filter(template => template.id === 'starter_focus')
+        : RULE_TEMPLATES;
+
+      const templateRow = document.createElement('div');
+      templateRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+      for (const template of templatesToShow) {
+        const button = document.createElement('button');
+        button.dataset.prepTemplate = template.id;
+        button.textContent = template.name;
+        button.title = template.description;
+        const isStarterOnboarding = template.id === 'starter_focus' && tutorialNotSeen;
+        button.style.cssText = BTN(
+          isStarterOnboarding
+            ? 'background:#2f8cff;color:#fff;border:1px solid #4f92d5;padding:8px 12px;'
+            : 'background:#213752;color:#cfe7ff;border:1px solid #43617f;padding:8px 10px;',
+        );
+        button.addEventListener('click', () => {
+          const newScript = createTemplateScript(template.id as RuleTemplateId, focusedCharId, () => `prep_priority_${++arenaPrepPriorityCounter}`);
+          if (template.id === 'starter_focus') roster.markFirstEditorTutorialSeen();
+          persistScript(focusedCharId, newScript);
+        });
+        templateRow.appendChild(button);
+      }
+      if (tutorialNotSeen) {
+        const onboardingHint = document.createElement('div');
+        onboardingHint.style.cssText = 'font-size:11px;color:#cfe7ff;line-height:1.5;margin-top:6px;';
+        onboardingHint.textContent = 'Стартовый шаблон: P1 лечащий враг, P2 любой живой враг, затем приём и атака. Остальные шаблоны откроются после первого применения.';
+        section.appendChild(onboardingHint);
+      }
+      section.appendChild(templateRow);
 
       return section;
     };
@@ -389,6 +520,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       }
 
       rightPanel.appendChild(header);
+      rightPanel.appendChild(renderComposition(unlockedStates));
       rightPanel.appendChild(renderHeroInspector());
 
       const threats = document.createElement('section');
@@ -409,97 +541,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       threats.appendChild(enemyList);
       rightPanel.appendChild(threats);
 
-      const composition = document.createElement('section');
-      composition.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(9,12,18,0.9);border:1px solid rgba(91,141,184,0.3);overflow:auto;';
-      composition.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:10px;">СОСТАВ ОТРЯДА</div>';
-
-      const partyGrid = document.createElement('div');
-      partyGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(164px,1fr));gap:10px;';
-
-      for (const def of CHARACTER_DEFS) {
-        const state = roster.getState(def.id);
-        const isUnlocked = unlockedStates.some(char => char.id === def.id);
-        const isSelected = selectedIds.has(def.id);
-        const isFocused = focusedCharId === def.id;
-        const effectiveStats = isUnlocked ? roster.getEffectiveStats(def.id) : null;
-
-        const card = document.createElement('button');
-        card.dataset.arenaPrepChar = def.id;
-        card.dataset.prepChar = def.id;
-        card.style.cssText = [
-          'text-align:left',
-          'padding:12px',
-          'border-radius:14px',
-          `border:1px solid ${isFocused ? '#7bbcff' : isSelected ? '#4f92d5' : '#283646'}`,
-          `background:${isFocused ? 'rgba(29, 60, 92, 0.95)' : isSelected ? 'rgba(21, 45, 72, 0.92)' : 'rgba(18, 25, 36, 0.92)'}`,
-          `opacity:${isUnlocked ? '1' : '0.55'}`,
-          `cursor:${isUnlocked ? 'pointer' : 'default'}`,
-          'color:#fff',
-        ].join(';');
-        card.disabled = !isUnlocked;
-
-        if (isUnlocked && state && effectiveStats) {
-          card.innerHTML = `
-            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
-              <div>
-                <div style="font-size:15px;font-weight:bold;">${def.name}</div>
-                <div style="font-size:11px;color:#8ea6c4;margin-top:2px;">${def.characterClass.toUpperCase()} · ур. ${state.level}</div>
-              </div>
-              <div style="font-size:18px;color:${isSelected ? '#8fd3ff' : '#41566f'};">${isSelected ? '✓' : '○'}</div>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;">
-              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">HP ${Math.round(effectiveStats.maxHp)}</div>
-              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">ATK ${Math.round(effectiveStats.atk * 10) / 10}</div>
-              <div style="padding:6px 7px;border-radius:8px;background:#101724;border:1px solid #253648;font-size:11px;">DEF ${Math.round(effectiveStats.def * 10) / 10}</div>
-            </div>
-            <div style="font-size:11px;color:#d3dfef;line-height:1.5;margin-top:10px;">${def.passiveName}</div>
-          `;
-          card.addEventListener('click', () => {
-            focusedCharId = def.id;
-            if (!isSelected) {
-              selectedIds.add(def.id);
-            }
-            if (!selectedIds.has(focusedCharId)) {
-              focusedCharId = [...selectedIds][0] ?? focusedCharId;
-            }
-            onFocusCharacter?.(focusedCharId);
-            render();
-            notifySelectionChanged();
-          });
-        } else {
-          const lockedText = def.recruitCost
-            ? `Нанимается в Мастерской за ${def.recruitCost} эсс.`
-            : `Открывается после уровня ${def.unlockAfterLevel}.`;
-          card.innerHTML = `
-            <div style="font-size:15px;font-weight:bold;color:#7a8899;">🔒 ${def.name}</div>
-            <div style="font-size:11px;color:#5f6e80;line-height:1.5;margin-top:10px;">${lockedText}</div>
-          `;
-        }
-
-        partyGrid.appendChild(card);
-      }
-
-      composition.appendChild(partyGrid);
-      rightPanel.appendChild(composition);
-
       const footer = document.createElement('section');
       footer.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(9,12,18,0.9);border:1px solid rgba(91,141,184,0.3);';
-
-      const focusedDef = roster.getDef(focusedCharId);
-      const focusedStats = roster.getEffectiveStats(focusedCharId);
-      const heroInfo = document.createElement('div');
-      heroInfo.dataset.prepHeroPreview = 'true';
-      heroInfo.innerHTML = focusedDef && focusedStats
-        ? `
-          <div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;">ФОКУС ГЕРОЯ</div>
-          <div style="font-size:18px;font-weight:bold;margin-top:6px;">${focusedDef.name}</div>
-          <div style="font-size:12px;color:#c8d7ea;line-height:1.55;margin-top:6px;">
-            Экипировка: ${getEquipmentSummary(focusedCharId)}<br>
-            Пассив: ${focusedDef.passiveDesc}
-          </div>
-        `
-        : '<div style="font-size:12px;color:#8ea6c4;">Выбери героя из панели состава.</div>';
-      footer.appendChild(heroInfo);
 
       if (objectives.length > 0) {
         const objectiveList = document.createElement('div');
@@ -569,7 +612,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       const hint = document.createElement('div');
       hint.style.cssText = 'font-size:11px;color:#8ea6c4;line-height:1.45;max-width:132px;';
       hint.textContent = automationUnlocked
-        ? 'Клик по союзнику откроет его тактику внизу.'
+        ? 'Клик по союзнику раскроет его тактику в inspector выше.'
         : 'Клик по союзнику покажет locked-состояние автоматизации.';
       controls.appendChild(hint);
 
@@ -591,7 +634,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       selectedIds.add(charId);
       if (!wasFocused) render();
       if (!wasSelected) notifySelectionChanged();
-    };    window.addEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus);
+    };
+    window.addEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus);
     cleanupSceneListeners.push(() => window.removeEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus));
 
     if (getEnemyCardForEntity) {
