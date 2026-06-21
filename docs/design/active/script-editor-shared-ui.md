@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [editor, ui, tech-debt]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # Script editor shared UI
@@ -52,7 +52,15 @@ status: needs-architecture
 
 ## Архитектурный план
 
-Ждёт архитектора. До статуса `ready` нужно явно определить boundary shared UI-слоя, DOM/data-attribute контракт, последовательность миграции `arenaPrepScreen`/`preparationScreen`/`nodeEditor`/`flowRenderer` и записи в `docs/architecture/decision-log.md`.
+- **Затронутые системы:** `src/core/scriptEngine.ts` как единственный источник типов/labels/семантики; `src/ui/arenaPrepScreen.ts`, `src/ui/preparationScreen.ts`, `src/ui/nodeEditor.ts`, `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts` как потребители единого DOM-контракта; E2E `arena-battle-prep.spec.ts` и `target-priority-and-actions.spec.ts` как внешний контракт редактора.
+- **Границы:** shared UI-слой владеет разметкой строк приоритетов, condition/action controls, label mapping и стабильными `data-*`. Контейнеры экранов владеют layout, навигацией, сохранением в свою модель и визуальной плотностью compact/full. `scriptEngine.ts` не получает DOM-зависимости и не меняет evaluation/save semantics.
+- **Новые/общие модули:** создать `src/ui/scriptEditorControls.ts` как фасад для shared builders. Если файл начнёт смешивать независимые ответственности, внутри того же спринта разрешено разнести на `priorityEditorControls.ts`, `ruleEditorControls.ts`, `scriptFlowControls.ts`, сохранив публичный фасад.
+- **DOM/data-attribute контракт:** priority rows получают общий класс `.script-priority-row` и совместимый read-only класс `.flow-priority`, `data-priority-id`, `data-priority-index`, `data-script-mode="editable|readonly"`. Rule rows сохраняют `.flow-rule`, `data-rule-id`; condition/action controls получают `data-control="condition-subject|condition-predicate|condition-param|action-type|action-param"`. Старые селекторы E2E можно сохранить как aliases на переходный период.
+- **Последовательность:** сначала extracted pure/shared builders с тестом на опции и атрибуты; затем arena prep + full prep переходят на shared priority list; затем `preparationScreen` и `nodeEditor` переходят на shared condition/action controls; последним шагом flow/read-only highlight использует тот же `priorityId`/`ruleId` контракт.
+- **Параллелить можно:** после появления фасада один dev может мигрировать priority editor, другой rule controls, третий read-only flow/highlight. До фасада параллелить нельзя: иначе снова появятся локальные реализации.
+- **Нельзя делать:** менять `CharacterScript`, добавлять новые predicates/actions, переписывать редактор на framework/virtual DOM, переносить copy/text registry в этот спринт, чистить `levelManager` или `battleSystem` попутно.
+- **Документация:** `docs/ARCHITECTURE.md` обновить новым `src/ui/scriptEditorControls.ts`; decision-log фиксирует invariant shared script editor DOM contract; после реализации перенести док в `docs/design/reference/`.
+- **Архитектурные тесты/guardrails:** добавить unit/DOM-light тесты для builder output, если текущий тестовый стек позволяет без Canvas/Pixi; E2E обязан пройти оба editable пути и read-only highlight. Для будущего ускорения вынести отдельный backlog item на lint/contract guard, который ищет локальные priority/rule controls вне shared module.
 
 ## Что НЕ делаем
 

@@ -28,6 +28,25 @@
 
 Старые доки про разгрузку подготовки, team tactics и Мастерскую 2.0 остаются историей/контекстом, но новые задачи брать из Core loop 2.0: они отражают текущую продуктовую модель после последних плейтестов.
 
+### Технический ускоряющий бэклог — 2026-06-21
+
+Источник: [codebase inventory 2026-06-21](audits/codebase-inventory/2026-06-21.md) + architecture review текущего [Sprint 39](active-sprint.md). Цель не «навести красоту», а убрать узкие места, которые уже замедляют editor/dogfooding work. Эти спринты идут после закрытия worktree reconciliation и shared editor UI; если внешний dogfooding найдёт P0/P1 продуктовый разрыв, продуктовая правка имеет приоритет.
+
+| Порядок | Спринт | Цель | Почему сейчас | Док/статус |
+|---------|--------|------|---------------|------------|
+| 39 | Единый UI-компонент редактора скриптов | Один DOM/data contract для priority/rule controls во всех редакторах и flow view | P1 из аудита: четыре реализации одного редактора уже расходятся | [script-editor-shared-ui](design/active/script-editor-shared-ui.md) — `ready`, blocked только worktree reconciliation |
+| 40 | Flow contract + process guardrails | Вынести shared flow/highlight helper и добавить guard, который не даёт стартовать спринту поверх незакрытых done-worktree | P2 из аудита + текущий процессный блокер повторится снова без машинной проверки | [script-flow-contract-and-worktree-guard](design/backlog/script-flow-contract-and-worktree-guard.md) — `draft` |
+| 41 | Level/session orchestration split | Вынести level catalog/preview helpers и первый app-level battle/session coordinator из `levelManager` | `levelManager.ts` — 1662 строки и второй главный bottleneck после редактора; следующий post-battle/dogfooding polish будет снова упираться в него | [level-session-orchestration-split](design/backlog/level-session-orchestration-split.md) — `draft` |
+| позже | Skill effect dispatch table | Инкрементально заменить ветвления `activateSkill` на registry/handler table | Нужно перед новыми героями/Гл.3, но рискованно до стабилизации UI и session flow | [battle-skill-dispatch-table](design/backlog/battle-skill-dispatch-table.md) — `draft` |
+
+Недостающие компоненты для ускорения разработки:
+
+- **`src/ui/scriptEditorControls.ts`** — shared builders и контракт `data-*` для editor UI; уже включён в Sprint 39.
+- **`src/ui/scriptFlowContract.ts` или секция в shared editor controls** — один источник read-only flow rows/highlight selectors вместо копий в `uiManager` и `nodeEditor`; Sprint 40.
+- **Process guard `npm run lint:worktrees` или расширение `lint:process`** — проверяет незакрытые worktree с `done`-работой и явно разрешённые exceptions; Sprint 40.
+- **`src/core/levelCatalog.ts` + `src/app/battleFlow.ts`** — отделить static level data/preview от session orchestration и UI entrypoints; Sprint 41.
+- **Script editor contract test** — быстрый тест shared builders без полного Playwright-прогона, чтобы грамматика/labels ломались ближе к месту изменения.
+
 ### Срез — что уже сделано
 
 Боевая корректность и онбординг-плечо хука отгружены в спринтах 23–25 (живут в [reference/](design/reference/)): читаемость боя, визуализация статусов, раскладка/агро, онбординг «сначала руки», поток сессии, экран подготовки / инвентарь / мастерская.
