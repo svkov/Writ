@@ -20,6 +20,13 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-21 · Спринт 39
+
+- **[env/auth]** свежий sprint-worktree стартовал без `node_modules`, из-за чего первый `npm run build` у dev-субагента упал на `tsc: command not found` до установки зависимостей · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprint39` · проверено: да · статус: wontfix · действие: dev выполнил `npm ci`, тимлид независимо прогнал `npm test`, `npm run build` и полный E2E
+- **[other]** полный Playwright прогон снова шумит proxy error `/e -> 127.0.0.1:4001`, когда локальный telemetry endpoint не поднят, но suite остаётся зелёным · воспроизв.: всегда в текущей среде · где: `npm run test:e2e`, Vite dev server log · проверено: да · статус: wontfix · действие: не блокирует приёмку; Sprint 39 e2e прошёл 76/76, повторяет известный неблокирующий шум Sprint 37
+
+---
+
 ## 2026-06-20 · Спринт 38
 
 - **[env/auth]** свежий sprint-worktree снова стартовал без `node_modules`, из-за чего первый `npm test` у dev-субагента упал на `vitest: command not found` до установки зависимостей · воспроизв.: всегда для свежего worktree без зависимостей · где: `/Users/svkov42/Documents/html_prototypes/automate_rpg_sprint38` · проверено: да · статус: wontfix · действие: dev установил зависимости и выполнил DoD; постоянное правило worktree не менялось
