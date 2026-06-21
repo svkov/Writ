@@ -36,6 +36,44 @@ describe('rule templates', () => {
     });
   });
 
+  it('starter_focus: для healer использует её первый скилл (ally_heal), не precise_shot', () => {
+    const script = createTemplateScript('starter_focus', 'healer', idFactory());
+    expect(isPriorityScript(script)).toBe(true);
+    if (!isPriorityScript(script)) throw new Error('expected priority script');
+    const skillRule = script.rules.find(rule => rule.action.type === 'use_skill');
+    expect(skillRule).toBeDefined();
+    expect(skillRule!.action.param).toEqual({ type: 'skill_id', value: 'ally_heal' });
+    expect(skillRule!.condition.param).toEqual({ type: 'skill_id', value: 'ally_heal' });
+  });
+
+  it('starter_focus: для paladin → taunt, для zara → ember_bolt, для kaios → frenzy_strike', () => {
+    for (const [charId, expectedSkill] of [
+      ['paladin', 'taunt'],
+      ['zara', 'ember_bolt'],
+      ['kaios', 'frenzy_strike'],
+      ['grim', 'bone_guard'],
+    ] as const) {
+      const script = createTemplateScript('starter_focus', charId, idFactory());
+      if (!isPriorityScript(script)) throw new Error(`expected priority script for ${charId}`);
+      const skillRule = script.rules.find(rule => rule.action.type === 'use_skill');
+      expect(skillRule!.action.param).toEqual({ type: 'skill_id', value: expectedSkill });
+    }
+  });
+
+  it('starter_focus: для archer остаётся precise_shot (его первый скилл)', () => {
+    const script = createTemplateScript('starter_focus', 'archer', idFactory());
+    if (!isPriorityScript(script)) throw new Error('expected priority script for archer');
+    const skillRule = script.rules.find(rule => rule.action.type === 'use_skill');
+    expect(skillRule!.action.param).toEqual({ type: 'skill_id', value: 'precise_shot' });
+  });
+
+  it('starter_focus: для неизвестного героя fallback на precise_shot', () => {
+    const script = createTemplateScript('starter_focus', 'unknown_hero', idFactory());
+    if (!isPriorityScript(script)) throw new Error('expected priority script for unknown');
+    const skillRule = script.rules.find(rule => rule.action.type === 'use_skill');
+    expect(skillRule!.action.param).toEqual({ type: 'skill_id', value: 'precise_shot' });
+  });
+
   it('создаёт правило на каждый скилл персонажа', () => {
     const script = createTemplateScript('skill_rotation', 'archer', idFactory());
     expect(isPriorityScript(script)).toBe(true);

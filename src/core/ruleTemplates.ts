@@ -45,13 +45,15 @@ export function createTemplateScript(
   makeId: () => string = nextTemplateRuleId,
 ): CharacterScript {
   if (templateId === 'starter_focus') {
+    const firstSkill = getCharacterSkillDefs(charId)[0];
+    const skillId = firstSkill?.id ?? 'precise_shot';
     return createPriorityScript(createStarterPriorities(makeId), [
       {
         id: makeId(),
         enabled: true,
         label: 'Если приём готов -> использовать приём',
-        condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: 'precise_shot' } },
-        action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+        condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: skillId } },
+        action: { type: 'use_skill', param: { type: 'skill_id', value: skillId } },
       },
       {
         id: makeId(),
