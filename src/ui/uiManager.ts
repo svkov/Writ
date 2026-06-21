@@ -350,6 +350,10 @@ export class UIManager {
         panel.style.width = `${persistedWidth}px`;
       }
     }
+
+    // Состав отряда живёт в #tab-party — открываем её по умолчанию, чтобы игрок
+    // сразу видел карточки героев и мог выбирать состав.
+    this.switchTab('party');
   }
 
   public exitPlanningMode() {

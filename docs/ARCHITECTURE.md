@@ -50,6 +50,13 @@ src/
     heroPortraits.ts    # процедурные SVG-портреты героев для титула и Мастерской
     uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, вкладки Q/W/E, слоты кулдаунов
                         #   + текущее screen/levelId context для фидбек-канала
+                        #   + planning-режим: fillPartyTabForPrep заполняет #tab-party prep-карточками,
+                        #     #battle-script-panel.planning-mode + initRightPanelResizeHandle
+                        #     (persist ширины в playerSettings.prepRightPanelWidth)
+    arenaPrepScreen.ts  # planning-overlay поверх живой сцены: выбор состава через #tab-party,
+                        #   inspector героя в #battle-script-flow (mode-aware: manual=статы,
+                        #   auto=+priority editor+templates), hover-card угрозы на canvas.
+                        #   Layout-контейнеры принадлежат uiManager+index.html, не overlay.
     postBattleOverlay.ts # единый post-battle overlay: итоги, статистика, трофеи, рост, replay
     lootScreen.ts       # рендер выбора трофея внутри post-battle overlay
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,

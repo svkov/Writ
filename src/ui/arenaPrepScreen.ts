@@ -464,7 +464,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
         const workshopChars = document.createElement('button');
         workshopChars.dataset.openWorkshop = 'true';
-        workshopChars.textContent = 'Мастерская';
+        workshopChars.textContent = 'Настроить в Мастерской';
         workshopChars.style.cssText = BTN('background:#213752;color:#cfe7ff;border:1px solid #43617f;font-size:11px;padding:7px 10px;');
         workshopChars.addEventListener('click', async () => {
           workshopChars.disabled = true;
@@ -477,7 +477,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         workshopRow.appendChild(workshopChars);
 
         const workshopGear = document.createElement('button');
-        workshopGear.textContent = 'Экипировка';
+        workshopGear.textContent = 'Экипировка и навыки';
         workshopGear.style.cssText = BTN('background:#18263a;color:#bcd1ea;border:1px solid #38516d;font-size:11px;padding:7px 10px;');
         workshopGear.addEventListener('click', async () => {
           workshopGear.disabled = true;
@@ -607,7 +607,11 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       const wasFocused = focusedCharId === charId;
       focusedCharId = charId;
       selectedIds.add(charId);
-      if (!wasFocused) render();
+      // Всегда re-render: после loadLevel (#onPartyCreated → exitPlanningMode clears
+      // #tab-party) нужно заново заполнить prep-карточки и inspector. wasFocused-оптимизация
+      // пропускала этот путь, оставляя #tab-party с battle HP-картами.
+      void wasFocused;
+      render();
       if (!wasSelected) notifySelectionChanged();
     };
     window.addEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus);

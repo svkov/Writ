@@ -17,7 +17,17 @@
 - **Затронутые системы:** git/worktree workflow, `docs/active-sprint.md`, `docs/backlog.md`, future text registry sprint.
 - **Ссылки:** [docs/active-sprint.md](../active-sprint.md), [text-registry-and-plain-language](../design/backlog/text-registry-and-plain-language.md)
 
+## 2026-06-21 — Arena-prep layout ownership split (business logic vs layout containers)
+
+- **Статус:** accepted
+- **Контекст:** после Sprint 40 `arenaPrepScreen` владел и бизнес-логикой prep (selectedIds, focusedCharId, inspector content), и layout-overlay (своя правая панель 390px + composition-grid). Это дублировало существующие DOM-узлы `index.html` (`#battle-script-panel` 220px, `#tab-party`), создавало визуальные наложения и блокировало resize. Sprint 41 разделил ответственность.
+- **Решение:** `arenaPrepScreen` владеет бизнес-логикой prep (как у Pandemodel: selectedIds, focusedCharId, autoMode, inspector content, threat-card hover). `uiManager`+`index.html` владеют layout-контейнерами: `#battle-script-panel.planning-mode` (правая панель с drag-resize), `#tab-party` (состав отряда в planning-режиме через `fillPartyTabForPrep`). Будущие prep-экраны не создают свои overlay-панели, а используют существующие DOM-узлы.
+- **Инвариант:** новые prep-layout-контейнеры не создаются в `arenaPrepScreen`/будущих prep-экранах как overlay; они переиспользуют `#battle-script-panel.planning-mode` и `#tab-party` через `uiManager`. Бизнес-логика prep остаётся в overlay-экране.
+- **Затронутые системы:** `src/ui/arenaPrepScreen.ts`, `src/ui/uiManager.ts`, `index.html`, `src/core/playerSettings.ts` (новое persist-поле `prepRightPanelWidth`), E2E `arena-battle-prep.spec.ts`.
+- **Ссылки:** [arena-prep-layout-v3](../design/reference/arena-prep-layout-v3.md), [arena-prep-shell-v2](../design/reference/arena-prep-shell-v2.md)
+
 ## 2026-06-21 — Arena-prep DOM attribute unification (data-prep-char primary)
+
 
 - **Статус:** accepted
 - **Контекст:** после Sprint 39 в `arenaPrepScreen` держались два параллельных атрибута для выбора героя — `data-arena-prep-char` и `data-prep-char`. E2E-селекторы расходились: одни тесты использовали `data-arena-prep-char`, другие `data-prep-char`, что затрудняло унификацию аренa-prep и sandbox-prep в будущем.

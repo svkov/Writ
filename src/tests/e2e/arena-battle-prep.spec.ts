@@ -70,7 +70,7 @@ test.describe('arena battle prep', () => {
 
     await clickSceneEntity(page, 'Фрея');
     await expect(page.locator('[data-hero-script-inspector="healer"]')).toContainText('Фрея');
-    await expect(page.locator('.tab-btn.active')).toContainText('Скрипт');
+    // Sprint 41: inspector в правой панели (#battle-script-flow), вкладка не переключается.
     await page.locator('[data-prep-enable-priority="healer"]').click();
 
     const healerP1 = page.locator('[data-hero-script-inspector="healer"] [data-prep-priority-row="1"]');
@@ -383,7 +383,7 @@ test.describe('arena battle prep', () => {
     expect(afterDialogue.resultVisible).toBe(false);
   });
 
-  test('выбор союзника на arena prep переводит фокус в редактирование скрипта', async ({ page }) => {
+  test('выбор союзника на arena prep переводит фокус в inspector в правой панели', async ({ page }) => {
     await page.addInitScript((saveData) => {
       localStorage.clear();
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
@@ -393,11 +393,14 @@ test.describe('arena battle prep', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Дорога разбойников');
 
-    await page.locator('[data-arena-prep-char="archer"]').click();
+    // Sprint 41: состав в #tab-party (data-prep-char, без data-arena-prep-char alias).
+    await page.locator('[data-prep-char="archer"]').click();
 
-    await expect(page.locator('.tab-btn.active')).toContainText('Скрипт');
     await expect(page.locator('#battle-script-panel')).toBeVisible();
+    await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
     await expect(page.locator('#battle-script-panel-title')).toContainText('СКРИПТ');
+    // Inspector героя виден в правой панели (#battle-script-flow).
+    await expect(page.locator('[data-hero-script-inspector="archer"]')).toContainText('Лира');
   });
 
   test('manual-mode inspector прячет priority editor и блок правил/шаблонов', async ({ page }) => {
@@ -507,7 +510,7 @@ test.describe('arena battle prep', () => {
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('170');
   });
 
-  test('layout: состав идёт перед inspector; footer не дублирует inspector', async ({ page }) => {
+  test('layout: threats над inspector над footer в #battle-script-flow; состав в #tab-party', async ({ page }) => {
     await page.addInitScript((saveData) => {
       localStorage.clear();
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
@@ -517,31 +520,35 @@ test.describe('arena battle prep', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Дорога разбойников');
 
+    // Sprint 41: правая панель = #battle-script-panel.planning-mode, содержимое в #battle-script-flow.
+    // Состав отряда переехал в #tab-party (заполняется через fillPartyTabForPrep).
     const order = await page.evaluate(() => {
-      const panel = document.querySelector('[data-arena-planning="true"] > div');
-      if (!panel) return null;
-      const children = [...panel.children];
+      const flow = document.getElementById('battle-script-flow');
+      if (!flow) return null;
+      const children = [...flow.children];
       return children.map(child => ({
-        tag: child.tagName,
-        composition: child.hasAttribute('data-prep-composition') || child.querySelector('[data-prep-composition]') !== null,
-        inspector: child.hasAttribute('data-hero-script-inspector') || child.querySelector('[data-hero-script-inspector]') !== null,
         threats: child.hasAttribute('data-prep-threats') || child.querySelector('[data-prep-threats]') !== null,
+        inspector: child.hasAttribute('data-hero-script-inspector') || child.querySelector('[data-hero-script-inspector]') !== null,
         startBattle: child.querySelector('[data-start-battle]') !== null,
         text: child.textContent?.slice(0, 24) ?? '',
       }));
     });
 
     expect(order).not.toBeNull();
-    const compositionIdx = order!.findIndex(node => node.composition);
-    const inspectorIdx = order!.findIndex(node => node.inspector);
     const threatsIdx = order!.findIndex(node => node.threats);
+    const inspectorIdx = order!.findIndex(node => node.inspector);
     const footerIdx = order!.findIndex(node => node.startBattle);
 
-    expect(compositionIdx).toBeGreaterThanOrEqual(0);
-    expect(inspectorIdx).toBeGreaterThan(compositionIdx);
-    expect(threatsIdx).toBeGreaterThan(inspectorIdx);
-    expect(footerIdx).toBeGreaterThan(threatsIdx);
+    // PM-рекомендация: compact threats НАД inspector.
+    expect(threatsIdx).toBeGreaterThanOrEqual(0);
+    expect(inspectorIdx).toBeGreaterThan(threatsIdx);
+    expect(footerIdx).toBeGreaterThan(inspectorIdx);
 
+    // Состав — в #tab-party.
+    const partyCards = await page.locator('#tab-party [data-prep-char]').count();
+    expect(partyCards).toBeGreaterThan(0);
+
+    // Footer не дублирует inspector.
     const footerNode = order![footerIdx];
     expect(footerNode.text).not.toContain('ФОКУС ГЕРОЯ');
   });
@@ -565,5 +572,183 @@ test.describe('arena battle prep', () => {
     await page.locator('[data-prep-template="starter_focus"]').click();
 
     await expect(inspector.locator('[data-prep-template]')).toHaveCount(4);
+  });
+
+  // ── Sprint 41: layout v3 — состав в #tab-party, drag-resize, видимость героев ──
+
+  test('Sprint 41: #tab-party содержит карточки [data-prep-char] для каждого героя; клик меняет фокус', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      const save = structuredClone(saveData);
+      save.states = save.states.map((state) =>
+        ['healer', 'paladin'].includes(state.id) ? { ...state, unlocked: true } : state,
+      );
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    // 6 CHARACTER_DEFS → 6 карточек в #tab-party.
+    await expect(page.locator('#tab-party [data-prep-char]')).toHaveCount(6);
+
+    // Клик по healer меняет фокус в inspector.
+    await page.locator('#tab-party [data-prep-char="healer"]').click();
+    await expect(page.locator('[data-hero-script-inspector="healer"]')).toContainText('Фрея');
+
+    // Выбранные герои отмечены ✓.
+    const healerCard = page.locator('#tab-party [data-prep-char="healer"]');
+    const toggle = healerCard.locator('[data-prep-toggle="healer"]');
+    await expect(toggle).toContainText('✓');
+  });
+
+  test('Sprint 41: locked-герои в #tab-party disabled с текстом уровня/найма', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    // zara — recruit-only (recruitCost), должна быть disabled с текстом найма.
+    const zaraCard = page.locator('#tab-party [data-prep-char="zara"]');
+    await expect(zaraCard).toBeDisabled();
+    await expect(zaraCard).toContainText('Нанимается');
+
+    // paladin — unlock by level, disabled с текстом уровня.
+    const paladinCard = page.locator('#tab-party [data-prep-char="paladin"]');
+    await expect(paladinCard).toBeDisabled();
+    await expect(paladinCard).toContainText('Открывается');
+  });
+
+  test('Sprint 41: drag-resize #right-panel-resize-handle меняет ширину #battle-script-panel и persist-ится', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const panel = page.locator('#battle-script-panel');
+    await expect(panel).toHaveClass(/planning-mode/);
+
+    const initialWidth = await panel.evaluate((el) => (el as HTMLElement).offsetWidth);
+
+    // Drag handle влево → ширина растёт. Handle на левом краю панели.
+    const handle = page.locator('#right-panel-resize-handle');
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+
+    const startX = handleBox!.x + handleBox!.width / 2;
+    const startY = handleBox!.y + handleBox!.height / 2;
+    // Тянем на 60px влево.
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX - 60, startY, { steps: 5 });
+    await page.mouse.up();
+
+    const widenedWidth = await panel.evaluate((el) => (el as HTMLElement).offsetWidth);
+    expect(widenedWidth).toBeGreaterThan(initialWidth + 40);
+
+    // Persist-ится в localStorage — проверяем через новую страницу (reload).
+    const persistedRaw = await page.evaluate(() => localStorage.getItem('automate_rpg_player_settings_v1'));
+    expect(persistedRaw).not.toBeNull();
+    const persisted = JSON.parse(persistedRaw!);
+    expect(persisted.prepRightPanelWidth).toBeGreaterThan(initialWidth + 40);
+
+    // Reload — ширина восстанавливается из persist. Существующий addInitScript делает
+    // localStorage.clear() (роастер), поэтому добавляем init-script, восстанавливающий
+    // player settings ПОСЛЕ очистки.
+    await page.addInitScript((settings) => {
+      if (settings) localStorage.setItem('automate_rpg_player_settings_v1', settings);
+    }, persistedRaw);
+
+    await page.reload();
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const restoredWidth = await page.locator('#battle-script-panel').evaluate((el) => (el as HTMLElement).offsetWidth);
+    expect(restoredWidth).toBe(widenedWidth);
+  });
+
+  test('Sprint 41: при 5 героях нижний ряд не пересекает boundingbox #bottom-bar', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      const save = structuredClone(saveData);
+      save.states = save.states.map((state) =>
+        ['healer', 'paladin', 'zara', 'kaios'].includes(state.id) ? { ...state, unlocked: true } : state,
+      );
+      save.essence = 500;
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
+      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+        nodes: {
+          s1: 'completed',
+          s2: 'completed',
+          side1: 'completed',
+          s3: 'available',
+          s4: 'locked',
+          boss1: 'locked',
+        },
+      }));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Разбойничий лагерь');
+
+    // 5 героев выбрано по умолчанию (archer + healer + paladin + zara + kaios).
+    const selectedCount = await page.locator('#tab-party [data-prep-toggle]').count();
+    expect(selectedCount).toBeGreaterThanOrEqual(5);
+
+    const overlap = await page.evaluate(async () => {
+      const [{ ecs }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+      ]);
+      const bottomBar = document.getElementById('bottom-bar')!;
+      const barRect = bottomBar.getBoundingClientRect();
+      const heroes = ecs.getEntities().filter((entity: { components: Map<string, { side?: string }> }) =>
+        entity.components.get('faction')?.side === 'player',
+      );
+      let maxBottomEdge = 0;
+      for (const entity of heroes) {
+        const transform = entity.components.get('transform');
+        if (!transform) continue;
+        const bottomEdgeLogicalY = transform.y + transform.height;
+        maxBottomEdge = Math.max(maxBottomEdge, bottomEdgeLogicalY);
+      }
+      // bottomBarTop в logical координатах (vh - barHeight).
+      return {
+        maxBottomEdge,
+        bottomBarTop: window.innerHeight - barRect.height,
+        barHeight: barRect.height,
+      };
+    });
+
+    // PARTY_BOTTOM_PADDING=200: нижний край героя (y + 100) ≤ vh - 180.
+    expect(overlap.maxBottomEdge).toBeLessThanOrEqual(overlap.bottomBarTop);
+  });
+
+  test('Sprint 41: .flow-rule НЕ виден в planning-режиме (flow-скрипт скрыт, только inspector)', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
+    // flow-скрипт (.flow-rule) рендерится только в бою; в planning-режиме inspector вместо него.
+    await expect(page.locator('#battle-script-flow .flow-rule')).toHaveCount(0);
+    // Inspector виден.
+    await expect(page.locator('[data-hero-script-inspector]')).toBeVisible();
   });
 });
