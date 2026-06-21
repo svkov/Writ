@@ -1,14 +1,9 @@
 import { roster, CHARACTER_DEFS } from '../core/roster';
 import {
-  Rule, ConditionSubject, ConditionPredicate, ActionType, ActionParam,
-  SUBJECT_OPTIONS, PREDICATES_FOR_SUBJECT, CLASS_OPTIONS, ACTION_TYPE_OPTIONS,
-  getSwitchTargetParamOptions, PERCENTAGE_OPTIONS, SKILL_TAG_OPTIONS, APPLIED_STATUS_OPTIONS,
-  ATTACK_TYPE_OPTIONS, getCharacterSkillDefs, getConditionStatusOptions, getDefaultParam, getRuleConditions,
-  TARGET_PRIORITY_TYPE_OPTIONS, getDefaultTargetPrioritySelector, getTargetPriorityLabel,
+  getRuleConditions,
   isPriorityScript, migrateLegacyRulesToPriorityScript, normalizeCharacterScript,
 } from '../core/scriptEngine';
-import type { CharacterScript, CharacterScriptInput, TargetPriorityRule, TargetPrioritySelectorType } from '../core/scriptEngine';
-import { CharacterClass, SkillTag, StatusEffect, AttackType } from '../core/components';
+import type { CharacterScript, CharacterScriptInput } from '../core/scriptEngine';
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 import { scriptLibrary } from '../core/scriptLibrary';
@@ -17,6 +12,11 @@ import type { LevelObjective } from '../core/combatStats';
 import { createTemplateScript, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
 import { emitEditorOpened } from '../analytics/funnelHooks';
+import {
+  appendActionControls,
+  appendConditionControls,
+  createEditablePriorityList,
+} from './scriptEditorControls';
 
 let prepCounter = 5000;
 function makePrepRuleId(): string { return `pr_${++prepCounter}`; }
@@ -46,27 +46,6 @@ interface PreparationWorkshopOptions {
 
 const SBTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:11px;padding:3px 8px;${extra}`;
-
-function appendSkillOptions(select: HTMLSelectElement, charId: string, selectedSkillId: string | null) {
-  const skills = getCharacterSkillDefs(charId);
-  skills.forEach(skill => {
-    const option = document.createElement('option');
-    option.value = skill.id;
-    option.textContent = `${skill.icon} ${skill.name}`;
-    option.selected = selectedSkillId === skill.id;
-    select.appendChild(option);
-  });
-
-  if (selectedSkillId && !skills.some(skill => skill.id === selectedSkillId)) {
-    const locked = document.createElement('option');
-    locked.value = selectedSkillId;
-    locked.textContent = `🔒 ${selectedSkillId}`;
-    locked.selected = true;
-    locked.disabled = true;
-    locked.title = 'Навык больше недоступен';
-    select.appendChild(locked);
-  }
-}
 
 export function showPreparationScreen(options: {
   levelId: number;
@@ -98,8 +77,6 @@ export function showPreparationScreen(options: {
       name: missionName ?? base.name,
       enemies: missionEnemies ?? base.enemies,
     };
-    const switchTargetOptions = getSwitchTargetParamOptions(getLevelEnemyNames(levelId));
-
     // Deep-copy scripts so edits don't mutate the caller's map
     const localScripts = new Map<string, CharacterScript>();
     for (const [k, v] of scripts) {
@@ -173,95 +150,6 @@ export function showPreparationScreen(options: {
       `border-radius:4px;font-size:11px;cursor:pointer;${extra}`;
     const LBL_IF = 'color:#5b8db8;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
     const LBL_TO = 'color:#5baa7a;font-size:9px;font-weight:bold;letter-spacing:.5px;flex-shrink:0;';
-
-    function setPrepCondition(rule: Rule, index: number, condition: Rule['condition']) {
-      const conditions = [...getRuleConditions(rule)];
-      conditions[index] = condition;
-      rule.condition = conditions[0];
-      rule.conditions = conditions.length > 1 ? conditions : undefined;
-    }
-
-    function buildPrepConditionParam(rule: Rule, conditionIndex: number, condition: Rule['condition'], charId: string): HTMLElement | null {
-      const { subject, predicate, param } = condition;
-      if (subject === 'skill' && (predicate === 'is_ready' || predicate === 'is_recharging')) {
-        const sel = document.createElement('select');
-        sel.style.cssText = SEL_P();
-        const e = document.createElement('option'); e.value = ''; e.textContent = '— скилл —'; e.selected = !param; sel.appendChild(e);
-        appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
-        sel.addEventListener('change', () => { condition.param = sel.value ? { type: 'skill_id', value: sel.value } : null; setPrepCondition(rule, conditionIndex, condition); });
-        return sel;
-      }
-      if (predicate === 'has_class') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        CLASS_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'enemy_class' && param.value === opt.value; sel.appendChild(o); });
-        sel.addEventListener('change', () => { condition.param = { type: 'enemy_class', value: sel.value as CharacterClass }; setPrepCondition(rule, conditionIndex, condition); });
-        return sel;
-      }
-      if (predicate === 'hp_below' || predicate === 'hp_above') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        PERCENTAGE_OPTIONS.forEach(pct => { const o = document.createElement('option'); o.value = String(pct); o.textContent = `${pct}%`; o.selected = param?.type === 'percentage' && param.value === pct; sel.appendChild(o); });
-        sel.addEventListener('change', () => { condition.param = { type: 'percentage', value: +sel.value }; setPrepCondition(rule, conditionIndex, condition); });
-        return sel;
-      }
-      if (predicate === 'has_skill_tag') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        SKILL_TAG_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'skill_tag' && param.value === opt.value; sel.appendChild(o); });
-        sel.addEventListener('change', () => { condition.param = { type: 'skill_tag', value: sel.value as SkillTag }; setPrepCondition(rule, conditionIndex, condition); });
-        return sel;
-      }
-      if (predicate === 'applies_status') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        APPLIED_STATUS_OPTIONS.forEach(opt => {
-          const option = document.createElement('option');
-          option.value = opt.value;
-          option.textContent = opt.label;
-          option.selected = param?.type === 'status_effect' && param.value === opt.value;
-          sel.appendChild(option);
-        });
-        sel.addEventListener('change', () => { condition.param = { type: 'status_effect', value: sel.value as StatusEffect }; setPrepCondition(rule, conditionIndex, condition); });
-        return sel;
-      }
-      if (predicate === 'has_status') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        getConditionStatusOptions(charId, subject).forEach(opt => {
-          const option = document.createElement('option');
-          option.value = opt.value;
-          option.textContent = opt.disabled ? `${opt.label} 🔒` : opt.label;
-          option.selected = param?.type === 'status_effect' && param.value === opt.value;
-          option.disabled = opt.disabled;
-          if (opt.title) option.title = opt.title;
-          sel.appendChild(option);
-        });
-        sel.addEventListener('change', () => { condition.param = { type: 'status_effect', value: sel.value as StatusEffect }; setPrepCondition(rule, conditionIndex, condition); });
-        return sel;
-      }
-      if (predicate === 'has_attack_type') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        ATTACK_TYPE_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = param?.type === 'attack_type' && param.value === opt.value; sel.appendChild(o); });
-        sel.addEventListener('change', () => { condition.param = { type: 'attack_type', value: sel.value as AttackType }; setPrepCondition(rule, conditionIndex, condition); });
-        return sel;
-      }
-      return null;
-    }
-
-    function buildPrepActionParam(rule: Rule, charId: string): HTMLElement | null {
-      const { type, param } = rule.action;
-      if (type === 'use_skill') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        const e = document.createElement('option'); e.value = ''; e.textContent = '— скилл —'; e.selected = !param; sel.appendChild(e);
-        appendSkillOptions(sel, charId, param?.type === 'skill_id' ? param.value : null);
-        sel.addEventListener('change', () => { rule.action.param = sel.value ? { type: 'skill_id', value: sel.value } : null; });
-        return sel;
-      }
-      if (type === 'switch_target') {
-        const sel = document.createElement('select'); sel.style.cssText = SEL_P();
-        switchTargetOptions.forEach((opt) => { const o = document.createElement('option'); o.value = opt.key; o.textContent = opt.label; o.selected = param?.type === opt.param?.type && (param as any)?.value === (opt.param as any)?.value; sel.appendChild(o); });
-        if ([...sel.options].every(o => !o.selected)) sel.selectedIndex = 0;
-        sel.addEventListener('change', () => { const found = switchTargetOptions.find(o => o.key === sel.value); if (found) rule.action.param = { ...found.param } as ActionParam; });
-        return sel;
-      }
-      return null;
-    }
 
     function renderScriptEditor(charId: string, container: HTMLElement) {
       container.innerHTML = '';
@@ -422,152 +310,17 @@ export function showPreparationScreen(options: {
 
         const priorityList = document.createElement('div');
         priorityList.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-        script.targetPriorities.forEach((priority, index) => {
-          const row = document.createElement('div');
-          row.className = 'priority-row';
-          row.dataset.priorityRow = String(index + 1);
-          row.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;background:#202e45;border:1px solid #355273;border-radius:8px;';
-
-          const badge = document.createElement('span');
-          badge.style.cssText = 'min-width:24px;font-size:11px;font-weight:bold;color:#8fd3ff;';
-          badge.textContent = `P${index + 1}`;
-          row.appendChild(badge);
-
-          const typeSel = document.createElement('select');
-          typeSel.style.cssText = SEL_P();
-          TARGET_PRIORITY_TYPE_OPTIONS.forEach((option) => {
-            const selectOption = document.createElement('option');
-            selectOption.value = option.value;
-            selectOption.textContent = option.label;
-            selectOption.selected = option.value === priority.selector.type;
-            typeSel.appendChild(selectOption);
-          });
-          typeSel.addEventListener('change', () => {
-            priority.selector = getDefaultTargetPrioritySelector(typeSel.value as TargetPrioritySelectorType);
-            rerender();
-          });
-          row.appendChild(typeSel);
-
-          const valueSel = document.createElement('select');
-          valueSel.style.cssText = SEL_P();
-          if (priority.selector.type === 'enemy_class') {
-            CLASS_OPTIONS.forEach((option) => {
-              const selectOption = document.createElement('option');
-              selectOption.value = option.value;
-              selectOption.textContent = option.label;
-              selectOption.selected = option.value === priority.selector.value;
-              valueSel.appendChild(selectOption);
-            });
-          } else if (priority.selector.type === 'skill_tag') {
-            SKILL_TAG_OPTIONS.forEach((option) => {
-              const selectOption = document.createElement('option');
-              selectOption.value = option.value;
-              selectOption.textContent = option.label;
-              selectOption.selected = option.value === priority.selector.value;
-              valueSel.appendChild(selectOption);
-            });
-          } else if (priority.selector.type === 'status_effect' || priority.selector.type === 'applies_status') {
-            APPLIED_STATUS_OPTIONS.forEach((option) => {
-              const selectOption = document.createElement('option');
-              selectOption.value = option.value;
-              selectOption.textContent = option.label;
-              selectOption.selected = option.value === priority.selector.value;
-              valueSel.appendChild(selectOption);
-            });
-          } else if (priority.selector.type === 'attack_type') {
-            ATTACK_TYPE_OPTIONS.forEach((option) => {
-              const selectOption = document.createElement('option');
-              selectOption.value = option.value;
-              selectOption.textContent = option.label;
-              selectOption.selected = option.value === priority.selector.value;
-              valueSel.appendChild(selectOption);
-            });
-          } else if (priority.selector.type === 'target_priority') {
-            [
-              { value: 'any', label: 'Любой враг' },
-              { value: 'lowest_hp', label: 'Мин. HP' },
-              { value: 'highest_hp', label: 'Макс. HP' },
-            ].forEach((option) => {
-              const selectOption = document.createElement('option');
-              selectOption.value = option.value;
-              selectOption.textContent = option.label;
-              selectOption.selected = option.value === priority.selector.value;
-              valueSel.appendChild(selectOption);
-            });
-          } else {
-            const names = enemyCards.map(enemy => enemy.name);
-            [...new Set(priority.selector.value ? [priority.selector.value, ...names] : names)].forEach((name) => {
-              const selectOption = document.createElement('option');
-              selectOption.value = name;
-              selectOption.textContent = name;
-              selectOption.selected = name === priority.selector.value;
-              valueSel.appendChild(selectOption);
-            });
-          }
-          valueSel.addEventListener('change', () => {
-            priority.selector = { ...priority.selector, value: valueSel.value } as TargetPriorityRule['selector'];
-            rerender();
-          });
-          row.appendChild(valueSel);
-
-          const preview = document.createElement('span');
-          preview.style.cssText = 'color:#c8d7ea;font-size:12px;';
-          preview.textContent = getTargetPriorityLabel(priority, index, enemyCards.map(enemy => enemy.name));
-          row.appendChild(preview);
-
-          const upBtn = document.createElement('button');
-          upBtn.textContent = '↑';
-          upBtn.disabled = index === 0;
-          upBtn.style.cssText = SBTN('background:#2b3d58;color:#cfe7ff;');
-          upBtn.addEventListener('click', () => {
-            const [moved] = script.targetPriorities.splice(index, 1);
-            script.targetPriorities.splice(index - 1, 0, moved);
+        priorityList.appendChild(createEditablePriorityList({
+          priorities: script.targetPriorities,
+          enemyNames: enemyCards.map(enemy => enemy.name),
+          mode: 'full',
+          makePriorityId: makePrepRuleId,
+          onChange: () => {
             localScripts.set(charId, script);
             rerender();
-          });
-          row.appendChild(upBtn);
-
-          const downBtn = document.createElement('button');
-          downBtn.textContent = '↓';
-          downBtn.disabled = index === script.targetPriorities.length - 1;
-          downBtn.style.cssText = SBTN('background:#2b3d58;color:#cfe7ff;');
-          downBtn.addEventListener('click', () => {
-            const [moved] = script.targetPriorities.splice(index, 1);
-            script.targetPriorities.splice(index + 1, 0, moved);
-            localScripts.set(charId, script);
-            rerender();
-          });
-          row.appendChild(downBtn);
-
-          const delBtn = document.createElement('button');
-          delBtn.textContent = '✕';
-          delBtn.style.cssText = SBTN('background:#6b2d2d;color:#fff;');
-          delBtn.addEventListener('click', () => {
-            script.targetPriorities.splice(index, 1);
-            localScripts.set(charId, script);
-            rerender();
-          });
-          row.appendChild(delBtn);
-
-          priorityList.appendChild(row);
-        });
+          },
+        }));
         prioritySection.appendChild(priorityList);
-
-        if (script.targetPriorities.length < 3) {
-          const addPriorityBtn = document.createElement('button');
-          addPriorityBtn.textContent = '+ Добавить P';
-          addPriorityBtn.style.cssText = SBTN('background:#213752;color:#cfe7ff;border:1px dashed #43617f;padding:8px 12px;font-size:12px;margin-top:8px;');
-          addPriorityBtn.addEventListener('click', () => {
-            script.targetPriorities.push({
-              id: makePrepRuleId(),
-              enabled: true,
-              selector: getDefaultTargetPrioritySelector(script.targetPriorities.length === 0 ? 'enemy_class' : 'target_priority'),
-            });
-            localScripts.set(charId, script);
-            rerender();
-          });
-          prioritySection.appendChild(addPriorityBtn);
-        }
 
         container.appendChild(prioritySection);
       }
@@ -657,34 +410,18 @@ export function showPreparationScreen(options: {
           ifL.style.cssText = LBL_IF;
           conditionRow.appendChild(ifL);
 
-          const subjSel = document.createElement('select'); subjSel.style.cssText = SEL_P();
-          SUBJECT_OPTIONS.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = opt.value === condition.subject; subjSel.appendChild(o); });
-          subjSel.addEventListener('change', () => {
-            const newSubj = subjSel.value as ConditionSubject;
-            const firstPred = PREDICATES_FOR_SUBJECT[newSubj][0];
-            setPrepCondition(rule, conditionIndex, { subject: newSubj, predicate: firstPred.value, param: getDefaultParam(newSubj, firstPred.value) });
-            localScripts.set(charId, script);
-            rerender();
-          });
-          conditionRow.appendChild(subjSel);
-
-          const predicates = PREDICATES_FOR_SUBJECT[condition.subject] ?? [];
-          if (predicates.length > 1) {
-            const predSel = document.createElement('select'); predSel.style.cssText = SEL_P();
-            predicates.forEach(p => { const o = document.createElement('option'); o.value = p.value; o.textContent = p.label; o.selected = p.value === condition.predicate; predSel.appendChild(o); });
-            predSel.addEventListener('change', () => {
-              const newPred = predSel.value as ConditionPredicate;
-              setPrepCondition(rule, conditionIndex, { ...condition, predicate: newPred, param: getDefaultParam(condition.subject, newPred) });
+          appendConditionControls(conditionRow, {
+            rule,
+            conditionIndex,
+            condition,
+            charId,
+            selectStyle: SEL_P(),
+            lockedSkillTitle: 'Навык больше недоступен',
+            onChange: ({ rerender: shouldRerender } = {}) => {
               localScripts.set(charId, script);
-              rerender();
-            });
-            conditionRow.appendChild(predSel);
-          } else if (predicates.length === 1) {
-            const pl = document.createElement('span'); pl.textContent = predicates[0].label; pl.style.cssText = 'color:#888;font-size:11px;flex-shrink:0;'; conditionRow.appendChild(pl);
-          }
-
-          const condParamEl = buildPrepConditionParam(rule, conditionIndex, condition, charId);
-          if (condParamEl) conditionRow.appendChild(condParamEl);
+              if (shouldRerender) rerender();
+            },
+          });
           if (conditionIndex > 0) {
             const removeBtn = document.createElement('button'); removeBtn.textContent = '−'; removeBtn.style.cssText = SBTN('background:#633;color:#ddd;');
             removeBtn.addEventListener('click', () => {
@@ -711,21 +448,18 @@ export function showPreparationScreen(options: {
         const arrow = document.createElement('span'); arrow.style.cssText = 'color:#3498db;font-size:13px;flex-shrink:0;'; arrow.textContent = '→'; row.appendChild(arrow);
         const toL = document.createElement('span'); toL.textContent = 'ТО'; toL.style.cssText = LBL_TO; row.appendChild(toL);
 
-        const actSel = document.createElement('select'); actSel.style.cssText = SEL_P('min-width:150px;max-width:230px;');
-        const availableActions = priorityMode
-          ? ACTION_TYPE_OPTIONS.filter(option => option.value !== 'switch_target')
-          : ACTION_TYPE_OPTIONS;
-        availableActions.forEach(opt => { const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label; o.selected = opt.value === rule.action.type; actSel.appendChild(o); });
-        actSel.addEventListener('change', () => {
-          const newType = actSel.value as ActionType;
-          rule.action = { type: newType, param: newType === 'switch_target' ? { type: 'target_priority', value: 'lowest_hp' } : null };
-          localScripts.set(charId, script);
-          rerender();
+        appendActionControls(row, {
+          rule,
+          charId,
+          enemyNames: getLevelEnemyNames(levelId),
+          priorityMode,
+          selectStyle: SEL_P(),
+          lockedSkillTitle: 'Навык больше недоступен',
+          onChange: ({ rerender: shouldRerender } = {}) => {
+            localScripts.set(charId, script);
+            if (shouldRerender) rerender();
+          },
         });
-        row.appendChild(actSel);
-
-        const actParamEl = buildPrepActionParam(rule, charId);
-        if (actParamEl) row.appendChild(actParamEl);
 
         const delBtn = document.createElement('button');
         delBtn.textContent = '✕';

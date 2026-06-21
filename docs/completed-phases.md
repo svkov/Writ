@@ -6,6 +6,68 @@
 
 ---
 
+## Спринт 40 — arena-prep shell v2: inspector mode-aware + templates back + layout reorder
+
+**Тема:** закрыть dogfooding-блокеры после Sprint 39 на аренa-prep: inspector героя раскрывается только в auto-режиме, кнопки 4 шаблонов возвращаются, состав подымается в верх правой панели, дублирующий блок «ФОКУС ГЕРОЯ» убирается; параллельно починить контракты — `notifySelectionChanged` не пере-загружает уровень на пустом клике, `entity→card` мапится по стабильному id, а не по имени-строке, `threat-card` отрисовывается одним shared builder.
+
+- [x] **B2: entity→card stable mapping** — `levelManager` сторит `Map<entityId, LevelEnemyCard>` при каждом `spawnEnemyGroup`, отдаёт `getEnemyCardByEntityId()` и `getLoadLevelCount()`; per-entity карточка не агрегирует одинаковые имена
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **B1: selection events split** — `notifySelectionChanged`/`onFocusCharacter` разделены в `arenaPrepScreen`+`main.ts`; кэш `prevSelectedIds` глушит `onSelectionChanged` при клике без изменения состава; `pinnedEnemyId` сбрасывается только при реальном изменении состава
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **B3: threat-card single builder** — новый `src/ui/prepSharedControls.ts` владеет `createThreatCard(enemy, mode)`; `inspectCard` (scene) и `enemyList` (compact) в аренa-prep используют общий builder
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **A3: layout reorder + footer cleanup** — правая панель: header → composition → inspector → threats (compact chip) → footer; дублирующий блок «ФОКУС ГЕРОЯ» убран из footer
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **A1: inspector mode-aware** — `renderHeroInspector` ветвится по `autoMode`: `manual` = статы+экип+пассив+hint; `auto` = + priority editor + rules preview + templates; DOM: `data-prep-inspector-mode="manual|auto"`
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+- [x] **A2: templates back** — в auto-mode 4 кнопки (`starter_focus`, `skill_rotation`, `focus_weakest`, `anti_healer`) через `RULE_TEMPLATES`/`createTemplateScript`; до `roster.hasSeenFirstEditorTutorial()` — onboarding starter_focus, после — все 4 в общем блоке
+  → [reference/arena-prep-shell-v2.md](design/reference/arena-prep-shell-v2.md)
+
+### Тест-кейсы спринта 40
+
+- [x] manual-mode inspector прячет priority editor и блок правил/шаблонов (auto E2E).
+- [x] auto-mode inspector показывает priority editor и 4 кнопки шаблонов; `skill_rotation` добавляет `use_skill` правила (auto E2E).
+- [x] клик по уже выбранному герою не пере-загружает `levelManager.loadLevel` (auto E2E через `getLoadLevelCount`).
+- [x] per-entity карточка угрозы для двух Громил на L4 показывает разные статы (HP 175 vs 170) (auto E2E).
+- [x] layout: composition перед inspector, threats перед footer, footer не дублирует «ФОКУС ГЕРОЯ» (auto E2E).
+- [x] `starter_focus` onboarding не дублируется: до tutorial — 1 кнопка, после клика — 4 (auto E2E).
+- [ ] Финальное dogfooding 1–2 мин пользователем (ручная приёмка после merge).
+- [x] Полный `npm run test:e2e` зелёный (83/83); `npm run lint:process`/`lint:docs`/`lint:exports` зелёные.
+
+---
+
+## Спринт 39 — Единый UI-компонент редактора скриптов
+
+**Тема:** убрать дублирование UI приоритетов/правил между arena prep, full preparation editor, node editor и read-only flow, не меняя семантику `ScriptEngine`.
+
+- [x] **ГОРИТ: reconcile active worktrees** — активные stale worktree приняты в `main` или явно закрыты; потерянный text registry из `feat/sprints-33-34` помечен `abandoned`
+  → [decision-log: Worktree reconciliation before new sprint work](architecture/decision-log.md)
+- [x] **Architecture gate для shared script editor UI** — архитектурный план и DOM-инвариант зафиксированы до разработки
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Shared priority editor controls** — общий builder для строк `P1/P2/P3`, type/value selects, add/remove/reorder callbacks и стабильных `data-*`
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Arena prep + full prep на одном priority UI** — `arenaPrepScreen.ts` и `preparationScreen.ts` используют shared editable priority list, сохраняя compact/full layout
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Общие rule condition/action controls** — `nodeEditor.ts` и `preparationScreen.ts` используют shared condition/action builders, включая условия «готов»/«перезаряжается»
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Read-only flow/summary contract** — flow view и priority summary используют общий readonly priority row contract, совместимый с подсветкой `priorityId`
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+- [x] **Регрессии editor UI** — E2E закрепляют оба editable пути и read-only highlight; старые тесты спринта 38 остаются зелёными
+  → [reference/script-editor-shared-ui.md](design/reference/script-editor-shared-ui.md)
+
+### Тест-кейсы спринта 39
+
+- [x] `git worktree list --porcelain` не показывает активных незакрытых worktree с `done`-работой вне текущей принятой линии.
+- [x] Потерянный text registry из `feat/sprints-33-34` либо восстановлен/смёржен, либо явно помечен `abandoned` с причиной в decision-log.
+- [x] Design-doc shared UI содержит архитектурный план и статус `ready` до старта dev.
+- [x] В arena prep inspector можно изменить `P1/P2` для Лиры и второго героя; изменения применяются в бою.
+- [x] В full preparation editor можно добавить, удалить и переставить приоритеты; результат совпадает с arena prep model.
+- [x] В `nodeEditor` и full preparation editor список условий навыка одинаково показывает «готов» и «перезаряжается».
+- [x] Flow/read-only view показывает те же labels приоритетов, а подсветка выбранного `priorityId` в бою работает.
+- [x] Полный `npm run test:e2e` зелёный после удаления дублированной разметки.
+
+---
+
 ## Спринт 38 — Подготовка и редактор скриптов без трения
 
 **Тема:** закрыть dogfooding-блокеры после Core loop 2.0: настройка героя прямо на арене, единые приоритеты целей, условия готовности навыков и визуальные регрессии prep/equipment.

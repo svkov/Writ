@@ -1,13 +1,12 @@
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
-import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent, NameComponent } from './core/components';
+import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent } from './core/components';
 import { battleSystem } from './core/battleSystem';
 import { scriptEngine } from './core/scriptEngine';
 import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import {
-  getLevelEnemyCardByName,
   getLevelEnemyCards,
   getLevelEnemyNames,
   getLevelObjectives,
@@ -17,7 +16,7 @@ import {
 } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
-import { showArenaPrepScreen } from './ui/arenaPrepScreen';
+import { ARENA_PREP_FOCUS_CHARACTER_EVENT, showArenaPrepScreen } from './ui/arenaPrepScreen';
 import { worldMap } from './core/worldMap';
 import { showWorldMap } from './ui/worldMapScreen';
 import { narrativeManager } from './core/narrativeManager';
@@ -61,6 +60,7 @@ function focusPartyMember(charId: string, openScriptTab = false) {
   uiManager.switchToCharacter(member.charId, member.entityId);
 
   if (planningPreviewActive) {
+    window.dispatchEvent(new CustomEvent(ARENA_PREP_FOCUS_CHARACTER_EVENT, { detail: { charId: member.charId } }));
     if (planningAutomationUnlocked) {
       uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(member.charId), member.charId);
       if (openScriptTab) uiManager.switchTab('script');
@@ -220,11 +220,7 @@ async function init() {
       defaultAutoMode: roster.isAutomationUnlocked(),
       automationLockReason: planningAutomationLockReason,
       initialSelectedCharIds,
-      getEnemyCardForEntity: (entityId) => {
-        const enemy = ecs.getEntity(entityId);
-        const enemyName = enemy ? ecs.getComponent<NameComponent>(enemy, 'name')?.name ?? '' : '';
-        return getLevelEnemyCardByName(node.levelId, enemyName);
-      },
+      getEnemyCardForEntity: (entityId) => levelManager.getEnemyCardByEntityId(entityId),
       onSelectionChanged: (selectedCharIds) => {
         planningScripts = nodeEditor.getCharScripts();
         uiManager.setTimeScale(0, false);

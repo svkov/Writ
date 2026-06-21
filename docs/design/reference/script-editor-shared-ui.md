@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [editor, ui, tech-debt]
 size: L
-status: ready
+status: done
 ---
 
 # Script editor shared UI
@@ -71,13 +71,15 @@ status: ready
 
 ## Тест-кейсы
 
-- [ ] В arena prep inspector можно изменить `P1/P2` для Лиры и второго героя; DOM использует shared priority row contract.
-- [ ] В full preparation editor можно добавить, удалить и переставить приоритеты; результат совпадает с arena prep model.
-- [ ] В `nodeEditor` и full preparation editor список условий навыка показывает одинаковые predicates, включая «готов» и «перезаряжается».
-- [ ] Flow/read-only view показывает те же labels приоритетов, а подсветка выбранного `priorityId` в бою работает.
-- [ ] Полный `npm run test:e2e` остаётся зелёным после удаления дублированной разметки.
+- [x] В arena prep inspector можно изменить `P1/P2` для Лиры и второго героя; DOM использует shared priority row contract.
+- [x] В full preparation editor можно добавить, удалить и переставить приоритеты; результат совпадает с arena prep model.
+- [x] В `nodeEditor` и full preparation editor список условий навыка показывает одинаковые predicates, включая «готов» и «перезаряжается».
+- [x] Flow/read-only view показывает те же labels приоритетов, а подсветка выбранного `priorityId` в бою работает.
+- [x] Полный `npm run test:e2e` остаётся зелёным после удаления дублированной разметки.
 
 ## Открытые вопросы
 
 - Делать один большой `scriptEditorControls.ts` или разнести на `priorityEditor.ts`, `ruleEditorControls.ts`, `scriptFlowView.ts`? Стартовое предположение: один модуль быстрее для спринта, но если файл раздуется, разделить внутри спринта.
 - Должен ли shared editable priority component поддерживать reorder кнопками в compact inspector-е или оставить compact mode без up/down? Для консистентности лучше поддержать, если это не ломает плотность.
+
+**Исход:** сработало. Editable priority editor в arena prep и full preparation editor использует общий `createEditablePriorityList`; condition/action controls в `preparationScreen` и `nodeEditor` используют shared builders; read-only flow и summary получили общий `script-priority-row` / `flow-priority` DOM contract с `data-priority-id`, `data-priority-index` и `data-script-mode`.

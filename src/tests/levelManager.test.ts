@@ -136,6 +136,45 @@ function getEnemyLevelSnapshot(levelId: number) {
   };
 }
 
+describe('levelManager sprint 40 enemy card mapping', () => {
+  it('getEnemyCardByEntityId отдаёт per-entity карточку (не агрегат по имени)', () => {
+    levelManager.loadLevel(4, ['archer'], 'Тест', 's4');
+
+    const enemies = ecs.getEntities().filter(entity =>
+      ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'enemy',
+    );
+
+    const byName = new Map(enemies.map(entity => [
+      ecs.getComponent<NameComponent>(entity, 'name')?.name ?? '',
+      entity,
+    ]));
+
+    const thug1 = byName.get('Громила');
+    const thug2 = byName.get('Громила 2');
+    expect(thug1 && thug2).toBeTruthy();
+
+    const card1 = thug1 ? levelManager.getEnemyCardByEntityId(thug1.id) : null;
+    const card2 = thug2 ? levelManager.getEnemyCardByEntityId(thug2.id) : null;
+    expect(card1 && card2).toBeTruthy();
+
+    expect(card1!.name).toBe('Громила');
+    expect(card2!.name).toBe('Громила 2');
+    expect(card1!.count).toBe(1);
+    expect(card2!.count).toBe(1);
+    expect(card1!.hp).toBe(175);
+    expect(card2!.hp).toBe(170);
+
+    expect(levelManager.getEnemyCardByEntityId('nonexistent-id')).toBeNull();
+  });
+
+  it('getLoadLevelCount инкрементируется на каждый loadLevel', () => {
+    const before = levelManager.getLoadLevelCount();
+    levelManager.loadLevel(1, ['archer'], 'Тест', 'n1');
+    levelManager.loadLevel(1, ['archer'], 'Тест', 'n1');
+    expect(levelManager.getLoadLevelCount()).toBe(before + 2);
+  });
+});
+
 describe('chapter 1 challenge curve', () => {
   it('держит монотонный рост давления с L1 по L4', () => {
     const snapshots = [1, 2, 3, 4].map(getEnemyLevelSnapshot);

@@ -92,7 +92,7 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await openPreparation(page);
 
     await expect(page.locator('[data-prep-threats="true"]')).toBeVisible();
-    await expect(page.locator('[data-prep-hero-preview="true"]')).toBeVisible();
+    await expect(page.locator('[data-hero-script-inspector]')).toBeVisible();
     await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
     await expect(page.locator('button').filter({ hasText: '🎮 Вручную' })).toBeVisible();
     await expect(page.locator('button').filter({ hasText: 'В бой' })).toBeVisible();
