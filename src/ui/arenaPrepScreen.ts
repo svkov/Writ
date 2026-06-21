@@ -14,6 +14,8 @@ import type {
 } from '../core/scriptEngine';
 import { createEditablePriorityList } from './scriptEditorControls';
 
+export const ARENA_PREP_FOCUS_CHARACTER_EVENT = 'auto-rpg:arena-prep-focus-character';
+
 interface ArenaPrepResult {
   selectedCharIds: string[];
   autoMode: boolean;
@@ -592,6 +594,21 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     document.body.appendChild(overlay);
     render();
+
+    const handleExternalFocus = (event: Event) => {
+      const charId = (event as CustomEvent<{ charId?: string }>).detail?.charId;
+      if (!charId) return;
+      const isUnlocked = roster.getUnlocked().some(char => char.id === charId);
+      if (!isUnlocked) return;
+      const wasSelected = selectedIds.has(charId);
+      const wasFocused = focusedCharId === charId;
+      focusedCharId = charId;
+      selectedIds.add(charId);
+      if (!wasFocused) render();
+      if (!wasSelected) notifySelectionChanged();
+    };
+    window.addEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus);
+    cleanupSceneListeners.push(() => window.removeEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus));
 
     if (getEnemyCardForEntity) {
       const canvas = document.querySelector('canvas');

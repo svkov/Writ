@@ -68,8 +68,9 @@ test.describe('arena battle prep', () => {
     await archerP1.locator('select').first().selectOption('target_priority');
     await archerP1.locator('select').nth(1).selectOption('highest_hp');
 
-    await page.locator('[data-arena-prep-char="healer"]').click();
+    await clickSceneEntity(page, 'Фрея');
     await expect(page.locator('[data-hero-script-inspector="healer"]')).toContainText('Фрея');
+    await expect(page.locator('.tab-btn.active')).toContainText('Скрипт');
     await page.locator('[data-prep-enable-priority="healer"]').click();
 
     const healerP1 = page.locator('[data-hero-script-inspector="healer"] [data-prep-priority-row="1"]');

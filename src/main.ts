@@ -17,7 +17,7 @@ import {
 } from './core/levelManager';
 import { nodeEditor } from './ui/nodeEditor';
 import { showPreparationScreen } from './ui/preparationScreen';
-import { showArenaPrepScreen } from './ui/arenaPrepScreen';
+import { ARENA_PREP_FOCUS_CHARACTER_EVENT, showArenaPrepScreen } from './ui/arenaPrepScreen';
 import { worldMap } from './core/worldMap';
 import { showWorldMap } from './ui/worldMapScreen';
 import { narrativeManager } from './core/narrativeManager';
@@ -61,6 +61,7 @@ function focusPartyMember(charId: string, openScriptTab = false) {
   uiManager.switchToCharacter(member.charId, member.entityId);
 
   if (planningPreviewActive) {
+    window.dispatchEvent(new CustomEvent(ARENA_PREP_FOCUS_CHARACTER_EVENT, { detail: { charId: member.charId } }));
     if (planningAutomationUnlocked) {
       uiManager.setScriptPanelContent(nodeEditor.getScriptForChar(member.charId), member.charId);
       if (openScriptTab) uiManager.switchTab('script');
