@@ -277,7 +277,8 @@ test.describe('arena battle prep', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Лагерь с лекарем');
 
-    await expect(page.locator('[data-enemy-ai-card="Лекарь"]')).toContainText('Лечит');
+    // Sprint 42 D: стационарный threats-блок убран из правой панели. Карточка врага
+    // показывается через canvas-hover (scene mode) — кликаем по Лекарю на сцене.
     await clickSceneEntity(page, 'Лекарь');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Возвращает здоровье союзникам');
@@ -510,7 +511,7 @@ test.describe('arena battle prep', () => {
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('170');
   });
 
-  test('layout: threats над inspector над footer в #battle-script-flow; состав в #tab-party', async ({ page }) => {
+  test('layout: inspector над footer в #battle-script-flow; состав в #tab-party (Sprint 42 D: threats убран)', async ({ page }) => {
     await page.addInitScript((saveData) => {
       localStorage.clear();
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
@@ -522,12 +523,12 @@ test.describe('arena battle prep', () => {
 
     // Sprint 41: правая панель = #battle-script-panel.planning-mode, содержимое в #battle-script-flow.
     // Состав отряда переехал в #tab-party (заполняется через fillPartyTabForPrep).
+    // Sprint 42 D: threats-блок убран из #battle-script-flow — inspector сразу под header.
     const order = await page.evaluate(() => {
       const flow = document.getElementById('battle-script-flow');
       if (!flow) return null;
       const children = [...flow.children];
       return children.map(child => ({
-        threats: child.hasAttribute('data-prep-threats') || child.querySelector('[data-prep-threats]') !== null,
         inspector: child.hasAttribute('data-hero-script-inspector') || child.querySelector('[data-hero-script-inspector]') !== null,
         startBattle: child.querySelector('[data-start-battle]') !== null,
         text: child.textContent?.slice(0, 24) ?? '',
@@ -535,14 +536,15 @@ test.describe('arena battle prep', () => {
     });
 
     expect(order).not.toBeNull();
-    const threatsIdx = order!.findIndex(node => node.threats);
     const inspectorIdx = order!.findIndex(node => node.inspector);
     const footerIdx = order!.findIndex(node => node.startBattle);
 
-    // PM-рекомендация: compact threats НАД inspector.
-    expect(threatsIdx).toBeGreaterThanOrEqual(0);
-    expect(inspectorIdx).toBeGreaterThan(threatsIdx);
+    // Inspector есть и выше footer.
+    expect(inspectorIdx).toBeGreaterThanOrEqual(0);
     expect(footerIdx).toBeGreaterThan(inspectorIdx);
+
+    // Threats-блока внутри #battle-script-flow нет (Sprint 42 D).
+    expect(order!.filter(node => node.text.includes('УГРОЗЫ И ЦЕЛИ')).length).toBe(0);
 
     // Состав — в #tab-party.
     const partyCards = await page.locator('#tab-party [data-prep-char]').count();
@@ -593,14 +595,19 @@ test.describe('arena battle prep', () => {
     // 6 CHARACTER_DEFS → 6 карточек в #tab-party.
     await expect(page.locator('#tab-party [data-prep-char]')).toHaveCount(6);
 
-    // Клик по healer меняет фокус в inspector.
-    await page.locator('#tab-party [data-prep-char="healer"]').click();
-    await expect(page.locator('[data-hero-script-inspector="healer"]')).toContainText('Фрея');
-
-    // Выбранные герои отмечены ✓.
+    // Sprint 42 C: клик по выбранному герою toggle-ит его. Healer выбран (✓) →
+    // первый клик убирает (○), второй — снова добавляет и фокусирует.
     const healerCard = page.locator('#tab-party [data-prep-char="healer"]');
-    const toggle = healerCard.locator('[data-prep-toggle="healer"]');
-    await expect(toggle).toContainText('✓');
+    const healerToggle = healerCard.locator('[data-prep-toggle="healer"]');
+    await expect(healerToggle).toHaveText('✓');
+
+    await healerCard.click();
+    await expect(healerToggle).toHaveText('○');
+
+    await healerCard.click();
+    await expect(healerToggle).toHaveText('✓');
+    // После повторного добавления — фокус на healer, inspector показывает Фрею.
+    await expect(page.locator('[data-hero-script-inspector="healer"]')).toContainText('Фрея');
   });
 
   test('Sprint 41: locked-герои в #tab-party disabled с текстом уровня/найма', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expect, test } from 'playwright/test';
+import { expect, Page, test } from 'playwright/test';
 import {
   closeResultOverlay,
   forceVictory,
@@ -8,6 +8,26 @@ import {
   waitForAppReady,
   waitForWorldMap,
 } from './helpers';
+
+async function clickSceneEntity(page: Page, entityName: string) {
+  const point = await page.evaluate(async (name: string) => {
+    // @ts-expect-error browser-side Vite source import
+    const { ecs } = await import('/src/core/ecs.ts');
+    const entity = ecs.getEntities().find((candidate: { components: Map<string, { name?: string }> }) =>
+      candidate.components.get('name')?.name === name,
+    );
+    const transform = entity?.components.get('transform');
+    const canvas = document.querySelector('canvas');
+    if (!transform || !(canvas instanceof HTMLCanvasElement)) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (transform.x + transform.width / 2) * (rect.width / window.innerWidth),
+      y: (transform.y + transform.height / 2) * (rect.height / window.innerHeight),
+    };
+  }, entityName);
+  if (!point) throw new Error(`Не найдена сущность на сцене: ${entityName}`);
+  await page.locator('canvas').click({ position: point });
+}
 
 test.describe('Спринт 26 — smoke Chapter 1', () => {
   test.setTimeout(180000);
@@ -34,8 +54,10 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
 
     await openPreparation(page, 'Лагерь с лекарем');
     await expect(page.locator('[data-automation-locked="true"]')).toContainText('Tab или кликни по Лекарю');
-    await expect(page.locator('[data-enemy-ai-card="Лекарь"]')).toContainText('Лечит');
-    await expect(page.locator('[data-enemy-ai-card="Лекарь"]')).toContainText('Сначала выбери его целью');
+    // Sprint 42 D: compact threats убран — карточка врага через canvas-hover.
+    await clickSceneEntity(page, 'Лекарь');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Сначала выбери его целью');
     await startBattleFromPreparation(page);
     await forceVictory(page);
     await expect(page.locator('#result-detail')).toContainText('P1: Лекарь');
@@ -44,7 +66,9 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
 
     await openPreparation(page, 'Логово громил');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
-    await expect(page.locator('[data-enemy-ai-card="Страж"]')).toContainText('Мешает');
+    // Sprint 42 D: compact threats убран — карточка Стража через canvas-hover.
+    await clickSceneEntity(page, 'Страж');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Мешает');
     await expect(page.locator('#battle-script-panel')).toContainText('Лекарь');
     await startBattleFromPreparation(page, { autoMode: true });
     const autoModeRunning = await page.evaluate(async () => {

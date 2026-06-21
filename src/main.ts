@@ -50,6 +50,7 @@ let planningPreviewActive = false;
 let planningScripts = new Map<string, CharacterScriptInput>();
 let planningAutomationUnlocked = false;
 let planningAutomationLockReason = '';
+let planningFocusedCharId: string | null = null;
 
 function focusPartyMember(charId: string) {
   const member = currentParty.find(candidate => candidate.charId === charId);
@@ -231,6 +232,7 @@ async function init() {
         levelManager.loadLevel(node.levelId, selectedCharIds, node.name, nodeId, { startBattle: false });
       },
       onFocusCharacter: (charId) => {
+        planningFocusedCharId = charId;
         focusPartyMember(charId);
       },
       getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
@@ -342,7 +344,12 @@ async function init() {
         // навешивает planning-mode класс и открывает party-вкладку.
         uiManager.enterPlanningMode();
 
-        const primary = party.find(p => p.charId === 'archer') ?? party[0];
+        // Sprint 42 C: preserve user's focused hero across selection-change reloads.
+        // Раньше всегда перефокусировали на archer — toggle состава ломал фокус.
+        const preserved = planningFocusedCharId
+          ? party.find(p => p.charId === planningFocusedCharId)
+          : null;
+        const primary = preserved ?? party.find(p => p.charId === 'archer') ?? party[0];
         if (primary) {
           focusPartyMember(primary.charId);
         }

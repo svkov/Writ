@@ -152,4 +152,26 @@ test.describe('Sprint 42 — arena-prep fixes v4', () => {
     // → switchTab('script'): #tab-script становится active.
     await expect(page.locator('#tab-script')).toHaveClass(/\bactive\b/);
   });
+
+  test('D: блок «Угрозы и цели» отсутствует в правой панели (data-prep-threats внутри #battle-script-flow → 0)', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    // Внутри #battle-script-flow threats-блока больше нет.
+    await expect(page.locator('#battle-script-flow [data-prep-threats]')).toHaveCount(0);
+    await expect(page.locator('#battle-script-flow')).not.toContainText('УГРОЗЫ И ЦЕЛИ');
+
+    // Sentinel data-prep-threats="true" живёт на overlay (для runtime/E2E проверок).
+    await expect(page.locator('[data-prep-threats="true"]')).toHaveCount(1);
+
+    // Canvas-hover остаётся рабочим: клик по врагу показывает scene-карточку.
+    await clickSceneEntity(page, 'Громила');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toBeVisible();
+  });
 });

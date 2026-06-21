@@ -103,10 +103,38 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       });
     });
 
+    // Sprint 42 F: first-auto-win празднуется только на L3 (AUTOMATION_UNLOCK_LEVEL_ID + 1).
+    // На L3 враги сильнее (Громила + Страж + Лекарь), поэтому поднимаем уровни героев.
+    const l3EligibleSave = {
+      ...autoWinEligibleSave,
+      states: autoWinEligibleSave.states.map(s =>
+        s.id === 'archer'
+          ? { ...s, level: 5, maxHp: 400, atk: 30, def: 15 }
+          : s.id === 'healer'
+            ? { ...s, unlocked: true, level: 5, maxHp: 200, atk: 12, def: 10 }
+            : s.id === 'paladin'
+              ? { ...s, unlocked: true, level: 5, maxHp: 600, atk: 20, def: 40 }
+              : s
+      ),
+    };
+
     await loadBattleDirect(page, {
       autoMode: true,
+      levelId: 3,
       nodeName: 'Дорога',
-      saveData: autoWinEligibleSave,
+      selectedCharIds: ['archer', 'healer', 'paladin'],
+      rulesByCharId: {
+        archer: [
+          { id: 'attack', enabled: true, condition: { subject: 'current_enemy', predicate: 'exists', param: null }, action: { type: 'attack', param: null } },
+        ],
+        healer: [
+          { id: 'attack', enabled: true, condition: { subject: 'current_enemy', predicate: 'exists', param: null }, action: { type: 'attack', param: null } },
+        ],
+        paladin: [
+          { id: 'attack', enabled: true, condition: { subject: 'current_enemy', predicate: 'exists', param: null }, action: { type: 'attack', param: null } },
+        ],
+      },
+      saveData: l3EligibleSave,
     });
 
     await waitForResultOverlay(page);
@@ -119,7 +147,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
           .filter((event) => event.type === 'first_auto_win')
           .map((event) => ({ type: event.type, levelId: event.levelId }));
       });
-    }).toEqual([{ type: 'first_auto_win', levelId: 1 }]);
+    }).toEqual([{ type: 'first_auto_win', levelId: 3 }]);
 
     await expect.poll(async () => {
       return page.evaluate(async () => {
@@ -148,6 +176,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
 
     await loadBattleDirect(page, {
       autoMode: true,
+      levelId: 3,
       nodeName: 'Дорога',
       saveData: autoWinEligibleSave,
     });
@@ -182,6 +211,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
 
     await loadBattleDirect(page, {
       autoMode: true,
+      levelId: 3,
       nodeName: 'Дорога',
       saveData: autoWinEligibleSave,
     });
