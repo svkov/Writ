@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, editor, combat, tech-debt]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # arena-prep-shell-v2 — вставка подготовки к бою v2
