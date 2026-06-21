@@ -245,11 +245,20 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     const handlePartyCardClick = (charId: string, unlocked: boolean) => {
       if (!unlocked) return;
-      focusedCharId = charId;
-      if (!selectedIds.has(charId)) {
+      // Toggle состава (Sprint 42 C): повторный клик по выбранному герою убирает
+      // его из отряда, если после удаления останется хотя бы один (size > 1).
+      // Клик по невыбранному — добавляет. focusedCharId всегда обновляется на
+      // кликнутого, если он остался в составе; иначе на любого оставшегося.
+      if (selectedIds.has(charId)) {
+        if (selectedIds.size > 1) {
+          selectedIds.delete(charId);
+        }
+      } else {
         selectedIds.add(charId);
       }
-      if (!selectedIds.has(focusedCharId)) {
+      if (selectedIds.has(charId)) {
+        focusedCharId = charId;
+      } else {
         focusedCharId = [...selectedIds][0] ?? focusedCharId;
       }
       onFocusCharacter?.(focusedCharId);

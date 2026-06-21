@@ -1,10 +1,30 @@
-import { expect, test } from 'playwright/test';
+import { expect, Page, test } from 'playwright/test';
 import {
   unlockedProfileSave,
   waitForAppReady,
   waitForWorldMap,
 } from './helpers';
 import { openPreparation } from './helpers';
+
+async function clickSceneEntity(page: Page, entityName: string) {
+  const point = await page.evaluate(async (name: string) => {
+    // @ts-expect-error browser-side Vite source import
+    const { ecs } = await import('/src/core/ecs.ts');
+    const entity = ecs.getEntities().find((candidate: { components: Map<string, { name?: string }> }) =>
+      candidate.components.get('name')?.name === name,
+    );
+    const transform = entity?.components.get('transform');
+    const canvas = document.querySelector('canvas');
+    if (!transform || !(canvas instanceof HTMLCanvasElement)) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (transform.x + transform.width / 2) * (rect.width / window.innerWidth),
+      y: (transform.y + transform.height / 2) * (rect.height / window.innerHeight),
+    };
+  }, entityName);
+  if (!point) throw new Error(`Не найдена сущность на сцене: ${entityName}`);
+  await page.locator('canvas').click({ position: point });
+}
 
 test.describe('Sprint 42 — arena-prep fixes v4', () => {
   test('B: клик по .speed-btn в planning persist-ит скорость, но НЕ снимает паузу (timeScale остаётся 0)', async ({ page }) => {
@@ -54,5 +74,82 @@ test.describe('Sprint 42 — arena-prep fixes v4', () => {
     // Бой не стартует: #bottom-bar без battle-mode, planning-mode класс всё еще на правой панели.
     await expect(page.locator('#bottom-bar')).not.toHaveClass(/battle-mode/);
     await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
+  });
+
+  test('C: повторный клик по выбранному герою в #tab-party убирает его (toggle, size > 1)', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      const save = structuredClone(saveData);
+      save.states = save.states.map(s =>
+        (s.id === 'healer' || s.id === 'paladin') ? { ...s, unlocked: true } : s
+      );
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    // В начале archer+healer+paladin выбраны (все разблокированные).
+    await expect(page.locator('[data-prep-toggle="archer"]')).toHaveText('✓');
+    await expect(page.locator('[data-prep-toggle="healer"]')).toHaveText('✓');
+    await expect(page.locator('[data-prep-toggle="paladin"]')).toHaveText('✓');
+
+    // Клик по archer: size=3 > 1 → toggle убирает archer.
+    await page.locator('[data-prep-char="archer"]').click();
+    await expect(page.locator('[data-prep-toggle="archer"]')).toHaveText('○');
+
+    // Повторный клик по archer → снова добавляется.
+    await page.locator('[data-prep-char="archer"]').click();
+    await expect(page.locator('[data-prep-toggle="archer"]')).toHaveText('✓');
+
+    // Остальные герои не изменились.
+    await expect(page.locator('[data-prep-toggle="healer"]')).toHaveText('✓');
+    await expect(page.locator('[data-prep-toggle="paladin"]')).toHaveText('✓');
+  });
+
+  test('C: если герой всего один (size === 1), повторный клик НЕ убирает его', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      const save = structuredClone(saveData);
+      save.states = save.states.map(s =>
+        (s.id === 'healer' || s.id === 'paladin') ? { ...s, unlocked: true } : s
+      );
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    // Убираем healer и paladin, оставляем только archer.
+    await page.locator('[data-prep-char="healer"]').click();
+    await expect(page.locator('[data-prep-toggle="healer"]')).toHaveText('○');
+    await page.locator('[data-prep-char="paladin"]').click();
+    await expect(page.locator('[data-prep-toggle="paladin"]')).toHaveText('○');
+
+    // Только archer выбран.
+    await expect(page.locator('[data-prep-toggle="archer"]')).toHaveText('✓');
+
+    // Клик по archer: size=1 → блок, остаётся выбранным.
+    await page.locator('[data-prep-char="archer"]').click();
+    await expect(page.locator('[data-prep-toggle="archer"]')).toHaveText('✓');
+  });
+
+  test('C: canvas-click по союзнику в planning (automationUnlocked) → switchTab("script")', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    // В planning canvas-click по Лире (archer, automationUnlocked=true).
+    await clickSceneEntity(page, 'Лира');
+
+    // → switchTab('script'): #tab-script становится active.
+    await expect(page.locator('#tab-script')).toHaveClass(/\bactive\b/);
   });
 });

@@ -128,6 +128,11 @@ async function init() {
     focusPartyMember(charId);
     if (planningPreviewActive && !planningAutomationUnlocked) {
       uiManager.switchTab('skills');
+    } else if (planningPreviewActive && planningAutomationUnlocked) {
+      // Sprint 42 C: canvas-click по союзнику в planning (automationUnlocked)
+      // → провалиться в тактику: открыть вкладку скрипта. Inspector справа
+      // уже обновлён через ARENA_PREP_FOCUS_CHARACTER_EVENT из focusPartyMember.
+      uiManager.switchTab('script');
     }
   };
 
