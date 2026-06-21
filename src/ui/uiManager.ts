@@ -48,6 +48,23 @@ export interface PartyMemberInfo {
   name: string;
 }
 
+export interface PrepPartyCard {
+  charId: string;
+  name: string;
+  characterClass: string;
+  level: number;
+  stats: { maxHp: number; atk: number; def: number };
+  passiveName: string;
+  unlocked: boolean;
+  selected: boolean;
+  focused: boolean;
+  lockedText?: string;
+}
+
+export interface PrepPartyTabCallbacks {
+  onCardClick: (charId: string, unlocked: boolean) => void;
+}
+
 export type UIScreenId =
   | 'boot'
   | 'title'
@@ -363,6 +380,9 @@ export class UIManager {
       panel.style.width = '';
     }
 
+    // Очищаем prep-карточки из #tab-party (battle-режим перерисует через initPartyTab).
+    this.clearPartyTabForPrep();
+
     this.battleScriptFlow = null;
     this.battleScriptTitleEl = null;
   }
@@ -647,6 +667,82 @@ export class UIManager {
       tab.appendChild(row);
       this.partyMemberEls.set(member.entityId, row);
     }
+  }
+
+  // ── Вкладка E — Отряд в planning-режиме аренa-prep ───────────────────
+  // Отдельный метод от initPartyTab, чтобы не смешивать battle-контракт
+  // (HP-бары, скиллы, выбор по entityId) с prep-контрактом (статы + toggle
+  // выбора состава по charId + locked-state). Карточки используют тот же
+  // data-prep-char="<charId>" attribute (Sprint 40 invariant), что и прежний
+  // composition-grid в arenaPrepScreen.rightPanel.
+
+  public fillPartyTabForPrep(
+    cards: PrepPartyCard[],
+    callbacks: PrepPartyTabCallbacks,
+  ) {
+    const tab = document.getElementById('tab-party');
+    if (!tab) return;
+    tab.innerHTML = '';
+    this.partyMemberEls.clear();
+
+    const grid = document.createElement('div');
+    grid.dataset.prepComposition = 'true';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;width:100%;align-items:stretch;';
+
+    for (const card of cards) {
+      const node = document.createElement('button');
+      node.dataset.prepChar = card.charId;
+      node.style.cssText = [
+        'text-align:left',
+        'padding:10px 12px',
+        'border-radius:12px',
+        `border:1px solid ${card.focused ? '#7bbcff' : card.selected ? '#4f92d5' : '#283646'}`,
+        `background:${card.focused ? 'rgba(29, 60, 92, 0.95)' : card.selected ? 'rgba(21, 45, 72, 0.92)' : 'rgba(18, 25, 36, 0.92)'}`,
+        `opacity:${card.unlocked ? '1' : '0.55'}`,
+        `cursor:${card.unlocked ? 'pointer' : 'default'}`,
+        'color:#fff',
+        'font-family:inherit',
+      ].join(';');
+      node.disabled = !card.unlocked;
+
+      if (card.unlocked) {
+        const toggleGlyph = card.selected ? '✓' : '○';
+        const toggleColor = card.selected ? '#8fd3ff' : '#41566f';
+        node.innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+            <div>
+              <div style="font-size:14px;font-weight:bold;">${card.name}</div>
+              <div style="font-size:10px;color:#8ea6c4;margin-top:2px;">${card.characterClass.toUpperCase()} · ур. ${card.level}</div>
+            </div>
+            <div style="font-size:18px;color:${toggleColor};" data-prep-toggle="${card.charId}">${toggleGlyph}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px;">
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">HP ${Math.round(card.stats.maxHp)}</div>
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">ATK ${Math.round(card.stats.atk * 10) / 10}</div>
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">DEF ${Math.round(card.stats.def * 10) / 10}</div>
+          </div>
+          <div style="font-size:10px;color:#d3dfef;line-height:1.4;margin-top:8px;">${card.passiveName}</div>
+        `;
+        node.addEventListener('click', () => callbacks.onCardClick(card.charId, true));
+      } else {
+        node.innerHTML = `
+          <div style="font-size:14px;font-weight:bold;color:#7a8899;">🔒 ${card.name}</div>
+          <div style="font-size:10px;color:#5f6e80;line-height:1.45;margin-top:8px;">${card.lockedText ?? ''}</div>
+        `;
+      }
+
+      grid.appendChild(node);
+      this.partyMemberEls.set(card.charId, node);
+    }
+
+    tab.appendChild(grid);
+  }
+
+  public clearPartyTabForPrep() {
+    const tab = document.getElementById('tab-party');
+    if (!tab) return;
+    tab.innerHTML = '';
+    this.partyMemberEls.clear();
   }
 
   public updatePartyMemberHP(entityId: string, current: number, max: number) {
