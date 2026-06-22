@@ -4,10 +4,11 @@ import {
 } from '../core/scriptEngine';
 import type { CharacterScript, CharacterScriptInput, TargetPriorityRule } from '../core/scriptEngine';
 import { renderFlowDiagram } from './flowRenderer';
-import { createTemplateScript } from '../core/ruleTemplates';
+import { createBasicAttackScript } from '../core/ruleTemplates';
 import {
   appendActionControls,
   appendConditionControls,
+  appendRuleAnalyzerFeedback,
   createReadonlyPriorityRow,
 } from './scriptEditorControls';
 
@@ -187,7 +188,7 @@ class NodeEditor {
   }
 
   private makeDefaultScript(): CharacterScript {
-    return createTemplateScript('starter_focus', 'archer', makeRuleId);
+    return createBasicAttackScript(makeRuleId);
   }
 
   private loadSelectedScript(script: CharacterScript) {
@@ -368,7 +369,8 @@ class NodeEditor {
         lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
         onChange: ({ rerender: shouldRerender } = {}) => {
           this.syncRules();
-          if (shouldRerender) this.renderCurrentView();
+          void shouldRerender;
+          this.renderCurrentView();
         },
       });
 
@@ -422,6 +424,16 @@ class NodeEditor {
       disabled: this.readOnly,
       selectStyle: SEL(),
       lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
+      onChange: ({ rerender: shouldRerender } = {}) => {
+        this.syncRules();
+        void shouldRerender;
+        this.renderCurrentView();
+      },
+    });
+
+    appendRuleAnalyzerFeedback(row, {
+      rule,
+      charId: this.selectedCharId ?? '',
       onChange: ({ rerender: shouldRerender } = {}) => {
         this.syncRules();
         if (shouldRerender) this.renderCurrentView();

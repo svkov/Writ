@@ -16,6 +16,10 @@ import {
   SUBJECT_OPTIONS,
   TARGET_PRIORITY_TYPE_OPTIONS,
 } from '../core/scriptEngine';
+import {
+  analyzeRule,
+  applyRuleSuggestion,
+} from '../core/scriptRuleAnalyzer';
 import type {
   ActionParam,
   ActionType,
@@ -545,4 +549,56 @@ function createActionParamControl(options: {
   }
 
   return null;
+}
+
+export function appendRuleAnalyzerFeedback(
+  container: HTMLElement,
+  options: {
+    rule: Rule;
+    charId: string;
+    compact?: boolean;
+    onChange: (options?: { rerender?: boolean }) => void;
+  },
+) {
+  const { rule, charId, compact = false, onChange } = options;
+  const analysis = analyzeRule(rule, { charId });
+  if (analysis.suggestions.length === 0 && analysis.warnings.length === 0) return;
+
+  const panel = document.createElement('div');
+  panel.dataset.ruleAnalyzer = rule.id;
+  panel.style.cssText = compact
+    ? 'flex-basis:100%;margin-top:3px;display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.4;'
+    : 'flex-basis:100%;margin-left:44px;margin-top:3px;display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.4;';
+
+  analysis.warnings.forEach((warning) => {
+    const row = document.createElement('div');
+    row.dataset.ruleWarning = warning.id;
+    row.style.cssText = 'padding:6px 8px;border-radius:7px;background:#331c1c;border:1px solid #7a3838;color:#ffd6d6;';
+    row.textContent = warning.message;
+    panel.appendChild(row);
+  });
+
+  analysis.suggestions.forEach((suggestion) => {
+    const row = document.createElement('div');
+    row.dataset.ruleSuggestionRow = suggestion.id;
+    row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-radius:7px;background:#152537;border:1px solid #31577c;color:#cfe7ff;';
+
+    const text = document.createElement('span');
+    text.style.cssText = 'flex:1;min-width:180px;';
+    text.textContent = suggestion.message;
+    row.appendChild(text);
+
+    const button = document.createElement('button');
+    button.dataset.ruleSuggestion = suggestion.id;
+    button.textContent = suggestion.applyLabel;
+    button.style.cssText = 'border:none;cursor:pointer;border-radius:7px;font-weight:bold;font-size:11px;padding:5px 8px;background:#2f8cff;color:#fff;';
+    button.addEventListener('click', () => {
+      applyRuleSuggestion(rule, suggestion);
+      onChange({ rerender: true });
+    });
+    row.appendChild(button);
+    panel.appendChild(row);
+  });
+
+  container.appendChild(panel);
 }

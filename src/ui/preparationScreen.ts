@@ -15,6 +15,7 @@ import { emitEditorOpened } from '../analytics/funnelHooks';
 import {
   appendActionControls,
   appendConditionControls,
+  appendRuleAnalyzerFeedback,
   createEditablePriorityList,
 } from './scriptEditorControls';
 
@@ -419,7 +420,8 @@ export function showPreparationScreen(options: {
             lockedSkillTitle: 'Навык больше недоступен',
             onChange: ({ rerender: shouldRerender } = {}) => {
               localScripts.set(charId, script);
-              if (shouldRerender) rerender();
+              void shouldRerender;
+              rerender();
             },
           });
           if (conditionIndex > 0) {
@@ -455,6 +457,16 @@ export function showPreparationScreen(options: {
           priorityMode,
           selectStyle: SEL_P(),
           lockedSkillTitle: 'Навык больше недоступен',
+          onChange: ({ rerender: shouldRerender } = {}) => {
+            localScripts.set(charId, script);
+            void shouldRerender;
+            rerender();
+          },
+        });
+
+        appendRuleAnalyzerFeedback(row, {
+          rule,
+          charId,
           onChange: ({ rerender: shouldRerender } = {}) => {
             localScripts.set(charId, script);
             if (shouldRerender) rerender();
