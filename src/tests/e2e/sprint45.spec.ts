@@ -59,4 +59,3 @@ test.describe('Sprint 45 — first skill automation without presets', () => {
     expect(lessonSeen).toBe(true);
   });
 });
-
