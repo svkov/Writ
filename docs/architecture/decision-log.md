@@ -8,9 +8,63 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
-## 2026-06-21 — First-auto-win celebration level gate invariant
+## 2026-06-22 — Script rules stay one-action-per-tick; parallel is novice UI framing
 
 - **Статус:** accepted
+- **Контекст:** lorwok playtest показал, что игроки читают правила как независимые поведения и ловят ошибки, когда UI выглядит как последовательная программа. При этом текущий `scriptEngine` v2 уже имеет рабочую модель `targetPriorities -> first matching action rule`; новый движок multi-action-per-tick перед валидацией хука слишком рискованен.
+- **Решение:** в Sprint 46 "параллельные правила" означают UI/mental model: action cards выглядят как независимые поведения, но execution semantics остаётся прежней — одно действие героя за тик, target priority выбирает цель, action-rule arbitration выбирает одно действие. Последовательные/legacy команды остаются advanced affordance и compatibility path, не основной путь новичка.
+- **Инвариант:** не создавать второй script engine и не вводить multi-action-per-tick без отдельной future decision-log записи. UI обязан объяснять arbitration, если несколько action cards применимы одновременно.
+- **Затронутые системы:** `src/core/scriptEngine.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/flowRenderer.ts`, `src/ui/arenaPrepScreen.ts`, script migration/tests.
+- **Ссылки:** [guided-target-priorities-parallel-rules](../design/active/guided-target-priorities-parallel-rules.md), [target-priority-and-actions](../design/reference/target-priority-and-actions.md)
+
+## 2026-06-22 — Editor diagnostics and autocomplete are a shared analyzer contract
+
+- **Статус:** accepted
+- **Контекст:** lorwok playtest показал, что неверно собранное правило воспринимается как баг навыка. В коде есть runtime fail reasons в `scriptEngine`, но нет pre-battle диагностики; если добавить проверки локально в `arenaPrepScreen`/`scriptEditorControls`, снова появятся дубли grammar logic.
+- **Решение:** diagnostics/autocomplete принадлежат общему core/editor analyzer (`scriptRuleAnalyzer` или эквивалент). Analyzer использует script data и metadata skills/enemies, не зависит от DOM и не вызывает live ECS evaluation. UI-экраны только отображают `suggestions`/`warnings` и применяют выбранные suggestions через shared editor controls.
+- **Инвариант:** новые rule diagnostics/autocomplete не реализуются локально в `arenaPrepScreen`, `preparationScreen`, `nodeEditor`, `flowRenderer` или `uiManager`; они проходят через shared analyzer + `scriptEditorControls`.
+- **Затронутые системы:** будущий `src/core/scriptRuleAnalyzer.ts`, `src/core/scriptEngine.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/flowRenderer.ts`, analyzer unit tests.
+- **Ссылки:** [guided-skill-automation](../design/active/guided-skill-automation.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md)
+
+## 2026-06-22 — Chapter 1 main path is linear; arena is not a mandatory progression gate
+
+- **Статус:** accepted
+- **Контекст:** lorwok застрял на Крепости и воспринял арену как сайд-квест, а не intended progression. Для первых 10-15 минут валидации хука скрытый ранний гринд ломает ощущение честной линейной петли.
+- **Решение:** до конца Главы 1 main path должен быть проходим без обязательного захода на арену. Арена до Главы 2 может существовать только как явно optional side quest. Крепость балансируется как main-path check после обязательных боёв/апгрейдов, а не как проверка скрытого гринда.
+- **Инвариант:** новые gates Главы 1 не требуют арены/повторяемого гринда. `recommendedNextAction` может советовать side content, но не должен делать optional arena скрытым requirement.
+- **Затронутые системы:** `src/core/levelManager.ts`, world-map availability, `src/ui/postBattleOverlay`, `src/ui/workshopScreen.ts`, Chapter 1 E2E.
+- **Ссылки:** [chapter1-linear-progression-gate](../design/active/chapter1-linear-progression-gate.md), [PT 2026-06-22 lorwok](../playtests/2026-06-22-lorwok.md)
+
+## 2026-06-22 — Skill tree recommendation is a hint; canUnlock is source of truth
+
+- **Статус:** accepted
+- **Контекст:** lorwok увидел ветки навыков как выбор билда, но не смог выбрать ветку "Природа" вместо recommended "Свет". Архитектурный риск — лечить это новой save schema, хотя core `canUnlock` должен оставаться источником доступности.
+- **Решение:** skill tree UI может подсвечивать recommended node, но не блокирует другие доступные узлы. Кликабельность определяется `canUnlock`/skill-tree progression logic, а не recommended/actionable UI.
+- **Инвариант:** recommended node — только hint. Если `canUnlock` возвращает доступность узла, UI обязан позволить вложить очко независимо от ветки. Не заводить второй источник правды для unlockability.
+- **Затронутые системы:** `src/core/skillTree.ts`, `src/ui/workshopScreen.ts`, skill tree UI tests/E2E.
+- **Ссылки:** [chapter1-linear-progression-gate](../design/active/chapter1-linear-progression-gate.md), [skill-tree](../design/reference/skill-tree.md)
+
+## 2026-06-22 — Manual combat has one active battle entity selected by e.code-safe inputs
+
+- **Статус:** accepted
+- **Контекст:** lorwok смог выбрать неосновного героя, но ручные действия выглядели неполными: часть действий была доступна только главному герою. Игре нужно доказать, что ручной режим команды честно работает, прежде чем автоматизация станет желанным облегчением.
+- **Решение:** в бою существует одна active manual entity. `InputSystem` владеет выбором active battle entity; `BattleSystem` только исполняет действие выбранной entity; `uiManager` отображает active hero и его слоты. Prep focus (`focusedCharId`) не является боевым selection. Быстрые переключатели героев используют `e.code` и не зависят от раскладки; стартовая рекомендация — `KeyZ/KeyX/KeyC` для героев 1-3, `Digit1/2/3` остаются skill slots.
+- **Инвариант:** ручная атака и manual skill activation маршрутизируются через active battle entity для любого героя с поддержанным manual-slot contract. Новые хоткеи используют `e.code`, игнорируют `input/select/textarea`, не срабатывают с `Ctrl/Meta`, и не конфликтуют с `Q/W/E`, `Space`, `Digit1/2/3`.
+- **Затронутые системы:** `src/core/inputSystem.ts`, `src/core/battleSystem.ts`, `src/ui/uiManager.ts`, `src/core/levelManager.ts`, `src/core/roster.ts`, E2E manual-control tests.
+- **Ссылки:** [team-manual-control](../design/active/team-manual-control.md), [PT 2026-06-22 lorwok](../playtests/2026-06-22-lorwok.md)
+
+## 2026-06-22 — First-auto-win level gate superseded by unlock-flow dependent gate
+
+- **Статус:** superseded
+- **Контекст:** запись 2026-06-21 зафиксировала first-auto-win strictly on `AUTOMATION_UNLOCK_LEVEL_ID + 1` (на тот момент L3). Новые спринты 43-45 расширяют ручной режим на несколько уровней и могут перенести первый automation unlock позже.
+- **Решение:** числовой invariant "L3" больше не является продуктовым законом для будущего скоупа. Сохраняется системное правило: first-auto-win celebration показывается только на первом story level, где автоматизация уже разблокирована и игрок может выиграть без ручного input. При переносе unlock dev обязан обновить `shouldCelebrateFirstAutoWin` и тесты под новый unlock-flow, а старый L3-only тест заменить.
+- **Инвариант:** first-auto-win celebration привязана к unlock-flow, а не к случайному позднему auto-win. Нельзя чинить caller-патчем; правило остаётся в `src/core/firstAutoWin.ts` и покрывается unit tests.
+- **Затронутые системы:** `src/core/firstAutoWin.ts`, `src/core/levelManager.ts`, `src/tests/firstAutoWin.test.ts`, manual-first/automation unlock flow.
+- **Ссылки:** [team-manual-control](../design/active/team-manual-control.md), [guided-skill-automation](../design/active/guided-skill-automation.md)
+
+## 2026-06-21 — First-auto-win celebration level gate invariant
+
+- **Статус:** superseded
 - **Контекст:** баг «плашка ты автоматизировал бой» показывалась на L6 (Глава 2) если геймер не видел её раньше на L3. Ломается 3-й раз: патч-level-fix в caller-е (levelManager) возвращал баг при последующих правках. Корень: `shouldCelebrateFirstAutoWin` (`src/core/firstAutoWin.ts`) не проверял `levelId` — условие `automationUnlocked && wonWithoutInput && scriptRunning && !firstAutoWinShown` срабатывало на первом авто-выигрыше ANY уровня.
 - **Решение:** `shouldCelebrateFirstAutoWin` принимает `levelId` в context и явно проверяет `levelId === AUTOMATION_UNLOCK_LEVEL_ID + 1` (L3). Это уровень, на котором впервые возможна авто-победа: автоматизация разблокируется ручной победой на L2 (`AUTOMATION_UNLOCK_LEVEL_ID = 2`, на L2 старт без скрипта → авто-победы нет); на L3 старт скрипта уже разрешён. `levelManager.handleVictory` пробрасывает `levelId` в context. Документ: «L3 = AUTOMATION_UNLOCK_LEVEL_ID» — допустимо как собирательное имя, но численно `AUTOMATION_UNLOCK_LEVEL_ID = 2`, а `L3 = AUTOMATION_UNLOCK_LEVEL_ID + 1`. Не путать.
 - **Инвариант:** плашка first-auto-win показывается ТОЛЬКО при `levelId === AUTOMATION_UNLOCK_LEVEL_ID + 1` (L3 story), никогда после (L4+) и никогда на L2 или ниже. `levelId` обязателен в `FirstAutoWinContext`. Юнит-тест `src/tests/firstAutoWin.test.ts` (L3 + !firstAutoWinShown → true; L6 → false) защищает инвариант. Не «чинить» патчем в caller-е — только правкой `shouldCelebrateFirstAutoWin`.
