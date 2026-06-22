@@ -15,7 +15,45 @@
 
 ## Текущий спринт
 
-_Sprint 42 завершён — см. [docs/completed-phases.md](completed-phases.md). Следующий спринт не назначен; ждём dogfooding Sprint 42 для решения: ускоряющий техрефакторинг из бэклога или новый продуктовый UX-слой._
+## Спринт 43 — Честный ручной режим команды
+
+**Тема:** игрок сначала честно управляет одним героем, затем двумя, чувствует предел ручного микроконтроля и только после этого получает автоматизацию как облегчение.
+
+**Design-doc:** [team-manual-control](design/active/team-manual-control.md)
+
+**Задачи:**
+
+- [ ] Ввести единый battle active hero contract: выбранный герой определяет боевые кнопки/хоткеи, UI явно показывает active hero.
+- [ ] Унифицировать manual skill bar для Лиры/Фреи/Эйтана: базовая атака и доступные skill slots работают для каждого героя через один контракт.
+- [ ] Добавить hotkeys выбора героев `KeyZ/KeyX/KeyC` только в battle mode, без срабатывания в `input/select/textarea`.
+- [ ] Перенастроить manual-first progression: второй герой появляется до automation unlock, несколько боёв остаются manual-only, automation до unlock-а заблокирована/объяснена.
+- [ ] Покрыть routing/manual-first чистыми тестами и E2E-сценариями; пройти DoD из `docs/agent-workflow.md`.
+
+### Порядок и зависимости
+
+Sprint 43 — первый спринт нового Core loop 2.0 follow-up и должен идти перед Sprint 44: линейная Глава 1 и баланс Крепости зависят от нового manual-first unlock timing.
+
+Дальше пакет идёт последовательно: 43 → 44 → 45 → 46.
+
+### Общие файлы пакета 43–46
+
+| Файл/зона | Почему общий |
+|-----------|--------------|
+| `src/core/levelManager.ts` | unlock timing, порядок Гл.1, баланс main path |
+| `src/core/roster.ts` | profile flags/unlocks, совместимость старых сейвов |
+| `src/ui/arenaPrepScreen.ts` | gated automation, guided editor lessons |
+| `src/ui/scriptEditorControls.ts` | shared editor controls для следующих спринтов |
+| `src/tests/e2e/` | manual-first, progression и guided editor сценарии |
+
+### Тест-кейсы Sprint 43
+
+- [ ] Новый профиль проходит первый бой одним героем без доступной автоматизации.
+- [ ] После открытия второго героя игрок может выбрать каждого героя мышью и клавиатурой.
+- [ ] Боевые кнопки/хоткеи применяют действие выбранного героя, а UI показывает active hero.
+- [ ] `KeyZ/KeyX/KeyC` выбирают героев 1–3 только в battle mode; в полях ввода не срабатывают.
+- [ ] Фрея/Эйтан могут выполнить базовую ручную атаку и свой доступный skill через тот же skill bar contract, что Лира.
+- [ ] Два manual-only боя с двумя героями проходимы без скриптов.
+- [ ] Автоматизация до unlock-а заблокирована/объяснена и не запускается скрыто.
 
 ## Roadmap
 
