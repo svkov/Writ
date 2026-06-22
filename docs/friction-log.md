@@ -20,6 +20,11 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-22 · Спринт 44
+
+- **[code-smell]** обработчик `KeyQ/KeyW/KeyE` в `uiManager` вызывал `.matches(...)` на `e.target` без проверки, что target является `Element`; во время E2E это иногда логировало `TypeError: e.target.matches is not a function`, хотя suite не падал. Guard заменён на `e.target instanceof Element && e.target.matches(...)` · воспроизв.: иногда/серией во время E2E · где: `src/ui/uiManager.ts:295` · проверено: да · статус: fixed · действие: коммит `1ac3bb4 fix: guard tab hotkeys event target`, после него full E2E 102/102 PASS без повторения TypeError
+- **[env/auth]** полный Playwright прогон снова шумит proxy error `/e -> 127.0.0.1:4001`, когда локальный telemetry endpoint не поднят, но suite остаётся зелёным · воспроизв.: всегда в текущей среде · где: `npm run test:e2e`, Vite dev server log · проверено: да · статус: wontfix · действие: не блокирует приёмку; Sprint 44 e2e прошёл 102/102, повторяет известный неблокирующий шум Sprint 37/39/40/41/42
+
 ## 2026-06-21 · Спринт 42
 
 - **[doc-inaccuracy]** док и techlead-спека говорили «`AUTOMATION_UNLOCK_LEVEL_ID` (L3=3)», но в коде `AUTOMATION_UNLOCK_LEVEL_ID = 2` (L2 — уровень, где ручная победа разблокирует автоматизацию). Первый auto-win возможен только на L3 = `AUTOMATION_UNLOCK_LEVEL_ID + 1`. Если следовать доку буквально (`levelId === AUTOMATION_UNLOCK_LEVEL_ID`), celebration никогда бы не срабатывал (на L2 старт без скрипта). Реализовано через `+ 1` для соответствия тест-контракту (L3 → true, L6 → false). Инвариант в decision-log отражает реальную семантику · воспроизв.: всегда · где: `src/core/firstAutoWin.ts`, `src/core/levelManager.ts:183` · проверено: да · статус: fixed · действие: decision-log запись уточняет, что L3 = `AUTOMATION_UNLOCK_LEVEL_ID + 1`, а не `AUTOMATION_UNLOCK_LEVEL_ID`
