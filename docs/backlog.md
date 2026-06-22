@@ -165,6 +165,8 @@
   → [design/backlog/status-visualization.md](design/backlog/status-visualization.md)
 - **Боевой джус** — Tier 1 — телеграфы атак врага, импакт (hit-stop/shake), снаряды, VFX скиллов по архетипу
   → [design/backlog/combat-juice.md](design/backlog/combat-juice.md)
+- **Звуковая обратная связь** — P3 после стабилизации Core loop 2.0: короткие SFX для удара, лечения, навыка, победы и первой авто-победы; не музыка и не замена визуальной читаемости
+  → [design/backlog/audio-feedback-mvp.md](design/backlog/audio-feedback-mvp.md)
 - **Лицо меты: карта мира + карта экспедиции** — Tier 2 — регионы захвачен→освобождён, граф узлов забега; payoff глобальной цели
   → [design/backlog/meta-map-visuals.md](design/backlog/meta-map-visuals.md)
 - **Арт-дирекция и идентичность** — Tier 2 — титульный экран, единая палитра (`theme.ts`), цельный стиль UI, переходы, логотип
