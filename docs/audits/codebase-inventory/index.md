@@ -2,15 +2,16 @@
 
 Жёсткий реестр запусков [`docs/agents/codebase-auditor.md`](../../agents/codebase-auditor.md). PM и tech-lead читают этот файл перед планированием крупного цикла, чтобы не держать cadence в памяти агента.
 
-- **Last run:** 2026-06-21
-- **Last report:** [docs/audits/codebase-inventory/2026-06-21.md](docs/audits/codebase-inventory/2026-06-21.md)
-- **Next due:** перед следующим крупным циклом или не позднее спринта 44
+- **Last run:** 2026-06-22
+- **Last report:** [docs/audits/codebase-inventory/2026-06-22.md](docs/audits/codebase-inventory/2026-06-22.md)
+- **Next due:** перед планированием следующего крупного цикла после спринтов 44-46 или не позднее спринта 47
 - **Cadence:** раз в 3-5 спринтов, а также перед крупным рефакторингом или сменой архитектурного boundary
 
 ## Run History
 
 | Date | Report | Scope | Follow-up status |
 |------|--------|-------|------------------|
+| 2026-06-22 | [docs/audits/codebase-inventory/2026-06-22.md](docs/audits/codebase-inventory/2026-06-22.md) | Full codebase inventory after Sprint 43 and before Sprint 44 cadence gate | Cadence gate closed; old worktree blocker cleared; findings routed to PM / architect / tech-lead / dev without starting Sprint 44 |
 | 2026-06-21 | [docs/audits/codebase-inventory/2026-06-21.md](docs/audits/codebase-inventory/2026-06-21.md) | Full codebase inventory before sprint 39 shared script editor UI | Findings routed to PM / architect / tech-lead / dev; sprint remains blocked on worktree reconciliation and architecture gate |
 
 ## Update Rule
