@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTemplateScript } from '../core/ruleTemplates';
+import { createBasicAttackScript, createTemplateScript } from '../core/ruleTemplates';
 import { isPriorityScript } from '../core/scriptEngine';
 
 function idFactory() {
@@ -8,6 +8,14 @@ function idFactory() {
 }
 
 describe('rule templates', () => {
+  it('создаёт базовый script без готового skill-rule preset', () => {
+    const script = createBasicAttackScript(idFactory());
+    expect(isPriorityScript(script)).toBe(true);
+    expect(script.rules).toHaveLength(1);
+    expect(script.rules[0].action).toEqual({ type: 'attack', param: null });
+    expect(script.rules.some(rule => rule.action.type === 'use_skill')).toBe(false);
+  });
+
   it('создаёт стартовый шаблон первого правила', () => {
     const script = createTemplateScript('starter_focus', 'archer', idFactory());
     expect(isPriorityScript(script)).toBe(true);

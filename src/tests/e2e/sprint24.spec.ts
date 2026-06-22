@@ -188,9 +188,10 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await page.locator('.tab-btn[data-tab="script"]').click();
     await expect(page.locator('#tab-script')).toContainText('⚡ Скрипт');
     await expect(page.locator('#priority-summary')).toContainText('P1');
-    await expect(page.locator('#priority-summary')).toContainText('P2');
-    await expect(page.locator('#priority-summary')).toContainText('Лекарь');
-    await expect(page.locator('.rule-row')).toHaveCount(2);
+    await expect(page.locator('#priority-summary')).toContainText('любой враг');
+    await expect(page.locator('#priority-summary')).not.toContainText('Лекарь');
+    await expect(page.locator('#tab-script .rule-row')).toHaveCount(1);
+    await expect(page.locator('#tab-script .rule-row').first().locator('[data-control="action-type"]')).toHaveValue('attack');
   });
 
   test('skip на unlocked-профиле использует тот же result overlay и начисляет прогресс', async ({ page }) => {

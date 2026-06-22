@@ -117,6 +117,7 @@ test.describe('arena battle prep', () => {
     await openPreparation(page, 'Дорога разбойников');
 
     await page.locator('.tab-btn[data-tab="script"]').click();
+    await page.locator('#tab-script .rule-row').first().locator('[data-control="condition-subject"]').selectOption('skill');
     const skillPredicate = page.locator('#tab-script .rule-row').first().locator('select').nth(1);
     await expect(skillPredicate).toContainText('готов');
     await expect(skillPredicate).toContainText('перезаряжается');
@@ -555,9 +556,9 @@ test.describe('arena battle prep', () => {
     expect(footerNode.text).not.toContain('ФОКУС ГЕРОЯ');
   });
 
-  test('starter_focus onboarding не дублируется: до tutorial — только starter_focus, после — все 4', async ({ page }) => {
+  test('первый skill automation lesson скрывает шаблоны; после урока видны все 4', async ({ page }) => {
     await page.addInitScript((saveData) => {
-      const save = { ...saveData, firstEditorTutorialSeen: false };
+      const save = { ...saveData, firstEditorTutorialSeen: false, skillAutomationLessonSeen: false };
       localStorage.clear();
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
     }, unlockedProfileSave);
@@ -568,10 +569,15 @@ test.describe('arena battle prep', () => {
 
     const inspector = page.locator('[data-prep-inspector-mode="auto"]');
     await expect(inspector).toBeVisible();
-    await expect(inspector.locator('[data-prep-template]')).toHaveCount(1);
-    await expect(inspector.locator('[data-prep-template="starter_focus"]')).toBeVisible();
+    await expect(inspector.locator('[data-skill-automation-lesson="true"]')).toBeVisible();
+    await expect(inspector.locator('[data-prep-template]')).toHaveCount(0);
 
-    await page.locator('[data-prep-template="starter_focus"]').click();
+    await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { roster } = await import('/src/core/roster.ts');
+      roster.markSkillAutomationLessonSeen();
+    });
+    await page.locator('#tab-party [data-prep-char="archer"]').click();
 
     await expect(inspector.locator('[data-prep-template]')).toHaveCount(4);
   });

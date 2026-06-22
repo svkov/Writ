@@ -39,6 +39,22 @@ function createStarterPriorities(makeId: () => string): TargetPriorityRule[] {
   ];
 }
 
+export function createBasicAttackScript(
+  makeId: () => string = nextTemplateRuleId,
+): CharacterScript {
+  return createPriorityScript([{
+    id: makeId(),
+    enabled: true,
+    label: 'P1: любой враг',
+    selector: { type: 'target_priority', value: 'any' },
+  }], [{
+    id: makeId(),
+    enabled: true,
+    condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+    action: { type: 'attack', param: null },
+  }]);
+}
+
 export function createTemplateScript(
   templateId: RuleTemplateId,
   charId: string,

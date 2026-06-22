@@ -321,7 +321,7 @@ describe('Автоматизация', () => {
     expect(roster.markFirstAutoWinShown()).toBe(false);
   });
 
-  it('мигрирует старый прогресс в firstEditorTutorialSeen, чтобы не навязывать tutorial старым сейвам', () => {
+  it('мигрирует старый прогресс в skillAutomationLessonSeen, чтобы не навязывать tutorial старым сейвам', () => {
     const storage = createStorage({
       automate_rpg_roster_v1: JSON.stringify({
         states: [
@@ -347,9 +347,10 @@ describe('Автоматизация', () => {
 
     const migratedRoster = new Roster(storage);
     expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(true);
+    expect(migratedRoster.hasSeenSkillAutomationLesson()).toBe(true);
   });
 
-  it('уважает явный firstEditorTutorialSeen=false в сохранении', () => {
+  it('уважает явный skillAutomationLessonSeen=false в сохранении', () => {
     const storage = createStorage({
       automate_rpg_roster_v1: JSON.stringify({
         states: [
@@ -370,19 +371,23 @@ describe('Автоматизация', () => {
         inventory: [],
         essence: 0,
         automationUnlocked: true,
+        skillAutomationLessonSeen: false,
         firstEditorTutorialSeen: false,
       }),
     });
 
     const migratedRoster = new Roster(storage);
     expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(false);
+    expect(migratedRoster.hasSeenSkillAutomationLesson()).toBe(false);
   });
 
-  it('markFirstEditorTutorialSeen сохраняет флаг только один раз', () => {
+  it('markSkillAutomationLessonSeen сохраняет флаг только один раз', () => {
     expect(roster.hasSeenFirstEditorTutorial()).toBe(false);
-    expect(roster.markFirstEditorTutorialSeen()).toBe(true);
+    expect(roster.hasSeenSkillAutomationLesson()).toBe(false);
+    expect(roster.markSkillAutomationLessonSeen()).toBe(true);
     expect(roster.hasSeenFirstEditorTutorial()).toBe(true);
-    expect(roster.markFirstEditorTutorialSeen()).toBe(false);
+    expect(roster.hasSeenSkillAutomationLesson()).toBe(true);
+    expect(roster.markSkillAutomationLessonSeen()).toBe(false);
   });
 });
 
