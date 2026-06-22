@@ -180,7 +180,7 @@ const PARTY_TOP_Y = 80;
 // Если высоту `#bottom-bar` изменят — пересчитать эту константу (или завести `dynamic-party-layout`).
 const PARTY_BOTTOM_PADDING = 200;
 const PARTY_PREFERRED_STEP = 118;
-export const AUTOMATION_UNLOCK_LEVEL_ID = 2;
+export const AUTOMATION_UNLOCK_LEVEL_ID = 4;
 
 export function isAutomationTutorialLocked(levelId: number, automationUnlocked: boolean): boolean {
   return !automationUnlocked && levelId <= AUTOMATION_UNLOCK_LEVEL_ID;
@@ -1400,7 +1400,7 @@ class LevelManager {
     if (levelId === AUTOMATION_UNLOCK_LEVEL_ID && !scriptEngine.isRunning()) {
       tooltipSystem.show(
         'first_win',
-        'Победа! Но пришлось много жать... Попробуй автоматизировать это на экране подготовки.',
+        'Победа! Теперь ты уже управлял несколькими героями руками. На экране подготовки откроется автоматизация.',
       );
     }
 

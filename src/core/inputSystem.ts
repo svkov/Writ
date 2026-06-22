@@ -1,14 +1,40 @@
 // Система ввода: обработка клавиатуры и кликов по сущностям
 
 import { ecs } from '../core/ecs';
-import { TransformComponent, TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent } from '../core/components';
+import { TransformComponent, TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent, SkillComponent } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
+
+export const HERO_SELECT_HOTKEYS = ['KeyZ', 'KeyX', 'KeyC'] as const;
+
+export function getHeroSelectHotkeyIndex(code: string): number | null {
+  const index = HERO_SELECT_HOTKEYS.findIndex(key => key === code);
+  return index === -1 ? null : index;
+}
+
+export function isTextEntryTarget(target: EventTarget | null): boolean {
+  const element = target as {
+    tagName?: string;
+    isContentEditable?: boolean;
+    closest?: (selector: string) => unknown;
+  } | null;
+  if (!element || typeof element !== 'object') return false;
+  const tagName = typeof element.tagName === 'string' ? element.tagName.toLowerCase() : '';
+  return (
+    tagName === 'input' ||
+    tagName === 'select' ||
+    tagName === 'textarea' ||
+    element.isContentEditable === true ||
+    Boolean(element.closest?.('[contenteditable="true"]'))
+  );
+}
 
 class InputSystem {
   private playerEntityId: string | null = null;
   private selectedEntityId: string | null = null;
+  private partyEntityIds: string[] = [];
   private listenersAttached: boolean = false;
   private manualActionsEnabled = true;
+  private battleMode = false;
   public onAllySelected: ((entityId: string) => void) | null = null;
 
   setPlayer(playerEntityId: string) {
@@ -20,8 +46,18 @@ class InputSystem {
     this.selectedEntityId = entityId;
   }
 
+  setBattleParty(entityIds: string[]) {
+    this.partyEntityIds = [...entityIds];
+    if (this.selectedEntityId && this.partyEntityIds.includes(this.selectedEntityId)) return;
+    this.selectedEntityId = this.playerEntityId ?? this.partyEntityIds[0] ?? null;
+  }
+
   setManualActionsEnabled(value: boolean) {
     this.manualActionsEnabled = value;
+  }
+
+  setBattleMode(value: boolean) {
+    this.battleMode = value;
   }
 
   init(canvas: HTMLCanvasElement, playerEntityId: string) {
@@ -31,6 +67,14 @@ class InputSystem {
     this.listenersAttached = true;
 
     window.addEventListener('keydown', (e) => {
+      const heroIndex = getHeroSelectHotkeyIndex(e.code);
+      if (heroIndex !== null) {
+        if (!this.battleMode || !this.manualActionsEnabled || e.ctrlKey || e.metaKey || isTextEntryTarget(e.target)) return;
+        e.preventDefault();
+        this.selectPartyMemberByIndex(heroIndex);
+        return;
+      }
+
       if (e.code === 'Tab') {
         e.preventDefault();
         battleSystem.recordManualInput();
@@ -64,11 +108,6 @@ class InputSystem {
   private triggerBasicAttack() {
     const entityId = this.selectedEntityId ?? this.playerEntityId;
     if (!entityId) return;
-    const entity = ecs.getEntity(entityId);
-    if (!entity) return;
-    // Только для сущностей с activeSkills (лучник/Лира)
-    const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
-    if (!activeSkills) return;
     battleSystem.triggerBasicAttack(entityId);
   }
 
@@ -77,18 +116,24 @@ class InputSystem {
     if (!entityId) return;
     const entity = ecs.getEntity(entityId);
     if (!entity) return;
+    const entitySkill = ecs.getComponent<SkillComponent>(entity, 'skill');
+    if (entitySkill && idx === 0) {
+      battleSystem.activateEntitySkill(entityId);
+      return;
+    }
+
     const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
     if (activeSkills) {
-      battleSystem.activateSkill(entityId, idx);
-    } else if (idx === 0) {
-      battleSystem.activateEntitySkill(entityId);
+      const activeSkillIndex = entitySkill ? idx - 1 : idx;
+      if (activeSkillIndex >= 0) battleSystem.activateSkill(entityId, activeSkillIndex);
     }
   }
 
   private cycleTarget() {
-    if (!this.playerEntityId) return;
+    const entityId = this.selectedEntityId ?? this.playerEntityId;
+    if (!entityId) return;
 
-    const player = ecs.getEntity(this.playerEntityId);
+    const player = ecs.getEntity(entityId);
     if (!player) return;
 
     const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
@@ -133,9 +178,10 @@ class InputSystem {
       }
     }
 
-    // Враги: клик устанавливает их как цель основного героя
-    if (!this.playerEntityId) return;
-    const player = ecs.getEntity(this.playerEntityId);
+    // Враги: клик устанавливает их как цель выбранного героя
+    const entityId = this.selectedEntityId ?? this.playerEntityId;
+    if (!entityId) return;
+    const player = ecs.getEntity(entityId);
     if (!player) return;
 
     const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
@@ -161,6 +207,13 @@ class InputSystem {
         return;
       }
     }
+  }
+
+  private selectPartyMemberByIndex(index: number) {
+    const entityId = this.partyEntityIds[index];
+    if (!entityId || !ecs.getEntity(entityId)) return;
+    this.selectedEntityId = entityId;
+    this.onAllySelected?.(entityId);
   }
 }
 

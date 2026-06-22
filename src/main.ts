@@ -77,9 +77,12 @@ function focusPartyMember(charId: string) {
 
 function getAutomationLockReason(levelId: number): string {
   if (levelId === 1) {
-    return 'Первые два боя проходят вручную: почувствуй цену фокуса и тайминга. Скрипты откроются после лагеря лекаря.';
+    return 'Сначала честный ручной бой одним героем. После победы к отряду присоединится Фрея, но скрипты ещё останутся закрыты.';
   }
-  return 'Сначала выбери Лекаря целью: нажми Tab или кликни по Лекарю, чтобы вся команда била его. После этой победы откроются скрипты и авто-режим.';
+  if (levelId < 4) {
+    return 'Отряд уже больше одного героя: переключай активного героя Z/X/C, бей Space и прожимай навыки 1/2. Автоматизация откроется после ещё нескольких ручных боёв.';
+  }
+  return 'Последний ручной бой перед автоматизацией: управляй героями Z/X/C и почувствуй, какие решения хочется отдать скриптам. После победы откроется авто-режим.';
 }
 
 async function init() {
@@ -185,6 +188,7 @@ async function init() {
       planningPreviewActive = true;
       uiManager.setPlanningModeActive(true);
       inputSystem.setManualActionsEnabled(false);
+      inputSystem.setBattleMode(false);
       uiManager.setTimeScale(0, false);
       nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
       levelManager.loadEndlessRun(endlessInitialCharIds, node.name, nodeId);
@@ -259,6 +263,7 @@ async function init() {
     planningPreviewActive = true;
     uiManager.setPlanningModeActive(true);
     inputSystem.setManualActionsEnabled(false);
+    inputSystem.setBattleMode(false);
     uiManager.setTimeScale(0, false);
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
     levelManager.loadLevel(node.levelId, initialSelectedCharIds, node.name, nodeId, { startBattle: false });
@@ -364,6 +369,8 @@ async function init() {
       renderSystem.reset();
       uiManager.resetAllCooldowns();
       inputSystem.setManualActionsEnabled(true);
+      inputSystem.setBattleMode(false);
+      inputSystem.setBattleParty([]);
       uiManager.exitPlanningMode();
       uiManager.exitBattleMode();
       battleSystem.reset();
@@ -391,6 +398,7 @@ async function init() {
         // (battle HP-карты) — они затёрли бы prep-карточки. enterPlanningMode
         // навешивает planning-mode класс и открывает party-вкладку.
         uiManager.enterPlanningMode();
+        inputSystem.setBattleMode(false);
 
         // Sprint 42 C: preserve user's focused hero across selection-change reloads.
         // Раньше всегда перефокусировали на archer — toggle состава ломал фокус.
@@ -410,6 +418,8 @@ async function init() {
       nodeEditor.setParty(party);
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
+      inputSystem.setBattleParty(party.map(member => member.entityId));
+      inputSystem.setBattleMode(true);
       battleAutomationLocked = isAutomationTutorialLocked(levelManager.currentLevel, roster.isAutomationUnlocked()) && !pendingAutoMode;
       if (pendingAutoMode) {
         scriptEngine.start();

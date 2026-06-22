@@ -212,11 +212,20 @@ describe('chapter 1 challenge curve', () => {
     expect(snapshots[3].supportCount).toBe(2);
   });
 
-  it('держит tutorial-lock до конца L2 и снимает его перед L3', () => {
+  it('держит tutorial-lock до конца L4 и снимает его перед L5', () => {
     expect(isAutomationTutorialLocked(1, false)).toBe(true);
     expect(isAutomationTutorialLocked(2, false)).toBe(true);
-    expect(isAutomationTutorialLocked(3, false)).toBe(false);
+    expect(isAutomationTutorialLocked(3, false)).toBe(true);
+    expect(isAutomationTutorialLocked(4, false)).toBe(true);
+    expect(isAutomationTutorialLocked(5, false)).toBe(false);
     expect(isAutomationTutorialLocked(1, true)).toBe(false);
+  });
+
+  it('открывает второго героя раньше автоматизации: Фрея после L1, auto после L4', () => {
+    expect(roster.getToUnlock(1).map(def => def.id)).toContain('healer');
+    expect(roster.getToUnlock(2).map(def => def.id)).not.toContain('healer');
+    expect(roster.getToUnlock(3).map(def => def.id)).toContain('paladin');
+    expect(isAutomationTutorialLocked(4, false)).toBe(true);
   });
 });
 

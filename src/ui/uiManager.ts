@@ -24,20 +24,26 @@ const BASIC_ATTACK_SKILL: SkillDef = {
   id: 'basic_attack', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
 };
 
+const HERO_SELECT_KEYS: Record<number, string> = {
+  0: 'Z',
+  1: 'X',
+  2: 'C',
+};
+
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
-  healer: { id: 'passive_healer', icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
-  paladin: { id: 'passive_paladin', icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
-  zara: { id: 'passive_zara', icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · КД 5с' },
-  kaios: { id: 'passive_kaios', icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком HP · КД 5с' },
-  grim: { id: 'passive_grim', icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · КД 9с' },
+  healer: { id: 'passive_healer', key: '1', icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
+  paladin: { id: 'passive_paladin', key: '1', icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
+  zara: { id: 'passive_zara', key: '1', icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · КД 5с' },
+  kaios: { id: 'passive_kaios', key: '1', icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком HP · КД 5с' },
+  grim: { id: 'passive_grim', key: '1', icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · КД 9с' },
 };
 
 const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
-  healer:  { id: 'basic_attack_healer',  icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · КД 2.0с' },
-  paladin: { id: 'basic_attack_paladin', icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · КД 1.8с' },
-  zara:    { id: 'basic_attack_zara',    icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · КД 1.9с' },
-  kaios:   { id: 'basic_attack_kaios',   icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · КД 1.4с' },
-  grim:    { id: 'basic_attack_grim',    icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · КД 1.8с' },
+  healer:  { id: 'basic_attack_healer', key: 'Space', icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · КД 2.0с' },
+  paladin: { id: 'basic_attack_paladin', key: 'Space', icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · КД 1.8с' },
+  zara:    { id: 'basic_attack_zara', key: 'Space', icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · КД 1.9с' },
+  kaios:   { id: 'basic_attack_kaios', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · КД 1.4с' },
+  grim:    { id: 'basic_attack_grim', key: 'Space', icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · КД 1.8с' },
 };
 
 const PASSIVE_SKILL_IDS = new Set(['ally_heal', 'taunt', 'ember_bolt', 'frenzy_strike', 'bone_guard']);
@@ -543,6 +549,7 @@ export class UIManager {
     this.passiveSlotKey = null;
     this.basicAttackObsSlotKey = null;
     this.clearSkillBar();
+    this.renderActiveHeroIndicator(charId, entityId);
 
     if (charId === 'archer') {
       this.initArcherSkills();
@@ -550,11 +557,11 @@ export class UIManager {
       const basicObs = PASSIVE_BASIC_ATTACK[charId];
       const passive = PASSIVE_SKILLS[charId];
       if (basicObs) {
-        this.initObsSlot(basicObs);
+        this.initBasicAttackSlot(basicObs);
         this.basicAttackObsSlotKey = basicObs.id;
       }
       if (passive) {
-        this.initObsSlot(passive);
+        this.initEntitySkillSlot(passive);
         this.passiveSlotKey = passive.id;
       }
       const extraSkills = getCharacterSkillDefs(charId).filter(skill =>
@@ -563,7 +570,7 @@ export class UIManager {
       extraSkills.forEach((skill, index) => {
         this.initActiveSlot({
           id: skill.id,
-          key: String(index + 1),
+          key: String(index + 2),
           icon: skill.icon,
           name: skill.name,
           desc: skill.description ?? skill.name,
@@ -574,6 +581,7 @@ export class UIManager {
     // Подсветить в панели отряда
     this.partyMemberEls.forEach((el, id) => {
       el.style.borderColor = id === entityId ? '#3498db' : '#444';
+      el.dataset.activeHero = id === entityId ? 'true' : 'false';
     });
   }
 
@@ -584,26 +592,28 @@ export class UIManager {
     this.skillSlots.clear();
   }
 
+  private renderActiveHeroIndicator(charId: string, entityId: string) {
+    const skillBar = document.getElementById('skill-bar');
+    if (!skillBar) return;
+    const name = this.partyMemberEls.get(entityId)?.querySelector('[data-party-member-name]')?.textContent ?? charId;
+    const index = [...this.partyMemberEls.keys()].findIndex(id => id === entityId);
+    const keyLabel = HERO_SELECT_KEYS[index] ? `Key${HERO_SELECT_KEYS[index]}` : 'клик';
+    const indicator = document.createElement('div');
+    indicator.className = 'active-hero-indicator';
+    indicator.dataset.activeHeroIndicator = charId;
+    indicator.innerHTML = `
+      <div class="active-hero-label">Активный герой</div>
+      <div class="active-hero-name">${name}</div>
+      <div class="active-hero-key">${keyLabel}</div>
+    `;
+    skillBar.appendChild(indicator);
+  }
+
   private initArcherSkills() {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
 
-    // Слот базовой атаки — первый, горячая клавиша Space
-    const basicSlot = document.createElement('div');
-    basicSlot.className = 'skill-slot';
-    basicSlot.id = `slot-${BASIC_ATTACK_SKILL.id}`;
-    basicSlot.innerHTML = `
-      <span class="key-hint">${BASIC_ATTACK_SKILL.key}</span>
-      <span>${BASIC_ATTACK_SKILL.icon}</span>
-      <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
-    `;
-    basicSlot.addEventListener('mouseenter', () => this.showTooltip(basicSlot, BASIC_ATTACK_SKILL.name, BASIC_ATTACK_SKILL.desc));
-    basicSlot.addEventListener('mouseleave', () => this.hideTooltip());
-    basicSlot.addEventListener('click', () => {
-      if (this.currentEntityId) this.onBasicAttack?.(this.currentEntityId);
-    });
-    skillBar.appendChild(basicSlot);
-    this.skillSlots.set(BASIC_ATTACK_SKILL.id, basicSlot);
+    this.initBasicAttackSlot(BASIC_ATTACK_SKILL);
 
     getCharacterSkillDefs('archer').forEach((skill, index) => {
       this.initActiveSlot({
@@ -616,32 +626,15 @@ export class UIManager {
     });
   }
 
-  private initObsSlot(skill: SkillDef) {
+  private createSkillSlot(skill: SkillDef) {
     const skillBar = document.getElementById('skill-bar');
-    if (!skillBar) return;
+    if (!skillBar) return null;
 
     const slot = document.createElement('div');
     slot.className = 'skill-slot';
     slot.id = `slot-${skill.id}`;
-    slot.style.cursor = 'default';
-    slot.style.opacity = '0.75';
-    slot.innerHTML = `
-      <span>${skill.icon}</span>
-      <div class="cooldown-overlay" style="height: 0%; display: none;"></div>
-    `;
-    slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
-    slot.addEventListener('mouseleave', () => this.hideTooltip());
-    skillBar.appendChild(slot);
-    this.skillSlots.set(skill.id, slot);
-  }
-
-  private initActiveSlot(skill: SkillDef, skillIndex: number) {
-    const skillBar = document.getElementById('skill-bar');
-    if (!skillBar) return;
-
-    const slot = document.createElement('div');
-    slot.className = 'skill-slot';
-    slot.id = `slot-${skill.id}`;
+    slot.dataset.skillSlot = skill.id;
+    if (skill.key) slot.dataset.skillHotkey = skill.key;
     slot.innerHTML = `
       <span class="key-hint">${skill.key ?? ''}</span>
       <span>${skill.icon}</span>
@@ -649,11 +642,33 @@ export class UIManager {
     `;
     slot.addEventListener('mouseenter', () => this.showTooltip(slot, skill.name, skill.desc));
     slot.addEventListener('mouseleave', () => this.hideTooltip());
+    skillBar.appendChild(slot);
+    this.skillSlots.set(skill.id, slot);
+    return slot;
+  }
+
+  private initBasicAttackSlot(skill: SkillDef) {
+    const slot = this.createSkillSlot(skill);
+    if (!slot) return;
+    slot.addEventListener('click', () => {
+      if (this.currentEntityId) this.onBasicAttack?.(this.currentEntityId);
+    });
+  }
+
+  private initEntitySkillSlot(skill: SkillDef) {
+    const slot = this.createSkillSlot(skill);
+    if (!slot) return;
+    slot.addEventListener('click', () => {
+      if (this.currentEntityId) this.onPassiveSkillActivate?.(this.currentEntityId);
+    });
+  }
+
+  private initActiveSlot(skill: SkillDef, skillIndex: number) {
+    const slot = this.createSkillSlot(skill);
+    if (!slot) return;
     slot.addEventListener('click', () => {
       if (this.currentEntityId) this.onActiveSkillActivate?.(this.currentEntityId, skillIndex);
     });
-    skillBar.appendChild(slot);
-    this.skillSlots.set(skill.id, slot);
   }
 
   // ── Обновление кулдаунов ─────────────────────────────────────────────
@@ -700,9 +715,12 @@ export class UIManager {
       ].join(';');
 
       const nameEl = document.createElement('span');
+      nameEl.dataset.partyMemberName = 'true';
       nameEl.style.cssText = 'font-weight:bold;font-size:13px;min-width:60px;color:#eee;';
       nameEl.textContent = member.name;
       row.appendChild(nameEl);
+      row.dataset.partyMember = member.charId;
+      row.dataset.partyEntity = member.entityId;
 
       const barWrap = document.createElement('div');
       barWrap.style.cssText = 'flex:1;height:12px;background:#333;border-radius:4px;overflow:hidden;';

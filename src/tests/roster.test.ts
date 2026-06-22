@@ -158,7 +158,7 @@ describe('Скилл-дерево', () => {
 
 describe('Разблокировка персонажей', () => {
   it('getToUnlock возвращает персонажей для данного уровня', () => {
-    const toUnlock = roster.getToUnlock(2);
+    const toUnlock = roster.getToUnlock(1);
     expect(toUnlock).toHaveLength(1);
     expect(toUnlock[0].id).toBe('healer');
   });
@@ -170,7 +170,7 @@ describe('Разблокировка персонажей', () => {
 
   it('getToUnlock не возвращает уже разблокированного персонажа', () => {
     roster.unlock('healer');
-    expect(roster.getToUnlock(2)).toHaveLength(0);
+    expect(roster.getToUnlock(1)).toHaveLength(0);
   });
 
   it('герои главы 2 не разблокируются автоматически по уровню', () => {

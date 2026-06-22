@@ -248,7 +248,7 @@ test.describe('arena battle prep', () => {
     })).toBeGreaterThanOrEqual(2);
 
     await clickSceneEntity(page, 'Лира');
-    await expect(page.locator('#battle-script-panel')).toContainText('Первые два боя проходят вручную');
+    await expect(page.locator('#battle-script-panel')).toContainText('Сначала честный ручной бой одним героем');
 
     await startBattleFromPreparation(page);
     await expect(page.locator('#bottom-bar')).toHaveClass(/battle-mode/);

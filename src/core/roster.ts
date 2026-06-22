@@ -142,7 +142,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     baseAtk: 5,
     baseDef: 3,
     baseCd: 2.0,
-    unlockAfterLevel: 2,
+    unlockAfterLevel: 1,
     hpPerLevel: 8,
     atkPerLevel: 0.5,
     defPerLevel: 0.5,

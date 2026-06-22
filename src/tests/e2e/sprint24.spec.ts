@@ -94,18 +94,18 @@ const unlockedProfileSave = {
 };
 
 test.describe('Спринт 24 — онбординг и поток сессии', () => {
-  test('новый профиль играет L1 вручную, а победа на L2 открывает автоматизацию', async ({ page }) => {
+  test('новый профиль играет ранние бои вручную, а победа на L4 открывает автоматизацию', async ({ page }) => {
     await page.addInitScript(() => localStorage.clear());
     await waitForAppReady(page);
     await openPreparation(page, 'Дорога');
 
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Первые два боя проходят вручную');
+    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Сначала честный ручной бой одним героем');
     await expect(page.locator('button').filter({ hasText: '🔒 Скрипты' })).toBeVisible();
     await expect(page.locator('text=Начни с шаблона:')).toHaveCount(0);
 
     await startBattleFromPreparation(page);
 
-    await expect(page.locator('#battle-script-panel')).toContainText('Первые два боя проходят вручную');
+    await expect(page.locator('#battle-script-panel')).toContainText('Сначала честный ручной бой одним героем');
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
     await page.locator('.speed-btn[data-speed="4"]').click();
     await page.locator('.speed-btn[data-speed="8"]').click();
@@ -143,11 +143,20 @@ test.describe('Спринт 24 — онбординг и поток сессии
 
     await loadBattleDirect(page, {
       autoMode: false,
-      levelId: 2,
-      nodeName: 'Лагерь с лекарем',
-      nodeId: 's2',
+      levelId: 4,
+      nodeName: 'Крепость',
+      nodeId: 's4',
+      selectedCharIds: ['archer', 'healer', 'paladin'],
       saveData: {
         ...unlockedProfileSave,
+        states: unlockedProfileSave.states.map(state => ({
+          ...state,
+          unlocked: ['archer', 'healer', 'paladin'].includes(state.id),
+          level: ['archer', 'healer', 'paladin'].includes(state.id) ? 5 : state.level,
+          maxHp: state.id === 'archer' ? 400 : state.id === 'healer' ? 220 : state.id === 'paladin' ? 620 : state.maxHp,
+          atk: state.id === 'archer' ? 30 : state.id === 'healer' ? 16 : state.id === 'paladin' ? 24 : state.atk,
+          def: state.id === 'archer' ? 16 : state.id === 'healer' ? 12 : state.id === 'paladin' ? 42 : state.def,
+        })),
         automationUnlocked: false,
         firstAutoWinShown: true,
       },
