@@ -490,7 +490,7 @@ async function init() {
       } else if (levelManager.currentLevel === 2 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'healer_unlock',
-          'Нажми Tab или кликни по Лекарю, чтобы вся команда била его.',
+          'Нажми Tab или кликни по Лекарю, чтобы выбранный герой бил нужную цель. Z/X переключают героев.',
         );
       }
     },
