@@ -15,59 +15,55 @@
 
 ## Текущий спринт
 
-## Спринт 45 — Первое правило навыка без пресетов
+## Спринт 46 — Приоритеты атак и параллельные правила
 
-**Тема:** первое знакомство с автоматизацией становится guided, но не пресетом: игрок сам собирает `если скилл готов -> использовать скилл`, получает автодополнение/диагностику и видит срабатывание в бою.
+**Тема:** после первого skill automation игрок учится задавать priority targets ("Лекарь выше Громилы"), а правила в novice UI читаются как независимые action cards с явным объяснением arbitration.
 
-**Design-doc:** [guided-skill-automation](design/active/guided-skill-automation.md)
+**Design-doc:** [guided-target-priorities-parallel-rules](design/active/guided-target-priorities-parallel-rules.md)
 
 **Задачи:**
 
-- [ ] Ввести общий чистый analyzer для правил (`scriptRuleAnalyzer` или близкий модуль): suggestions, warnings/impossible reasons, без DOM и без live ECS evaluation.
-- [ ] Покрыть analyzer unit tests: `skill ready -> use skill`, `use skill -> suggest ready condition`, heal/shield suggestion для Фреи, impossible-for-hero warning.
-- [ ] Подключить analyzer к shared `scriptEditorControls`: UI только отображает suggestions/warnings и применяет accepted suggestion, без локальной grammar validation.
-- [ ] Перестроить first guided automation path в arena prep/right panel: после unlock игрок видит задачу собрать skill rule сам, а не готовый пресет.
-- [ ] Скрыть пресеты из первого guided path, но оставить их доступными позже/advanced; existing script data не менять.
-- [ ] Добавить E2E: игрок создаёт skill-ready -> use-skill rule, запускает бой и видит, что правило сработало.
+- [ ] Добавить guided priority lesson: игрок добавляет `Лекарь` выше `Громила` в priority list.
+- [ ] Правое окно объясняет роль лекаря, ожидаемую цель и почему герой будет фокусить её первой.
+- [ ] Перевести novice UI правил на независимые action cards, не требующие понимать порядок строк как программу.
+- [ ] Явно объяснить arbitration: одно действие героя за тик; если применимо несколько карточек, выбирается первое/приоритетное по существующей v2-модели.
+- [ ] Спрятать advanced sequences/legacy sequence affordance из первого path, оставив совместимость старых scripts/templates.
+- [ ] Добавить flow explanation: выбранный priority + fired rule.
+- [ ] Добавить E2E/regression: guided priority lesson, видимый target reason, старый v1/v2 script загружается без потери поведения.
 
 ### Порядок и зависимости
 
-Sprint 45 стартует после принятых Sprint 43–44: manual-first и линейная Гл.1 уже задают место первого automation lesson. Sprint 46 зависит от analyzer/shared-controls результата Sprint 45.
+Sprint 46 стартует только после принятого Sprint 45: analyzer/shared-controls уже должны существовать и использоваться UI без локальной диагностики.
 
-Нельзя переходить к Sprint 46, если analyzer реализован локально в UI или guided flow использует готовый пресет вместо собранного игроком правила.
+Нельзя менять `scriptEngine` на multi-action-per-tick и нельзя создавать второй priority/rule editor.
 
-### Общие файлы пакета 45–46
+### Общие файлы Sprint 46
 
 | Файл/зона | Почему общий |
 |-----------|--------------|
-| `src/core/scriptEngine.ts` | grammar/runtime metadata и fail reasons |
-| `src/core/scriptRuleAnalyzer.ts` или `src/core/editor/scriptRuleAnalyzer.ts` | общий pre-battle analyzer для Sprint 45 и подсказок Sprint 46 |
-| `src/ui/scriptEditorControls.ts` | shared controls для suggestions/warnings/priority UI |
-| `src/ui/arenaPrepScreen.ts` | guided lesson/right-panel hierarchy |
-| `src/core/ruleTemplates.ts` | пресеты скрыты из первого path, но остаются advanced |
-| `src/core/roster.ts` | profile-scoped lesson flags |
-| `src/ui/flowRenderer.ts` | визуальное подтверждение срабатывания правила |
-| `src/tests/e2e/` | guided automation и будущий priority lesson |
+| `src/core/scriptEngine.ts` | v2 semantics: target priorities -> first matching action rule |
+| `src/core/scriptRuleAnalyzer.ts` | shared warnings/suggestions для priority lesson, если нужны |
+| `src/ui/scriptEditorControls.ts` | rule cards, priority controls, advanced sequence affordance |
+| `src/ui/arenaPrepScreen.ts` | guided priority lesson/right-panel hierarchy |
+| `src/core/ruleTemplates.ts` | defaults/templates/legacy compatibility |
+| `src/ui/flowRenderer.ts` | объяснение выбранного priority и сработавшего rule |
+| `src/tests/e2e/` | guided priority lesson и старые scripts regression |
 
-### Тест-кейсы Sprint 45
+### Тест-кейсы Sprint 46
 
-- [ ] После unlock automation игрок видит guided task на создание skill rule, а не готовый пресет.
-- [ ] Выбор условия `Скилл X готов` автозаполняет/предлагает действие `Использовать скилл X`.
-- [ ] Выбор действия `Использовать скилл X` предлагает добавить условие готовности.
-- [ ] Для Фреи условие `Союзник HP < N%` предлагает heal/shield action, если он доступен.
-- [ ] Невозможное правило подсвечивается с причиной до запуска боя.
-- [ ] Analyzer unit tests покрывают MVP-autocomplete и impossible-for-hero warning.
-- [ ] Созданное игроком правило срабатывает в бою и это видно в UI/flow.
+- [ ] В guided lesson игрок добавляет `Лекарь` выше `Громила` в priority list.
+- [ ] Правое окно объясняет роль лекаря и показывает, что герой будет фокусить его первым.
+- [ ] Новое правило по умолчанию отображается как независимая карточка, без требования понимать порядок строк.
+- [ ] UI явно объясняет arbitration: одно действие героя за тик; если применимо несколько карточек, выбирается первое/приоритетное по существующей v2-модели.
+- [ ] Advanced sequence можно раскрыть/создать, но он не виден как основной путь новичка.
+- [ ] Старый скрипт загружается без потери поведения или получает безопасную миграцию.
+- [ ] В бою видно, что герой атакует приоритетную цель и почему.
 
 ## Roadmap
 
 Ближайший блок [Core loop 2.0](design/epics/core-loop-2.md) и стабилизационные спринты 38–42 закрыты функционально, но внешний плейтест lorwok показал P1-разрыв: игроку нужно дольше поиграть руками, затем линейно пройти Гл.1 без обязательного гринда и только после этого получить обученную автоматизацию без пресетов.
 
-Следующий пакет должен пройти architect gate перед разработкой:
-
-| Спринт | Цель | Док |
-|--------|------|-----|
-| 46 | Обучение приоритетам атак + параллельная модель правил по умолчанию | [guided-target-priorities-parallel-rules](design/active/guided-target-priorities-parallel-rules.md) |
+Следующий пакет после Sprint 46 должен пройти PM/architect gate перед разработкой.
 
 Технический ускоряющий бэклог остаётся важным, но уступает этому продуктово подтверждённому P1-разрыву до повторной проверки хука.
 

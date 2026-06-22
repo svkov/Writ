@@ -32,6 +32,9 @@ src/
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов: legacy switch_target + новая модель
                         #   target priorities (P1/P2/P3) + actions
+    scriptRuleAnalyzer.ts # чистый pre-battle analyzer правил: suggestions,
+                        #   warnings/impossible reasons по script data + skill metadata,
+                        #   без DOM и live ECS evaluation
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,

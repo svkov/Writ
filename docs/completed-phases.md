@@ -6,6 +6,41 @@
 
 ---
 
+## Спринт 45 — Первое правило навыка без пресетов
+
+**Тема:** первое знакомство с автоматизацией стало guided, но не пресетом: игрок сам собирает `если скилл готов -> использовать скилл`, получает автодополнение/диагностику и видит срабатывание в бою.
+
+- [x] **Shared analyzer правил** — добавлен `src/core/scriptRuleAnalyzer.ts`: suggestions, warnings/impossible reasons, без DOM и без live ECS evaluation; analyzer работает по script data + skill metadata.
+  → commit 88b340e
+- [x] **Analyzer unit coverage** — покрыты `skill ready -> use skill`, `use skill -> suggest ready condition`, heal/shield suggestion для Фреи, impossible-for-hero warning.
+  → commit 88b340e
+- [x] **Shared editor feedback** — `scriptEditorControls` отображает analyzer suggestions/warnings и применяет accepted suggestion; `nodeEditor` и deprecated `preparationScreen` используют тот же shared contract без локальной grammar validation.
+  → commit 88b340e
+- [x] **First guided automation path** — arena prep/right panel показывает задачу собрать skill rule вручную, редактируемый rule row и analyzer suggestion; первый path больше не ведёт через готовый preset.
+  → commit abf6efc
+- [x] **Presets hidden from first path, kept later** — default script заменён на базовую атаку без готового skill-rule; `RULE_TEMPLATES` остаются доступными после `skillAutomationLessonSeen`; старые save flags мигрируют совместимо.
+  → commit abf6efc
+- [x] **E2E guided skill automation** — игрок выбирает `Скилл готов`, принимает suggestion `Использовать скилл`, запускает бой и видит подсветку сработавшего rule flow.
+  → commit abf6efc
+
+### Тест-кейсы Sprint 45
+
+- [x] После unlock automation игрок видит guided task на создание skill rule, а не готовый пресет (auto E2E: Sprint 45 + arena prep).
+- [x] Выбор условия `Скилл X готов` автозаполняет/предлагает действие `Использовать скилл X` (unit + auto E2E: Sprint 45).
+- [x] Выбор действия `Использовать скилл X` предлагает добавить условие готовности (unit analyzer).
+- [x] Для Фреи условие `Союзник HP < N%` предлагает heal/shield action, если он доступен (unit analyzer).
+- [x] Невозможное правило подсвечивается с причиной до запуска боя (unit analyzer + shared UI warnings).
+- [x] Analyzer unit tests покрывают MVP-autocomplete и impossible-for-hero warning (unit analyzer).
+- [x] Созданное игроком правило срабатывает в бою и это видно в UI/flow (auto E2E: Sprint 45).
+
+**Проверки:** `npm test` 297/297 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 103/103 PASS · pre-commit `lint:agent-env`/`lint:docs`/`lint:exports`/`lint:feedback`/`lint:process`/`npm test`/`lint:types` PASS.
+
+**Отклонения от дока:** нет. Flow-подтверждение использует существующую подсветку сработавшего rule в `flowRenderer`/battle panel, без отдельного redesign/debugger.
+
+→ [reference/guided-skill-automation.md](design/reference/guided-skill-automation.md)
+
+---
+
 ## Спринт 44 — Линейная Глава 1 и честные ветки навыков
 
 **Тема:** игрок проходит Гл.1 по main path без обязательной арены/гринда, получает понятный следующий шаг после боя и может выбрать настоящую ветку навыков, а не только recommended path.

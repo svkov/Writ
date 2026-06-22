@@ -33,7 +33,7 @@
 - **Решение:** diagnostics/autocomplete принадлежат общему core/editor analyzer (`scriptRuleAnalyzer` или эквивалент). Analyzer использует script data и metadata skills/enemies, не зависит от DOM и не вызывает live ECS evaluation. UI-экраны только отображают `suggestions`/`warnings` и применяют выбранные suggestions через shared editor controls.
 - **Инвариант:** новые rule diagnostics/autocomplete не реализуются локально в `arenaPrepScreen`, `preparationScreen`, `nodeEditor`, `flowRenderer` или `uiManager`; они проходят через shared analyzer + `scriptEditorControls`.
 - **Затронутые системы:** будущий `src/core/scriptRuleAnalyzer.ts`, `src/core/scriptEngine.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/flowRenderer.ts`, analyzer unit tests.
-- **Ссылки:** [guided-skill-automation](../design/active/guided-skill-automation.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md)
+- **Ссылки:** [guided-skill-automation](../design/reference/guided-skill-automation.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md)
 
 ## 2026-06-22 — Chapter 1 main path is linear; arena is not a mandatory progression gate
 
@@ -69,7 +69,7 @@
 - **Решение:** числовой invariant "L3" больше не является продуктовым законом для будущего скоупа. Сохраняется системное правило: first-auto-win celebration показывается только на первом story level, где автоматизация уже разблокирована и игрок может выиграть без ручного input. При переносе unlock dev обязан обновить `shouldCelebrateFirstAutoWin` и тесты под новый unlock-flow, а старый L3-only тест заменить.
 - **Инвариант:** first-auto-win celebration привязана к unlock-flow, а не к случайному позднему auto-win. Нельзя чинить caller-патчем; правило остаётся в `src/core/firstAutoWin.ts` и покрывается unit tests.
 - **Затронутые системы:** `src/core/firstAutoWin.ts`, `src/core/levelManager.ts`, `src/tests/firstAutoWin.test.ts`, manual-first/automation unlock flow.
-- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md), [guided-skill-automation](../design/active/guided-skill-automation.md)
+- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md), [guided-skill-automation](../design/reference/guided-skill-automation.md)
 
 ## 2026-06-21 — First-auto-win celebration level gate invariant
 
