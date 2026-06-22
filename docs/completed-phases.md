@@ -6,6 +6,39 @@
 
 ---
 
+## Спринт 44 — Линейная Глава 1 и честные ветки навыков
+
+**Тема:** игрок проходит Гл.1 по main path без обязательной арены/гринда, получает понятный следующий шаг после боя и может выбрать настоящую ветку навыков, а не только recommended path.
+
+- [x] **Main path Главы 1 без скрытой арены** — world map ведёт `s1 → s2 → s3 → s4 → boss1`; `side1` и `farm1` остаются available optional-ветками и не блокируют Крепость/Командира.
+  → commit 860d861
+- [x] **Честные ветки skill tree** — recommended node отмечается как совет, но выбор игрока больше не сбрасывается на recommendation; доступность узла рендерится из `canUnlock`, Фрея может взять `healer_nature_1` вместо `healer_light_1`.
+  → commit 860d861
+- [x] **Derived next action без нового source of truth** — post-battle next-step использует `roster.getNextWorkshopActionable()` и projected `worldMap.getSuggestedMainPathNode()`, а карта выбирает следующий main-path story/boss node из текущего каталога.
+  → commit 860d861
+- [x] **Баланс Крепости/Командира под no-arena path** — L4 сохранил 5 врагов и два саппорта, но давление снижено: общий HP 675 → 625, max ATK 20 → 19, burn Колдуна приведён к 8.
+  → commit 860d861
+- [x] **Regression coverage** — чистые тесты `worldMap`, `roster`, `levelManager`; E2E `sprint44.spec.ts` для no-arena main path, CTA и альтернативной ветки Фреи; обновлены L4 ожидания в prep threat E2E.
+  → commit 860d861
+
+### Тест-кейсы Sprint 44
+
+- [x] Новый профиль проходит Гл.1 main path до Крепости/Командира без обязательного захода на арену (auto E2E: Sprint 44; unit: worldMap).
+- [x] Optional side quest явно выглядит необязательным и не блокирует основной путь (auto E2E: Sprint 44; unit: worldMap).
+- [x] После боя главный CTA ведёт к следующему осмысленному шагу: next battle, workshop upgrade или preparation (auto E2E: Sprint 44; unit: projected main-path helper).
+- [x] У Фреи при наличии очка навыка можно выбрать доступный узел "Природа", а не только recommended "Свет" (unit + auto E2E: Sprint 44).
+- [x] Recommended node подсвечивается как совет, но альтернативная доступная ветка кликабельна (auto E2E: Sprint 44).
+- [x] `canUnlock` и UI recommendation не расходятся: доступный узел любой ветки кликабелен (unit + auto E2E: Sprint 44).
+- [x] Крепость/Командир сложные, но достижимы после линейных обязательных апгрейдов без гринда арены (auto: balance assertions + no-arena E2E; ручное ощущение сложности остаётся dogfooding-риском).
+
+**Проверки:** `npm test` 292/292 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run build` PASS · `npm run test:e2e` 102/102 PASS · pre-commit `lint:agent-env`/`lint:docs`/`lint:exports`/`lint:feedback`/`lint:process`/`npm test`/`lint:types` PASS.
+
+**Отклонения от дока:** нет. Субъективная честность Крепости не заменяет ручной плейтест; автоматика закрывает путь, CTA, кликабельность веток и числовой баланс.
+
+→ [reference/chapter1-linear-progression-gate.md](design/reference/chapter1-linear-progression-gate.md)
+
+---
+
 ## Спринт 43 — Честный ручной режим команды
 
 **Тема:** игрок сначала честно управляет одним героем, затем двумя, чувствует предел ручного микроконтроля и только после этого получает автоматизацию как облегчение.
