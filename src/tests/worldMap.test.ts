@@ -16,6 +16,37 @@ function makeMap(store?: Map<string, string>) {
 }
 
 describe('worldMap chapter 2 progression', () => {
+  it('ведёт Chapter 1 main path к Крепости и Командиру без обязательной арены', () => {
+    const wm = makeMap();
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s1');
+
+    wm.markCompleted('s1');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s2');
+
+    wm.markCompleted('s2');
+    expect(wm.getState('side1')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s3');
+
+    wm.markCompleted('s3');
+    expect(wm.getState('farm1')).toBe('available');
+    expect(wm.getState('s4')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s4');
+
+    wm.markCompleted('s4');
+    expect(wm.getState('farm1')).toBe('available');
+    expect(wm.getState('boss1')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('boss1');
+  });
+
+  it('проецирует следующий main-path узел для post-battle CTA до сохранения результата', () => {
+    const wm = makeMap();
+    wm.markCompleted('s1');
+    wm.markCompleted('s2');
+    wm.markCompleted('s3');
+
+    expect(wm.getSuggestedMainPathNode('s4')?.id).toBe('boss1');
+  });
+
   it('открывает узлы главы 2 цепочкой после boss1', () => {
     const wm = makeMap();
     expect(wm.getState('s5')).toBe('locked');

@@ -505,10 +505,10 @@ test.describe('arena battle prep', () => {
     await openPreparation(page, 'Крепость');
 
     await clickSceneEntity(page, 'Громила');
-    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('175');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('165');
 
     await clickSceneEntity(page, 'Громила 2');
-    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('170');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('160');
   });
 
   test('layout: inspector над footer в #battle-script-flow; состав в #tab-party (Sprint 42 D: threats убран)', async ({ page }) => {

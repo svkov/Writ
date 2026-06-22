@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { roster, CHARACTER_DEFS, Roster } from '../core/roster';
+import { canUnlock } from '../core/skillTree';
 
 beforeEach(() => {
   roster.reset();
@@ -463,6 +464,24 @@ describe('Быстрые апгрейды мастерской', () => {
       kind: 'skill',
       nodeId: 'healer_light_1',
     }));
+  });
+
+  it('оставляет recommendation подсказкой: Фрея может выбрать Природу вместо Света', () => {
+    roster.unlock('healer');
+    const healer = roster.getState('healer')!;
+    healer.skillPoints = 1;
+
+    expect(roster.getNextWorkshopActionable()).toEqual(expect.objectContaining({
+      charId: 'healer',
+      section: 'skills',
+      kind: 'skill',
+      nodeId: 'healer_light_1',
+    }));
+    expect(canUnlock(healer, 'healer_nature_1')).toBe(true);
+
+    expect(roster.unlockSkillNode('healer', 'healer_nature_1')).toBe(true);
+    expect(healer.unlockedNodes).toContain('healer_nature_1');
+    expect(healer.unlockedNodes).not.toContain('healer_light_1');
   });
 
   it('подсвечивает очевидный предмет, если слот пустой', () => {

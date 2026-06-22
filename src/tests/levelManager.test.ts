@@ -183,8 +183,8 @@ describe('levelManager sprint 40 enemy card mapping', () => {
     expect(card2!.name).toBe('Громила 2');
     expect(card1!.count).toBe(1);
     expect(card2!.count).toBe(1);
-    expect(card1!.hp).toBe(175);
-    expect(card2!.hp).toBe(170);
+    expect(card1!.hp).toBe(165);
+    expect(card2!.hp).toBe(160);
 
     expect(levelManager.getEnemyCardByEntityId('nonexistent-id')).toBeNull();
   });
@@ -205,8 +205,8 @@ describe('chapter 1 challenge curve', () => {
     const enemyCounts = snapshots.map(snapshot => snapshot.enemyCount);
 
     expect(enemyCounts).toEqual([1, 2, 3, 5]);
-    expect(totalHp).toEqual([120, 235, 425, 675]);
-    expect(maxAtk).toEqual([14, 17, 18, 20]);
+    expect(totalHp).toEqual([120, 235, 425, 625]);
+    expect(maxAtk).toEqual([14, 17, 18, 19]);
     expect(snapshots[1].supportCount).toBe(1);
     expect(snapshots[2].supportCount).toBe(1);
     expect(snapshots[3].supportCount).toBe(2);

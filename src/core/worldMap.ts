@@ -25,9 +25,9 @@ export const NODE_ICONS: Record<NodeType, string> = {
 
 export const NODE_TYPE_LABELS: Record<NodeType, string> = {
   story: 'Сюжет',
-  side:  'Квест',
+  side:  'Необязательный квест',
   boss:  'Босс',
-  farm:  'Ферма',
+  farm:  'Тренировка',
 };
 
 const WORLD_NODES: WorldNode[] = [
@@ -173,6 +173,14 @@ export class WorldMapManager {
     return WORLD_NODES.find(n => n.id === id);
   }
 
+  getSuggestedMainPathNode(completedNodeId?: string): WorldNode | null {
+    return WORLD_NODES.find((node) =>
+      node.col === 0 &&
+      (node.type === 'story' || node.type === 'boss') &&
+      this.getProjectedState(node, completedNodeId) === 'available'
+    ) ?? null;
+  }
+
   getState(nodeId: string): NodeState {
     return this.nodeStates.get(nodeId) ?? 'locked';
   }
@@ -207,6 +215,20 @@ export class WorldMapManager {
         this.nodeStates.set(node.id, 'available');
       }
     }
+  }
+
+  private getProjectedState(node: WorldNode, completedNodeId?: string): NodeState {
+    const current = this.getState(node.id);
+    if (!completedNodeId) return current;
+    if (node.id === completedNodeId) return node.repeatable ? 'available' : 'completed';
+    if (
+      current === 'locked' &&
+      node.unlockCondition.type === 'complete' &&
+      node.unlockCondition.nodeId === completedNodeId
+    ) {
+      return 'available';
+    }
+    return current;
   }
 
   private load() {

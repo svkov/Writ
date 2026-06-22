@@ -276,13 +276,13 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Громила', x: 300, y: 120, width: 100, height: 100, color: 0xe74c3c,
-        hp: 175, atk: 20, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 165, atk: 19, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Громила 2', x: 450, y: 120, width: 100, height: 100, color: 0xc0392b,
-        hp: 170, atk: 20, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 160, atk: 19, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
-        hp: 130, atk: 20, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
+        hp: 120, atk: 18, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
         charKind: 'warlock',
-        statusSkill: { type: 'burn', duration: 3.0, power: 10, cooldown: 4.2 },
+        statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 4.2 },
         preview: {
           roleLabel: 'Опасный урон',
           summary: 'Поджигает текущую цель и быстро прожигает тонких героев.',
@@ -294,16 +294,16 @@ const LEVELS: LevelDef[] = [
           weaknesses: ['Низкая защита', 'Быстрый фокус до повторного заклинания'],
         } },
       { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
-        hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.4 }, charKind: 'enemy_healer',
         preview: {
           roleLabel: 'Лечит',
           summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
           focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
         } },
       { name: 'Лекарь 2', x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
-        hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.4 }, charKind: 'enemy_healer',
         preview: {
           roleLabel: 'Лечит',
           summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
@@ -1425,12 +1425,18 @@ class LevelManager {
     replayRecorder.finishRecording({ resultLabel: 'Победа' });
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
     const nextWorkshopAction = roster.getNextWorkshopActionable();
+    const nextMainPathNode = this.currentNodeId
+      ? worldMap.getSuggestedMainPathNode(this.currentNodeId)
+      : worldMap.getSuggestedMainPathNode();
+    const nextBattleDescription = nextMainPathNode
+      ? `Следующий основной бой: «${nextMainPathNode.name}». Необязательные ветки можно оставить на потом.`
+      : 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай доступный основной бой.';
     const pickedItem = await showPostBattleOverlay({
       outcome: 'victory',
       battleLabel: this.currentNodeName,
       elapsedSec: timeSec,
       partyHp: heroStats,
-      primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'Следующий бой',
+      primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'К следующему бою',
       summaryLines: [
         ...this.consumePendingResultNotes(),
         `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
@@ -1457,11 +1463,13 @@ class LevelManager {
       nextStep: nextWorkshopAction
         ? {
           label: 'Быстрый апгрейд готов',
-          description: nextWorkshopAction.description,
+          description: nextMainPathNode
+            ? `${nextWorkshopAction.description} Затем возвращайся к бою «${nextMainPathNode.name}».`
+            : nextWorkshopAction.description,
         }
         : {
-          label: 'Можно идти дальше',
-          description: 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай следующий бой.',
+          label: nextMainPathNode ? `Следующий бой: ${nextMainPathNode.name}` : 'Можно идти дальше',
+          description: nextBattleDescription,
         },
       celebration: celebrateFirstAutoWin ? {
         title: 'Ты автоматизировал бой!',
