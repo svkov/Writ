@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-22 — First-auto-win follows Sprint 43 manual-first L4 unlock flow
+
+- **Статус:** accepted
+- **Контекст:** Sprint 43 переносит automation unlock с L2 на ручную победу в L4. На карте Главы 1 есть два последовательных story-узла с `levelId=4` (`Крепость` и `Командир крепости`), поэтому первая авто-победа после unlock-а может произойти на том же `levelId=4`, а не на `AUTOMATION_UNLOCK_LEVEL_ID + 1`.
+- **Решение:** `AUTOMATION_UNLOCK_LEVEL_ID = 4`; `shouldCelebrateFirstAutoWin` проверяет `levelId === AUTOMATION_UNLOCK_LEVEL_ID` плюс уже существующие условия `automationUnlocked`, `scriptRunning`, `wonWithoutInput`, `!skipped`, story mode и `!firstAutoWinShown`. Ручная победа на узле unlock-а не празднуется, потому что `scriptRunning === false`.
+- **Инвариант:** first-auto-win celebration остаётся привязанной к unlock-flow, а не к "первой случайной поздней авто-победе". При изменении world-map level ids или момента unlock-а нужно обновлять `src/core/firstAutoWin.ts`, `src/core/levelManager.ts` и тесты вместе.
+- **Затронутые системы:** `src/core/firstAutoWin.ts`, `src/core/levelManager.ts`, `src/core/roster.ts`, `src/tests/firstAutoWin.test.ts`, `src/tests/e2e/sprint27.spec.ts`, Chapter 1 smoke.
+- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md)
+
 ## 2026-06-22 — Script rules stay one-action-per-tick; parallel is novice UI framing
 
 - **Статус:** accepted
@@ -51,7 +60,7 @@
 - **Решение:** в бою существует одна active manual entity. `InputSystem` владеет выбором active battle entity; `BattleSystem` только исполняет действие выбранной entity; `uiManager` отображает active hero и его слоты. Prep focus (`focusedCharId`) не является боевым selection. Быстрые переключатели героев используют `e.code` и не зависят от раскладки; стартовая рекомендация — `KeyZ/KeyX/KeyC` для героев 1-3, `Digit1/2/3` остаются skill slots.
 - **Инвариант:** ручная атака и manual skill activation маршрутизируются через active battle entity для любого героя с поддержанным manual-slot contract. Новые хоткеи используют `e.code`, игнорируют `input/select/textarea`, не срабатывают с `Ctrl/Meta`, и не конфликтуют с `Q/W/E`, `Space`, `Digit1/2/3`.
 - **Затронутые системы:** `src/core/inputSystem.ts`, `src/core/battleSystem.ts`, `src/ui/uiManager.ts`, `src/core/levelManager.ts`, `src/core/roster.ts`, E2E manual-control tests.
-- **Ссылки:** [team-manual-control](../design/active/team-manual-control.md), [PT 2026-06-22 lorwok](../playtests/2026-06-22-lorwok.md)
+- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md), [PT 2026-06-22 lorwok](../playtests/2026-06-22-lorwok.md)
 
 ## 2026-06-22 — First-auto-win level gate superseded by unlock-flow dependent gate
 
@@ -60,7 +69,7 @@
 - **Решение:** числовой invariant "L3" больше не является продуктовым законом для будущего скоупа. Сохраняется системное правило: first-auto-win celebration показывается только на первом story level, где автоматизация уже разблокирована и игрок может выиграть без ручного input. При переносе unlock dev обязан обновить `shouldCelebrateFirstAutoWin` и тесты под новый unlock-flow, а старый L3-only тест заменить.
 - **Инвариант:** first-auto-win celebration привязана к unlock-flow, а не к случайному позднему auto-win. Нельзя чинить caller-патчем; правило остаётся в `src/core/firstAutoWin.ts` и покрывается unit tests.
 - **Затронутые системы:** `src/core/firstAutoWin.ts`, `src/core/levelManager.ts`, `src/tests/firstAutoWin.test.ts`, manual-first/automation unlock flow.
-- **Ссылки:** [team-manual-control](../design/active/team-manual-control.md), [guided-skill-automation](../design/active/guided-skill-automation.md)
+- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md), [guided-skill-automation](../design/active/guided-skill-automation.md)
 
 ## 2026-06-21 — First-auto-win celebration level gate invariant
 

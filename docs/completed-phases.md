@@ -6,6 +6,40 @@
 
 ---
 
+## Спринт 43 — Честный ручной режим команды
+
+**Тема:** игрок сначала честно управляет одним героем, затем двумя, чувствует предел ручного микроконтроля и только после этого получает автоматизацию как облегчение.
+
+- [x] **Battle active hero contract** — `InputSystem` владеет active battle entity; `uiManager` показывает active hero в skill bar; клики по союзнику на canvas и `KeyZ/KeyX/KeyC` синхронизируют input/UI/render selection.
+  → commits 32d7bea, a39f3af
+- [x] **Единый manual skill bar** — базовая атака (`Space`) и skill slots (`1/2/...`) работают через один контракт для Лиры, Фреи, Эйтана и будущих героев с `SkillComponent` + tree `activeSkills`.
+  → commit 32d7bea
+- [x] **Hero select hotkeys** — `KeyZ/KeyX/KeyC` выбирают героев 1-3 только в battle mode, игнорируют `input/select/textarea`, `Ctrl/Meta`, не занимают `Digit1/2/3`.
+  → commit 32d7bea
+- [x] **Manual-first progression** — Фрея открывается после L1, automation unlock перенесён на победу L4; L1-L4 остаются manual-only при свежем профиле; first-auto-win перенесён на новый unlock-flow с повторным `levelId=4`.
+  → commit 32d7bea
+- [x] **Regression coverage** — чистые тесты `inputSystem`, `levelManager`, `firstAutoWin`, `roster`; E2E `sprint43.spec.ts` + обновлённый Chapter 1 smoke/Sprint 24/Sprint 27.
+  → commit 32d7bea
+
+### Тест-кейсы Sprint 43
+
+- [x] Новый профиль проходит первый бой одним героем без доступной автоматизации (auto E2E: Sprint 24/Chapter 1 smoke).
+- [x] После открытия второго героя игрок может выбрать каждого героя мышью и клавиатурой (auto E2E: Sprint 43).
+- [x] Боевые кнопки/хоткеи применяют действие выбранного героя, а UI показывает active hero (auto E2E: Sprint 43).
+- [x] `KeyZ/KeyX/KeyC` выбирают героев 1-3 только в battle mode; в полях ввода не срабатывают (unit + auto E2E: Sprint 43).
+- [x] Фрея/Эйтан могут выполнить базовую ручную атаку и свой доступный skill через тот же skill bar contract, что Лира (auto E2E: Sprint 43).
+- [x] Два manual-only боя с двумя героями проходимы без скриптов (auto E2E: Sprint 43).
+- [x] Автоматизация до unlock-а заблокирована/объяснена и не запускается скрыто (unit + auto E2E: Sprint 24/43/Chapter 1 smoke).
+- [ ] Финальное dogfooding 10-15 минут человеком: проверить субъективный сигнал "ручной микроконтроль начинает утомлять" до automation.
+
+**Проверки:** `npm test` 289/289 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run build` PASS · `npm run test:e2e` 100/100 PASS · pre-commit `lint:process`/`lint:feedback`/`lint:agent-env`/`lint:types` PASS.
+
+**Отклонения от дока:** first-auto-win не перенесён на `AUTOMATION_UNLOCK_LEVEL_ID + 1`: из-за двух последовательных story-узлов с `levelId=4` первая auto-победа после L4 unlock-а происходит на следующем узле с тем же `levelId=4`. Инвариант зафиксирован в decision-log и `firstAutoWin.test.ts`.
+
+→ [reference/team-manual-control.md](design/reference/team-manual-control.md)
+
+---
+
 ## Спринт 42 — arena-prep fixes v4: 9 багов из плейтеста после Sprint 41
 
 **Тема:** закрыть 9 багов из owner dogfooding после merge Sprint 41: правая панель не адаптируется к `#bottom-bar` (resize + скролл), speed-кнопки запускают бой в planning, toggle состава не работает, canvas-click не проваливается в тактику, лишний блок «Угрозы и цели», `starter_focus` хардкодит `precise_shot`, плашка first-auto-win на L6 (системный фикс через инвариант), Натиск использует старый modal-prep.
