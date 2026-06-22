@@ -292,7 +292,7 @@ export class UIManager {
     });
 
     window.addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement).matches('input, select, textarea')) return;
+      if (e.target instanceof Element && e.target.matches('input, select, textarea')) return;
       if (e.code === 'KeyQ') this.switchTab('skills');
       else if (e.code === 'KeyW') this.switchTab('script');
       else if (e.code === 'KeyE') this.switchTab('party');
