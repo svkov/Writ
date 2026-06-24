@@ -20,6 +20,10 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-24 · Спринт 46
+
+- **[code-smell]** L2 prep path не всегда давал стабильный `characterClass` metadata в `enemyCards` для guided priority lesson, хотя mission summary уже содержал `Лекарь`/`Громила`; lesson мог не появиться в focused E2E. Добавлен локальный fallback по mission summary только для explanatory copy, без изменения боевой модели врагов · воспроизв.: раз · где: `src/ui/arenaPrepScreen.ts`, `src/tests/e2e/sprint46.spec.ts` · проверено: да · статус: fixed · действие: коммит `32d3efa feat: guided target priorities`, после него full E2E 106/106 PASS
+
 ## 2026-06-24 · Спринт 45
 
 - **[code-smell]** analyzer feedback из Sprint 45 рендерился и в read-only `NodeEditor`, который используется в battle flow, из-за чего полный E2E на throttled/low-battery машине резко замедлялся без продуктовой пользы. Feedback теперь добавляется только в редактируемом редакторе · воспроизв.: иногда, сильнее на throttled машине · где: `src/ui/nodeEditor.ts` · проверено: да · статус: fixed · действие: коммит `3878c3a fix: skip analyzer feedback in read-only editor`, после него full E2E 103/103 PASS
