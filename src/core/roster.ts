@@ -59,6 +59,7 @@ interface RosterSaveData {
   automationUnlocked?: boolean;
   firstAutoWinShown?: boolean;
   firstEditorTutorialSeen?: boolean;
+  skillAutomationLessonSeen?: boolean;
 }
 
 export interface CharacterCombatStatsView {
@@ -142,7 +143,7 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     baseAtk: 5,
     baseDef: 3,
     baseCd: 2.0,
-    unlockAfterLevel: 2,
+    unlockAfterLevel: 1,
     hpPerLevel: 8,
     atkPerLevel: 0.5,
     defPerLevel: 0.5,
@@ -234,6 +235,7 @@ export class Roster {
   private automationUnlocked = false;
   private firstAutoWinShown = false;
   private firstEditorTutorialSeen = false;
+  private skillAutomationLessonSeen = false;
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -247,6 +249,7 @@ export class Roster {
     this.automationUnlocked = false;
     this.firstAutoWinShown = false;
     this.firstEditorTutorialSeen = false;
+    this.skillAutomationLessonSeen = false;
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
         id: def.id,
@@ -313,7 +316,11 @@ export class Roster {
   }
 
   hasSeenFirstEditorTutorial(): boolean {
-    return this.firstEditorTutorialSeen;
+    return this.hasSeenSkillAutomationLesson();
+  }
+
+  hasSeenSkillAutomationLesson(): boolean {
+    return this.skillAutomationLessonSeen;
   }
 
   markFirstAutoWinShown(): boolean {
@@ -324,7 +331,12 @@ export class Roster {
   }
 
   markFirstEditorTutorialSeen(): boolean {
-    if (this.firstEditorTutorialSeen) return false;
+    return this.markSkillAutomationLessonSeen();
+  }
+
+  markSkillAutomationLessonSeen(): boolean {
+    if (this.skillAutomationLessonSeen) return false;
+    this.skillAutomationLessonSeen = true;
     this.firstEditorTutorialSeen = true;
     this.save();
     return true;
@@ -664,7 +676,8 @@ export class Roster {
       this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
       this.automationUnlocked = this.resolveAutomationUnlocked(parsed, restoredStates);
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
-      this.firstEditorTutorialSeen = this.resolveFirstEditorTutorialSeen(parsed, restoredStates);
+      this.skillAutomationLessonSeen = this.resolveSkillAutomationLessonSeen(parsed, restoredStates);
+      this.firstEditorTutorialSeen = this.skillAutomationLessonSeen;
     } catch {
       this.reset();
     }
@@ -698,10 +711,14 @@ export class Roster {
     return this.resolveAutomationUnlocked(parsed, restoredStates);
   }
 
-  private resolveFirstEditorTutorialSeen(
+  private resolveSkillAutomationLessonSeen(
     parsed: Partial<RosterSaveData>,
     restoredStates: Map<string, CharacterState>,
   ): boolean {
+    if (typeof parsed.skillAutomationLessonSeen === 'boolean') {
+      return parsed.skillAutomationLessonSeen;
+    }
+
     if (typeof parsed.firstEditorTutorialSeen === 'boolean') {
       return parsed.firstEditorTutorialSeen;
     }
@@ -717,6 +734,7 @@ export class Roster {
       automationUnlocked: this.automationUnlocked,
       firstAutoWinShown: this.firstAutoWinShown,
       firstEditorTutorialSeen: this.firstEditorTutorialSeen,
+      skillAutomationLessonSeen: this.skillAutomationLessonSeen,
     } satisfies RosterSaveData));
   }
 }

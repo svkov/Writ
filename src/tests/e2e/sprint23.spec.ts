@@ -69,7 +69,7 @@ test.describe('Спринт 23 — формация и агр', () => {
     for (const height of [720, 980]) {
       await page.setViewportSize({ width: 1400, height });
       await loadBattle(page, {
-        levelId: 5,
+        levelId: 7,
         selectedCharIds: ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'],
         label: `Спринт 23 · ${height}`,
       });
@@ -217,7 +217,7 @@ test.describe('Спринт 23 — формация и агр', () => {
   test('лог показывает имена скиллов вместо slug-ов', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 820 });
     await loadBattle(page, {
-      levelId: 4,
+      levelId: 6,
       selectedCharIds: ['archer', 'healer', 'paladin'],
       label: 'Спринт 23 · skill names',
     });

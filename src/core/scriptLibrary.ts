@@ -65,6 +65,10 @@ export class ScriptLibrary {
 
   updateActiveRules(charId: string, script: CharacterScriptInput) {
     const library = this.data[charId];
+    if (!library) {
+      this.ensureCharacter(charId, script);
+      return;
+    }
     const preset = library?.presets.find(item => item.id === library.active);
     if (!preset) return;
     preset.script = normalizeCharacterScript(script);

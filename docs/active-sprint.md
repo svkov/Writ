@@ -15,58 +15,18 @@
 
 ## Текущий спринт
 
-## Спринт 43 — Честный ручной режим команды
+Нет активного спринта. Следующий пакет после Sprint 49 должен пройти PM/architect gate перед разработкой.
 
-**Тема:** игрок сначала честно управляет одним героем, затем двумя, чувствует предел ручного микроконтроля и только после этого получает автоматизацию как облегчение.
+## Architecture Gate Next
 
-**Design-doc:** [team-manual-control](design/active/team-manual-control.md)
-
-**Задачи:**
-
-- [ ] Ввести единый battle active hero contract: выбранный герой определяет боевые кнопки/хоткеи, UI явно показывает active hero.
-- [ ] Унифицировать manual skill bar для Лиры/Фреи/Эйтана: базовая атака и доступные skill slots работают для каждого героя через один контракт.
-- [ ] Добавить hotkeys выбора героев `KeyZ/KeyX/KeyC` только в battle mode, без срабатывания в `input/select/textarea`.
-- [ ] Перенастроить manual-first progression: второй герой появляется до automation unlock, несколько боёв остаются manual-only, automation до unlock-а заблокирована/объяснена.
-- [ ] Покрыть routing/manual-first чистыми тестами и E2E-сценариями; пройти DoD из `docs/agent-workflow.md`.
-
-### Порядок и зависимости
-
-Sprint 43 — первый спринт нового Core loop 2.0 follow-up и должен идти перед Sprint 44: линейная Глава 1 и баланс Крепости зависят от нового manual-first unlock timing.
-
-Дальше пакет идёт последовательно: 43 → 44 → 45 → 46.
-
-### Общие файлы пакета 43–46
-
-| Файл/зона | Почему общий |
-|-----------|--------------|
-| `src/core/levelManager.ts` | unlock timing, порядок Гл.1, баланс main path |
-| `src/core/roster.ts` | profile flags/unlocks, совместимость старых сейвов |
-| `src/ui/arenaPrepScreen.ts` | gated automation, guided editor lessons |
-| `src/ui/scriptEditorControls.ts` | shared editor controls для следующих спринтов |
-| `src/tests/e2e/` | manual-first, progression и guided editor сценарии |
-
-### Тест-кейсы Sprint 43
-
-- [ ] Новый профиль проходит первый бой одним героем без доступной автоматизации.
-- [ ] После открытия второго героя игрок может выбрать каждого героя мышью и клавиатурой.
-- [ ] Боевые кнопки/хоткеи применяют действие выбранного героя, а UI показывает active hero.
-- [ ] `KeyZ/KeyX/KeyC` выбирают героев 1–3 только в battle mode; в полях ввода не срабатывают.
-- [ ] Фрея/Эйтан могут выполнить базовую ручную атаку и свой доступный skill через тот же skill bar contract, что Лира.
-- [ ] Два manual-only боя с двумя героями проходимы без скриптов.
-- [ ] Автоматизация до unlock-а заблокирована/объяснена и не запускается скрыто.
+- [x] [post-sprint47-ui-onboarding-cleanup](design/reference/post-sprint47-ui-onboarding-cleanup.md) — P1, `done`: Sprint 48 реализован; hotkey registry, guided overlay, right panel simplification, editor sync и combat log docking закрыты без изменения runtime semantics.
+- [x] [parallel-default-rule-semantics](design/reference/parallel-default-rule-semantics.md) — P1, `done`: Sprint 49 реализован; новые/default scripts используют `version: 3`, runtime оценивает правила независимо и выбирает максимум одно действие через arbitration/debug contract; v1/v2 остаются compat без silent migration.
 
 ## Roadmap
 
 Ближайший блок [Core loop 2.0](design/epics/core-loop-2.md) и стабилизационные спринты 38–42 закрыты функционально, но внешний плейтест lorwok показал P1-разрыв: игроку нужно дольше поиграть руками, затем линейно пройти Гл.1 без обязательного гринда и только после этого получить обученную автоматизацию без пресетов.
 
-Следующий пакет должен пройти architect gate перед разработкой:
-
-| Спринт | Цель | Док |
-|--------|------|-----|
-| 43 | Честный ручной режим команды: 1 герой -> 2 героя -> усталость от микроконтроля | [team-manual-control](design/active/team-manual-control.md) |
-| 44 | Линейная Глава 1 без обязательной арены + настоящие ветки навыков | [chapter1-linear-progression-gate](design/active/chapter1-linear-progression-gate.md) |
-| 45 | Первое правило автоматизации навыка без пресетов, с автодополнением и диагностикой | [guided-skill-automation](design/active/guided-skill-automation.md) |
-| 46 | Обучение приоритетам атак + параллельная модель правил по умолчанию | [guided-target-priorities-parallel-rules](design/active/guided-target-priorities-parallel-rules.md) |
+Следующий пакет после Sprint 46 должен пройти PM/architect gate перед разработкой.
 
 Технический ускоряющий бэклог остаётся важным, но уступает этому продуктово подтверждённому P1-разрыву до повторной проверки хука.
 

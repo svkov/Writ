@@ -133,18 +133,19 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       return actionable;
     }
 
-    function syncSelectedSkillNode(preferredNodeId?: string | null) {
+    function syncSelectedSkillNode(preferredNodeId?: string | null, forcePreferred = false) {
       const tree = selectedCharId ? getTree(selectedCharId) : null;
       const allNodes = tree?.branches.flatMap(branch => branch.nodes) ?? [];
       if (!allNodes.length) {
         selectedSkillNodeId = null;
         return;
       }
-      if (preferredNodeId && allNodes.some(node => node.id === preferredNodeId)) {
+      const hasSelectedNode = !!selectedSkillNodeId && allNodes.some(node => node.id === selectedSkillNodeId);
+      if (preferredNodeId && (forcePreferred || !hasSelectedNode) && allNodes.some(node => node.id === preferredNodeId)) {
         selectedSkillNodeId = preferredNodeId;
         return;
       }
-      if (!selectedSkillNodeId || !allNodes.some(node => node.id === selectedSkillNodeId)) {
+      if (!hasSelectedNode) {
         selectedSkillNodeId = allNodes[0].id;
       }
     }
@@ -158,14 +159,14 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         recruitPanelOpen = false;
       }
       if (actionable.kind === 'skill') {
-        syncSelectedSkillNode(actionable.nodeId ?? null);
+        syncSelectedSkillNode(actionable.nodeId ?? null, true);
       }
     }
 
     function selectChar(charId: string) {
       selectedCharId = charId;
       const actionable = roster.getNextWorkshopActionable();
-      syncSelectedSkillNode(actionable?.charId === charId && actionable.kind === 'skill' ? actionable.nodeId ?? null : null);
+      syncSelectedSkillNode(actionable?.charId === charId && actionable.kind === 'skill' ? actionable.nodeId ?? null : null, true);
       renderRoster();
       renderRight();
     }
@@ -509,7 +510,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           selectedCharId = recruit.id;
           activeSection = 'characters';
           recruitPanelOpen = false;
-          syncSelectedSkillNode();
+          syncSelectedSkillNode(null, true);
           refreshEssence();
           renderRoster();
           renderRight();
@@ -529,7 +530,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       const topCard = document.createElement('section');
       topCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
-      topCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">НАВЫКИ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Выбери узел слева, чтобы увидеть payoff. Если после боя есть очко навыка, следующий рекомендуемый узел уже подсвечен.</div>`;
+      topCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">НАВЫКИ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Выбери узел слева, чтобы увидеть payoff. Рекомендуемый узел отмечен как совет; любой доступный узел изучается за очко навыка.</div>`;
       container.appendChild(topCard);
 
       const layout = document.createElement('div');
@@ -542,6 +543,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       treeCard.appendChild(treeContainer);
       renderSkillTree(treeContainer, charId, {
         selectedNodeId: selectedSkillNodeId,
+        recommendedNodeId: actionable?.charId === charId && actionable.kind === 'skill'
+          ? actionable.nodeId ?? null
+          : null,
         onNodeSelected: (nodeId) => {
           selectedSkillNodeId = nodeId;
           renderRight();
@@ -663,7 +667,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     if (selectedCharId) {
       syncSelectedSkillNode(initialActionable?.charId === selectedCharId && initialActionable.kind === 'skill'
         ? initialActionable.nodeId ?? null
-        : null);
+        : null, true);
     }
     renderRoster();
     renderRight();

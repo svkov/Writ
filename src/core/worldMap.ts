@@ -25,9 +25,9 @@ export const NODE_ICONS: Record<NodeType, string> = {
 
 export const NODE_TYPE_LABELS: Record<NodeType, string> = {
   story: 'Сюжет',
-  side:  'Квест',
+  side:  'Необязательный квест',
   boss:  'Босс',
-  farm:  'Ферма',
+  farm:  'Тренировка',
 };
 
 const WORLD_NODES: WorldNode[] = [
@@ -54,71 +54,78 @@ const WORLD_NODES: WorldNode[] = [
   },
   {
     id: 's3', type: 'story', name: 'Логово громил',
-    enemies: 'Громила + Страж + Лекарь', levelId: 3,
+    enemies: 'Лекарь + Громила ×2', levelId: 3,
     col: 0, row: 2,
     unlockCondition: { type: 'complete', nodeId: 's2' },
     repeatable: false,
   },
   {
     id: 'farm1', type: 'farm', name: 'Арена',
-    enemies: 'Громила + Страж + Лекарь', levelId: 3,
+    enemies: 'Лекарь + Громила ×2', levelId: 3,
     col: 1, row: 2,
     unlockCondition: { type: 'complete', nodeId: 's3' },
     repeatable: true,
   },
   {
-    id: 's4', type: 'story', name: 'Крепость',
-    enemies: 'Громила ×2 + Колдун + Лекарь ×2', levelId: 4,
+    id: 's4', type: 'story', name: 'Два лекаря',
+    enemies: 'Лекарь ×2 + Громила ×2', levelId: 4,
     col: 0, row: 3,
     unlockCondition: { type: 'complete', nodeId: 's3' },
     repeatable: false,
   },
   {
-    id: 'boss1', type: 'boss', name: 'Командир крепости',
-    enemies: 'Громила ×2 + Колдун + Лекарь ×2', levelId: 4,
+    id: 's4b', type: 'story', name: 'Страж у ворот',
+    enemies: 'Громила + Страж + Лекарь', levelId: 5,
     col: 0, row: 4,
     unlockCondition: { type: 'complete', nodeId: 's4' },
     repeatable: false,
   },
   {
-    id: 's5', type: 'story', name: 'Трясины шамана',
-    enemies: '2 Болотника + Шаман', levelId: 5,
+    id: 'boss1', type: 'boss', name: 'Командир крепости',
+    enemies: 'Громила ×2 + Колдун + Лекарь ×2', levelId: 6,
     col: 0, row: 5,
+    unlockCondition: { type: 'complete', nodeId: 's4b' },
+    repeatable: false,
+  },
+  {
+    id: 's5', type: 'story', name: 'Трясины шамана',
+    enemies: '2 Болотника + Шаман', levelId: 7,
+    col: 0, row: 6,
     unlockCondition: { type: 'complete', nodeId: 'boss1' },
     repeatable: false,
   },
   {
     id: 'side2', type: 'side', name: 'Затонувший алтарь',
-    enemies: '2 Болотника + Шаман', levelId: 5,
-    col: 1, row: 5,
+    enemies: '2 Болотника + Шаман', levelId: 7,
+    col: 1, row: 6,
     unlockCondition: { type: 'complete', nodeId: 's5' },
     repeatable: false,
   },
   {
     id: 's6', type: 'story', name: 'Пещера эха',
-    enemies: 'Камнеспин + Призыватель', levelId: 6,
-    col: 0, row: 6,
+    enemies: 'Камнеспин + Призыватель', levelId: 8,
+    col: 0, row: 7,
     unlockCondition: { type: 'complete', nodeId: 's5' },
     repeatable: false,
   },
   {
     id: 's7', type: 'story', name: 'Вулканический пролом',
-    enemies: 'Бронебойщик + Щитовик', levelId: 7,
-    col: 0, row: 7,
+    enemies: 'Бронебойщик + Щитовик', levelId: 9,
+    col: 0, row: 8,
     unlockCondition: { type: 'complete', nodeId: 's6' },
     repeatable: false,
   },
   {
     id: 's8', type: 'boss', name: 'Маршал бездны',
-    enemies: 'Пламенный вестник + Маршал бездны', levelId: 8,
-    col: 0, row: 8,
+    enemies: 'Пламенный вестник + Маршал бездны', levelId: 10,
+    col: 0, row: 9,
     unlockCondition: { type: 'complete', nodeId: 's7' },
     repeatable: false,
   },
   {
     id: 'endless1', type: 'farm', name: 'Натиск',
     enemies: 'Бесконечные волны знакомых врагов', levelId: 999,
-    col: 1, row: 8,
+    col: 1, row: 9,
     unlockCondition: { type: 'complete', nodeId: 's8' },
     repeatable: true,
   },
@@ -173,6 +180,14 @@ export class WorldMapManager {
     return WORLD_NODES.find(n => n.id === id);
   }
 
+  getSuggestedMainPathNode(completedNodeId?: string): WorldNode | null {
+    return WORLD_NODES.find((node) =>
+      node.col === 0 &&
+      (node.type === 'story' || node.type === 'boss') &&
+      this.getProjectedState(node, completedNodeId) === 'available'
+    ) ?? null;
+  }
+
   getState(nodeId: string): NodeState {
     return this.nodeStates.get(nodeId) ?? 'locked';
   }
@@ -209,6 +224,20 @@ export class WorldMapManager {
     }
   }
 
+  private getProjectedState(node: WorldNode, completedNodeId?: string): NodeState {
+    const current = this.getState(node.id);
+    if (!completedNodeId) return current;
+    if (node.id === completedNodeId) return node.repeatable ? 'available' : 'completed';
+    if (
+      current === 'locked' &&
+      node.unlockCondition.type === 'complete' &&
+      node.unlockCondition.nodeId === completedNodeId
+    ) {
+      return 'available';
+    }
+    return current;
+  }
+
   private load() {
     const raw = this.storage?.getItem(WORLDMAP_STORAGE_KEY);
     if (!raw) return;
@@ -223,6 +252,9 @@ export class WorldMapManager {
         if (savedState && validStates.has(savedState)) {
           this.nodeStates.set(node.id, savedState);
         }
+      }
+      for (const [nodeId, state] of this.nodeStates.entries()) {
+        if (state === 'completed') this._unlockChildren(nodeId);
       }
     } catch {
       // Битая запись — сбрасываем хранилище, чтобы следующий reload не попал в ту же ловушку

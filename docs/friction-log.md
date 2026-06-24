@@ -20,6 +20,21 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-24 · Спринт 46
+
+- **[code-smell]** L2 prep path не всегда давал стабильный `characterClass` metadata в `enemyCards` для guided priority lesson, хотя mission summary уже содержал `Лекарь`/`Громила`; lesson мог не появиться в focused E2E. Добавлен локальный fallback по mission summary только для explanatory copy, без изменения боевой модели врагов · воспроизв.: раз · где: `src/ui/arenaPrepScreen.ts`, `src/tests/e2e/sprint46.spec.ts` · проверено: да · статус: fixed · действие: коммит `32d3efa feat: guided target priorities`, после него full E2E 106/106 PASS
+
+## 2026-06-24 · Спринт 45
+
+- **[code-smell]** analyzer feedback из Sprint 45 рендерился и в read-only `NodeEditor`, который используется в battle flow, из-за чего полный E2E на throttled/low-battery машине резко замедлялся без продуктовой пользы. Feedback теперь добавляется только в редактируемом редакторе · воспроизв.: иногда, сильнее на throttled машине · где: `src/ui/nodeEditor.ts` · проверено: да · статус: fixed · действие: коммит `3878c3a fix: skip analyzer feedback in read-only editor`, после него full E2E 103/103 PASS
+- **[doc-inaccuracy]** промежуточный docs-коммит Sprint 45 упал на `lint:docs`, когда design-doc уже получил `status: done`, но ещё лежал в `docs/design/active/`; guardrail сработал корректно, порядок closeout был поправлен на "move active->reference вместе со status done" · воспроизв.: раз · где: `npm run lint:docs`, `docs/design/active/first-skill-automation-no-presets.md` · проверено: да · статус: fixed · действие: постоянное правило не менялось, потому что существующий `lint:docs` уже ловит ошибку
+- **[env/auth]** sandboxed `git status/log/diff` продолжает печатать `xcrun_db ... Operation not permitted`, не влияя на результат команд; write-шаги и проверки выполнялись с escalated permissions · воспроизв.: всегда в managed sandbox · где: git-команды в worktree · проверено: да · статус: wontfix · действие: повтор известного ограничения среды, новых инструкций не требуется
+
+## 2026-06-22 · Спринт 44
+
+- **[code-smell]** обработчик `KeyQ/KeyW/KeyE` в `uiManager` вызывал `.matches(...)` на `e.target` без проверки, что target является `Element`; во время E2E это иногда логировало `TypeError: e.target.matches is not a function`, хотя suite не падал. Guard заменён на `e.target instanceof Element && e.target.matches(...)` · воспроизв.: иногда/серией во время E2E · где: `src/ui/uiManager.ts:295` · проверено: да · статус: fixed · действие: коммит `1ac3bb4 fix: guard tab hotkeys event target`, после него full E2E 102/102 PASS без повторения TypeError
+- **[env/auth]** полный Playwright прогон снова шумит proxy error `/e -> 127.0.0.1:4001`, когда локальный telemetry endpoint не поднят, но suite остаётся зелёным · воспроизв.: всегда в текущей среде · где: `npm run test:e2e`, Vite dev server log · проверено: да · статус: wontfix · действие: не блокирует приёмку; Sprint 44 e2e прошёл 102/102, повторяет известный неблокирующий шум Sprint 37/39/40/41/42
+
 ## 2026-06-21 · Спринт 42
 
 - **[doc-inaccuracy]** док и techlead-спека говорили «`AUTOMATION_UNLOCK_LEVEL_ID` (L3=3)», но в коде `AUTOMATION_UNLOCK_LEVEL_ID = 2` (L2 — уровень, где ручная победа разблокирует автоматизацию). Первый auto-win возможен только на L3 = `AUTOMATION_UNLOCK_LEVEL_ID + 1`. Если следовать доку буквально (`levelId === AUTOMATION_UNLOCK_LEVEL_ID`), celebration никогда бы не срабатывал (на L2 старт без скрипта). Реализовано через `+ 1` для соответствия тест-контракту (L3 → true, L6 → false). Инвариант в decision-log отражает реальную семантику · воспроизв.: всегда · где: `src/core/firstAutoWin.ts`, `src/core/levelManager.ts:183` · проверено: да · статус: fixed · действие: decision-log запись уточняет, что L3 = `AUTOMATION_UNLOCK_LEVEL_ID + 1`, а не `AUTOMATION_UNLOCK_LEVEL_ID`

@@ -6,6 +6,7 @@ interface RenderSkillTreeOptions {
   onUpdate?: () => void;
   onNodeSelected?: (nodeId: string) => void;
   selectedNodeId?: string | null;
+  recommendedNodeId?: string | null;
 }
 
 function getNodeState(charId: string, node: SkillNode): NodeState {
@@ -34,7 +35,7 @@ export function renderSkillTree(
   const options: RenderSkillTreeOptions = typeof onUpdateOrOptions === 'function'
     ? { onUpdate: onUpdateOrOptions }
     : (onUpdateOrOptions ?? {});
-  const { onUpdate, onNodeSelected, selectedNodeId } = options;
+  const { onUpdate, onNodeSelected, selectedNodeId, recommendedNodeId } = options;
   container.innerHTML = '';
   container.style.cssText = 'display:flex;flex-direction:column;gap:20px;';
 
@@ -79,16 +80,19 @@ export function renderSkillTree(
       const ns = getNodeState(charId, node);
       const c = NODE_COLORS[ns];
       const isSelected = node.id === selectedNodeId;
+      const isRecommended = node.id === recommendedNodeId;
 
       const el = document.createElement('div');
       el.dataset.skillNode = node.id;
+      el.dataset.skillNodeState = ns;
+      if (isRecommended) el.dataset.skillNodeRecommended = 'true';
       el.style.cssText = [
         `border:1.5px solid ${isSelected ? '#f0c36a' : c.border}`,
         `background:${c.bg}`,
         `color:${c.text}`,
         'border-radius:7px;padding:8px 10px;',
         onNodeSelected || ns === 'available' ? 'cursor:pointer;' : 'cursor:default;',
-        `box-shadow:${isSelected ? '0 0 0 1px rgba(240,195,106,0.28)' : 'none'}`,
+        `box-shadow:${isSelected ? '0 0 0 1px rgba(240,195,106,0.28)' : isRecommended ? '0 0 0 1px rgba(240,195,106,0.16)' : 'none'}`,
         'transition:background .12s,border-color .12s,box-shadow .12s;',
         ns === 'locked' ? 'opacity:0.5;' : '',
       ].join('');
@@ -104,7 +108,7 @@ export function renderSkillTree(
 
       const tierEl = document.createElement('span');
       tierEl.style.cssText = 'font-size:10px;opacity:.7;';
-      tierEl.textContent = ns === 'unlocked' ? '✓' : `T${node.tier}`;
+      tierEl.textContent = ns === 'unlocked' ? '✓' : isRecommended ? 'совет' : `T${node.tier}`;
       nameRow.appendChild(tierEl);
       el.appendChild(nameRow);
 

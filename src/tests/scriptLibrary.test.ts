@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ScriptLibrary } from '../core/scriptLibrary';
 import { Rule } from '../core/scriptEngine';
-import { createPriorityScript } from '../core/scriptEngine';
+import { createParallelScript, createPriorityScript } from '../core/scriptEngine';
 
 class MemoryStorage {
   private values = new Map<string, string>();
@@ -51,5 +51,56 @@ describe('ScriptLibrary', () => {
     library.ensureCharacter('archer', script);
 
     expect(library.getActiveRules('archer')).toEqual(script);
+  });
+
+  it('читает v1/v2/v3 из существующего storage key без auto migration', () => {
+    const storage = new MemoryStorage();
+    const v2 = createPriorityScript([{ id: 'p1', enabled: true, selector: { type: 'enemy_class', value: 'support' } }], rules);
+    const v3 = createParallelScript([{ id: 'p2', enabled: true, selector: { type: 'target_priority', value: 'any' } }], rules);
+    storage.setItem('automate_rpg_script_library_v1', JSON.stringify({
+      archer: {
+        active: 'v1',
+        presets: [
+          { id: 'v1', name: 'Legacy', script: { version: 1, rules } },
+          { id: 'v2', name: 'Priority', script: v2 },
+          { id: 'v3', name: 'Parallel', script: v3 },
+        ],
+      },
+    }));
+
+    const library = new ScriptLibrary(storage);
+
+    expect(library.getActiveRules('archer').version).toBe(1);
+    expect(library.setActive('archer', 'v2')).toBe(true);
+    expect(library.getActiveRules('archer').version).toBe(2);
+    expect(library.setActive('archer', 'v3')).toBe(true);
+    expect(library.getActiveRules('archer').version).toBe(3);
+  });
+
+  it('пишет новый v3 и duplicateActive сохраняет version', () => {
+    const storage = new MemoryStorage();
+    const library = new ScriptLibrary(storage);
+    const script = createParallelScript([{ id: 'p1', enabled: true, selector: { type: 'target_priority', value: 'any' } }], rules);
+
+    library.ensureCharacter('archer', script);
+    const copy = library.duplicateActive('archer', 'Copy');
+    const persisted = JSON.parse(storage.getItem('automate_rpg_script_library_v1')!);
+
+    expect(copy?.script.version).toBe(3);
+    expect(library.getActiveRules('archer').version).toBe(3);
+    expect(Object.keys(persisted)).toEqual(['archer']);
+    expect(persisted.archer.presets.every((preset: { script: { version: number } }) => preset.script.version === 3)).toBe(true);
+  });
+
+  it('updateActiveRules создаёт missing character entry и сохраняет v3', () => {
+    const storage = new MemoryStorage();
+    const library = new ScriptLibrary(storage);
+    const script = createParallelScript([{ id: 'p1', enabled: true, selector: { type: 'target_priority', value: 'any' } }], rules);
+
+    library.updateActiveRules('archer', script);
+
+    const persisted = JSON.parse(storage.getItem('automate_rpg_script_library_v1')!);
+    expect(library.getActiveRules('archer').version).toBe(3);
+    expect(persisted.archer.presets[0].script.version).toBe(3);
   });
 });

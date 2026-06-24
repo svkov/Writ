@@ -24,12 +24,10 @@ export function shouldCelebrateFirstAutoWin(
   if (!context.scriptRunning) return false;
   if (!context.wonWithoutInput) return false;
 
-  // Инвариант: плашка первого авто-berosus показывается только на уровне,
-  // на котором возможна первая авто-победа — это уровень, следующий за разблокировкой
-  // автоматизации (AUTOMATION_UNLOCK_LEVEL_ID + 1). На уровне разблокировки (L2)
-  // ручного выигрыш еще не было; автоматизация становится доступной только после L2.
-  // Если геймер не использовал авто на L3+ и впервые зашёл на L6 — плашка НЕ кажет.
-  // См. docs/architecture/decision-log.md "first-auto-win level gate invariant".
-  const firstAutoWinLevelId = AUTOMATION_UNLOCK_LEVEL_ID + 1;
+  // Инвариант Sprint 43: automation открывается после ручной победы на первом L4-узле.
+  // Следующий story-узел карты тоже использует levelId=4, поэтому первая авто-победа
+  // проверяется по уровню unlock-а, а не по `AUTOMATION_UNLOCK_LEVEL_ID + 1`.
+  // См. docs/architecture/decision-log.md "First-auto-win level gate superseded...".
+  const firstAutoWinLevelId = AUTOMATION_UNLOCK_LEVEL_ID;
   return context.levelId === firstAutoWinLevelId;
 }

@@ -38,16 +38,16 @@ describe('getLevelEnemyCards', () => {
   });
 
   it('возвращает карточку элитного врага с независимыми массивами', () => {
-    const cards = getLevelEnemyCards(3);
+    const cards = getLevelEnemyCards(5);
 
     expect(cards).toHaveLength(2);
     expect(cards[0]).toMatchObject({ name: 'Страж', roleLabel: 'Мешает', rank: 'elite', hp: 175, atk: 16, def: 10 });
     cards[0].tactics.push('изменение из UI');
-    expect(getLevelEnemyCards(3)[0].tactics).not.toContain('изменение из UI');
+    expect(getLevelEnemyCards(5)[0].tactics).not.toContain('изменение из UI');
   });
 
   it('возвращает полную карточку босса', () => {
-    expect(getLevelEnemyCards(4)[0]).toMatchObject({
+    expect(getLevelEnemyCards(6)[0]).toMatchObject({
       name: 'Колдун',
       roleLabel: 'Опасный урон',
       rank: 'boss',
@@ -61,7 +61,7 @@ describe('getLevelEnemyCards', () => {
       name: 'Лекарь',
       roleLabel: 'Лечит',
     });
-    expect(getLevelEnemySummary(4)).toBe('Громила ×2 + Колдун + Лекарь ×2');
+    expect(getLevelEnemySummary(4)).toBe('Громила ×2 + Лекарь ×2');
   });
 
   it('находит карточку врага по имени сущности из сцены', () => {
@@ -69,22 +69,22 @@ describe('getLevelEnemyCards', () => {
       name: 'Лекарь ×2',
       roleLabel: 'Лечит',
     });
-    expect(getLevelEnemyCardByName(4, 'Колдун')).toMatchObject({
+    expect(getLevelEnemyCardByName(6, 'Колдун')).toMatchObject({
       roleLabel: 'Опасный урон',
     });
   });
 
   it('раскрывает карточки новых элит и босса главы 2', () => {
-    expect(getLevelEnemyCards(5)[0]).toMatchObject({ name: 'Шаман', rank: 'elite' });
-    expect(getLevelEnemyCards(8)[0]).toMatchObject({ name: 'Маршал бездны', rank: 'boss' });
+    expect(getLevelEnemyCards(7)[0]).toMatchObject({ name: 'Шаман', rank: 'elite' });
+    expect(getLevelEnemyCards(10)[0]).toMatchObject({ name: 'Маршал бездны', rank: 'boss' });
   });
 
   it('даёт главе 2 явные roleLabel, а не generic fallback по классу', () => {
-    expect(getLevelEnemyCardByName(5, 'Шаман')).toMatchObject({ roleLabel: 'Усиливает' });
-    expect(getLevelEnemyCardByName(6, 'Призыватель')).toMatchObject({ roleLabel: 'Призывает' });
-    expect(getLevelEnemyCardByName(7, 'Бронебойщик')).toMatchObject({ roleLabel: 'Опасный урон' });
-    expect(getLevelEnemyCardByName(7, 'Щитовик')).toMatchObject({ roleLabel: 'Крепкий' });
-    expect(getLevelEnemyCardByName(8, 'Маршал бездны')).toMatchObject({ roleLabel: 'Фазовый босс' });
+    expect(getLevelEnemyCardByName(7, 'Шаман')).toMatchObject({ roleLabel: 'Усиливает' });
+    expect(getLevelEnemyCardByName(8, 'Призыватель')).toMatchObject({ roleLabel: 'Призывает' });
+    expect(getLevelEnemyCardByName(9, 'Бронебойщик')).toMatchObject({ roleLabel: 'Опасный урон' });
+    expect(getLevelEnemyCardByName(9, 'Щитовик')).toMatchObject({ roleLabel: 'Крепкий' });
+    expect(getLevelEnemyCardByName(10, 'Маршал бездны')).toMatchObject({ roleLabel: 'Фазовый босс' });
   });
 });
 
@@ -183,8 +183,8 @@ describe('levelManager sprint 40 enemy card mapping', () => {
     expect(card2!.name).toBe('Громила 2');
     expect(card1!.count).toBe(1);
     expect(card2!.count).toBe(1);
-    expect(card1!.hp).toBe(175);
-    expect(card2!.hp).toBe(170);
+    expect(card1!.hp).toBe(150);
+    expect(card2!.hp).toBe(145);
 
     expect(levelManager.getEnemyCardByEntityId('nonexistent-id')).toBeNull();
   });
@@ -198,31 +198,43 @@ describe('levelManager sprint 40 enemy card mapping', () => {
 });
 
 describe('chapter 1 challenge curve', () => {
-  it('держит монотонный рост давления с L1 по L4', () => {
+  it('держит новую раннюю лестницу L3/L4 без колдунов', () => {
     const snapshots = [1, 2, 3, 4].map(getEnemyLevelSnapshot);
     const totalHp = snapshots.map(snapshot => snapshot.totalHp);
     const maxAtk = snapshots.map(snapshot => snapshot.maxAtk);
     const enemyCounts = snapshots.map(snapshot => snapshot.enemyCount);
 
-    expect(enemyCounts).toEqual([1, 2, 3, 5]);
-    expect(totalHp).toEqual([120, 235, 425, 675]);
-    expect(maxAtk).toEqual([14, 17, 18, 20]);
+    expect(enemyCounts).toEqual([1, 2, 3, 4]);
+    expect(totalHp).toEqual([120, 235, 370, 471]);
+    expect(maxAtk).toEqual([14, 17, 16, 17]);
     expect(snapshots[1].supportCount).toBe(1);
     expect(snapshots[2].supportCount).toBe(1);
     expect(snapshots[3].supportCount).toBe(2);
+    expect(getLevelEnemySummary(3)).toBe('Громила ×2 + Лекарь');
+    expect(getLevelEnemySummary(4)).toBe('Громила ×2 + Лекарь ×2');
+    expect(getLevelEnemySummary(6)).toContain('Колдун');
   });
 
-  it('держит tutorial-lock до конца L2 и снимает его перед L3', () => {
+  it('держит tutorial-lock до конца L4 и снимает его перед L5', () => {
     expect(isAutomationTutorialLocked(1, false)).toBe(true);
     expect(isAutomationTutorialLocked(2, false)).toBe(true);
-    expect(isAutomationTutorialLocked(3, false)).toBe(false);
+    expect(isAutomationTutorialLocked(3, false)).toBe(true);
+    expect(isAutomationTutorialLocked(4, false)).toBe(true);
+    expect(isAutomationTutorialLocked(5, false)).toBe(false);
     expect(isAutomationTutorialLocked(1, true)).toBe(false);
+  });
+
+  it('открывает второго героя раньше автоматизации: Фрея после L1, auto после L4', () => {
+    expect(roster.getToUnlock(1).map(def => def.id)).toContain('healer');
+    expect(roster.getToUnlock(2).map(def => def.id)).not.toContain('healer');
+    expect(roster.getToUnlock(3).map(def => def.id)).toContain('paladin');
+    expect(isAutomationTutorialLocked(4, false)).toBe(true);
   });
 });
 
 describe('chapter 2 renderer coverage', () => {
   it('материализует Колдуна главы 1 через поддержанный charType', () => {
-    levelManager.loadLevel(4, ['archer'], 'Логово главаря', 's4');
+    levelManager.loadLevel(6, ['archer'], 'Логово главаря', 'boss1');
 
     const warlock = ecs.getEntities()
       .find(entity => ecs.getComponent<NameComponent>(entity, 'name')?.name === 'Колдун');
@@ -234,7 +246,7 @@ describe('chapter 2 renderer coverage', () => {
   });
 
   it('материализует всех врагов главы 2 через поддержанные charType', () => {
-    for (const levelId of [5, 6, 7, 8]) {
+    for (const levelId of [7, 8, 9, 10]) {
       levelManager.loadLevel(levelId, ['archer'], `Глава 2-${levelId}`, `chapter2-${levelId}`);
 
       const enemyCharIds = ecs.getEntities()
@@ -339,7 +351,7 @@ describe('levelManager sprint 19 materialization', () => {
     roster.unlockSkillNode('grim', 'grim_grave_1');
     roster.unlockSkillNode('grim', 'grim_grave_2');
 
-    levelManager.loadLevel(5, ['zara', 'kaios', 'grim'], 'Тест', 'chapter2');
+    levelManager.loadLevel(7, ['zara', 'kaios', 'grim'], 'Тест', 'chapter2');
 
     const heroes = ecs.getEntities().filter(entity =>
       ecs.getComponent<CharIdComponent>(entity, 'charId') &&
@@ -370,7 +382,7 @@ describe('levelManager sprint 19 materialization', () => {
     expect(roster.recruit('kaios')).toBe(true);
     expect(roster.recruit('grim')).toBe(true);
 
-    levelManager.loadLevel(5, ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'], 'Тест', 'chapter2');
+    levelManager.loadLevel(7, ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'], 'Тест', 'chapter2');
 
     const entities = ecs.getEntities().filter(entity =>
       ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'player',

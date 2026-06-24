@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [editor, onboarding, combat]
 size: XL
-status: ready
+status: done
 ---
 
 # guided-target-priorities-parallel-rules — Приоритеты атак и параллельные правила
@@ -108,3 +108,7 @@ Architect gate пройден при ограничении: "parallel rules" в
 ## Открытые вопросы
 
 - Когда и как открывать advanced sequences?
+
+## Исход
+
+Сработало для delivery-среза: guided lesson добавляет `Лекарь` выше `Громила`, prep UI показывает независимые action cards и explicit arbitration, battle flow показывает выбранный priority + fired rule. Success-метрика по реальному новичку остаётся за следующим плейтестом.

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { roster, CHARACTER_DEFS, Roster } from '../core/roster';
+import { canUnlock } from '../core/skillTree';
 
 beforeEach(() => {
   roster.reset();
@@ -158,7 +159,7 @@ describe('Скилл-дерево', () => {
 
 describe('Разблокировка персонажей', () => {
   it('getToUnlock возвращает персонажей для данного уровня', () => {
-    const toUnlock = roster.getToUnlock(2);
+    const toUnlock = roster.getToUnlock(1);
     expect(toUnlock).toHaveLength(1);
     expect(toUnlock[0].id).toBe('healer');
   });
@@ -170,7 +171,7 @@ describe('Разблокировка персонажей', () => {
 
   it('getToUnlock не возвращает уже разблокированного персонажа', () => {
     roster.unlock('healer');
-    expect(roster.getToUnlock(2)).toHaveLength(0);
+    expect(roster.getToUnlock(1)).toHaveLength(0);
   });
 
   it('герои главы 2 не разблокируются автоматически по уровню', () => {
@@ -320,7 +321,7 @@ describe('Автоматизация', () => {
     expect(roster.markFirstAutoWinShown()).toBe(false);
   });
 
-  it('мигрирует старый прогресс в firstEditorTutorialSeen, чтобы не навязывать tutorial старым сейвам', () => {
+  it('мигрирует старый прогресс в skillAutomationLessonSeen, чтобы не навязывать tutorial старым сейвам', () => {
     const storage = createStorage({
       automate_rpg_roster_v1: JSON.stringify({
         states: [
@@ -346,9 +347,10 @@ describe('Автоматизация', () => {
 
     const migratedRoster = new Roster(storage);
     expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(true);
+    expect(migratedRoster.hasSeenSkillAutomationLesson()).toBe(true);
   });
 
-  it('уважает явный firstEditorTutorialSeen=false в сохранении', () => {
+  it('уважает явный skillAutomationLessonSeen=false в сохранении', () => {
     const storage = createStorage({
       automate_rpg_roster_v1: JSON.stringify({
         states: [
@@ -369,19 +371,23 @@ describe('Автоматизация', () => {
         inventory: [],
         essence: 0,
         automationUnlocked: true,
+        skillAutomationLessonSeen: false,
         firstEditorTutorialSeen: false,
       }),
     });
 
     const migratedRoster = new Roster(storage);
     expect(migratedRoster.hasSeenFirstEditorTutorial()).toBe(false);
+    expect(migratedRoster.hasSeenSkillAutomationLesson()).toBe(false);
   });
 
-  it('markFirstEditorTutorialSeen сохраняет флаг только один раз', () => {
+  it('markSkillAutomationLessonSeen сохраняет флаг только один раз', () => {
     expect(roster.hasSeenFirstEditorTutorial()).toBe(false);
-    expect(roster.markFirstEditorTutorialSeen()).toBe(true);
+    expect(roster.hasSeenSkillAutomationLesson()).toBe(false);
+    expect(roster.markSkillAutomationLessonSeen()).toBe(true);
     expect(roster.hasSeenFirstEditorTutorial()).toBe(true);
-    expect(roster.markFirstEditorTutorialSeen()).toBe(false);
+    expect(roster.hasSeenSkillAutomationLesson()).toBe(true);
+    expect(roster.markSkillAutomationLessonSeen()).toBe(false);
   });
 });
 
@@ -463,6 +469,24 @@ describe('Быстрые апгрейды мастерской', () => {
       kind: 'skill',
       nodeId: 'healer_light_1',
     }));
+  });
+
+  it('оставляет recommendation подсказкой: Фрея может выбрать Природу вместо Света', () => {
+    roster.unlock('healer');
+    const healer = roster.getState('healer')!;
+    healer.skillPoints = 1;
+
+    expect(roster.getNextWorkshopActionable()).toEqual(expect.objectContaining({
+      charId: 'healer',
+      section: 'skills',
+      kind: 'skill',
+      nodeId: 'healer_light_1',
+    }));
+    expect(canUnlock(healer, 'healer_nature_1')).toBe(true);
+
+    expect(roster.unlockSkillNode('healer', 'healer_nature_1')).toBe(true);
+    expect(healer.unlockedNodes).toContain('healer_nature_1');
+    expect(healer.unlockedNodes).not.toContain('healer_light_1');
   });
 
   it('подсвечивает очевидный предмет, если слот пустой', () => {

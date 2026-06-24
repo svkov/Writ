@@ -3,11 +3,13 @@ import {
   APPLIED_STATUS_OPTIONS,
   ATTACK_TYPE_OPTIONS,
   CLASS_OPTIONS,
+  createParallelMigrationPreview,
   getCharacterSkillDefs,
   getConditionStatusOptions,
   getDefaultParam,
   getDefaultTargetPrioritySelector,
   getRuleConditions,
+  getRuleLabel,
   getSwitchTargetParamOptions,
   getTargetPriorityLabel,
   PERCENTAGE_OPTIONS,
@@ -16,6 +18,10 @@ import {
   SUBJECT_OPTIONS,
   TARGET_PRIORITY_TYPE_OPTIONS,
 } from '../core/scriptEngine';
+import {
+  analyzeRule,
+  applyRuleSuggestion,
+} from '../core/scriptRuleAnalyzer';
 import type {
   ActionParam,
   ActionType,
@@ -25,6 +31,7 @@ import type {
   Rule,
   TargetPriorityRule,
   TargetPrioritySelectorType,
+  CharacterScript,
 } from '../core/scriptEngine';
 import type { AttackType, CharacterClass, SkillTag, StatusEffect } from '../core/components';
 
@@ -156,6 +163,7 @@ export function createEditablePriorityList(options: {
     });
     typeSelect.addEventListener('change', () => {
       priority.selector = getDefaultTargetPrioritySelector(typeSelect.value as TargetPrioritySelectorType);
+      priority.label = undefined;
       onChange();
     });
     controls.appendChild(typeSelect);
@@ -168,6 +176,7 @@ export function createEditablePriorityList(options: {
     });
     valueSelect.addEventListener('change', () => {
       priority.selector = { ...priority.selector, value: valueSelect.value } as TargetPriorityRule['selector'];
+      priority.label = undefined;
       onChange();
     });
     controls.appendChild(valueSelect);
@@ -249,6 +258,7 @@ export function createReadonlyPriorityRow(options: {
   row.dataset.priorityId = priority.id;
   row.dataset.priorityIndex = String(index);
   row.dataset.scriptMode = 'readonly';
+  row.dataset.priorityLabel = getTargetPriorityLabel(priority, index, enemyNames);
   row.style.cssText = compact
     ? 'padding:7px 9px;border-radius:7px;background:#1b2334;border:1px solid #324562;color:#dce6f4;font-size:12px;'
     : 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#1b2334;border:1.5px solid #324562;transition:border-color .15s,background .15s;';
@@ -270,11 +280,102 @@ export function createReadonlyPriorityRow(options: {
   return row;
 }
 
+export function createRuleArbitrationNote(compact = false, scriptVersion: 2 | 3 = 3): HTMLElement {
+  const note = document.createElement('div');
+  note.dataset.ruleArbitration = 'true';
+  note.style.cssText = compact
+    ? 'padding:9px 10px;border-radius:10px;background:#162233;border:1px solid #324866;color:#d7e5f5;font-size:11px;line-height:1.5;'
+    : 'padding:10px 12px;border-radius:8px;background:#182235;border:1px solid #304866;color:#cbd7e8;font-size:12px;line-height:1.5;';
+  note.textContent = scriptVersion === 3
+    ? 'За один тик герой выполняет одно действие. В v3 все карточки проверяются независимо, затем resolver выбирает одно действие и показывает причины отклонения остальных.'
+    : 'Compat v2: за тик срабатывает первая подходящая карточка в списке; цель уже выбрана приоритетами P1/P2.';
+  return note;
+}
+
+export function createCompatMigrationBanner(options: {
+  script: CharacterScript;
+  charId: string;
+  compact?: boolean;
+  onApply?: (script: CharacterScript) => void;
+}): HTMLElement | null {
+  const { script, charId, compact = false, onApply } = options;
+  if (script.version === 3) return null;
+
+  const preview = createParallelMigrationPreview(script);
+  const panel = document.createElement('section');
+  panel.dataset.legacyCompat = 'true';
+  panel.dataset.scriptVersion = String(script.version);
+  panel.style.cssText = compact
+    ? 'border:1px solid #775f2b;border-radius:10px;padding:10px;background:#2a2417;margin-bottom:8px;color:#e8dcc0;font-size:11px;line-height:1.45;'
+    : 'border:1px solid #775f2b;border-radius:10px;padding:12px;background:#2a2417;margin-bottom:10px;color:#e8dcc0;font-size:12px;line-height:1.5;';
+
+  const title = document.createElement('div');
+  title.style.cssText = 'font-size:11px;font-weight:bold;color:#f0c36a;letter-spacing:.05em;margin-bottom:6px;';
+  title.textContent = `COMPAT SCRIPT v${script.version}`;
+  panel.appendChild(title);
+
+  const body = document.createElement('div');
+  body.textContent = script.version === 1
+    ? 'Старые правила со «Сменить цель» продолжают работать в прежнем порядке. v3-preview ниже не применяется автоматически.'
+    : 'Этот v2 script сохраняет последовательную compat-семантику. v3-preview ниже не применяется автоматически.';
+  panel.appendChild(body);
+
+  const previewBox = document.createElement('div');
+  previewBox.dataset.migrationPreview = 'true';
+  previewBox.style.cssText = 'margin-top:8px;padding:8px;border-radius:8px;background:#1b1a14;border:1px solid #5f4d25;color:#f3dfab;';
+  const priorityCount = preview.targetPriorities.length;
+  const ruleLabels = preview.rules.slice(0, 3).map(rule => getRuleLabel(rule, charId));
+  previewBox.textContent = `v3 preview: P-правил ${priorityCount}, action cards ${preview.rules.length}${ruleLabels.length ? `: ${ruleLabels.join('; ')}` : ''}.`;
+  panel.appendChild(previewBox);
+
+  if (onApply) {
+    const apply = document.createElement('button');
+    apply.dataset.migrateLegacy = 'true';
+    apply.textContent = 'Применить v3';
+    apply.style.cssText = 'margin-top:8px;border:none;cursor:pointer;border-radius:7px;font-weight:bold;font-size:11px;padding:6px 9px;background:#c6922b;color:#1f1606;';
+    apply.addEventListener('click', () => onApply(preview));
+    panel.appendChild(apply);
+  }
+
+  return panel;
+}
+
 function setRuleCondition(rule: Rule, index: number, condition: ConditionBlock) {
   const conditions = [...getRuleConditions(rule)];
   conditions[index] = condition;
   rule.condition = conditions[0];
   rule.conditions = conditions.length > 1 ? conditions : undefined;
+}
+
+export function autogrowUseSkillActionFromCondition(rule: Rule): boolean {
+  const readySkillCondition = getRuleConditions(rule).find(condition =>
+    condition.subject === 'skill' &&
+    condition.predicate === 'is_ready' &&
+    condition.param?.type === 'skill_id',
+  );
+  const skillId = readySkillCondition?.param?.type === 'skill_id'
+    ? readySkillCondition.param.value
+    : null;
+  if (!skillId) return false;
+
+  const actionSkillId = rule.action.param?.type === 'skill_id' ? rule.action.param.value : null;
+  const canAutogrow =
+    rule.action.type === 'attack' ||
+    rule.action.type === 'wait' ||
+    (rule.action.type === 'use_skill' && (!actionSkillId || actionSkillId === skillId));
+  if (!canAutogrow) return false;
+
+  const nextAction = { type: 'use_skill' as const, param: { type: 'skill_id' as const, value: skillId } };
+  const changed = rule.action.type !== nextAction.type ||
+    rule.action.param?.type !== nextAction.param.type ||
+    rule.action.param.value !== nextAction.param.value;
+  rule.action = nextAction;
+  return changed;
+}
+
+function setRuleConditionAndAutogrow(rule: Rule, index: number, condition: ConditionBlock) {
+  setRuleCondition(rule, index, condition);
+  autogrowUseSkillActionFromCondition(rule);
 }
 
 export function appendConditionControls(
@@ -298,7 +399,7 @@ export function appendConditionControls(
   subjectSelect.addEventListener('change', () => {
     const newSubject = subjectSelect.value as ConditionSubject;
     const firstPredicate = PREDICATES_FOR_SUBJECT[newSubject][0];
-    setRuleCondition(rule, conditionIndex, {
+    setRuleConditionAndAutogrow(rule, conditionIndex, {
       subject: newSubject,
       predicate: firstPredicate.value,
       param: getDefaultParam(newSubject, firstPredicate.value),
@@ -316,7 +417,7 @@ export function appendConditionControls(
     });
     predicateSelect.addEventListener('change', () => {
       const newPredicate = predicateSelect.value as ConditionPredicate;
-      setRuleCondition(rule, conditionIndex, {
+      setRuleConditionAndAutogrow(rule, conditionIndex, {
         ...condition,
         predicate: newPredicate,
         param: getDefaultParam(condition.subject, newPredicate),
@@ -365,7 +466,7 @@ function createConditionParamControl(options: {
     appendSkillOptions(select, charId, param?.type === 'skill_id' ? param.value : null, lockedSkillTitle);
     select.addEventListener('change', () => {
       condition.param = select.value ? { type: 'skill_id', value: select.value } : null;
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -377,7 +478,7 @@ function createConditionParamControl(options: {
     CLASS_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'enemy_class' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'enemy_class', value: select.value as CharacterClass };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -389,7 +490,7 @@ function createConditionParamControl(options: {
     PERCENTAGE_OPTIONS.forEach(percentage => appendOption(select, String(percentage), `${percentage}%`, param?.type === 'percentage' && param.value === percentage));
     select.addEventListener('change', () => {
       condition.param = { type: 'percentage', value: +select.value };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -401,7 +502,7 @@ function createConditionParamControl(options: {
     SKILL_TAG_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'skill_tag' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'skill_tag', value: select.value as SkillTag };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -413,7 +514,7 @@ function createConditionParamControl(options: {
     APPLIED_STATUS_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'status_effect' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'status_effect', value: select.value as StatusEffect };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -433,7 +534,7 @@ function createConditionParamControl(options: {
     });
     select.addEventListener('change', () => {
       condition.param = { type: 'status_effect', value: select.value as StatusEffect };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -445,7 +546,7 @@ function createConditionParamControl(options: {
     ATTACK_TYPE_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'attack_type' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'attack_type', value: select.value as AttackType };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -545,4 +646,59 @@ function createActionParamControl(options: {
   }
 
   return null;
+}
+
+export function appendRuleAnalyzerFeedback(
+  container: HTMLElement,
+  options: {
+    rule: Rule;
+    charId: string;
+    scriptVersion?: 1 | 2 | 3;
+    allRules?: Rule[];
+    targetPriorities?: TargetPriorityRule[];
+    compact?: boolean;
+    onChange: (options?: { rerender?: boolean }) => void;
+  },
+) {
+  const { rule, charId, scriptVersion, allRules, targetPriorities, compact = false, onChange } = options;
+  const analysis = analyzeRule(rule, { charId, scriptVersion, allRules, targetPriorities });
+  if (analysis.suggestions.length === 0 && analysis.warnings.length === 0) return;
+
+  const panel = document.createElement('div');
+  panel.dataset.ruleAnalyzer = rule.id;
+  panel.style.cssText = compact
+    ? 'flex-basis:100%;margin-top:3px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:11px;line-height:1.4;'
+    : 'flex-basis:100%;margin-left:44px;margin-top:3px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:11px;line-height:1.4;';
+
+  analysis.warnings.forEach((warning) => {
+    const row = document.createElement('div');
+    row.dataset.ruleWarning = warning.id;
+    row.style.cssText = 'padding:6px 8px;border-radius:7px;background:#331c1c;border:1px solid #7a3838;color:#ffd6d6;';
+    row.textContent = warning.message;
+    panel.appendChild(row);
+  });
+
+  analysis.suggestions.forEach((suggestion) => {
+    const row = document.createElement('div');
+    row.dataset.ruleSuggestionRow = suggestion.id;
+    row.style.cssText = 'display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;width:fit-content;max-width:100%;padding:6px 8px;border-radius:7px;background:#152537;border:1px solid #31577c;color:#cfe7ff;';
+
+    const text = document.createElement('span');
+    text.style.cssText = 'flex:0 1 auto;min-width:0;';
+    text.textContent = suggestion.message;
+    row.appendChild(text);
+
+    const button = document.createElement('button');
+    button.dataset.ruleSuggestion = suggestion.id;
+    button.textContent = suggestion.applyLabel;
+    button.style.cssText = 'border:none;cursor:pointer;border-radius:7px;font-weight:bold;font-size:11px;padding:5px 8px;background:#2f8cff;color:#fff;';
+    button.addEventListener('click', () => {
+      applyRuleSuggestion(rule, suggestion);
+      onChange({ rerender: true });
+    });
+    row.appendChild(button);
+    panel.appendChild(row);
+  });
+
+  container.appendChild(panel);
 }

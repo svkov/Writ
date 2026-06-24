@@ -24,9 +24,7 @@ const STATE_COLOR: Record<NodeState, string> = {
 
 export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
   return new Promise<string>((resolve) => {
-    const suggestedNodeId = worldMap.getNodes().find((node) =>
-      node.type === 'story' && worldMap.getState(node.id) === 'available',
-    )?.id ?? null;
+    const suggestedNodeId = worldMap.getSuggestedMainPathNode()?.id ?? null;
     let selectedNodeId: string | null = suggestedNodeId;
 
     const overlay = document.createElement('div');
@@ -122,6 +120,16 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       typeEl.style.cssText = `color:${typeColor};font-size:11px;font-weight:bold;letter-spacing:.08em;margin-bottom:14px;`;
       typeEl.textContent = NODE_TYPE_LABELS[node.type].toUpperCase();
       detailPanel.appendChild(typeEl);
+
+      if (node.type === 'side' || node.type === 'farm') {
+        const optional = document.createElement('div');
+        optional.dataset.worldmapOptional = 'true';
+        optional.style.cssText = 'padding:8px 10px;border-radius:10px;background:#1b2532;border:1px solid #33445d;color:#c7d8eb;font-size:12px;line-height:1.45;margin-bottom:14px;';
+        optional.textContent = node.type === 'farm'
+          ? 'Необязательная тренировка: основной путь к Крепости и Командиру её не требует.'
+          : 'Необязательная ветка: основной путь не блокируется этим квестом.';
+        detailPanel.appendChild(optional);
+      }
 
       // State
       const stateEl = document.createElement('div');
@@ -274,6 +282,13 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       typeEl.style.cssText = `font-size:10px;color:${state === 'locked' ? '#3a3a3a' : typeColor};`;
       typeEl.textContent = NODE_TYPE_LABELS[node.type];
       el.appendChild(typeEl);
+
+      if (node.type === 'side' || node.type === 'farm') {
+        const optionalEl = document.createElement('div');
+        optionalEl.style.cssText = `font-size:9px;margin-top:3px;color:${state === 'locked' ? '#3a3a3a' : '#9fb2c9'};`;
+        optionalEl.textContent = 'необязательно';
+        el.appendChild(optionalEl);
+      }
 
       if (state !== 'locked') {
         el.addEventListener('click', () => {

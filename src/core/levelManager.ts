@@ -180,7 +180,7 @@ const PARTY_TOP_Y = 80;
 // Если высоту `#bottom-bar` изменят — пересчитать эту константу (или завести `dynamic-party-layout`).
 const PARTY_BOTTOM_PADDING = 200;
 const PARTY_PREFERRED_STEP = 118;
-export const AUTOMATION_UNLOCK_LEVEL_ID = 2;
+export const AUTOMATION_UNLOCK_LEVEL_ID = 4;
 
 export function isAutomationTutorialLocked(levelId: number, automationUnlocked: boolean): boolean {
   return !automationUnlocked && levelId <= AUTOMATION_UNLOCK_LEVEL_ID;
@@ -233,6 +233,68 @@ const LEVELS: LevelDef[] = [
     essenceReward: 18,
     objectives: [
       { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 50 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'healer_first', description: 'Убей Лекаря первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Лекарь' } },
+      { id: 'use_volley', description: 'Используй Залп', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'volley', count: 1 } },
+    ],
+    enemies: [
+      { name: 'Громила', x: 325, y: 155, width: 100, height: 100, color: 0xe74c3c,
+        hp: 145, atk: 16, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Громила 2', x: 540, y: 155, width: 100, height: 100, color: 0xc0392b,
+        hp: 140, atk: 16, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Лекарь', x: 435, y: 300, width: 100, height: 100, color: 0x9b59b6,
+        hp: 85, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.7 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Поднимает двух громил обратно в бой, если не выбить его первым.',
+          focusHint: 'Обычно это первая цель.',
+        } },
+    ],
+    defeatHint: 'Лекарь тянет бой. Сначала выбей его, потом громил.',
+    victoryHint: 'Приоритет целей решает: «P1: Лекарь», затем громилы.',
+  },
+  {
+    id: 4,
+    biome: 'fortress',
+    xpReward: 200,
+    essenceReward: 22,
+    objectives: [
+      { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
+      { id: 'no_healing', description: 'Никого не лечи', reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
+      { id: 'no_paladin', description: 'Победи без Эйтана', reward: { xpBonus: 50 }, criterion: { type: 'exclude_character', charId: 'paladin' } },
+    ],
+    enemies: [
+      { name: 'Громила', x: 300, y: 135, width: 100, height: 100, color: 0xe74c3c,
+        hp: 150, atk: 17, def: 8, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Громила 2', x: 560, y: 135, width: 100, height: 100, color: 0xc0392b,
+        hp: 145, atk: 17, def: 8, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+      { name: 'Лекарь', x: 375, y: 290, width: 100, height: 100, color: 0x9b59b6,
+        hp: 88, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.5 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
+          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+        } },
+      { name: 'Лекарь 2', x: 485, y: 290, width: 100, height: 100, color: 0x8e44ad,
+        hp: 88, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.5 }, charKind: 'enemy_healer',
+        preview: {
+          roleLabel: 'Лечит',
+          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
+          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+        } },
+    ],
+    defeatHint: 'Два лекаря продлевают бой. Переключай цель и снимай саппортов по очереди.',
+    victoryHint: 'Если приоритеты выставлены правильно, громилы остаются без лечения.',
+  },
+  {
+    id: 5,
+    biome: 'ruins',
+    xpReward: 240,
+    essenceReward: 26,
+    objectives: [
+      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 55 }, criterion: { type: 'no_ally_deaths' } },
       { id: 'guard_first', description: 'Убей Стража первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Страж' } },
       { id: 'use_volley', description: 'Используй Залп', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'volley', count: 1 } },
     ],
@@ -265,10 +327,10 @@ const LEVELS: LevelDef[] = [
     victoryHint: 'Теперь без скриптов уже дорого: автоматизируй фокус цели и прожим скиллов.',
   },
   {
-    id: 4,
+    id: 6,
     biome: 'fortress',
-    xpReward: 200,
-    essenceReward: 22,
+    xpReward: 290,
+    essenceReward: 32,
     objectives: [
       { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
       { id: 'no_healing', description: 'Никого не лечи', reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
@@ -276,13 +338,13 @@ const LEVELS: LevelDef[] = [
     ],
     enemies: [
       { name: 'Громила', x: 300, y: 120, width: 100, height: 100, color: 0xe74c3c,
-        hp: 175, atk: 20, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 165, atk: 19, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Громила 2', x: 450, y: 120, width: 100, height: 100, color: 0xc0392b,
-        hp: 170, atk: 20, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
+        hp: 160, atk: 19, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
-        hp: 130, atk: 20, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
+        hp: 120, atk: 18, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
         charKind: 'warlock',
-        statusSkill: { type: 'burn', duration: 3.0, power: 10, cooldown: 4.2 },
+        statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 4.2 },
         preview: {
           roleLabel: 'Опасный урон',
           summary: 'Поджигает текущую цель и быстро прожигает тонких героев.',
@@ -294,16 +356,16 @@ const LEVELS: LevelDef[] = [
           weaknesses: ['Низкая защита', 'Быстрый фокус до повторного заклинания'],
         } },
       { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
-        hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.4 }, charKind: 'enemy_healer',
         preview: {
           roleLabel: 'Лечит',
           summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
           focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
         } },
       { name: 'Лекарь 2', x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
-        hp: 100, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.24, cooldown: 3.4 }, charKind: 'enemy_healer',
+        hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
+        heal: { value: 0.22, cooldown: 3.4 }, charKind: 'enemy_healer',
         preview: {
           roleLabel: 'Лечит',
           summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
@@ -314,7 +376,7 @@ const LEVELS: LevelDef[] = [
     victoryHint: 'Это был первый бой, где ручной APM уже реально давит. Дальше ставка на хорошие скрипты только растёт.',
   },
   {
-    id: 5,
+    id: 7,
     biome: 'swamp',
     xpReward: 260,
     essenceReward: 30,
@@ -354,7 +416,7 @@ const LEVELS: LevelDef[] = [
     victoryHint: 'Воодушевлённые цели бьют сильнее. Фокус по саппортам становится критичен.',
   },
   {
-    id: 6,
+    id: 8,
     biome: 'cave',
     xpReward: 320,
     essenceReward: 36,
@@ -392,7 +454,7 @@ const LEVELS: LevelDef[] = [
     victoryHint: 'Навыки с тегом summon теперь встречаются и у врагов.',
   },
   {
-    id: 7,
+    id: 9,
     biome: 'volcano',
     xpReward: 380,
     essenceReward: 44,
@@ -435,7 +497,7 @@ const LEVELS: LevelDef[] = [
     victoryHint: 'У врагов тоже есть окно уязвимости после снятия защиты.',
   },
   {
-    id: 8,
+    id: 10,
     biome: 'fortress',
     xpReward: 460,
     essenceReward: 60,
@@ -1400,7 +1462,7 @@ class LevelManager {
     if (levelId === AUTOMATION_UNLOCK_LEVEL_ID && !scriptEngine.isRunning()) {
       tooltipSystem.show(
         'first_win',
-        'Победа! Но пришлось много жать... Попробуй автоматизировать это на экране подготовки.',
+        'Победа! Теперь ты уже управлял несколькими героями руками. На экране подготовки откроется автоматизация.',
       );
     }
 
@@ -1425,12 +1487,18 @@ class LevelManager {
     replayRecorder.finishRecording({ resultLabel: 'Победа' });
     const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
     const nextWorkshopAction = roster.getNextWorkshopActionable();
+    const nextMainPathNode = this.currentNodeId
+      ? worldMap.getSuggestedMainPathNode(this.currentNodeId)
+      : worldMap.getSuggestedMainPathNode();
+    const nextBattleDescription = nextMainPathNode
+      ? `Следующий основной бой: «${nextMainPathNode.name}». Необязательные ветки можно оставить на потом.`
+      : 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай доступный основной бой.';
     const pickedItem = await showPostBattleOverlay({
       outcome: 'victory',
       battleLabel: this.currentNodeName,
       elapsedSec: timeSec,
       partyHp: heroStats,
-      primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'Следующий бой',
+      primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'К следующему бою',
       summaryLines: [
         ...this.consumePendingResultNotes(),
         `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
@@ -1457,11 +1525,13 @@ class LevelManager {
       nextStep: nextWorkshopAction
         ? {
           label: 'Быстрый апгрейд готов',
-          description: nextWorkshopAction.description,
+          description: nextMainPathNode
+            ? `${nextWorkshopAction.description} Затем возвращайся к бою «${nextMainPathNode.name}».`
+            : nextWorkshopAction.description,
         }
         : {
-          label: 'Можно идти дальше',
-          description: 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай следующий бой.',
+          label: nextMainPathNode ? `Следующий бой: ${nextMainPathNode.name}` : 'Можно идти дальше',
+          description: nextBattleDescription,
         },
       celebration: celebrateFirstAutoWin ? {
         title: 'Ты автоматизировал бой!',

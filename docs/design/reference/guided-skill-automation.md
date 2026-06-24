@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [editor, onboarding, ui]
 size: L
-status: ready
+status: done
 ---
 
 # guided-skill-automation — Первое правило навыка без пресетов
@@ -115,3 +115,5 @@ Architect gate пройден с design decision: диагностика и ав
 
 - Должно ли автодополнение сразу вставлять действие или показывать preview с кнопкой "Принять"?
 - Нужно ли показывать текст "почему это правило полезно" или только механическую подсказку?
+
+**Исход:** сработало технически: первый automation path больше не показывает готовый preset, игрок собирает `skill ready -> use skill` через shared analyzer suggestion, analyzer покрыт unit-тестами, E2E подтверждает срабатывание rule flow в бою. Продуктовая success-метрика требует следующего живого плейтеста.

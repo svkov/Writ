@@ -6,6 +6,231 @@
 
 ---
 
+## Спринт 49 — Parallel default rule semantics
+
+**Тема:** новые скрипты `version: 3` исполняются как независимые `если -> то` правила: все условия оцениваются каждый тик, но герой выполняет максимум одно действие через понятный action arbitration/debug contract.
+
+- [x] **v3 script schema/debug contract** — добавлены `ParallelCharacterScript`, `ScriptEvaluationDebug`, `ActionCandidateDebug`, action ranks/reasons и `getLastEvaluationDebug`; `normalizeCharacterScript` сохраняет v1/v2/v3 без silent migration.
+- [x] **Independent evaluation** — `scriptEngine` оценивает все enabled v3 rules, собирает matched candidates и выбирает максимум одно fired action per tick через deterministic resolver.
+- [x] **Compat behavior** — v1/v2 scripts продолжают старую sequential/priority семантику; editor/flow показывают compat banner и migration preview вместо автоматического апгрейда.
+- [x] **Arbitration semantics** — ready skill выигрывает у attack, cooldown/unavailable skill не блокирует fallback, support/defense/offense/basic/wait ranks и same-rank tie reasons попадают в debug/UI.
+- [x] **v3 defaults/storage** — rule templates, editor-created scripts and first automation path создают `version: 3`; existing script-library storage key сохраняет v1/v2/v3 и переживает reload.
+- [x] **Analyzer/flow UI** — analyzer предупреждает о v3 conflicts, `use_skill` без ready, `switch_target`, missing fallback; flow показывает selected priority, matched/fired/rejected candidates и arbitration reasons.
+- [x] **Regression coverage** — добавлены unit/storage/E2E по independent evaluation, arbitration, compat migration preview, v3 templates/storage and flow debug.
+
+### Тест-кейсы Sprint 49
+
+- [x] Два независимых правила с разными условиями оба оцениваются, даже если первое true.
+- [x] Если два rules хотят несовместимые active actions за один tick, UI показывает arbitration reason.
+- [x] Rule order больше не делает нижнее правило unreachable только потому, что верхнее true.
+- [x] Skill-ready use-skill выигрывает у basic attack; cooldown/unavailable skill не блокирует attack fallback.
+- [x] Старый v1/v2 script сохраняет compat behavior и показывает migration banner/preview без silent migration.
+- [x] New/default scripts/templates сохраняются как `version: 3` в existing script-library storage key and survive reload.
+- [x] Flow view показывает selected priority, matched rules, fired action and rejected candidates.
+- [x] `scriptEngine` по-прежнему возвращает максимум одно действие на тик; multi-action-per-tick не появляется.
+
+**Проверки:** `npm test` 318/318 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 117/117 PASS.
+
+**Отклонения от дока:** explicit `rule.actionPriority` в v3 UI не добавлялся; первый срез использует rank + visible `same_rank_tie_by_rule_order`, как рекомендовал архитектор. Multi-action-per-tick не вводился.
+
+→ [reference/parallel-default-rule-semantics.md](design/reference/parallel-default-rule-semantics.md)
+
+---
+
+## Спринт 48 — UI/onboarding cleanup после Sprint 47
+
+**Тема:** убрать stale hotkey copy, сделать первый вход в редактор скриптов guided, упростить right panel, поправить ergonomics редактора, selection sync и combat log layout.
+
+- [x] **Hotkey-aware text registry** — player-facing hotkey labels вынесены в общий `src/core/hotkeys.ts`; устаревшие `Z/X`, tab `Q/W/E` и battle top-right copy заменены.
+- [x] **Bottom tabs cleanup** — нижние вкладки показывают только `Навыки`, `Скрипт`, `Отряд`, без hotkey labels.
+- [x] **First automation guided overlay** — первый automation lesson затемняет экран, указывает на bottom tab `Скрипт`, ведёт через создание `skill ready -> use skill` для одного героя и после завершения подсказывает про остальных.
+- [x] **Prep right panel simplification** — right panel в prep содержит `Назад`, широкую `В бой` и optional objectives; hero priorities/rules/inspector убраны из правой панели.
+- [x] **Editor ergonomics** — priority label обновляется при смене selector, `skill X ready` auto-grows matching `use skill X`, action changes не мутируют condition, analyzer chips стали content-width.
+- [x] **Selection/log layout** — выбор героя во вкладке `Скрипт` синхронизирует yellow highlight на battle scene; combat log attached к bottom panel и collapsed by default.
+- [x] **Regression coverage** — добавлены unit/E2E по stale copy, guided overlay, right panel simplification, editor ergonomics, selection sync и combat log docking.
+
+### Тест-кейсы Sprint 48
+
+- [x] В UI нет player-facing `Z/X` и старых `Q/W/E` tab hints (auto E2E: Sprint 48).
+- [x] Нижние вкладки не показывают hotkeys (auto E2E: Sprint 48).
+- [x] Battle top-right hint показывает актуальную схему или не показывает конкретные клавиши (auto E2E: Sprint 48).
+- [x] Первый automation lesson затемняет экран, указывает на bottom script tab, проводит через skill condition -> use skill action, затем показывает подсказку про остальных героев (auto E2E: Sprint 48).
+- [x] Priority label меняется при изменении первого row с `any` на `support` (unit + auto E2E: Sprint 48).
+- [x] Right panel prep содержит `Назад`, широкую `В бой`, optional objectives и не содержит hero priorities/rules (auto E2E: Sprint 48).
+- [x] Выбор `если skill X ready` автоматически выставляет/предлагает `то use skill X`; изменение action не меняет condition (unit + auto E2E: Sprint 48).
+- [x] Suggestion chips в editor имеют content-width (auto E2E: Sprint 48).
+- [x] Выбор героя в script tab меняет yellow highlight на battle scene в prep (auto E2E: Sprint 48).
+- [x] Combat log attached к bottom panel и collapsed by default (auto E2E: Sprint 48).
+
+**Проверки:** `npm test` 304/304 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 114/114 PASS.
+
+**Отклонения от дока:** нет. `scriptEngine.evaluateScript`, `version:3` и parallel script semantics не менялись; `parallel-default-rule-semantics` остался отдельной зависимостью следующего спринта.
+
+→ [reference/post-sprint47-ui-onboarding-cleanup.md](design/reference/post-sprint47-ui-onboarding-cleanup.md)
+
+---
+
+## Спринт 47 — Unblock fixes после плейтеста 43-46
+
+**Тема:** убрать P1-трение из owner-плейтеста 43-46 до следующего внешнего показа: хоткеи, ранний баланс, третий skill slot, дублирование редактора и устаревшие кнопки.
+
+- [x] **Hotkeys remap** — герои выбираются через `Digit1`…`Digit5`, навыки активного героя запускаются через `KeyQ`…`KeyT`, интерфейсные hotkeys `KeyQ/KeyW/KeyE` временно отключены.
+- [x] **Skill slot 3+** — общий skill-slot routing работает для третьего и следующих навыков; "Осколки" Лиры запускаются кликом и `KeyE`.
+- [x] **Мягкая лестница Главы 1** — L3 = `Лекарь + 2 Громилы`, L4 = `2 Лекаря + 2 Громилы`; старые уровни с колдунами сдвинуты ниже, добавлены новые узлы Главы 1 и миграция completed-узлов старых save states.
+- [x] **Один editing surface** — right panel в prep оставлен как guidance/preview only; priority/rules редактируются через основной script editor.
+- [x] **Priority lesson без magic button** — кнопка "Лекарь выше Громилы" удалена; игрок меняет priority через существующий control.
+- [x] **Script screen cleanup** — устаревшая кнопка "Запустить" удалена.
+- [x] **Regression coverage** — обновлены unit/E2E по hotkeys, skill slot 3, новой лестнице L3/L4, preview-only right panel и отсутствию устаревших кнопок.
+
+### Тест-кейсы Sprint 47
+
+- [x] В бою `Digit1`…`Digit5` выбирают героев, `KeyQ`…`KeyT` запускают навыки активного героя (unit + auto E2E: Sprint 43).
+- [x] `KeyQ/KeyW/KeyE` больше не переключают интерфейсные вкладки во время обычного боя/редактора (auto E2E: Sprint 43).
+- [x] Третий навык Лиры после прокачки "Осколков" запускается хоткеем и кликом (auto E2E: Sprint 43).
+- [x] Новый профиль проходит L3 (`Лекарь + 2 Громилы`) и L4 (`2 Лекаря + 2 Громилы`) без обязательной арены; колдуны появляются позже (unit + auto E2E: Chapter 1/Sprint 44).
+- [x] В prep/editor нет двух равноправных мест редактирования одного скрипта (auto E2E: arena prep/Sprint 46).
+- [x] Нет кнопки "Лекарь выше Громилы"; игрок меняет priority order через основной control (auto E2E: Sprint 46).
+- [x] На script screen нет бесполезной кнопки "Запустить" (auto E2E: Sprint 46).
+
+**Проверки:** `npm test` 299/299 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 108/108 PASS.
+
+**Отклонения от дока:** нет. `scriptEngine` execution semantics и `version:3`/parallel-default-rule-semantics не менялись.
+
+→ [reference/post-sprint46-unblock-fixes.md](design/reference/post-sprint46-unblock-fixes.md)
+
+---
+
+## Спринт 46 — Приоритеты атак и параллельные правила
+
+**Тема:** после первого skill automation игрок учится задавать priority targets ("Лекарь выше Громилы"), а правила в novice UI читаются как независимые action cards с явным объяснением arbitration.
+
+- [x] **Guided priority lesson** — arena prep/right panel показывает роль Лекаря, ожидаемую цель и guided action, который добавляет `Лекарь` выше `Громила` в существующий v2 priority list.
+- [x] **Independent action cards** — novice prep UI показывает правила как карточки действий (`data-action-card`) и использует общий analyzer/shared controls из Sprint 45.
+- [x] **Explicit arbitration** — prep UI и full list W объясняют: за тик выполняется одно действие, при нескольких применимых карточках выбирается первая подходящая по существующей v2-модели.
+- [x] **Advanced sequence affordance** — продвинутые последовательности спрятаны за collapsed `details` и ведут в существующий список W; второй priority/rule editor не создан.
+- [x] **Flow explanation** — battle flow показывает выбранный priority, имя цели и fired rule; подсветка priority/rule осталась совместимой с существующим flow renderer.
+- [x] **Legacy/v2 regression** — E2E покрывает guided priority lesson, target reason в бою и загрузку v1/v2 scripts без потери поведения.
+
+### Тест-кейсы Sprint 46
+
+- [x] В guided lesson игрок добавляет `Лекарь` выше `Громила` в priority list (auto E2E: Sprint 46).
+- [x] Правое окно объясняет роль лекаря и показывает, что герой будет фокусить его первым (auto E2E: Sprint 46).
+- [x] Новое правило по умолчанию отображается как независимая карточка, без требования понимать порядок строк (auto E2E: Sprint 46).
+- [x] UI явно объясняет arbitration: одно действие героя за тик; если применимо несколько карточек, выбирается первое/приоритетное по существующей v2-модели (auto E2E: Sprint 46).
+- [x] Advanced sequence можно раскрыть/создать, но он не виден как основной путь новичка (auto E2E: Sprint 46).
+- [x] Старый скрипт загружается без потери поведения или получает безопасную миграцию (auto E2E: Sprint 46 legacy v1/v2).
+- [x] В бою видно, что герой атакует приоритетную цель и почему (auto E2E: Sprint 46 flow explanation).
+
+**Проверки:** `npm test` 297/297 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e -- --grep "Sprint 46"` 3/3 PASS · полный `npm run test:e2e` 106/106 PASS.
+
+**Отклонения от дока:** нет. "Parallel rules" реализованы как UI/mental model; `scriptEngine` не переведён на multi-action-per-tick.
+
+→ [reference/guided-target-priorities-parallel-rules.md](design/reference/guided-target-priorities-parallel-rules.md)
+
+---
+
+## Спринт 45 — Первое правило навыка без пресетов
+
+**Тема:** первое знакомство с автоматизацией стало guided, но не пресетом: игрок сам собирает `если скилл готов -> использовать скилл`, получает автодополнение/диагностику и видит срабатывание в бою.
+
+- [x] **Shared analyzer правил** — добавлен `src/core/scriptRuleAnalyzer.ts`: suggestions, warnings/impossible reasons, без DOM и без live ECS evaluation; analyzer работает по script data + skill metadata.
+  → commit 88b340e
+- [x] **Analyzer unit coverage** — покрыты `skill ready -> use skill`, `use skill -> suggest ready condition`, heal/shield suggestion для Фреи, impossible-for-hero warning.
+  → commit 88b340e
+- [x] **Shared editor feedback** — `scriptEditorControls` отображает analyzer suggestions/warnings и применяет accepted suggestion; `nodeEditor` и deprecated `preparationScreen` используют тот же shared contract без локальной grammar validation.
+  → commit 88b340e
+- [x] **First guided automation path** — arena prep/right panel показывает задачу собрать skill rule вручную, редактируемый rule row и analyzer suggestion; первый path больше не ведёт через готовый preset.
+  → commit abf6efc
+- [x] **Presets hidden from first path, kept later** — default script заменён на базовую атаку без готового skill-rule; `RULE_TEMPLATES` остаются доступными после `skillAutomationLessonSeen`; старые save flags мигрируют совместимо.
+  → commit abf6efc
+- [x] **E2E guided skill automation** — игрок выбирает `Скилл готов`, принимает suggestion `Использовать скилл`, запускает бой и видит подсветку сработавшего rule flow.
+  → commit abf6efc
+
+### Тест-кейсы Sprint 45
+
+- [x] После unlock automation игрок видит guided task на создание skill rule, а не готовый пресет (auto E2E: Sprint 45 + arena prep).
+- [x] Выбор условия `Скилл X готов` автозаполняет/предлагает действие `Использовать скилл X` (unit + auto E2E: Sprint 45).
+- [x] Выбор действия `Использовать скилл X` предлагает добавить условие готовности (unit analyzer).
+- [x] Для Фреи условие `Союзник HP < N%` предлагает heal/shield action, если он доступен (unit analyzer).
+- [x] Невозможное правило подсвечивается с причиной до запуска боя (unit analyzer + shared UI warnings).
+- [x] Analyzer unit tests покрывают MVP-autocomplete и impossible-for-hero warning (unit analyzer).
+- [x] Созданное игроком правило срабатывает в бою и это видно в UI/flow (auto E2E: Sprint 45).
+
+**Проверки:** `npm test` 297/297 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 103/103 PASS · pre-commit `lint:agent-env`/`lint:docs`/`lint:exports`/`lint:feedback`/`lint:process`/`npm test`/`lint:types` PASS.
+
+**Отклонения от дока:** нет. Flow-подтверждение использует существующую подсветку сработавшего rule в `flowRenderer`/battle panel, без отдельного redesign/debugger.
+
+→ [reference/guided-skill-automation.md](design/reference/guided-skill-automation.md)
+
+---
+
+## Спринт 44 — Линейная Глава 1 и честные ветки навыков
+
+**Тема:** игрок проходит Гл.1 по main path без обязательной арены/гринда, получает понятный следующий шаг после боя и может выбрать настоящую ветку навыков, а не только recommended path.
+
+- [x] **Main path Главы 1 без скрытой арены** — world map ведёт `s1 → s2 → s3 → s4 → boss1`; `side1` и `farm1` остаются available optional-ветками и не блокируют Крепость/Командира.
+  → commit 860d861
+- [x] **Честные ветки skill tree** — recommended node отмечается как совет, но выбор игрока больше не сбрасывается на recommendation; доступность узла рендерится из `canUnlock`, Фрея может взять `healer_nature_1` вместо `healer_light_1`.
+  → commit 860d861
+- [x] **Derived next action без нового source of truth** — post-battle next-step использует `roster.getNextWorkshopActionable()` и projected `worldMap.getSuggestedMainPathNode()`, а карта выбирает следующий main-path story/boss node из текущего каталога.
+  → commit 860d861
+- [x] **Баланс Крепости/Командира под no-arena path** — L4 сохранил 5 врагов и два саппорта, но давление снижено: общий HP 675 → 625, max ATK 20 → 19, burn Колдуна приведён к 8.
+  → commit 860d861
+- [x] **Regression coverage** — чистые тесты `worldMap`, `roster`, `levelManager`; E2E `sprint44.spec.ts` для no-arena main path, CTA и альтернативной ветки Фреи; обновлены L4 ожидания в prep threat E2E.
+  → commit 860d861
+
+### Тест-кейсы Sprint 44
+
+- [x] Новый профиль проходит Гл.1 main path до Крепости/Командира без обязательного захода на арену (auto E2E: Sprint 44; unit: worldMap).
+- [x] Optional side quest явно выглядит необязательным и не блокирует основной путь (auto E2E: Sprint 44; unit: worldMap).
+- [x] После боя главный CTA ведёт к следующему осмысленному шагу: next battle, workshop upgrade или preparation (auto E2E: Sprint 44; unit: projected main-path helper).
+- [x] У Фреи при наличии очка навыка можно выбрать доступный узел "Природа", а не только recommended "Свет" (unit + auto E2E: Sprint 44).
+- [x] Recommended node подсвечивается как совет, но альтернативная доступная ветка кликабельна (auto E2E: Sprint 44).
+- [x] `canUnlock` и UI recommendation не расходятся: доступный узел любой ветки кликабелен (unit + auto E2E: Sprint 44).
+- [x] Крепость/Командир сложные, но достижимы после линейных обязательных апгрейдов без гринда арены (auto: balance assertions + no-arena E2E; ручное ощущение сложности остаётся dogfooding-риском).
+
+**Проверки:** `npm test` 292/292 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run build` PASS · `npm run test:e2e` 102/102 PASS · pre-commit `lint:agent-env`/`lint:docs`/`lint:exports`/`lint:feedback`/`lint:process`/`npm test`/`lint:types` PASS.
+
+**Отклонения от дока:** нет. Субъективная честность Крепости не заменяет ручной плейтест; автоматика закрывает путь, CTA, кликабельность веток и числовой баланс.
+
+→ [reference/chapter1-linear-progression-gate.md](design/reference/chapter1-linear-progression-gate.md)
+
+---
+
+## Спринт 43 — Честный ручной режим команды
+
+**Тема:** игрок сначала честно управляет одним героем, затем двумя, чувствует предел ручного микроконтроля и только после этого получает автоматизацию как облегчение.
+
+- [x] **Battle active hero contract** — `InputSystem` владеет active battle entity; `uiManager` показывает active hero в skill bar; клики по союзнику на canvas и `KeyZ/KeyX/KeyC` синхронизируют input/UI/render selection.
+  → commits 32d7bea, a39f3af
+- [x] **Единый manual skill bar** — базовая атака (`Space`) и skill slots (`1/2/...`) работают через один контракт для Лиры, Фреи, Эйтана и будущих героев с `SkillComponent` + tree `activeSkills`.
+  → commit 32d7bea
+- [x] **Hero select hotkeys** — `KeyZ/KeyX/KeyC` выбирают героев 1-3 только в battle mode, игнорируют `input/select/textarea`, `Ctrl/Meta`, не занимают `Digit1/2/3`.
+  → commit 32d7bea
+- [x] **Manual-first progression** — Фрея открывается после L1, automation unlock перенесён на победу L4; L1-L4 остаются manual-only при свежем профиле; first-auto-win перенесён на новый unlock-flow с повторным `levelId=4`.
+  → commit 32d7bea
+- [x] **Regression coverage** — чистые тесты `inputSystem`, `levelManager`, `firstAutoWin`, `roster`; E2E `sprint43.spec.ts` + обновлённый Chapter 1 smoke/Sprint 24/Sprint 27.
+  → commit 32d7bea
+
+### Тест-кейсы Sprint 43
+
+- [x] Новый профиль проходит первый бой одним героем без доступной автоматизации (auto E2E: Sprint 24/Chapter 1 smoke).
+- [x] После открытия второго героя игрок может выбрать каждого героя мышью и клавиатурой (auto E2E: Sprint 43).
+- [x] Боевые кнопки/хоткеи применяют действие выбранного героя, а UI показывает active hero (auto E2E: Sprint 43).
+- [x] `KeyZ/KeyX/KeyC` выбирают героев 1-3 только в battle mode; в полях ввода не срабатывают (unit + auto E2E: Sprint 43).
+- [x] Фрея/Эйтан могут выполнить базовую ручную атаку и свой доступный skill через тот же skill bar contract, что Лира (auto E2E: Sprint 43).
+- [x] Два manual-only боя с двумя героями проходимы без скриптов (auto E2E: Sprint 43).
+- [x] Автоматизация до unlock-а заблокирована/объяснена и не запускается скрыто (unit + auto E2E: Sprint 24/43/Chapter 1 smoke).
+- [ ] Финальное dogfooding 10-15 минут человеком: проверить субъективный сигнал "ручной микроконтроль начинает утомлять" до automation.
+
+**Проверки:** `npm test` 289/289 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run build` PASS · `npm run test:e2e` 100/100 PASS · pre-commit `lint:process`/`lint:feedback`/`lint:agent-env`/`lint:types` PASS.
+
+**Отклонения от дока:** first-auto-win не перенесён на `AUTOMATION_UNLOCK_LEVEL_ID + 1`: из-за двух последовательных story-узлов с `levelId=4` первая auto-победа после L4 unlock-а происходит на следующем узле с тем же `levelId=4`. Инвариант зафиксирован в decision-log и `firstAutoWin.test.ts`.
+
+→ [reference/team-manual-control.md](design/reference/team-manual-control.md)
+
+---
+
 ## Спринт 42 — arena-prep fixes v4: 9 багов из плейтеста после Sprint 41
 
 **Тема:** закрыть 9 багов из owner dogfooding после merge Sprint 41: правая панель не адаптируется к `#bottom-bar` (resize + скролл), speed-кнопки запускают бой в planning, toggle состава не работает, canvas-click не проваливается в тактику, лишний блок «Угрозы и цели», `starter_focus` хардкодит `precise_shot`, плашка first-auto-win на L6 (системный фикс через инвариант), Натиск использует старый modal-prep.

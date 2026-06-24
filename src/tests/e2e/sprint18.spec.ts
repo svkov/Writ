@@ -15,7 +15,7 @@ type RuleLike = {
   };
 };
 
-async function loadLevel3WithRules(page: Page, archerRules: RuleLike[]) {
+async function loadGuardLevelWithRules(page: Page, archerRules: RuleLike[]) {
   await fastGoto(page);
 
   await page.evaluate(async (rules) => {
@@ -50,7 +50,7 @@ async function loadLevel3WithRules(page: Page, archerRules: RuleLike[]) {
     );
     worldOverlay?.remove();
 
-    levelManager.loadLevel(3, ['archer', 'healer', 'paladin'], 'Логово громил', 's3');
+    levelManager.loadLevel(5, ['archer', 'healer', 'paladin'], 'Страж у ворот', 's4b');
 
     ecs.getEntities().forEach((entity: any) => {
       const faction = ecs.getComponent(entity, 'faction') as { side: string } | undefined;
@@ -135,7 +135,7 @@ test.describe('Спринт 18 — Targeting tactics', () => {
   test.setTimeout(180000);
 
   test('правило "Цель → Страж" фокусит Стража и выполняет guard_first', async ({ page }) => {
-    await loadLevel3WithRules(page, [
+    await loadGuardLevelWithRules(page, [
       {
         id: 'r1',
         enabled: true,
@@ -160,7 +160,7 @@ test.describe('Спринт 18 — Targeting tactics', () => {
   });
 
   test('правило "Цель → кто оглушает" выбирает Стража, а не Громилу', async ({ page }) => {
-    await loadLevel3WithRules(page, [
+    await loadGuardLevelWithRules(page, [
       {
         id: 'r1',
         enabled: true,

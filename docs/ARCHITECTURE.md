@@ -20,7 +20,10 @@ src/
     endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
-    inputSystem.ts      # ввод: Tab — цель, 1/2 — скиллы, клик мышью по Canvas
+    hotkeys.ts          # player-facing labels/copy для физических хоткеев из inputSystem
+    inputSystem.ts      # ввод: active battle entity, Tab — цель выбранного героя,
+                        #   Space + KeyQ…KeyT — manual actions, Digit1…Digit5 — выбор героев,
+                        #   клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
@@ -28,8 +31,12 @@ src/
     postBattleRewards.ts # чистый helper post-battle лута: auto-grant single drop vs real choice
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
-    scriptEngine.ts     # движок скриптов: legacy switch_target + новая модель
-                        #   target priorities (P1/P2/P3) + actions
+    scriptEngine.ts     # движок скриптов: v1/v2 compat + v3 independent rules,
+                        #   target priorities (P1/P2/P3), one-action arbitration
+                        #   и debug contract для flow/editor UI
+    scriptRuleAnalyzer.ts # чистый pre-battle analyzer правил: suggestions,
+                        #   warnings/impossible reasons по script data + skill metadata,
+                        #   без DOM и live ECS evaluation
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
@@ -48,7 +55,7 @@ src/
     equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
     feedbackButton.ts   # глобальная кнопка фидбека: форма, screen/levelId context и отправка через analytics tracker
     heroPortraits.ts    # процедурные SVG-портреты героев для титула и Мастерской
-    uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, вкладки Q/W/E, слоты кулдаунов
+    uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, кликовые вкладки, слоты кулдаунов
                         #   + текущее screen/levelId context для фидбек-канала
                         #   + planning-режим: fillPartyTabForPrep заполняет #tab-party prep-карточками,
                         #     #battle-script-panel.planning-mode + initRightPanelResizeHandle
@@ -127,7 +134,7 @@ DMG = ATK * 100 / (100 + DEF)
 | Персонаж | HP | ATK | DEF | КД | Скилл | Разблокировка |
 |----------|----|-----|-----|----|-------|---------------|
 | Лира (Стрелок) | 200 | 12 | 8 | 1.2с | Точный выстрел, Залп | с начала |
-| Фрея (Лекарь) | 80 | 5 | 3 | 2.0с | Лечение 20% HP союзника, КД 4с | после ур.2 |
+| Фрея (Лекарь) | 80 | 5 | 3 | 2.0с | Лечение 20% HP союзника, КД 4с | после ур.1 |
 | Эйтан (Паладин) | 300 | 8 | 20 | 1.8с | Провокация (все враги на него), КД 6с | после ур.3 |
 | Зара (Маг) | 110 | 18 | 4 | 1.9с | Ядовитый болт; дерево открывает `firestorm` | за Эссенцию |
 | Кайос (Берсерк) | 240 | 20 | 6 | 1.4с | Яростный удар; лечится ударами на низком HP | за Эссенцию |
@@ -154,12 +161,13 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 - `roster.getEffectiveStats(charId)` считает базовые статы + бонусы предметов
 - `levelManager` переносит их в ECS при создании партии и добавляет `equipmentVisual`
 
-Только Стрелок имеет `activeSkills` и управляется игроком/scriptEngine.
-Лекарь и Паладин действуют автономно через компонент `skill`.
+Стрелок имеет стартовые `activeSkills` (`precise_shot`, `volley`).
+Лекарь/Паладин и рекруты имеют базовый `SkillComponent`; tree-навыки других героев добавляются в `activeSkills`.
+В ручном режиме выбранный active hero определяет, чья базовая атака и skill slots выполняются.
 
 ## Режимы управления
 
-**Ручной режим** (скрипт не запущен): все сущности с компонентом `charId` + `side === 'player'` пассивны. Атака Лиры — только по Space или клику слота ⚔️. Тестовые сущности без `charId` продолжают авто-атаковать — тесты не ломаются.
+**Ручной режим** (скрипт не запущен): все сущности с компонентом `charId` + `side === 'player'` пассивны и действуют только через manual input. `InputSystem` хранит одну active battle entity: `Space` запускает базовую атаку выбранного героя, `KeyQ/KeyW/KeyE/KeyR/KeyT` запускают его skill slots, `Tab` и клик по врагу меняют цель выбранного героя. `Digit1`…`Digit5` выбирают героев 1-5 только в battle mode и не срабатывают в `input/select/textarea`. Тестовые сущности без `charId` продолжают авто-атаковать — тесты не ломаются.
 
 **Режим автозапуска**: `PrepResult.autoMode` → `pendingAutoMode` в `main.ts`. В `onPartyCreated`, если `pendingAutoMode === true` → `scriptEngine.start()` + `nodeEditor.syncUI()`. В `onBeforeLoad` всегда вызывается `scriptEngine.stop()`.
 
@@ -169,10 +177,12 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 
 `#bottom-bar` имеет `position: fixed; bottom: 0` — **перекрывает** игровую область, не сжимает. Canvas занимает всё пространство ниже top-bar.
 
-Три вкладки (горячие клавиши по физической позиции через `e.code`):
-- `KeyQ` → `#tab-skills` — слоты скиллов текущего персонажа
-- `KeyW` → `#tab-script` — нодовый редактор
-- `KeyE` → `#tab-party` — список союзников с HP-барами
+Три вкладки переключаются кликом:
+- `#tab-skills` — слоты скиллов текущего персонажа
+- `#tab-script` — нодовый редактор
+- `#tab-party` — список союзников с HP-барами
+
+Интерфейсные hotkeys для `Q/W/E` временно отключены: эти физические клавиши зарезервированы под manual skill slots.
 
 **Конвенция хоткеев**: всегда `e.code`, не `e.key` — не зависит от раскладки клавиатуры.
 
@@ -207,9 +217,16 @@ const y = (e.clientY - rect.top) * scaleY;
 `ConditionPredicate`: `is_ready | exists | has_class | hp_below | hp_above | has_skill_tag | has_status | has_attack_type | applies_status`
 `ActionType`: `attack | use_skill | switch_target | wait`
 
-**Двухрежимная логика `evaluateScript`**:
-- `version: 2` — сначала выбирает priority target по `P1/P2/P3`, затем возвращает первое сработавшее action-правило;
-- legacy `version: 1` — старый двухпроходный режим: pass 1 применяет `switch_target`, pass 2 строит `path[]` и возвращает первое сработавшее action-правило.
+**Версионная логика `evaluateScript`**:
+- `version: 3` — default для новых скриптов/templates: сначала выбирает priority target по `P1/P2/P3`, затем независимо оценивает все enabled action rules, собирает matched candidates и resolver выбирает максимум одно действие за тик;
+- `version: 2` — compat: сначала выбирает priority target по `P1/P2/P3`, затем возвращает первое сработавшее action-правило;
+- legacy `version: 1` — compat двухпроходный режим: pass 1 применяет `switch_target`, pass 2 строит `path[]` и возвращает первое сработавшее action-правило.
+
+`version: 1/2` не мигрируют silently: `normalizeCharacterScript` сохраняет входную версию, `scriptLibrary` пишет её в существующий ключ `automate_rpg_script_library_v1`, replay snapshots тоже остаются в своей версии. Редактор показывает compat banner и v3 migration preview; применение v3 — только явным действием пользователя.
+
+**v3 action arbitration:** active-action budget остаётся один `ScriptAction` на entity tick. `battleSystem` не получает очередь действий и не исполняет `skill+attack` в один тик героя. Resolver ranks: `urgent_support` > `defense_control` > `offense_skill` > `basic_attack` > `wait`; внутри одного rank tie-breaker — порядок rules с debug reason `same_rank_tie_by_rule_order`. Неисполнимые candidates не блокируют fallback: причины `skill_on_cooldown`, `skill_unavailable`, `no_valid_target`, `basic_attack_on_cooldown`, `switch_target_unsupported_v3`.
+
+Debug contract: `scriptEngine.getLastEvaluationDebug(entityId)` возвращает `selectedPriorityId`, `selectedTargetId/name`, `prioritySteps`, `ruleSteps`, `matchedRuleIds`, `candidateActions`, `selectedAction`, `arbitrationReason`, `rejectedCandidates`. Старые getters (`getLastEvaluatedPath`, `getActiveRuleId`, `getSelectedPriorityId`) остаются совместимыми projections для UI и v1/v2.
 
 **CHAR_SKILL_DEFS**: `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
 

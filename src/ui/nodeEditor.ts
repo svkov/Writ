@@ -1,14 +1,20 @@
 import {
   scriptEngine, Rule,
-  getRuleConditions, isPriorityScript, normalizeCharacterScript,
+  createParallelScript,
+  getRuleConditions, isParallelScript, isPriorityScript, normalizeCharacterScript,
 } from '../core/scriptEngine';
 import type { CharacterScript, CharacterScriptInput, TargetPriorityRule } from '../core/scriptEngine';
-import { renderFlowDiagram } from './flowRenderer';
-import { createTemplateScript } from '../core/ruleTemplates';
+import { getArbitrationReasonLabel, renderFlowDiagram, updateFlowExecutionExplanation } from './flowRenderer';
+import { createBasicAttackScript } from '../core/ruleTemplates';
+import { ecs } from '../core/ecs';
+import type { NameComponent, TargetComponent } from '../core/components';
 import {
   appendActionControls,
   appendConditionControls,
-  createReadonlyPriorityRow,
+  appendRuleAnalyzerFeedback,
+  createCompatMigrationBanner,
+  createEditablePriorityList,
+  createRuleArbitrationNote,
 } from './scriptEditorControls';
 
 let ruleCounter = 0;
@@ -33,7 +39,6 @@ export interface PartyMember {
 }
 
 class NodeEditor {
-  private runBtn: HTMLElement | null = null;
   private rulesList: HTMLElement | null = null;
   private charTabsEl: HTMLElement | null = null;
   private addRuleBtn: HTMLElement | null = null;
@@ -49,11 +54,13 @@ class NodeEditor {
   private readOnly = false;
   private viewMode: 'list' | 'flow' = 'list';
   private priorityMode = false;
+  private selectedScriptVersion: CharacterScript['version'] = 3;
 
   private charScripts: Map<string, CharacterScript> = new Map();
   private party: PartyMember[] = [];
   private selectedCharId: string | null = null;
   private enemyNames: string[] = [];
+  public onCharacterSelected: ((entityId: string) => void) | null = null;
 
   init() { this.createPanel(); }
 
@@ -70,7 +77,6 @@ class NodeEditor {
           <button id="view-flow-btn" style="${SBTN('background:#252525;color:#888;border:1px solid #444;')}">⤷ Поток</button>
         </div>
         <span id="readonly-badge" style="display:none;font-size:10px;color:#888;background:#252525;border:1px solid #444;border-radius:4px;padding:2px 7px;white-space:nowrap;">только просмотр</span>
-        <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
       </div>
       <div style="margin:-2px 0 10px;font-size:11px;color:#8fa4bf;line-height:1.45;">
         Приоритет атаки выбирает цель. Атака и боевые приёмы применяются к ней.
@@ -83,7 +89,6 @@ class NodeEditor {
       </button>
     `;
 
-    this.runBtn        = container.querySelector('#script-run-btn');
     this.rulesList     = container.querySelector('#rules-list');
     this.charTabsEl    = container.querySelector('#char-tabs');
     this.addRuleBtn    = container.querySelector('#add-rule-btn');
@@ -93,7 +98,6 @@ class NodeEditor {
     this.viewFlowBtn   = container.querySelector('#view-flow-btn');
     this.prioritySummary = container.querySelector('#priority-summary');
 
-    this.runBtn?.addEventListener('click', () => this.toggleScript());
     this.addRuleBtn?.addEventListener('click', () => this.addRule());
     this.viewListBtn?.addEventListener('click', () => this.switchView('list'));
     this.viewFlowBtn?.addEventListener('click', () => this.switchView('flow'));
@@ -135,7 +139,7 @@ class NodeEditor {
       if (!this.charScripts.has(member.charId)) {
         this.charScripts.set(
           member.charId,
-          member.charId === 'archer' ? this.makeDefaultScript() : normalizeCharacterScript([])
+          member.charId === 'archer' ? this.makeDefaultScript() : createParallelScript([], [])
         );
       }
     }
@@ -151,7 +155,7 @@ class NodeEditor {
 
   selectCharacterByEntityId(entityId: string) {
     const member = this.party.find(p => p.entityId === entityId);
-    if (member) this.selectCharacter(member.charId);
+    if (member) this.selectCharacter(member.charId, false);
   }
 
   getCharScripts(): Map<string, CharacterScript> {
@@ -175,7 +179,7 @@ class NodeEditor {
     }
   }
 
-  private selectCharacter(charId: string) {
+  private selectCharacter(charId: string, notify = false) {
     if (this.selectedCharId) {
       this.charScripts.set(this.selectedCharId, this.buildCurrentScript());
     }
@@ -184,14 +188,19 @@ class NodeEditor {
     this.syncAllToEngine();
     this.renderCharTabs();
     this.renderCurrentView();
+    if (notify) {
+      const member = this.party.find(p => p.charId === charId);
+      if (member) this.onCharacterSelected?.(member.entityId);
+    }
   }
 
   private makeDefaultScript(): CharacterScript {
-    return createTemplateScript('starter_focus', 'archer', makeRuleId);
+    return createBasicAttackScript(makeRuleId);
   }
 
   private loadSelectedScript(script: CharacterScript) {
     const normalized = normalizeCharacterScript(script);
+    this.selectedScriptVersion = normalized.version;
     if (isPriorityScript(normalized)) {
       this.priorityMode = true;
       this.targetPriorities = [...normalized.targetPriorities];
@@ -203,9 +212,12 @@ class NodeEditor {
   }
 
   private buildCurrentScript(): CharacterScript {
-    return this.priorityMode
-      ? { version: 2, targetPriorities: [...this.targetPriorities], rules: [...this.rules] }
-      : { version: 1, rules: [...this.rules] };
+    if (this.priorityMode) {
+      return this.selectedScriptVersion === 2
+        ? { version: 2, targetPriorities: [...this.targetPriorities], rules: [...this.rules] }
+        : { version: 3, targetPriorities: [...this.targetPriorities], rules: [...this.rules] };
+    }
+    return { version: 1, rules: [...this.rules] };
   }
 
   private renderCharTabs() {
@@ -221,7 +233,7 @@ class NodeEditor {
         `border:none;cursor:pointer;border-radius:4px;font-size:11px;font-weight:bold;` +
         `padding:4px 10px;transition:background .15s,color .15s;` +
         (isSelected ? 'background:#3498db;color:#fff;' : 'background:#252525;color:#888;border:1px solid #444;');
-      btn.addEventListener('click', () => this.selectCharacter(member.charId));
+      btn.addEventListener('click', () => this.selectCharacter(member.charId, true));
       this.charTabsEl!.appendChild(btn);
     }
   }
@@ -234,6 +246,18 @@ class NodeEditor {
       condition: { subject: 'current_enemy', predicate: 'exists', param: null },
       action:    { type: 'attack', param: null },
     });
+    this.syncRules();
+    this.renderCurrentView();
+  }
+
+  private enablePriorityMode() {
+    this.priorityMode = true;
+    this.selectedScriptVersion = 3;
+    this.targetPriorities = [{
+      id: makeRuleId(),
+      enabled: true,
+      selector: { type: 'target_priority', value: 'any' },
+    }];
     this.syncRules();
     this.renderCurrentView();
   }
@@ -271,35 +295,58 @@ class NodeEditor {
   private renderRules() {
     if (!this.rulesList) return;
     this.rulesList.innerHTML = '';
+    const currentScript = this.buildCurrentScript();
     if (this.prioritySummary) {
       this.prioritySummary.innerHTML = '';
-      this.prioritySummary.style.display = this.priorityMode ? 'flex' : 'none';
+      this.prioritySummary.style.display = (this.priorityMode || !this.readOnly) ? 'flex' : 'none';
+      if (!this.readOnly && !isParallelScript(currentScript)) {
+        const banner = createCompatMigrationBanner({
+          script: currentScript,
+          charId: this.selectedCharId ?? '',
+          onApply: (nextScript) => {
+            this.selectedScriptVersion = 3;
+            this.loadSelectedScript(nextScript);
+            this.syncRules();
+            this.renderCurrentView();
+          },
+        });
+        if (banner) this.prioritySummary.appendChild(banner);
+      }
       if (this.priorityMode) {
         const title = document.createElement('div');
         title.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8ab4d8;';
         title.textContent = 'ПРИОРИТЕТ АТАКИ';
         this.prioritySummary.appendChild(title);
-        this.targetPriorities.forEach((priority, index) => {
-          const row = createReadonlyPriorityRow({
-            priority,
-            index,
-            enemyNames: this.enemyNames,
-            compact: true,
-          });
-          this.prioritySummary?.appendChild(row);
-        });
-        if (!this.readOnly) {
-          const hint = document.createElement('div');
-          hint.style.cssText = 'font-size:11px;color:#8fa4bf;';
-          hint.textContent = 'Приоритеты редактируются на экране подготовки.';
-          this.prioritySummary.appendChild(hint);
-        }
+        this.prioritySummary.appendChild(createEditablePriorityList({
+          priorities: this.targetPriorities,
+          enemyNames: this.enemyNames,
+          mode: 'full',
+          disabled: this.readOnly,
+          makePriorityId: makeRuleId,
+          onChange: () => {
+            this.syncRules();
+            this.renderCurrentView();
+          },
+        }));
+      } else if (!this.readOnly) {
+        const note = document.createElement('div');
+        note.style.cssText = 'font-size:11px;color:#8fa4bf;line-height:1.45;';
+        note.textContent = 'У героя старый пресет без P1/P2.';
+        this.prioritySummary.appendChild(note);
+
+        const enable = document.createElement('button');
+        enable.dataset.enablePriorityMode = this.selectedCharId ?? 'true';
+        enable.textContent = 'Включить P1/P2';
+        enable.style.cssText = BTN('background:#c6922b;color:#1f1606;align-self:flex-start;');
+        enable.addEventListener('click', () => this.enablePriorityMode());
+        this.prioritySummary.appendChild(enable);
       }
     }
     this.rules.forEach((rule, idx) => {
       const row = this.buildRuleRow(rule, idx);
       this.rulesList!.appendChild(row);
     });
+    if (this.priorityMode) this.rulesList.appendChild(createRuleArbitrationNote(false, this.selectedScriptVersion === 2 ? 2 : 3));
   }
 
   private buildRuleRow(rule: Rule, idx: number): HTMLElement {
@@ -368,7 +415,8 @@ class NodeEditor {
         lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
         onChange: ({ rerender: shouldRerender } = {}) => {
           this.syncRules();
-          if (shouldRerender) this.renderCurrentView();
+          void shouldRerender;
+          this.renderCurrentView();
         },
       });
 
@@ -424,9 +472,24 @@ class NodeEditor {
       lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
       onChange: ({ rerender: shouldRerender } = {}) => {
         this.syncRules();
-        if (shouldRerender) this.renderCurrentView();
+        void shouldRerender;
+        this.renderCurrentView();
       },
     });
+
+    if (!this.readOnly) {
+      appendRuleAnalyzerFeedback(row, {
+        rule,
+        charId: this.selectedCharId ?? '',
+        scriptVersion: this.selectedScriptVersion,
+        allRules: this.rules,
+        targetPriorities: this.targetPriorities,
+        onChange: ({ rerender: shouldRerender } = {}) => {
+          this.syncRules();
+          if (shouldRerender) this.renderCurrentView();
+        },
+      });
+    }
 
     // Delete button
     if (!this.readOnly) {
@@ -455,14 +518,23 @@ class NodeEditor {
 
     const path    = scriptEngine.getLastEvaluatedPath(member.entityId);
     const running = scriptEngine.isRunning();
+    const debug = scriptEngine.getLastEvaluationDebug(member.entityId);
+    const selectedPriorityId = scriptEngine.getSelectedPriorityId(member.entityId);
+    const activeRuleId = scriptEngine.getActiveRuleId(member.entityId);
+    const entity = ecs.getEntity(member.entityId);
+    const targetId = entity ? ecs.getComponent<TargetComponent>(entity, 'target')?.targetId ?? null : null;
+    const targetEntity = targetId ? ecs.getEntity(targetId) : null;
+    const targetName = targetEntity ? ecs.getComponent<NameComponent>(targetEntity, 'name')?.name ?? null : null;
 
     this.flowContainer.querySelectorAll<HTMLElement>('.flow-rule').forEach(ruleRow => {
       const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
       const actEl  = ruleRow.querySelector<HTMLElement>('.flow-act');
       const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
+      const noteEl = ruleRow.querySelector<HTMLElement>('.flow-reject-note');
       if (condEl) { condEl.style.borderColor = '#2c3e50'; condEl.style.background = '#1a2233'; }
       if (actEl)  { actEl.style.borderColor  = '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
       if (yesEl)  yesEl.style.color = '#444';
+      if (noteEl) { noteEl.style.display = 'none'; noteEl.textContent = ''; }
     });
     this.flowContainer.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
       el.style.color = '#333';
@@ -472,7 +544,6 @@ class NodeEditor {
       priorityRow.style.background = '#1b2334';
     });
 
-    const selectedPriorityId = scriptEngine.getSelectedPriorityId(member.entityId);
     if (selectedPriorityId) {
       const priorityRow = this.flowContainer.querySelector<HTMLElement>(`.flow-priority[data-priority-id="${selectedPriorityId}"]`);
       if (priorityRow) {
@@ -480,6 +551,16 @@ class NodeEditor {
         priorityRow.style.background = 'rgba(39,174,96,0.08)';
       }
     }
+
+    updateFlowExecutionExplanation(this.flowContainer, {
+      selectedPriorityId,
+      activeRuleId,
+      targetName,
+      running,
+      matchedRuleIds: debug?.matchedRuleIds,
+      rejectedCandidates: debug?.rejectedCandidates,
+      arbitrationReason: debug?.arbitrationReason,
+    });
 
     if (!running || path.length === 0) return;
 
@@ -493,8 +574,18 @@ class NodeEditor {
 
       if (step.conditionMet) {
         if (condEl) { condEl.style.borderColor = '#27ae60'; condEl.style.background = 'rgba(39,174,96,0.08)'; }
-        if (actEl)  { actEl.style.borderColor  = '#27ae60'; actEl.style.background  = 'rgba(39,174,96,0.08)'; }
         if (yesEl)  yesEl.style.color = '#27ae60';
+        const rejected = debug?.rejectedCandidates.find(candidate => candidate.ruleId === step.ruleId);
+        if (step.ruleId === activeRuleId) {
+          if (actEl) { actEl.style.borderColor = '#27ae60'; actEl.style.background = 'rgba(39,174,96,0.08)'; }
+        } else if (rejected) {
+          if (actEl) { actEl.style.borderColor = '#c6922b'; actEl.style.background = 'rgba(198,146,43,0.10)'; }
+          const note = ruleRow.querySelector<HTMLElement>('.flow-reject-note');
+          if (note) {
+            note.style.display = '';
+            note.textContent = getArbitrationReasonLabel(rejected.reason);
+          }
+        }
       } else {
         const noConn = this.flowContainer.querySelector<HTMLElement>(`.flow-no[data-after-rule-id="${step.ruleId}"]`);
         const span = noConn?.querySelector('span');
@@ -551,26 +642,7 @@ class NodeEditor {
     });
   }
 
-  // ── Run / Stop ─────────────────────────────────────────────────────────
-
-  private toggleScript() {
-    if (scriptEngine.isRunning()) scriptEngine.stop();
-    else scriptEngine.start();
-    this.updateRunBtn();
-    this.updateAutoTabIndicator();
-  }
-
-  private updateRunBtn() {
-    if (!this.runBtn) return;
-    const el = this.runBtn as HTMLElement;
-    if (scriptEngine.isRunning()) {
-      el.textContent = '⏹ Стоп';
-      el.style.background = '#c0392b';
-    } else {
-      el.textContent = '▶ Запустить';
-      el.style.background = '#27ae60';
-    }
-  }
+  // ── Running indicator ─────────────────────────────────────────────────
 
   private updateAutoTabIndicator() {
     const btn = document.querySelector<HTMLElement>('.tab-btn[data-tab="script"]');
@@ -579,7 +651,6 @@ class NodeEditor {
   }
 
   syncUI() {
-    this.updateRunBtn();
     this.updateAutoTabIndicator();
   }
 
@@ -595,8 +666,10 @@ class NodeEditor {
     const member  = this.party.find(p => p.charId === this.selectedCharId);
     const running = scriptEngine.isRunning();
     const activeId = member ? scriptEngine.getActiveRuleId(member.entityId) : null;
+    const debug = member ? scriptEngine.getLastEvaluationDebug(member.entityId) : null;
     const path = (member && running) ? scriptEngine.getLastEvaluatedPath(member.entityId) : [];
     const pathMap = new Map(path.map(s => [s.ruleId, s]));
+    const rejectedMap = new Map((debug?.rejectedCandidates ?? []).map(candidate => [candidate.ruleId, candidate.reason]));
 
     this.rulesList.querySelectorAll<HTMLElement>('.rule-row:not(.dragging)').forEach(row => {
       const ruleId = row.dataset.ruleId!;
@@ -618,8 +691,17 @@ class NodeEditor {
         ind.textContent = '⚪';
         ind.title = 'Не проверялось';
       } else if (step.conditionMet) {
-        ind.textContent = '🟢';
-        ind.title = 'Сработало';
+        const rejectedReason = rejectedMap.get(ruleId);
+        if (ruleId === activeId) {
+          ind.textContent = '🟢';
+          ind.title = 'Выполнено';
+        } else if (rejectedReason) {
+          ind.textContent = '🟡';
+          ind.title = `Подошло, но отклонено: ${getArbitrationReasonLabel(rejectedReason)}`;
+        } else {
+          ind.textContent = '🟢';
+          ind.title = 'Условие подошло';
+        }
       } else {
         ind.textContent = '🔴';
         ind.title = step.failReason ? `Условие ложно: ${step.failReason}` : 'Условие ложно';

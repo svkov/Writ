@@ -1,6 +1,7 @@
 import { ecs, Entity } from './ecs';
 import {
   HealthComponent, TargetComponent,
+  CooldownComponent,
   FactionComponent, ActiveSkillsComponent, SkillComponent,
   CharacterClassComponent, CharacterClass, SkillTag,
   StatusEffect, StatusEffectsComponent, AttackType,
@@ -93,12 +94,18 @@ export interface PriorityCharacterScript {
   rules: Rule[];
 }
 
+export interface ParallelCharacterScript {
+  version: 3;
+  targetPriorities: TargetPriorityRule[];
+  rules: Rule[];
+}
+
 export interface LegacyCharacterScript {
   version: 1;
   rules: Rule[];
 }
 
-export type CharacterScript = PriorityCharacterScript | LegacyCharacterScript;
+export type CharacterScript = PriorityCharacterScript | ParallelCharacterScript | LegacyCharacterScript;
 export type CharacterScriptInput = CharacterScript | Rule[];
 
 export interface ScriptAction {
@@ -111,6 +118,49 @@ export interface EvalStep {
   ruleId: string;
   conditionMet: boolean;
   failReason: string | null;
+}
+
+export type ActionRank = 'urgent_support' | 'defense_control' | 'offense_skill' | 'basic_attack' | 'wait';
+
+export type ActionArbitrationReason =
+  | 'selected'
+  | 'wait_fallback'
+  | 'skill_unavailable'
+  | 'skill_on_cooldown'
+  | 'no_valid_target'
+  | 'basic_attack_on_cooldown'
+  | 'switch_target_unsupported_v3'
+  | 'higher_priority_action'
+  | 'same_rank_tie_by_rule_order';
+
+export interface ActionCandidateDebug {
+  ruleId: string;
+  action: ActionBlock;
+  actionRank: ActionRank;
+  executable: boolean;
+  targetId?: string | null;
+  reason?: ActionArbitrationReason;
+}
+
+export interface RejectedCandidateDebug {
+  ruleId: string;
+  reason: ActionArbitrationReason;
+}
+
+export interface ScriptEvaluationDebug {
+  schemaVersion: 3;
+  scriptVersion: CharacterScript['version'];
+  compatMode: boolean;
+  selectedPriorityId: string | null;
+  selectedTargetId: string | null;
+  selectedTargetName: string | null;
+  prioritySteps: EvalStep[];
+  ruleSteps: EvalStep[];
+  matchedRuleIds: string[];
+  candidateActions: ActionCandidateDebug[];
+  selectedAction: ActionCandidateDebug | null;
+  arbitrationReason: ActionArbitrationReason | null;
+  rejectedCandidates: RejectedCandidateDebug[];
 }
 
 function cloneConditionBlock(condition: ConditionBlock): ConditionBlock {
@@ -162,8 +212,23 @@ export function createPriorityScript(
   };
 }
 
-export function isPriorityScript(script: CharacterScript): script is PriorityCharacterScript {
+export function createParallelScript(
+  targetPriorities: TargetPriorityRule[],
+  rules: Rule[],
+): ParallelCharacterScript {
+  return {
+    version: 3,
+    targetPriorities: cloneTargetPriorities(targetPriorities.filter(priority => priority.enabled)),
+    rules: cloneRules(rules),
+  };
+}
+
+export function isPriorityScript(script: CharacterScript): script is PriorityCharacterScript | ParallelCharacterScript {
   return 'targetPriorities' in script;
+}
+
+export function isParallelScript(script: CharacterScript): script is ParallelCharacterScript {
+  return script.version === 3;
 }
 
 export function isLegacyScript(script: CharacterScript): script is LegacyCharacterScript {
@@ -171,6 +236,7 @@ export function isLegacyScript(script: CharacterScript): script is LegacyCharact
 }
 
 export function cloneCharacterScript(script: CharacterScript): CharacterScript {
+  if (isParallelScript(script)) return createParallelScript(script.targetPriorities, script.rules);
   return isPriorityScript(script)
     ? createPriorityScript(script.targetPriorities, script.rules)
     : createLegacyScript(script.rules);
@@ -179,9 +245,9 @@ export function cloneCharacterScript(script: CharacterScript): CharacterScript {
 export function normalizeCharacterScript(input: CharacterScriptInput | null | undefined): CharacterScript {
   if (!input) return createLegacyScript([]);
   if (Array.isArray(input)) return createLegacyScript(input);
-  return isPriorityScript(input)
-    ? createPriorityScript(input.targetPriorities, input.rules)
-    : createLegacyScript(input.rules);
+  if (input.version === 3) return createParallelScript(input.targetPriorities, input.rules);
+  if (input.version === 2) return createPriorityScript(input.targetPriorities, input.rules);
+  return createLegacyScript(input.rules);
 }
 
 // ── Определения скиллов (для UI редактора) ───────────────────────────────────
@@ -634,7 +700,7 @@ function targetPriorityFromActionParam(param: ActionParam): TargetPrioritySelect
   return { ...param } as TargetPrioritySelector;
 }
 
-export function migrateLegacyRulesToPriorityScript(legacyRules: Rule[]): PriorityCharacterScript | null {
+export function migrateLegacyRulesToPriorityScript(legacyRules: Rule[]): ParallelCharacterScript | null {
   const priorities: TargetPriorityRule[] = [];
   legacyRules
     .filter(rule => rule.enabled && rule.action.type === 'switch_target')
@@ -663,7 +729,17 @@ export function migrateLegacyRulesToPriorityScript(legacyRules: Rule[]): Priorit
     });
   }
 
-  return createPriorityScript(priorities, actionRules);
+  return createParallelScript(priorities, actionRules);
+}
+
+export function createParallelMigrationPreview(script: CharacterScript): ParallelCharacterScript {
+  if (isParallelScript(script)) return createParallelScript(script.targetPriorities, script.rules);
+  if (isPriorityScript(script)) return createParallelScript(script.targetPriorities, script.rules);
+  return migrateLegacyRulesToPriorityScript(script.rules) ?? createParallelScript([{
+    id: 'migration_fallback_target',
+    enabled: true,
+    selector: { type: 'target_priority', value: 'any' },
+  }], script.rules.filter(rule => rule.action.type !== 'switch_target'));
 }
 
 export function getRuleLabel(rule: Rule, charId?: string): string {
@@ -704,6 +780,68 @@ function getEntitySkillCooldown(entity: Entity, skillId: string): { currentCd: n
   return skill;
 }
 
+function getEntitySkillComponent(entity: Entity, skillId: string): SkillComponent | null {
+  const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+  return skill?.id === skillId ? skill : null;
+}
+
+function hasLivingTarget(entity: Entity): boolean {
+  const targetId = ecs.getComponent<TargetComponent>(entity, 'target')?.targetId;
+  if (!targetId) return false;
+  const target = ecs.getEntity(targetId);
+  const health = target ? ecs.getComponent<HealthComponent>(target, 'health') : null;
+  return !!health && health.current > 0;
+}
+
+function hasLivingAlly(entity: Entity, includeSelf = true): boolean {
+  const faction = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
+  if (!faction) return false;
+  return ecs.getEntities().some(candidate => {
+    if (!includeSelf && candidate.id === entity.id) return false;
+    const candidateFaction = ecs.getComponent<FactionComponent>(candidate, 'faction')?.side;
+    const health = ecs.getComponent<HealthComponent>(candidate, 'health');
+    return candidateFaction === faction && !!health && health.current > 0;
+  });
+}
+
+function getRuleActionSkillId(action: ActionBlock): string | null {
+  return action.type === 'use_skill' && action.param?.type === 'skill_id'
+    ? action.param.value
+    : null;
+}
+
+function getActionRank(entity: Entity, action: ActionBlock): ActionRank {
+  if (action.type === 'wait') return 'wait';
+  if (action.type === 'attack') return 'basic_attack';
+
+  const skillId = getRuleActionSkillId(action);
+  if (!skillId) return 'offense_skill';
+  const skill = getEntitySkillComponent(entity, skillId);
+  const tags = skill?.tags ?? [];
+  const supportSkillIds = new Set(['ally_heal', 'faith_shield']);
+  const defenseSkillIds = new Set(['taunt', 'cover_ally', 'bone_guard']);
+
+  if (skill?.type === 'heal' || tags.includes('heal') || supportSkillIds.has(skillId)) return 'urgent_support';
+  if (
+    skill?.type === 'taunt' ||
+    skill?.type === 'buff' ||
+    tags.includes('taunt') ||
+    tags.includes('buff') ||
+    defenseSkillIds.has(skillId)
+  ) {
+    return 'defense_control';
+  }
+  return 'offense_skill';
+}
+
+const ACTION_RANK_SCORE: Record<ActionRank, number> = {
+  urgent_support: 5,
+  defense_control: 4,
+  offense_skill: 3,
+  basic_attack: 2,
+  wait: 1,
+};
+
 // ── Логика скрипта ───────────────────────────────────────────────────────────
 
 export function isSwitchAction(type: ActionType): boolean {
@@ -716,6 +854,7 @@ class ScriptEngine {
   private entityLastPath: Map<string, EvalStep[]> = new Map();
   private entitySelectedPriorityId: Map<string, string | null> = new Map();
   private entityPriorityPath: Map<string, EvalStep[]> = new Map();
+  private entityLastDebug: Map<string, ScriptEvaluationDebug> = new Map();
   private recentlyAttackedIds: Set<string> = new Set();
   private running = false;
 
@@ -727,6 +866,7 @@ class ScriptEngine {
     this.entityLastPath.clear();
     this.entitySelectedPriorityId.clear();
     this.entityPriorityPath.clear();
+    this.entityLastDebug.clear();
   }
 
   markAttacked(entityId: string) { this.recentlyAttackedIds.add(entityId); }
@@ -742,6 +882,7 @@ class ScriptEngine {
   getLastEvaluatedPath(entityId: string): EvalStep[] { return this.entityLastPath.get(entityId) ?? []; }
   getSelectedPriorityId(entityId: string): string | null { return this.entitySelectedPriorityId.get(entityId) ?? null; }
   getLastPriorityPath(entityId: string): EvalStep[] { return this.entityPriorityPath.get(entityId) ?? []; }
+  getLastEvaluationDebug(entityId: string): ScriptEvaluationDebug | null { return this.entityLastDebug.get(entityId) ?? null; }
 
   clearAll() {
     this.entityScripts.clear();
@@ -749,6 +890,7 @@ class ScriptEngine {
     this.entityLastPath.clear();
     this.entitySelectedPriorityId.clear();
     this.entityPriorityPath.clear();
+    this.entityLastDebug.clear();
   }
 
   evaluateScript(entityId: string): ScriptAction | null {
@@ -756,14 +898,150 @@ class ScriptEngine {
     const script = this.entityScripts.get(entityId);
     if (!script) return null;
     if (!ecs.getEntity(entityId)) return null;
+    if (isParallelScript(script)) return this.evaluateParallelScript(entityId, script);
     if (isPriorityScript(script)) return this.evaluatePriorityScript(entityId, script);
     return this.evaluateLegacyScript(entityId, script.rules);
+  }
+
+  private evaluateParallelScript(entityId: string, script: ParallelCharacterScript): ScriptAction | null {
+    const prevActiveId = this.entityActiveRuleId.get(entityId) ?? null;
+    this.entityActiveRuleId.set(entityId, null);
+    const priorityResult = this.resolvePriorityTarget(entityId, script.targetPriorities);
+    const ruleSteps: EvalStep[] = [];
+    const matchedRuleIds: string[] = [];
+    const candidateActions: ActionCandidateDebug[] = [];
+
+    for (const rule of script.rules) {
+      if (!rule.enabled) continue;
+      const { met, reason } = this.checkRuleConditionsDetailed(entityId, rule);
+      ruleSteps.push({ ruleId: rule.id, conditionMet: met, failReason: met ? null : reason });
+      if (!met) continue;
+      matchedRuleIds.push(rule.id);
+      candidateActions.push(this.createActionCandidate(entityId, rule));
+    }
+
+    const executableCandidates = candidateActions.filter(candidate => candidate.executable);
+    let selectedAction: ActionCandidateDebug | null = null;
+    for (const candidate of executableCandidates) {
+      if (!selectedAction || ACTION_RANK_SCORE[candidate.actionRank] > ACTION_RANK_SCORE[selectedAction.actionRank]) {
+        selectedAction = candidate;
+      }
+    }
+
+    const rejectedCandidates: RejectedCandidateDebug[] = [];
+    for (const candidate of candidateActions) {
+      if (!candidate.executable) {
+        rejectedCandidates.push({
+          ruleId: candidate.ruleId,
+          reason: candidate.reason ?? 'no_valid_target',
+        });
+        continue;
+      }
+      if (!selectedAction || candidate.ruleId === selectedAction.ruleId) continue;
+      const reason = ACTION_RANK_SCORE[candidate.actionRank] === ACTION_RANK_SCORE[selectedAction.actionRank]
+        ? 'same_rank_tie_by_rule_order'
+        : 'higher_priority_action';
+      candidate.reason = reason;
+      rejectedCandidates.push({ ruleId: candidate.ruleId, reason });
+    }
+
+    const arbitrationReason = selectedAction
+      ? (selectedAction.action.type === 'wait' ? 'wait_fallback' : 'selected')
+      : null;
+
+    this.entityLastPath.set(entityId, ruleSteps);
+    this.entityActiveRuleId.set(entityId, selectedAction?.ruleId ?? null);
+    this.entityLastDebug.set(entityId, {
+      schemaVersion: 3,
+      scriptVersion: 3,
+      compatMode: false,
+      selectedPriorityId: priorityResult.selectedPriorityId,
+      selectedTargetId: priorityResult.selectedTargetId,
+      selectedTargetName: priorityResult.selectedTargetName,
+      prioritySteps: priorityResult.path,
+      ruleSteps,
+      matchedRuleIds,
+      candidateActions,
+      selectedAction,
+      arbitrationReason,
+      rejectedCandidates,
+    });
+
+    if (!selectedAction) {
+      if (script.rules.some(rule => rule.enabled && !isSwitchAction(rule.action.type))) {
+        combatStats.recordScriptSilence(entityId);
+      }
+      return null;
+    }
+
+    if (selectedAction.ruleId !== prevActiveId && selectedAction.action.type !== 'switch_target') {
+      const ent = ecs.getEntity(entityId);
+      const name = ent ? (ecs.getComponent<NameComponent>(ent, 'name')?.name ?? entityId) : entityId;
+      const rule = script.rules.find(candidate => candidate.id === selectedAction?.ruleId);
+      if (rule) combatLog.add('script', `[${name}] ${getRuleLabel(rule)}`);
+    }
+    if (selectedAction.action.type !== 'wait') {
+      combatStats.recordScriptFiring(entityId);
+    }
+    return {
+      type: selectedAction.action.type,
+      param: selectedAction.action.param,
+      ruleId: selectedAction.ruleId,
+    };
+  }
+
+  private createActionCandidate(entityId: string, rule: Rule): ActionCandidateDebug {
+    const entity = ecs.getEntity(entityId);
+    const fallback = (reason: ActionArbitrationReason, rank: ActionRank = 'offense_skill'): ActionCandidateDebug => ({
+      ruleId: rule.id,
+      action: rule.action,
+      actionRank: rank,
+      executable: false,
+      targetId: null,
+      reason,
+    });
+    if (!entity) return fallback('no_valid_target');
+
+    const rank = getActionRank(entity, rule.action);
+    const targetId = ecs.getComponent<TargetComponent>(entity, 'target')?.targetId ?? null;
+
+    if (rule.action.type === 'switch_target') return fallback('switch_target_unsupported_v3', rank);
+    if (rule.action.type === 'wait') {
+      return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId: null };
+    }
+    if (rule.action.type === 'attack') {
+      if (!hasLivingTarget(entity)) return fallback('no_valid_target', rank);
+      const cooldown = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
+      if (!cooldown || cooldown.current > 0) return fallback('basic_attack_on_cooldown', rank);
+      return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId };
+    }
+
+    const skillId = getRuleActionSkillId(rule.action);
+    if (!skillId) return fallback('skill_unavailable', rank);
+    const skillCooldown = getEntitySkillCooldown(entity, skillId);
+    if (!skillCooldown) return fallback('skill_unavailable', rank);
+    if (skillCooldown.currentCd > 0) return fallback('skill_on_cooldown', rank);
+
+    const skill = getEntitySkillComponent(entity, skillId);
+    if (skill) {
+      if ((skill.targetType === 'enemy' || skill.targetType === 'all_enemies') && !hasLivingTarget(entity)) {
+        return fallback('no_valid_target', rank);
+      }
+      if ((skill.targetType === 'ally' || skill.targetType === 'lowest_hp_ally') && !hasLivingAlly(entity, skill.targetType !== 'ally')) {
+        return fallback('no_valid_target', rank);
+      }
+    } else if (!hasLivingTarget(entity)) {
+      return fallback('no_valid_target', rank);
+    }
+
+    return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId };
   }
 
   private evaluatePriorityScript(entityId: string, script: PriorityCharacterScript): ScriptAction | null {
     const prevActiveId = this.entityActiveRuleId.get(entityId) ?? null;
     this.entityActiveRuleId.set(entityId, null);
     this.entitySelectedPriorityId.set(entityId, null);
+    this.entityLastDebug.delete(entityId);
     this.resolvePriorityTarget(entityId, script.targetPriorities);
     return this.evaluateActionRules(entityId, script.rules, prevActiveId);
   }
@@ -773,6 +1051,7 @@ class ScriptEngine {
     this.entityActiveRuleId.set(entityId, null);
     this.entitySelectedPriorityId.set(entityId, null);
     this.entityPriorityPath.set(entityId, []);
+    this.entityLastDebug.delete(entityId);
 
     // Проход 1: switch-правила применяются напрямую к ECS; кэшируем результаты условий
     const switchResults = new Map<string, boolean>();
@@ -841,7 +1120,12 @@ class ScriptEngine {
     });
   }
 
-  private resolvePriorityTarget(entityId: string, priorities: TargetPriorityRule[]) {
+  private resolvePriorityTarget(entityId: string, priorities: TargetPriorityRule[]): {
+    path: EvalStep[];
+    selectedPriorityId: string | null;
+    selectedTargetId: string | null;
+    selectedTargetName: string | null;
+  } {
     const path: EvalStep[] = [];
     const entity = ecs.getEntity(entityId);
     const target = entity ? ecs.getComponent<TargetComponent>(entity, 'target') : null;
@@ -870,8 +1154,17 @@ class ScriptEngine {
     }
 
     if (target) target.targetId = matchedTarget?.id ?? null;
+    const selectedTargetName = matchedTarget
+      ? ecs.getComponent<NameComponent>(matchedTarget, 'name')?.name ?? null
+      : null;
     this.entitySelectedPriorityId.set(entityId, matchedPriorityId);
     this.entityPriorityPath.set(entityId, path);
+    return {
+      path,
+      selectedPriorityId: matchedPriorityId,
+      selectedTargetId: matchedTarget?.id ?? null,
+      selectedTargetName,
+    };
   }
 
   private resolveTargetSelector(

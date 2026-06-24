@@ -17,9 +17,36 @@
 - **Затронутые системы:** `docs/architecture/domain-map.md`, `docs/ARCHITECTURE.md`, future domain contracts/tests, UI/shared builders, localStorage registry, graphics gallery, text registry.
 - **Ссылки:** [domain-map](domain-map.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md), [graphics](../design/reference/graphics.md)
 
-## 2026-06-22 — Script rules stay one-action-per-tick; parallel is novice UI framing
+## 2026-06-24 — UI onboarding uses shared hotkey text and one prep editing surface
 
 - **Статус:** accepted
+- **Контекст:** Sprint 47 перенёс manual battle hotkeys на `Digit1…Digit5` для выбора героев и `KeyQ…KeyT` для skill slots, но follow-up плейтест нашёл stale player-facing copy (`Z/X`, `Q/W/E` tabs), неочевидный первый вход в script tab и продолжающееся дублирование right panel vs bottom editor.
+- **Решение:** физический ввод остаётся во `src/core/inputSystem.ts`, а пользовательские подписи хоткеев и hint-copy берутся из общего hotkey text registry/helper. Prep `#battle-script-panel.planning-mode` перестаёт быть hero tactics/script preview surface: в нём остаются только prep actions и optional objectives; редактирование script/priority/rules живёт в bottom `#tab-script` через shared `scriptEditorControls`. First automation guided overlay использует существующий `roster.skillAutomationLessonSeen` как единственный durable completion flag.
+- **Инвариант:** новые player-facing строки про хоткеи не хардкодят физические клавиши локально в `index.html`, `uiManager`, `arenaPrepScreen`, `nodeEditor` или E2E fixtures; они получают display labels из shared contract. Новые priority/rule controls и skill-ready/use-skill suggestions не реализуются в right panel or local UI; only shared editor/analyzer path. Не добавлять второй persistence flag/store для первого automation lesson.
+- **Затронутые системы:** `src/core/inputSystem.ts`, future hotkey text helper, `src/ui/uiManager.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/nodeEditor.ts`, `src/ui/scriptEditorControls.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/core/roster.ts`, `src/ui/combatLogPanel.ts`, E2E onboarding/layout tests.
+- **Ссылки:** [post-sprint47-ui-onboarding-cleanup](../design/reference/post-sprint47-ui-onboarding-cleanup.md), [PT 2026-06-24 owner follow-up](../playtests/2026-06-24-owner-sprint47-followup.md)
+
+## 2026-06-24 — Default script rules evaluate independently with one-action arbitration
+
+- **Статус:** accepted
+- **Контекст:** owner-плейтест 2026-06-24 подтвердил, что Sprint 46 UI-only framing недостаточен: игрок ожидает, что каждое `если -> то` проверяется независимо, а нижние карточки не становятся unreachable из-за верхней true-карточки. При этом боевой runtime уже построен вокруг одного действия героя за тик.
+- **Решение:** новые scripts создаются как `version: 3`: все enabled action rules оцениваются каждый тик независимо, matched rules собираются в candidates, затем `scriptEngine` выбирает максимум один fired action по documented resolver rank и пишет arbitration/debug reasons. `version: 1` и `version: 2` остаются compat modes без silent behavior change; migration в v3 только через явный preview/action в редакторе.
+- **Инвариант:** independent rules means "all conditions are evaluated and debugged", not "one hero executes multiple active actions per tick". `battleSystem` не получает action queue и не исполняет несколько `attack`/`use_skill` за тик одного героя. UI обязан показывать multiple matched candidates, selected target, fired action и rejected candidates/reasons.
+- **Затронутые системы:** `src/core/scriptEngine.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/core/ruleTemplates.ts`, `src/core/scriptLibrary.ts`, `src/core/replayRecorder.ts`, `src/core/replayPlayer.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/flowRenderer.ts`, `src/ui/nodeEditor.ts`, `src/ui/uiManager.ts`, script engine/analyzer/E2E tests.
+- **Ссылки:** [parallel-default-rule-semantics](../design/reference/parallel-default-rule-semantics.md), [PT 2026-06-24 owner](../playtests/2026-06-24-owner-sprints43-46.md)
+
+## 2026-06-22 — First-auto-win follows Sprint 43 manual-first L4 unlock flow
+
+- **Статус:** accepted
+- **Контекст:** Sprint 43 переносит automation unlock с L2 на ручную победу в L4. На карте Главы 1 есть два последовательных story-узла с `levelId=4` (`Крепость` и `Командир крепости`), поэтому первая авто-победа после unlock-а может произойти на том же `levelId=4`, а не на `AUTOMATION_UNLOCK_LEVEL_ID + 1`.
+- **Решение:** `AUTOMATION_UNLOCK_LEVEL_ID = 4`; `shouldCelebrateFirstAutoWin` проверяет `levelId === AUTOMATION_UNLOCK_LEVEL_ID` плюс уже существующие условия `automationUnlocked`, `scriptRunning`, `wonWithoutInput`, `!skipped`, story mode и `!firstAutoWinShown`. Ручная победа на узле unlock-а не празднуется, потому что `scriptRunning === false`.
+- **Инвариант:** first-auto-win celebration остаётся привязанной к unlock-flow, а не к "первой случайной поздней авто-победе". При изменении world-map level ids или момента unlock-а нужно обновлять `src/core/firstAutoWin.ts`, `src/core/levelManager.ts` и тесты вместе.
+- **Затронутые системы:** `src/core/firstAutoWin.ts`, `src/core/levelManager.ts`, `src/core/roster.ts`, `src/tests/firstAutoWin.test.ts`, `src/tests/e2e/sprint27.spec.ts`, Chapter 1 smoke.
+- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md)
+
+## 2026-06-22 — Script rules stay one-action-per-tick; parallel is novice UI framing
+
+- **Статус:** superseded
 - **Контекст:** lorwok playtest показал, что игроки читают правила как независимые поведения и ловят ошибки, когда UI выглядит как последовательная программа. При этом текущий `scriptEngine` v2 уже имеет рабочую модель `targetPriorities -> first matching action rule`; новый движок multi-action-per-tick перед валидацией хука слишком рискованен.
 - **Решение:** в Sprint 46 "параллельные правила" означают UI/mental model: action cards выглядят как независимые поведения, но execution semantics остаётся прежней — одно действие героя за тик, target priority выбирает цель, action-rule arbitration выбирает одно действие. Последовательные/legacy команды остаются advanced affordance и compatibility path, не основной путь новичка.
 - **Инвариант:** не создавать второй script engine и не вводить multi-action-per-tick без отдельной future decision-log записи. UI обязан объяснять arbitration, если несколько action cards применимы одновременно.
@@ -33,7 +60,7 @@
 - **Решение:** diagnostics/autocomplete принадлежат общему core/editor analyzer (`scriptRuleAnalyzer` или эквивалент). Analyzer использует script data и metadata skills/enemies, не зависит от DOM и не вызывает live ECS evaluation. UI-экраны только отображают `suggestions`/`warnings` и применяют выбранные suggestions через shared editor controls.
 - **Инвариант:** новые rule diagnostics/autocomplete не реализуются локально в `arenaPrepScreen`, `preparationScreen`, `nodeEditor`, `flowRenderer` или `uiManager`; они проходят через shared analyzer + `scriptEditorControls`.
 - **Затронутые системы:** будущий `src/core/scriptRuleAnalyzer.ts`, `src/core/scriptEngine.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/flowRenderer.ts`, analyzer unit tests.
-- **Ссылки:** [guided-skill-automation](../design/active/guided-skill-automation.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md)
+- **Ссылки:** [guided-skill-automation](../design/reference/guided-skill-automation.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md)
 
 ## 2026-06-22 — Chapter 1 main path is linear; arena is not a mandatory progression gate
 
@@ -57,10 +84,10 @@
 
 - **Статус:** accepted
 - **Контекст:** lorwok смог выбрать неосновного героя, но ручные действия выглядели неполными: часть действий была доступна только главному герою. Игре нужно доказать, что ручной режим команды честно работает, прежде чем автоматизация станет желанным облегчением.
-- **Решение:** в бою существует одна active manual entity. `InputSystem` владеет выбором active battle entity; `BattleSystem` только исполняет действие выбранной entity; `uiManager` отображает active hero и его слоты. Prep focus (`focusedCharId`) не является боевым selection. Быстрые переключатели героев используют `e.code` и не зависят от раскладки; стартовая рекомендация — `KeyZ/KeyX/KeyC` для героев 1-3, `Digit1/2/3` остаются skill slots.
-- **Инвариант:** ручная атака и manual skill activation маршрутизируются через active battle entity для любого героя с поддержанным manual-slot contract. Новые хоткеи используют `e.code`, игнорируют `input/select/textarea`, не срабатывают с `Ctrl/Meta`, и не конфликтуют с `Q/W/E`, `Space`, `Digit1/2/3`.
+- **Решение:** в бою существует одна active manual entity. `InputSystem` владеет выбором active battle entity; `BattleSystem` только исполняет действие выбранной entity; `uiManager` отображает active hero и его слоты. Prep focus (`focusedCharId`) не является боевым selection. Быстрые переключатели героев используют `e.code` и не зависят от раскладки: `Digit1`…`Digit5` выбирают героев, `KeyQ`…`KeyT` запускают skill slots active hero.
+- **Инвариант:** ручная атака и manual skill activation маршрутизируются через active battle entity для любого героя с поддержанным manual-slot contract. Новые хоткеи используют `e.code`, игнорируют `input/select/textarea`, не срабатывают с `Ctrl/Meta`, и не конфликтуют с `Space`/`Tab`. Интерфейсные `Q/W/E` hotkeys отключены, пока `KeyQ`…`KeyT` принадлежат manual skill slots.
 - **Затронутые системы:** `src/core/inputSystem.ts`, `src/core/battleSystem.ts`, `src/ui/uiManager.ts`, `src/core/levelManager.ts`, `src/core/roster.ts`, E2E manual-control tests.
-- **Ссылки:** [team-manual-control](../design/active/team-manual-control.md), [PT 2026-06-22 lorwok](../playtests/2026-06-22-lorwok.md)
+- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md), [PT 2026-06-22 lorwok](../playtests/2026-06-22-lorwok.md)
 
 ## 2026-06-22 — First-auto-win level gate superseded by unlock-flow dependent gate
 
@@ -69,7 +96,7 @@
 - **Решение:** числовой invariant "L3" больше не является продуктовым законом для будущего скоупа. Сохраняется системное правило: first-auto-win celebration показывается только на первом story level, где автоматизация уже разблокирована и игрок может выиграть без ручного input. При переносе unlock dev обязан обновить `shouldCelebrateFirstAutoWin` и тесты под новый unlock-flow, а старый L3-only тест заменить.
 - **Инвариант:** first-auto-win celebration привязана к unlock-flow, а не к случайному позднему auto-win. Нельзя чинить caller-патчем; правило остаётся в `src/core/firstAutoWin.ts` и покрывается unit tests.
 - **Затронутые системы:** `src/core/firstAutoWin.ts`, `src/core/levelManager.ts`, `src/tests/firstAutoWin.test.ts`, manual-first/automation unlock flow.
-- **Ссылки:** [team-manual-control](../design/active/team-manual-control.md), [guided-skill-automation](../design/active/guided-skill-automation.md)
+- **Ссылки:** [team-manual-control](../design/reference/team-manual-control.md), [guided-skill-automation](../design/reference/guided-skill-automation.md)
 
 ## 2026-06-21 — First-auto-win celebration level gate invariant
 

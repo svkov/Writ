@@ -38,6 +38,7 @@ import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
 import type { CharacterScriptInput } from './core/scriptEngine';
+import { getHeroSelectionHintCopy } from './core/hotkeys';
 
 const app = new Application();
 
@@ -77,9 +78,12 @@ function focusPartyMember(charId: string) {
 
 function getAutomationLockReason(levelId: number): string {
   if (levelId === 1) {
-    return 'Первые два боя проходят вручную: почувствуй цену фокуса и тайминга. Скрипты откроются после лагеря лекаря.';
+    return 'Сначала честный ручной бой одним героем. После победы к отряду присоединится Фрея, но скрипты ещё останутся закрыты.';
   }
-  return 'Сначала выбери Лекаря целью: нажми Tab или кликни по Лекарю, чтобы вся команда била его. После этой победы откроются скрипты и авто-режим.';
+  if (levelId < 4) {
+    return `Отряд уже больше одного героя: ${getHeroSelectionHintCopy()}. Автоматизация откроется после ещё нескольких ручных боёв.`;
+  }
+  return `Последний ручной бой перед автоматизацией: ${getHeroSelectionHintCopy()} и почувствуй, какие решения хочется отдать скриптам. После победы откроется авто-режим.`;
 }
 
 async function init() {
@@ -159,6 +163,10 @@ async function init() {
 
   // Инициализируем нодовый редактор
   nodeEditor.init();
+  nodeEditor.onCharacterSelected = (entityId) => {
+    const charId = levelManager.getCharIdForEntity(entityId);
+    if (charId) focusPartyMember(charId);
+  };
   combatLogPanel.init();
 
   let currentNodeId: string | null = null;
@@ -170,7 +178,11 @@ async function init() {
     uiManager.setScreen('preparation', node.levelId);
     const currentScripts = nodeEditor.getCharScripts();
     for (const [charId, rules] of currentScripts) scriptLibrary.ensureCharacter(charId, rules);
-    const scripts = new Map([...currentScripts.keys()].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
+    const scriptCharIds = new Set<string>(currentScripts.keys());
+    for (const state of roster.getUnlocked()) {
+      if (scriptLibrary.getCharacter(state.id)) scriptCharIds.add(state.id);
+    }
+    const scripts = new Map([...scriptCharIds].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
 
     if (node.levelId === 999) {
       // Sprint 42 G: Натиск (endless) использует аренa-prep flow (showArenaPrepScreen),
@@ -185,6 +197,7 @@ async function init() {
       planningPreviewActive = true;
       uiManager.setPlanningModeActive(true);
       inputSystem.setManualActionsEnabled(false);
+      inputSystem.setBattleMode(false);
       uiManager.setTimeScale(0, false);
       nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
       levelManager.loadEndlessRun(endlessInitialCharIds, node.name, nodeId);
@@ -259,6 +272,7 @@ async function init() {
     planningPreviewActive = true;
     uiManager.setPlanningModeActive(true);
     inputSystem.setManualActionsEnabled(false);
+    inputSystem.setBattleMode(false);
     uiManager.setTimeScale(0, false);
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
     levelManager.loadLevel(node.levelId, initialSelectedCharIds, node.name, nodeId, { startBattle: false });
@@ -364,6 +378,8 @@ async function init() {
       renderSystem.reset();
       uiManager.resetAllCooldowns();
       inputSystem.setManualActionsEnabled(true);
+      inputSystem.setBattleMode(false);
+      inputSystem.setBattleParty([]);
       uiManager.exitPlanningMode();
       uiManager.exitBattleMode();
       battleSystem.reset();
@@ -391,6 +407,7 @@ async function init() {
         // (battle HP-карты) — они затёрли бы prep-карточки. enterPlanningMode
         // навешивает planning-mode класс и открывает party-вкладку.
         uiManager.enterPlanningMode();
+        inputSystem.setBattleMode(false);
 
         // Sprint 42 C: preserve user's focused hero across selection-change reloads.
         // Раньше всегда перефокусировали на archer — toggle состава ломал фокус.
@@ -410,6 +427,8 @@ async function init() {
       nodeEditor.setParty(party);
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
+      inputSystem.setBattleParty(party.map(member => member.entityId));
+      inputSystem.setBattleMode(true);
       battleAutomationLocked = isAutomationTutorialLocked(levelManager.currentLevel, roster.isAutomationUnlocked()) && !pendingAutoMode;
       if (pendingAutoMode) {
         scriptEngine.start();
@@ -480,7 +499,7 @@ async function init() {
       } else if (levelManager.currentLevel === 2 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'healer_unlock',
-          'Нажми Tab или кликни по Лекарю, чтобы вся команда била его.',
+          `Нажми Tab или кликни по Лекарю, чтобы выбранный герой бил нужную цель. ${getHeroSelectionHintCopy()}.`,
         );
       }
     },

@@ -92,16 +92,16 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await openPreparation(page);
 
     await expect(page.locator('[data-prep-threats="true"]')).toBeVisible();
-    await expect(page.locator('[data-hero-script-inspector]')).toBeVisible();
-    await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
-    await expect(page.locator('button').filter({ hasText: '🎮 Вручную' })).toBeVisible();
+    await expect(page.locator('[data-hero-script-inspector]')).toHaveCount(0);
+    await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toHaveCount(0);
+    await expect(page.locator('button').filter({ hasText: '🎮 Вручную' })).toHaveCount(0);
     await expect(page.locator('button').filter({ hasText: 'В бой' })).toBeVisible();
     await expect(page.locator('[data-prep-equipment-section="true"]')).toHaveCount(0);
     await expect(page.locator('[data-recruit-card]')).toHaveCount(0);
-    await expect(page.locator('[data-open-workshop="true"]')).toBeVisible();
+    await expect(page.locator('[data-open-workshop="true"]')).toHaveCount(0);
   });
 
-  test('переход в Мастерскую возвращает обратно в ту же подготовку', async ({ page }) => {
+  test('prep больше не содержит shortcut в Мастерскую', async ({ page }) => {
     await page.addInitScript((saveData) => {
       localStorage.clear();
       localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
@@ -110,11 +110,8 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await waitForApp(page);
     await openPreparation(page);
 
-    await page.locator('[data-open-workshop="true"]').click();
-    await expect(page.locator('text=МАСТЕРСКАЯ')).toBeVisible();
-    await page.getByRole('button', { name: '← К арене' }).click();
-
-    await expect(page.locator('[data-prep-threats="true"]')).toBeVisible();
+    await expect(page.locator('[data-open-workshop="true"]')).toHaveCount(0);
+    await expect(page.locator('#battle-script-flow [data-prep-actions-panel="true"]')).toBeVisible();
     await expect(page.locator('[data-prep-char="archer"]')).toContainText('Лира');
     await expect(page.locator('button').filter({ hasText: 'В бой' })).toBeVisible();
   });
