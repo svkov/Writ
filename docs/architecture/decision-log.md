@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-24 — Domain map owns cross-system fact boundaries
+
+- **Статус:** accepted
+- **Контекст:** UI и gameplay уже несколько раз упирались в дублирование фактов: script editor controls, prep enemy cards, hotkey copy, reward summaries и будущая графика/локализация требуют единого owner-а. Без явной карты доменов новые механики будут продолжать прятать расчёты и тексты в экранах, где их сложно проверить до конкретного бага.
+- **Решение:** `docs/architecture/domain-map.md` становится опорной картой доменов: Combat Runtime, Automation, Progression/Profile, Content Catalog, Graphics/Visual Assets, Text/Copy/Input Language, Planning/Preparation, Rewards/Post-Battle, Persistence и Presentation/View Models. Новые системные задачи сверяют owner fact и контракт до реализации.
+- **Инвариант:** один игровой/визуальный/текстовый факт имеет одного владельца. UI не пересчитывает combat/progression/reward facts, не хранит hotkey literals как пользовательскую правду и не собирает повторяющиеся cards/controls локально, если есть или нужен shared contract.
+- **Затронутые системы:** `docs/architecture/domain-map.md`, `docs/ARCHITECTURE.md`, future domain contracts/tests, UI/shared builders, localStorage registry, graphics gallery, text registry.
+- **Ссылки:** [domain-map](domain-map.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md), [graphics](../design/reference/graphics.md)
+
 ## 2026-06-22 — Script rules stay one-action-per-tick; parallel is novice UI framing
 
 - **Статус:** accepted
@@ -90,7 +99,6 @@
 - **Ссылки:** [arena-prep-layout-v3](../design/reference/arena-prep-layout-v3.md), [arena-prep-shell-v2](../design/reference/arena-prep-shell-v2.md)
 
 ## 2026-06-21 — Arena-prep DOM attribute unification (data-prep-char primary)
-
 
 - **Статус:** accepted
 - **Контекст:** после Sprint 39 в `arenaPrepScreen` держались два параллельных атрибута для выбора героя — `data-arena-prep-char` и `data-prep-char`. E2E-селекторы расходились: одни тесты использовали `data-arena-prep-char`, другие `data-prep-char`, что затрудняло унификацию аренa-prep и sandbox-prep в будущем.
