@@ -20,6 +20,12 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-24 · Спринт 45
+
+- **[code-smell]** analyzer feedback из Sprint 45 рендерился и в read-only `NodeEditor`, который используется в battle flow, из-за чего полный E2E на throttled/low-battery машине резко замедлялся без продуктовой пользы. Feedback теперь добавляется только в редактируемом редакторе · воспроизв.: иногда, сильнее на throttled машине · где: `src/ui/nodeEditor.ts` · проверено: да · статус: fixed · действие: коммит `3878c3a fix: skip analyzer feedback in read-only editor`, после него full E2E 103/103 PASS
+- **[doc-inaccuracy]** промежуточный docs-коммит Sprint 45 упал на `lint:docs`, когда design-doc уже получил `status: done`, но ещё лежал в `docs/design/active/`; guardrail сработал корректно, порядок closeout был поправлен на "move active->reference вместе со status done" · воспроизв.: раз · где: `npm run lint:docs`, `docs/design/active/first-skill-automation-no-presets.md` · проверено: да · статус: fixed · действие: постоянное правило не менялось, потому что существующий `lint:docs` уже ловит ошибку
+- **[env/auth]** sandboxed `git status/log/diff` продолжает печатать `xcrun_db ... Operation not permitted`, не влияя на результат команд; write-шаги и проверки выполнялись с escalated permissions · воспроизв.: всегда в managed sandbox · где: git-команды в worktree · проверено: да · статус: wontfix · действие: повтор известного ограничения среды, новых инструкций не требуется
+
 ## 2026-06-22 · Спринт 44
 
 - **[code-smell]** обработчик `KeyQ/KeyW/KeyE` в `uiManager` вызывал `.matches(...)` на `e.target` без проверки, что target является `Element`; во время E2E это иногда логировало `TypeError: e.target.matches is not a function`, хотя suite не падал. Guard заменён на `e.target instanceof Element && e.target.matches(...)` · воспроизв.: иногда/серией во время E2E · где: `src/ui/uiManager.ts:295` · проверено: да · статус: fixed · действие: коммит `1ac3bb4 fix: guard tab hotkeys event target`, после него full E2E 102/102 PASS без повторения TypeError
