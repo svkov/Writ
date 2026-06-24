@@ -1,4 +1,4 @@
-import type { CharType } from './characterRenderer';
+import type { CharacterRenderKind } from './visualCatalog';
 
 export const GUARD_SWORD_IDLE_ROTATION = 0.35;
 
@@ -9,7 +9,7 @@ interface AttackAnimationPose {
   shieldOffsetX: number;
 }
 
-export function getAttackAnimationPose(charType: CharType, facing: number, progress: number): AttackAnimationPose {
+export function getAttackAnimationPose(charType: CharacterRenderKind, facing: number, progress: number): AttackAnimationPose {
   const clamped = Math.max(0, Math.min(progress, 1));
   const curve = clamped < 0.33 ? clamped / 0.33 : 1 - (clamped - 0.33) / 0.67;
 

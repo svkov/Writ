@@ -52,6 +52,8 @@ src/
     damageNumbers.ts    # всплывающие числа урона/лечения
     renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, фон, контактные тени, HP-бары, имена
     sceneLayout.ts      # чистые константы и геометрия сцены: земля, горизонт, тени под ногами
+    visualCatalog.ts    # Graphics / Visual Assets contract: visualId/renderKind,
+                        #   preview variants и gallery inventory для production renderer path
   ui/
     endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
     endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
@@ -91,6 +93,8 @@ src/
                         #   entrypoint для E2E (target-priority-and-actions.spec.ts).
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
     unlockScreen.ts     # форматтеры summary разблокировки нового персонажа
+    visualGalleryScreen.ts # dev-gallery `?gallery=visuals`: все visual catalog
+                        #   entries/variants через production CharacterRenderer/EntityStatusLayer path
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
@@ -286,6 +290,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
+| `visualCatalog.test.ts` | Полнота Graphics catalog: герои, story enemy `charKind`, summon visual ids и gallery inventory |
 | `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
 | `postBattleRewards.test.ts` | Чистая логика post-battle лута: auto-grant single drop vs выбор |
 | `funnelHooks.test.ts` | Локальный event-bus funnel-событий (`editor_opened`, `first_auto_win`, `chapter1_complete`) |

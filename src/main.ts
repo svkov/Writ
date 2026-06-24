@@ -38,6 +38,7 @@ import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
 import type { CharacterScriptInput } from './core/scriptEngine';
+import { isVisualGalleryRoute, showVisualGalleryScreen } from './ui/visualGalleryScreen';
 import {
   getFirstBattleHotkeyTooltipCopy,
   getHealerTargetingTooltipCopy,
@@ -92,6 +93,12 @@ function getAutomationLockReason(levelId: number): string {
 }
 
 async function init() {
+  if (isVisualGalleryRoute()) {
+    await showVisualGalleryScreen();
+    (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ = true;
+    return;
+  }
+
   await app.init({
     resizeTo: window,
     backgroundColor: 0x222222,
@@ -662,9 +669,9 @@ init().catch(console.error);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     void analyticsTracker.trackSessionEnd();
-    app.ticker.stop();
+    app.ticker?.stop();
   } else {
-    app.ticker.start();
+    app.ticker?.start();
   }
 });
 

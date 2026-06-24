@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, graphics, tooling]
 size: M
-status: ready
+status: done
 ---
 
 # graphics-visual-catalog-gallery — Visual catalog и gallery
@@ -98,13 +98,22 @@ status: ready
 
 ## Проверка
 
-- [ ] Unit test на полноту visual catalog.
-- [ ] Gallery smoke рендерит всех героев и врагов без пустого canvas.
-- [ ] Existing `characterRenderer`, `heroPortraits`, `characterAnimation`,
+- [x] Unit test на полноту visual catalog.
+- [x] Gallery smoke рендерит всех героев и врагов без пустого canvas.
+- [x] Existing `characterRenderer`, `heroPortraits`, `characterAnimation`,
       `sceneLayout` tests зелёные.
-- [ ] `docs/ARCHITECTURE.md` обновлён, если dev добавил новый `src/`-файл.
-- [ ] `npm run lint:process` и `npm run lint:docs` зелёные после doc/code
+- [x] `docs/ARCHITECTURE.md` обновлён, если dev добавил новый `src/`-файл.
+- [x] `npm run lint:process` и `npm run lint:docs` зелёные после doc/code
       изменений.
 - [ ] Manual QA: открыть gallery и визуально проверить героев/врагов/status
       variants; затем пройти один prep/battle smoke и убедиться, что production
       visuals не ушли на отдельный path.
+
+## Исход
+
+Сработало: добавлен `VisualAssetDefinition` catalog в `src/render/visualCatalog.ts`,
+production `CharacterRenderer`/`RenderSystem`/`characterPreview` резолвят
+`visualId -> renderKind` через catalog adapter, а `?gallery=visuals` показывает
+все catalog entries и preview variants через тот же Pixi `CharacterRenderer`
+path без gameplay flow. Unit completeness и gallery E2E smoke закрывают
+готовность новых visual ids к art-review.

@@ -13,7 +13,7 @@ import {
 } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 import { DamageNumbers } from './damageNumbers';
-import { CharacterRenderer, hasProceduralRenderer } from './characterRenderer';
+import { CharacterRenderer, resolveProceduralRendererKind } from './characterRenderer';
 import { BattleBackground, BiomeId } from './battleBackground';
 import { BATTLE_GROUND_TOP_Y, getContactShadowShape } from './sceneLayout';
 import { EntityStatusLayer } from './statusVisuals';
@@ -185,9 +185,7 @@ export class RenderSystem {
       if (!renderer) {
         const charIdComp = ecs.getComponent<CharIdComponent>(entity, 'charId');
         const equipmentVisual = ecs.getComponent<EquipmentVisualComponent>(entity, 'equipmentVisual');
-        const charType = charIdComp?.charId && hasProceduralRenderer(charIdComp.charId)
-          ? charIdComp.charId
-          : 'default';
+        const charType = resolveProceduralRendererKind(charIdComp?.charId);
         renderer = new CharacterRenderer(
           transform.width,
           transform.height,
