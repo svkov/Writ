@@ -63,8 +63,8 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 1. Baseline / characterization matrix
 
-- [ ] Завести `docs/architecture/domain-migration-test-matrix.md`.
-- [ ] Зафиксировать golden paths текущего поведения:
+- [x] Завести [`docs/architecture/domain-migration-test-matrix.md`](architecture/domain-migration-test-matrix.md).
+- [x] Зафиксировать golden paths текущего поведения:
   - новый профиль → title → world map → L1 manual;
   - ручной бой несколькими героями: выбор active hero, basic attack, skill slots, target switching;
   - automation unlock flow после ручной Главы 1;
@@ -75,9 +75,9 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
   - replay, endless, sandbox;
   - localStorage reset/migration/corrupt saves;
   - analytics/feedback no-track/buffer behavior.
-- [ ] Для каждого golden path указать: существующие unit tests, существующие E2E, missing coverage, manual QA note.
-- [ ] Разделить E2E на contract tests vs stale layout tests: что защищает поведение, а что можно заменить после view-model extraction.
-- [ ] Сформировать список characterization tests, которые нужно добавить **до** любой миграции.
+- [x] Для каждого golden path указать: существующие unit tests, существующие E2E, missing coverage, manual QA note.
+- [x] Разделить E2E на contract tests vs stale layout tests: что защищает поведение, а что можно заменить после view-model extraction.
+- [x] Сформировать список characterization tests, которые нужно добавить **до** любой миграции.
 
 #### 2. Domain inventory
 
