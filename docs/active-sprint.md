@@ -52,6 +52,109 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [ ] **Подготовить tech-lead handoff.** Сформировать список ready-задач,
   sequencing, worktree strategy и запреты на параллельные правки общих файлов.
 
+### Детальный список задач planning gate
+
+#### 0. Обновить фактическую карту кода
+
+- [ ] Запустить read-only codebase inventory по [`docs/agents/codebase-auditor.md`](agents/codebase-auditor.md), потому что последний аудит 2026-06-22 был до Sprint 44-49 и уже устарел для доменной миграции.
+- [ ] Создать отчёт `docs/audits/codebase-inventory/YYYY-MM-DD.md` с фокусом на доменные границы: owner facts, duplicate UI facts, deprecated paths, high-risk modules, missing tests.
+- [ ] Обновить [`docs/audits/codebase-inventory/index.md`](audits/codebase-inventory/index.md): `Last run`, `Last report`, `Next due`, `Run History`.
+- [ ] Перенести findings в этот planning gate как входные сигналы, не превращая их автоматически в dev-задачи.
+
+#### 1. Baseline / characterization matrix
+
+- [ ] Завести `docs/architecture/domain-migration-test-matrix.md`.
+- [ ] Зафиксировать golden paths текущего поведения:
+  - новый профиль → title → world map → L1 manual;
+  - ручной бой несколькими героями: выбор active hero, basic attack, skill slots, target switching;
+  - automation unlock flow после ручной Главы 1;
+  - first script lesson, v3 default rules, compat v1/v2 scripts;
+  - prep composition/focus/editor, workshop round-trip;
+  - post-battle rewards, loot choice/auto-grant, level-up/unlock summaries;
+  - world map progression, optional arena, retry/failure;
+  - replay, endless, sandbox;
+  - localStorage reset/migration/corrupt saves;
+  - analytics/feedback no-track/buffer behavior.
+- [ ] Для каждого golden path указать: существующие unit tests, существующие E2E, missing coverage, manual QA note.
+- [ ] Разделить E2E на contract tests vs stale layout tests: что защищает поведение, а что можно заменить после view-model extraction.
+- [ ] Сформировать список characterization tests, которые нужно добавить **до** любой миграции.
+
+#### 2. Domain inventory
+
+- [ ] Для каждого домена из [`domain-map`](architecture/domain-map.md) заполнить таблицу:
+  current files, owner facts, public contracts, duplicate facts, high-risk callers, proposed first extraction.
+- [ ] Отдельно пройти UI-дубли:
+  - enemy names/roles/tactics/weaknesses/previews;
+  - reward summaries/loot/level-up/unlock wording;
+  - script diagnostics/arbitration/debug display;
+  - hotkey/action copy;
+  - visual ids/portraits/render recipes;
+  - localStorage keys/reset behavior.
+- [ ] Отдельно пройти hidden-logic риски:
+  - damage/heal/status modifiers без trace;
+  - progression/unlock flags;
+  - reward application vs reward display;
+  - script v1/v2/v3 compat и migration preview;
+  - replay/endless/sandbox обходы основного flow.
+- [ ] Для каждого найденного дубля указать target owner domain и ближайший contract, не предлагая локальный fix в UI.
+
+#### 3. Migration roadmap
+
+- [ ] Завести `docs/architecture/domain-migration-roadmap.md`.
+- [ ] Разбить миграцию на slices так, чтобы каждый slice оставлял игру playable и уменьшал один конкретный класс дублирования.
+- [ ] Для каждого slice указать:
+  - цель и owner domain;
+  - touched files/shared files;
+  - dependency order;
+  - what can be parallelized;
+  - what must not be done;
+  - deletion criteria for old paths;
+  - unit/contract/E2E/manual QA;
+  - expected sprint size: S/M/L/XL.
+- [ ] Выделить минимальный первый dev-пакет на 2-3 спринта, который даст пользу без big-bang refactor.
+- [ ] Отдельно отметить slices, которые требуют нового shared guardrail/lint.
+
+#### 4. Design-doc backlog для migration slices
+
+- [ ] Создать design-doc `docs/design/active/domain-test-baseline.md` или backlog-doc, если scope окажется шире одного dev-спринта.
+- [ ] Создать design-doc `docs/design/active/text-input-domain.md`.
+- [ ] Создать design-doc `docs/design/active/graphics-visual-catalog-gallery.md`.
+- [ ] Создать design-doc `docs/design/active/content-enemy-view-model.md`.
+- [ ] Создать design-doc `docs/design/active/combat-trace-battle-summary.md`.
+- [ ] Создать design-doc `docs/design/backlog/rewards-postbattle-view-model.md`, если reward slice не войдёт в первый пакет.
+- [ ] Создать design-doc `docs/design/backlog/persistence-registry.md`, если storage slice не войдёт в первый пакет.
+- [ ] Создать design-doc `docs/design/backlog/presentation-view-model-guardrails.md`, если guardrails будут идти отдельным пакетом.
+- [ ] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки.
+
+#### 5. Guardrails и критерии готовности к dev
+
+- [ ] Проверить, нужны ли новые scripts/lints:
+  - hardcoded hotkey/text scanner;
+  - domain import boundary check;
+  - localStorage registry completeness check;
+  - duplicate enemy/reward view facts check;
+  - visual catalog completeness check.
+- [ ] Для каждого предложенного guardrail определить first useful version, чтобы не строить тяжёлую платформу заранее.
+- [ ] Обновить [`docs/architecture/domain-map.md`](architecture/domain-map.md), если inventory уточнит owner domains или contracts.
+- [ ] Добавить decision-log записи только для новых долгоживущих инвариантов, не для каждой мелкой extraction-задачи.
+- [ ] Считать planning gate готовым, только если:
+  - test matrix создана;
+  - inventory обновлён;
+  - roadmap создан;
+  - первый dev-пакет имеет ready/почти-ready design-docs;
+  - нет slice, который требует big-bang изменения `levelManager`/`uiManager`/`battleSystem` без characterization tests.
+
+#### 6. Tech-lead handoff
+
+- [ ] Сформировать в `active-sprint.md` следующий **разработческий** спринт только после готовности planning gate.
+- [ ] Указать worktree strategy: один доменный slice = отдельный worktree/branch; slices с общими файлами идут последовательно.
+- [ ] Указать запреты для dev-агентов:
+  - не менять поведение в migration slice без regression test;
+  - не переносить строки/графику/контент в новый owner без adapter compatibility;
+  - не создавать второй engine/renderer/storage path;
+  - не удалять deprecated path без deletion criteria из design-doc.
+- [ ] Подготовить ручной QA-чеклист для владельца игры после каждого 1-2 dev-спринтов.
+
 ### Предварительные migration slices
 
 | Slice | Цель | Предварительный статус |
