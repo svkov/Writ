@@ -12,7 +12,7 @@ status: ready
 
 После Sprint 46 UI стал показывать правила как независимые action cards, но runtime по-прежнему выбирает первое подходящее правило в порядке списка. Owner-плейтест подтвердил, что это всё ещё не совпадает с интуитивной моделью: "каждый если-то должен выполняться независимо от предыдущих инструкций".
 
-Сигнал: [PT 2026-06-24 owner](../../playtests/2026-06-24-owner-sprints43-46.md) #7; F-66 в [feedback-log](../../feedback-log.md).
+Сигнал: [PT 2026-06-24 owner](../../playtests/2026-06-24-owner-sprints43-46.md) #7; [PT 2026-06-24 owner follow-up](../../playtests/2026-06-24-owner-sprint47-followup.md) #13; F-66 в [feedback-log](../../feedback-log.md).
 
 ## Гипотеза и success-метрика
 
