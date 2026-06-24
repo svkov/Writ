@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, testing, migration]
 size: M
-status: needs-architecture
+status: ready
 ---
 
 # domain-test-baseline — Characterization перед доменной миграцией

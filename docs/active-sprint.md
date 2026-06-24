@@ -15,7 +15,9 @@
 
 ## Текущий спринт
 
-Нет активного спринта. Следующий пакет после Sprint 49 должен пройти PM/architect gate перед разработкой.
+Нет активного разработческого спринта. Следующий пакет после Sprint 49 прошёл
+architect planning gate и готов к tech-lead handoff ниже, но dev-агенты ещё не
+стартовали.
 
 ## Архитектурное планирование: миграция на доменную схему
 
@@ -49,7 +51,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] **Оценить размер пакета.** Дать реалистичную оценку количества
   разработческих спринтов и выделить минимальный полезный первый пакет, который
   уменьшает дублирование без big-bang refactor.
-- [ ] **Подготовить tech-lead handoff.** Сформировать список ready-задач,
+- [x] **Подготовить tech-lead handoff.** Сформировать список ready-задач,
   sequencing, worktree strategy и запреты на параллельные правки общих файлов.
 
 ### Детальный список задач planning gate
@@ -124,20 +126,20 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/persistence-registry.md`](design/backlog/persistence-registry.md), если storage slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/presentation-view-model-guardrails.md`](design/backlog/presentation-view-model-guardrails.md), если guardrails будут идти отдельным пакетом.
-- [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки.
+- [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки; D1 после readiness переведён в `ready`.
 
 #### 5. Guardrails и критерии готовности к dev
 
-- [ ] Проверить, нужны ли новые scripts/lints:
+- [x] Проверить, нужны ли новые scripts/lints:
   - hardcoded hotkey/text scanner;
   - domain import boundary check;
   - localStorage registry completeness check;
   - duplicate enemy/reward view facts check;
   - visual catalog completeness check.
-- [ ] Для каждого предложенного guardrail определить first useful version, чтобы не строить тяжёлую платформу заранее.
-- [ ] Обновить [`docs/architecture/domain-map.md`](architecture/domain-map.md), если inventory уточнит owner domains или contracts.
-- [ ] Добавить decision-log записи только для новых долгоживущих инвариантов, не для каждой мелкой extraction-задачи.
-- [ ] Считать planning gate готовым, только если:
+- [x] Для каждого предложенного guardrail определить first useful version, чтобы не строить тяжёлую платформу заранее.
+- [x] Обновить [`docs/architecture/domain-map.md`](architecture/domain-map.md), если inventory уточнит owner domains или contracts.
+- [x] Добавить decision-log записи только для новых долгоживущих инвариантов, не для каждой мелкой extraction-задачи; новых инвариантов не появилось, действует запись 2026-06-24 про domain map.
+- [x] Считать planning gate готовым, только если:
   - test matrix создана;
   - inventory обновлён;
   - roadmap создан;
@@ -146,14 +148,58 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 6. Tech-lead handoff
 
-- [ ] Сформировать в `active-sprint.md` следующий **разработческий** спринт только после готовности planning gate.
-- [ ] Указать worktree strategy: один доменный slice = отдельный worktree/branch; slices с общими файлами идут последовательно.
-- [ ] Указать запреты для dev-агентов:
+- [x] Сформировать в `active-sprint.md` следующий **разработческий** спринт только после готовности planning gate.
+- [x] Указать worktree strategy: один доменный slice = отдельный worktree/branch; slices с общими файлами идут последовательно.
+- [x] Указать запреты для dev-агентов:
   - не менять поведение в migration slice без regression test;
   - не переносить строки/графику/контент в новый owner без adapter compatibility;
   - не создавать второй engine/renderer/storage path;
   - не удалять deprecated path без deletion criteria из design-doc.
-- [ ] Подготовить ручной QA-чеклист для владельца игры после каждого 1-2 dev-спринтов.
+- [x] Подготовить ручной QA-чеклист для владельца игры после каждого 1-2 dev-спринтов.
+
+### Tech-lead handoff: Sprint D1 — Domain baseline guardrails
+
+**Статус:** ready for tech-lead launch, dev not started.
+
+**Цель:** добавить первые characterization/guardrail checks из
+[domain-test-baseline](design/active/domain-test-baseline.md) без изменения
+runtime behavior.
+
+**Branch/worktree:** создать отдельный worktree и ветку
+`codex/domain-baseline-guardrails`. Main checkout остаётся для PM/приёмки и
+финального merge.
+
+**Ready tasks:**
+
+- Реализовать hardcoded hotkey/action copy scanner с production allowlist.
+- Добавить read-only storage registry report по ключам из
+  [domain-map](architecture/domain-map.md#persistence).
+- Добавить informational `core -> ui` import-boundary report.
+- Добавить golden fixtures для enemy cards, которые нужны перед
+  [content-enemy-view-model](design/active/content-enemy-view-model.md).
+- Обновить `npm run lint:process` или отдельные scripts только если false
+  positives достаточно контролируемы.
+
+**Не делать в D1:**
+
+- Не переносить level definitions, reward logic, renderer recipes или storage
+  payloads.
+- Не менять hotkeys, save keys, combat numbers, enemy names или reward amounts.
+- Не включать жёсткий import-boundary enforcement, пока текущие исключения не
+  мигрированы.
+
+**Verification:**
+
+- `npm test`.
+- `npm run lint:docs`.
+- `npm run lint:process`.
+- `npm run lint:exports`.
+- Новый scanner/report commands.
+- Если E2E helpers менялись: fresh Vite + targeted E2E smoke.
+
+**Manual QA после D1:** не требуется полный проход, если runtime code не менялся.
+Если менялись E2E helpers или production helper exports, пройти title → L1 manual
+smoke.
 
 ### Предварительные migration slices
 

@@ -6,6 +6,15 @@
 - один и тот же игровой факт вычисляется или форматируется в нескольких местах;
 - UI, графика, тексты или персистентность становятся скрытыми владельцами логики.
 
+Связанные planning-документы:
+
+- [domain-migration-test-matrix](domain-migration-test-matrix.md) — baseline
+  поведения, существующее покрытие и missing characterization tests.
+- [domain-inventory](domain-inventory.md) — фактические owner facts, дубли и
+  first extraction contracts.
+- [domain-migration-roadmap](domain-migration-roadmap.md) — порядок slices,
+  зависимости, guardrails и оценка dev-спринтов.
+
 Домен считается владельцем факта, если только он может изменить этот факт и только
 его контракт объясняет, как факт читать снаружи. Остальные домены получают
 snapshot, view-model, event или command result.
