@@ -56,10 +56,10 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 0. Обновить фактическую карту кода
 
-- [ ] Запустить read-only codebase inventory по [`docs/agents/codebase-auditor.md`](agents/codebase-auditor.md), потому что последний аудит 2026-06-22 был до Sprint 44-49 и уже устарел для доменной миграции.
-- [ ] Создать отчёт `docs/audits/codebase-inventory/YYYY-MM-DD.md` с фокусом на доменные границы: owner facts, duplicate UI facts, deprecated paths, high-risk modules, missing tests.
-- [ ] Обновить [`docs/audits/codebase-inventory/index.md`](audits/codebase-inventory/index.md): `Last run`, `Last report`, `Next due`, `Run History`.
-- [ ] Перенести findings в этот planning gate как входные сигналы, не превращая их автоматически в dev-задачи.
+- [x] Запустить read-only codebase inventory по [`docs/agents/codebase-auditor.md`](agents/codebase-auditor.md), потому что последний аудит 2026-06-22 был до Sprint 44-49 и уже устарел для доменной миграции.
+- [x] Создать отчёт [`docs/audits/codebase-inventory/2026-06-24.md`](audits/codebase-inventory/2026-06-24.md) с фокусом на доменные границы: owner facts, duplicate UI facts, deprecated paths, high-risk modules, missing tests.
+- [x] Обновить [`docs/audits/codebase-inventory/index.md`](audits/codebase-inventory/index.md): `Last run`, `Last report`, `Next due`, `Run History`.
+- [x] Перенести findings в этот planning gate как входные сигналы, не превращая их автоматически в dev-задачи.
 
 #### 1. Baseline / characterization matrix
 
