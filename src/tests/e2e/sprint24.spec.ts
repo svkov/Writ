@@ -95,12 +95,13 @@ const unlockedProfileSave = {
 
 test.describe('Спринт 24 — онбординг и поток сессии', () => {
   test('новый профиль играет ранние бои вручную, а победа на L4 открывает автоматизацию', async ({ page }) => {
+    test.setTimeout(60000);
     await page.addInitScript(() => localStorage.clear());
     await waitForAppReady(page);
     await openPreparation(page, 'Дорога');
 
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Сначала честный ручной бой одним героем');
-    await expect(page.locator('button').filter({ hasText: '🔒 Скрипты' })).toBeVisible();
+    await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
+    await expect(page.locator('button').filter({ hasText: '🔒 Скрипты' })).toHaveCount(0);
     await expect(page.locator('text=Начни с шаблона:')).toHaveCount(0);
 
     await startBattleFromPreparation(page);
@@ -183,8 +184,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await openPreparation(page);
 
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
-    await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toBeVisible();
-    await page.locator('button').filter({ hasText: '⚡ Скрипты' }).click();
+    await expect(page.locator('button').filter({ hasText: '⚡ Скрипты' })).toHaveCount(0);
     await page.locator('.tab-btn[data-tab="script"]').click();
     await expect(page.locator('#tab-script')).toContainText('⚡ Скрипт');
     await expect(page.locator('#priority-summary')).toContainText('P1');

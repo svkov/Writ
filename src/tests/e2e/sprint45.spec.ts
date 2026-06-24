@@ -23,21 +23,18 @@ test.describe('Sprint 45 — first skill automation without presets', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Дорога разбойников');
 
-    const inspector = page.locator('[data-prep-inspector-mode="auto"]');
-    await expect(inspector.locator('[data-skill-automation-lesson="true"]')).toBeVisible();
-    await expect(inspector.locator('[data-prep-template]')).toHaveCount(0);
-    await expect(inspector.locator('[data-right-panel-editor-preview-only="true"]')).toBeVisible();
+    const lesson = page.locator('[data-skill-automation-lesson="true"]');
+    await expect(lesson).toBeVisible();
+    await expect(lesson.locator('[data-skill-automation-step="tab"]')).toBeVisible();
+    await lesson.locator('[data-open-script-tab]').click();
 
-    await page.locator('.tab-btn[data-tab="script"]').click();
     const ruleRow = page.locator('#tab-script .rule-row').first();
     await ruleRow.locator('[data-control="condition-subject"]').selectOption('skill');
     await ruleRow.locator('[data-control="condition-param"]').selectOption('precise_shot');
 
-    await expect(ruleRow.locator('[data-rule-suggestion="use-ready-skill-precise_shot"]')).toBeVisible();
-    await ruleRow.locator('[data-rule-suggestion="use-ready-skill-precise_shot"]').click();
-
     await expect(ruleRow.locator('[data-control="action-type"]')).toHaveValue('use_skill');
     await expect(ruleRow.locator('[data-control="action-param"]')).toHaveValue('precise_shot');
+    await expect(page.locator('[data-skill-automation-complete-hint="true"]')).toBeVisible();
 
     await startBattleFromPreparation(page, { autoMode: true });
 

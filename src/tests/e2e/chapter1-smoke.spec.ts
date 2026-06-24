@@ -46,14 +46,15 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Дорога разбойников');
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Сначала честный ручной бой одним героем');
+    await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await startBattleFromPreparation(page);
+    await expect(page.locator('#battle-script-panel')).toContainText('Сначала честный ручной бой одним героем');
     await forceVictory(page);
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Лагерь с лекарем');
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Отряд уже больше одного героя');
+    await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     // Sprint 42 D: compact threats убран — карточка врага через canvas-hover.
     await clickSceneEntity(page, 'Лекарь');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит');
@@ -64,7 +65,7 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Логово громил');
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Отряд уже больше одного героя');
+    await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await clickSceneEntity(page, 'Лекарь');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит');
     await startBattleFromPreparation(page);
@@ -72,8 +73,9 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Два лекаря');
-    await expect(page.locator('[data-automation-locked="true"]')).toContainText('Последний ручной бой перед автоматизацией');
+    await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await startBattleFromPreparation(page);
+    await expect(page.locator('#battle-script-panel')).toContainText('Последний ручной бой перед автоматизацией');
     await forceVictory(page);
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
     await closeResultOverlay(page, 'ГЛАВА 1');
@@ -88,7 +90,8 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
 
     await openPreparation(page, 'Командир крепости');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
-    await expect(page.locator('#battle-script-panel')).toContainText('Лекарь');
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    await expect(page.locator('#priority-summary')).toContainText('P1');
     await startBattleFromPreparation(page, { autoMode: true });
     const autoModeRunning = await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
@@ -120,6 +123,8 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Логово громил');
 
-    await expect(page.locator('#battle-script-panel')).toContainText('Лекарь');
+    await expect(page.locator('[data-skill-automation-lesson="true"]')).toHaveCount(0);
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    await expect(page.locator('#priority-summary')).toContainText('P1');
   });
 });

@@ -160,6 +160,7 @@ export function createEditablePriorityList(options: {
     });
     typeSelect.addEventListener('change', () => {
       priority.selector = getDefaultTargetPrioritySelector(typeSelect.value as TargetPrioritySelectorType);
+      priority.label = undefined;
       onChange();
     });
     controls.appendChild(typeSelect);
@@ -172,6 +173,7 @@ export function createEditablePriorityList(options: {
     });
     valueSelect.addEventListener('change', () => {
       priority.selector = { ...priority.selector, value: valueSelect.value } as TargetPriorityRule['selector'];
+      priority.label = undefined;
       onChange();
     });
     controls.appendChild(valueSelect);
@@ -292,6 +294,37 @@ function setRuleCondition(rule: Rule, index: number, condition: ConditionBlock) 
   rule.conditions = conditions.length > 1 ? conditions : undefined;
 }
 
+export function autogrowUseSkillActionFromCondition(rule: Rule): boolean {
+  const readySkillCondition = getRuleConditions(rule).find(condition =>
+    condition.subject === 'skill' &&
+    condition.predicate === 'is_ready' &&
+    condition.param?.type === 'skill_id',
+  );
+  const skillId = readySkillCondition?.param?.type === 'skill_id'
+    ? readySkillCondition.param.value
+    : null;
+  if (!skillId) return false;
+
+  const actionSkillId = rule.action.param?.type === 'skill_id' ? rule.action.param.value : null;
+  const canAutogrow =
+    rule.action.type === 'attack' ||
+    rule.action.type === 'wait' ||
+    (rule.action.type === 'use_skill' && (!actionSkillId || actionSkillId === skillId));
+  if (!canAutogrow) return false;
+
+  const nextAction = { type: 'use_skill' as const, param: { type: 'skill_id' as const, value: skillId } };
+  const changed = rule.action.type !== nextAction.type ||
+    rule.action.param?.type !== nextAction.param.type ||
+    rule.action.param.value !== nextAction.param.value;
+  rule.action = nextAction;
+  return changed;
+}
+
+function setRuleConditionAndAutogrow(rule: Rule, index: number, condition: ConditionBlock) {
+  setRuleCondition(rule, index, condition);
+  autogrowUseSkillActionFromCondition(rule);
+}
+
 export function appendConditionControls(
   container: HTMLElement,
   options: {
@@ -313,7 +346,7 @@ export function appendConditionControls(
   subjectSelect.addEventListener('change', () => {
     const newSubject = subjectSelect.value as ConditionSubject;
     const firstPredicate = PREDICATES_FOR_SUBJECT[newSubject][0];
-    setRuleCondition(rule, conditionIndex, {
+    setRuleConditionAndAutogrow(rule, conditionIndex, {
       subject: newSubject,
       predicate: firstPredicate.value,
       param: getDefaultParam(newSubject, firstPredicate.value),
@@ -331,7 +364,7 @@ export function appendConditionControls(
     });
     predicateSelect.addEventListener('change', () => {
       const newPredicate = predicateSelect.value as ConditionPredicate;
-      setRuleCondition(rule, conditionIndex, {
+      setRuleConditionAndAutogrow(rule, conditionIndex, {
         ...condition,
         predicate: newPredicate,
         param: getDefaultParam(condition.subject, newPredicate),
@@ -380,7 +413,7 @@ function createConditionParamControl(options: {
     appendSkillOptions(select, charId, param?.type === 'skill_id' ? param.value : null, lockedSkillTitle);
     select.addEventListener('change', () => {
       condition.param = select.value ? { type: 'skill_id', value: select.value } : null;
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -392,7 +425,7 @@ function createConditionParamControl(options: {
     CLASS_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'enemy_class' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'enemy_class', value: select.value as CharacterClass };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -404,7 +437,7 @@ function createConditionParamControl(options: {
     PERCENTAGE_OPTIONS.forEach(percentage => appendOption(select, String(percentage), `${percentage}%`, param?.type === 'percentage' && param.value === percentage));
     select.addEventListener('change', () => {
       condition.param = { type: 'percentage', value: +select.value };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -416,7 +449,7 @@ function createConditionParamControl(options: {
     SKILL_TAG_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'skill_tag' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'skill_tag', value: select.value as SkillTag };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -428,7 +461,7 @@ function createConditionParamControl(options: {
     APPLIED_STATUS_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'status_effect' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'status_effect', value: select.value as StatusEffect };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -448,7 +481,7 @@ function createConditionParamControl(options: {
     });
     select.addEventListener('change', () => {
       condition.param = { type: 'status_effect', value: select.value as StatusEffect };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -460,7 +493,7 @@ function createConditionParamControl(options: {
     ATTACK_TYPE_OPTIONS.forEach(option => appendOption(select, option.value, option.label, param?.type === 'attack_type' && param.value === option.value));
     select.addEventListener('change', () => {
       condition.param = { type: 'attack_type', value: select.value as AttackType };
-      setRuleCondition(rule, conditionIndex, condition);
+      setRuleConditionAndAutogrow(rule, conditionIndex, condition);
       onChange();
     });
     return select;
@@ -578,8 +611,8 @@ export function appendRuleAnalyzerFeedback(
   const panel = document.createElement('div');
   panel.dataset.ruleAnalyzer = rule.id;
   panel.style.cssText = compact
-    ? 'flex-basis:100%;margin-top:3px;display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.4;'
-    : 'flex-basis:100%;margin-left:44px;margin-top:3px;display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.4;';
+    ? 'flex-basis:100%;margin-top:3px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:11px;line-height:1.4;'
+    : 'flex-basis:100%;margin-left:44px;margin-top:3px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:11px;line-height:1.4;';
 
   analysis.warnings.forEach((warning) => {
     const row = document.createElement('div');
@@ -592,10 +625,10 @@ export function appendRuleAnalyzerFeedback(
   analysis.suggestions.forEach((suggestion) => {
     const row = document.createElement('div');
     row.dataset.ruleSuggestionRow = suggestion.id;
-    row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-radius:7px;background:#152537;border:1px solid #31577c;color:#cfe7ff;';
+    row.style.cssText = 'display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;width:fit-content;max-width:100%;padding:6px 8px;border-radius:7px;background:#152537;border:1px solid #31577c;color:#cfe7ff;';
 
     const text = document.createElement('span');
-    text.style.cssText = 'flex:1;min-width:180px;';
+    text.style.cssText = 'flex:0 1 auto;min-width:0;';
     text.textContent = suggestion.message;
     row.appendChild(text);
 

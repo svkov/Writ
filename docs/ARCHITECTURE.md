@@ -20,6 +20,7 @@ src/
     endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
+    hotkeys.ts          # player-facing labels/copy для физических хоткеев из inputSystem
     inputSystem.ts      # ввод: active battle entity, Tab — цель выбранного героя,
                         #   Space + KeyQ…KeyT — manual actions, Digit1…Digit5 — выбор героев,
                         #   клик мышью по Canvas

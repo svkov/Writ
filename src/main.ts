@@ -38,6 +38,7 @@ import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
 import type { CharacterScriptInput } from './core/scriptEngine';
+import { getHeroSelectionHintCopy } from './core/hotkeys';
 
 const app = new Application();
 
@@ -80,9 +81,9 @@ function getAutomationLockReason(levelId: number): string {
     return 'Сначала честный ручной бой одним героем. После победы к отряду присоединится Фрея, но скрипты ещё останутся закрыты.';
   }
   if (levelId < 4) {
-    return 'Отряд уже больше одного героя: переключай активного героя Z/X/C, бей Space и прожимай навыки 1/2. Автоматизация откроется после ещё нескольких ручных боёв.';
+    return `Отряд уже больше одного героя: ${getHeroSelectionHintCopy()}. Автоматизация откроется после ещё нескольких ручных боёв.`;
   }
-  return 'Последний ручной бой перед автоматизацией: управляй героями Z/X/C и почувствуй, какие решения хочется отдать скриптам. После победы откроется авто-режим.';
+  return `Последний ручной бой перед автоматизацией: ${getHeroSelectionHintCopy()} и почувствуй, какие решения хочется отдать скриптам. После победы откроется авто-режим.`;
 }
 
 async function init() {
@@ -162,6 +163,10 @@ async function init() {
 
   // Инициализируем нодовый редактор
   nodeEditor.init();
+  nodeEditor.onCharacterSelected = (entityId) => {
+    const charId = levelManager.getCharIdForEntity(entityId);
+    if (charId) focusPartyMember(charId);
+  };
   combatLogPanel.init();
 
   let currentNodeId: string | null = null;
@@ -490,7 +495,7 @@ async function init() {
       } else if (levelManager.currentLevel === 2 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'healer_unlock',
-          'Нажми Tab или кликни по Лекарю, чтобы выбранный герой бил нужную цель. Z/X переключают героев.',
+          `Нажми Tab или кликни по Лекарю, чтобы выбранный герой бил нужную цель. ${getHeroSelectionHintCopy()}.`,
         );
       }
     },

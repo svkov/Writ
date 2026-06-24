@@ -522,16 +522,13 @@
     #combat-log-panel {
       display: none;
       flex-direction: column;
-      position: fixed;
-      bottom: 180px;
-      left: 0;
-      width: 320px;
+      width: min(420px, calc(100vw - 20px));
       height: 46px;
+      margin: 0 10px 8px;
+      flex-shrink: 0;
       background: rgba(14, 14, 22, 0.95);
       border: 1px solid #2e2e3e;
-      border-bottom: none;
-      border-radius: 6px 6px 0 0;
-      z-index: 9;
+      border-radius: 6px;
       overflow: hidden;
     }
 
@@ -723,8 +720,8 @@
         <button class="speed-btn" data-speed="4">4x</button>
         <button class="speed-btn" data-speed="8">8x</button>
       </div>
-      <div class="resource" style="font-size:13px; color:#777;">
-        Q/W/E — панель &nbsp;|&nbsp; Space — атака &nbsp;|&nbsp; Tab / клик — цель &nbsp;|&nbsp; 1/2 — скиллы
+      <div class="resource" id="battle-hotkey-hint" style="font-size:13px; color:#777;">
+        Space — атака | Tab / клик — цель | 1-5 — герои | Q-T — навыки
       </div>
     </div>
 
@@ -732,9 +729,6 @@
     <div id="game-container">
       <!-- Canvas будет добавлен сюда через Pixi.js -->
     </div>
-
-    <!-- Лог событий боя (показывается в бою) -->
-    <div id="combat-log-panel"></div>
 
     <!-- Правая панель скрипта (показывается в бою и в planning-режиме аренa-prep) -->
     <div id="battle-script-panel">
@@ -747,10 +741,12 @@
     <div id="bottom-bar">
       <div id="bottom-resize-handle"></div>
       <div class="tabs">
-        <button class="tab-btn active" data-tab="skills">Q — Скиллы</button>
-        <button class="tab-btn" data-tab="script">W — Скрипт</button>
-        <button class="tab-btn" data-tab="party">E — Отряд</button>
+        <button class="tab-btn active" data-tab="skills">Навыки</button>
+        <button class="tab-btn" data-tab="script">Скрипт</button>
+        <button class="tab-btn" data-tab="party">Отряд</button>
       </div>
+
+      <div id="combat-log-panel"></div>
 
       <div id="tab-skills" class="tab-content active">
         <div class="skill-bar" id="skill-bar">

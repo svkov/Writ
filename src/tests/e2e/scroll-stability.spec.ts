@@ -40,7 +40,9 @@ test.describe('Спринт 33 — scroll stability smoke', () => {
     const prepThreats = page.locator('[data-prep-threats="true"]');
     await exerciseScroll(page, prepThreats);
 
-    await page.locator('[data-open-workshop="true"]').click();
+    await page.getByRole('button', { name: 'Назад' }).click();
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await page.getByRole('button', { name: '🔨 Мастерская' }).click();
     const workshopHero = page.locator('[data-workshop-hero="true"]');
     await expect(workshopHero).toBeVisible();
     await exerciseScroll(page, workshopHero);

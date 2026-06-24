@@ -14,12 +14,13 @@ class CombatLogPanel {
   private panel: HTMLElement | null = null;
   private logList: HTMLElement | null = null;
   private toggleBtn: HTMLElement | null = null;
-  private expanded = true;
+  private expanded = false;
   private lastCount = -1;
 
   init() {
     this.panel = document.getElementById('combat-log-panel');
     if (!this.panel) return;
+    document.getElementById('bottom-bar')?.appendChild(this.panel);
 
     this.panel.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px;border-bottom:1px solid #222;flex-shrink:0;">
@@ -37,7 +38,7 @@ class CombatLogPanel {
 
   show() {
     if (!this.panel) return;
-    this.expanded = true;
+    this.expanded = false;
     this.lastCount = -1;
     this.panel.style.display = 'flex';
     this.applyExpandedState();
@@ -47,7 +48,7 @@ class CombatLogPanel {
   hide() {
     if (!this.panel) return;
     this.panel.style.display = 'none';
-    this.expanded = true;
+    this.expanded = false;
     this.applyExpandedState();
     this.lastCount = -1;
   }

@@ -57,6 +57,7 @@ class NodeEditor {
   private party: PartyMember[] = [];
   private selectedCharId: string | null = null;
   private enemyNames: string[] = [];
+  public onCharacterSelected: ((entityId: string) => void) | null = null;
 
   init() { this.createPanel(); }
 
@@ -151,7 +152,7 @@ class NodeEditor {
 
   selectCharacterByEntityId(entityId: string) {
     const member = this.party.find(p => p.entityId === entityId);
-    if (member) this.selectCharacter(member.charId);
+    if (member) this.selectCharacter(member.charId, false);
   }
 
   getCharScripts(): Map<string, CharacterScript> {
@@ -175,7 +176,7 @@ class NodeEditor {
     }
   }
 
-  private selectCharacter(charId: string) {
+  private selectCharacter(charId: string, notify = false) {
     if (this.selectedCharId) {
       this.charScripts.set(this.selectedCharId, this.buildCurrentScript());
     }
@@ -184,6 +185,10 @@ class NodeEditor {
     this.syncAllToEngine();
     this.renderCharTabs();
     this.renderCurrentView();
+    if (notify) {
+      const member = this.party.find(p => p.charId === charId);
+      if (member) this.onCharacterSelected?.(member.entityId);
+    }
   }
 
   private makeDefaultScript(): CharacterScript {
@@ -221,7 +226,7 @@ class NodeEditor {
         `border:none;cursor:pointer;border-radius:4px;font-size:11px;font-weight:bold;` +
         `padding:4px 10px;transition:background .15s,color .15s;` +
         (isSelected ? 'background:#3498db;color:#fff;' : 'background:#252525;color:#888;border:1px solid #444;');
-      btn.addEventListener('click', () => this.selectCharacter(member.charId));
+      btn.addEventListener('click', () => this.selectCharacter(member.charId, true));
       this.charTabsEl!.appendChild(btn);
     }
   }

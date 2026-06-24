@@ -6,6 +6,39 @@
 
 ---
 
+## Спринт 48 — UI/onboarding cleanup после Sprint 47
+
+**Тема:** убрать stale hotkey copy, сделать первый вход в редактор скриптов guided, упростить right panel, поправить ergonomics редактора, selection sync и combat log layout.
+
+- [x] **Hotkey-aware text registry** — player-facing hotkey labels вынесены в общий `src/core/hotkeys.ts`; устаревшие `Z/X`, tab `Q/W/E` и battle top-right copy заменены.
+- [x] **Bottom tabs cleanup** — нижние вкладки показывают только `Навыки`, `Скрипт`, `Отряд`, без hotkey labels.
+- [x] **First automation guided overlay** — первый automation lesson затемняет экран, указывает на bottom tab `Скрипт`, ведёт через создание `skill ready -> use skill` для одного героя и после завершения подсказывает про остальных.
+- [x] **Prep right panel simplification** — right panel в prep содержит `Назад`, широкую `В бой` и optional objectives; hero priorities/rules/inspector убраны из правой панели.
+- [x] **Editor ergonomics** — priority label обновляется при смене selector, `skill X ready` auto-grows matching `use skill X`, action changes не мутируют condition, analyzer chips стали content-width.
+- [x] **Selection/log layout** — выбор героя во вкладке `Скрипт` синхронизирует yellow highlight на battle scene; combat log attached к bottom panel и collapsed by default.
+- [x] **Regression coverage** — добавлены unit/E2E по stale copy, guided overlay, right panel simplification, editor ergonomics, selection sync и combat log docking.
+
+### Тест-кейсы Sprint 48
+
+- [x] В UI нет player-facing `Z/X` и старых `Q/W/E` tab hints (auto E2E: Sprint 48).
+- [x] Нижние вкладки не показывают hotkeys (auto E2E: Sprint 48).
+- [x] Battle top-right hint показывает актуальную схему или не показывает конкретные клавиши (auto E2E: Sprint 48).
+- [x] Первый automation lesson затемняет экран, указывает на bottom script tab, проводит через skill condition -> use skill action, затем показывает подсказку про остальных героев (auto E2E: Sprint 48).
+- [x] Priority label меняется при изменении первого row с `any` на `support` (unit + auto E2E: Sprint 48).
+- [x] Right panel prep содержит `Назад`, широкую `В бой`, optional objectives и не содержит hero priorities/rules (auto E2E: Sprint 48).
+- [x] Выбор `если skill X ready` автоматически выставляет/предлагает `то use skill X`; изменение action не меняет condition (unit + auto E2E: Sprint 48).
+- [x] Suggestion chips в editor имеют content-width (auto E2E: Sprint 48).
+- [x] Выбор героя в script tab меняет yellow highlight на battle scene в prep (auto E2E: Sprint 48).
+- [x] Combat log attached к bottom panel и collapsed by default (auto E2E: Sprint 48).
+
+**Проверки:** `npm test` 304/304 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 114/114 PASS.
+
+**Отклонения от дока:** нет. `scriptEngine.evaluateScript`, `version:3` и parallel script semantics не менялись; `parallel-default-rule-semantics` остался отдельной зависимостью следующего спринта.
+
+→ [reference/post-sprint47-ui-onboarding-cleanup.md](design/reference/post-sprint47-ui-onboarding-cleanup.md)
+
+---
+
 ## Спринт 47 — Unblock fixes после плейтеста 43-46
 
 **Тема:** убрать P1-трение из owner-плейтеста 43-46 до следующего внешнего показа: хоткеи, ранний баланс, третий skill slot, дублирование редактора и устаревшие кнопки.

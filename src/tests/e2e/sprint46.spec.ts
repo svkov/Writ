@@ -75,14 +75,11 @@ test.describe('Sprint 46 — target priorities and parallel-looking rules', () =
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Лагерь с лекарем');
 
-    const inspector = page.locator('[data-prep-inspector-mode="auto"]');
-    const lesson = inspector.locator('[data-target-priority-lesson="active"]');
-    await expect(lesson).toBeVisible();
-    await expect(lesson).toContainText('Лекарь');
-    await expect(lesson).toContainText('Ожидаемая цель');
-    await expect(lesson).toContainText('выше Громила');
-    await expect(inspector.locator('[data-guided-add-healer-priority]')).toHaveCount(0);
-    await expect(inspector.locator('[data-right-panel-editor-preview-only="true"]')).toBeVisible();
+    const rightPanel = page.locator('#battle-script-flow');
+    await expect(rightPanel.locator('[data-prep-actions-panel="true"]')).toBeVisible();
+    await expect(rightPanel.locator('[data-hero-script-inspector]')).toHaveCount(0);
+    await expect(rightPanel).not.toContainText('ПРИОРИТЕТЫ ЦЕЛЕЙ');
+    await expect(rightPanel).not.toContainText('ПРАВИЛА');
 
     await page.locator('.tab-btn[data-tab="script"]').click();
     const editor = page.locator('#tab-script');
@@ -94,14 +91,6 @@ test.describe('Sprint 46 — target priorities and parallel-looking rules', () =
     await editor.locator('[data-priority-row="2"] [data-control="priority-value"]').selectOption('warrior');
     await expect(editor.locator('[data-priority-row="1"] [data-control="priority-value"]')).toHaveValue('support');
     await expect(editor.locator('[data-priority-row="2"] [data-control="priority-value"]')).toHaveValue('warrior');
-
-    await expect(inspector.locator('[data-action-card]')).toHaveCount(0);
-
-    const advanced = inspector.locator('[data-advanced-sequence="true"]');
-    await expect(advanced).toBeVisible();
-    await expect(advanced).not.toHaveAttribute('open', '');
-    await advanced.locator('summary').click();
-    await expect(advanced.locator('[data-open-advanced-sequence="archer"]')).toBeVisible();
     await expect(page.locator('#script-run-btn')).toHaveCount(0);
     await expect(page.locator('#tab-script')).not.toContainText('Запустить');
   });

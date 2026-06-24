@@ -11,7 +11,11 @@ import {
   PREP_RIGHT_PANEL_WIDTH_MIN,
   type BattleSpeed,
 } from '../core/playerSettings';
-import { HERO_SELECT_HOTKEYS, SKILL_SLOT_HOTKEYS } from '../core/inputSystem';
+import {
+  getBattleHotkeyHintCopy,
+  getHeroSelectHotkeyLabel,
+  getSkillSlotHotkeyLabel,
+} from '../core/hotkeys';
 
 export type TimeScale = BattleSpeed;
 
@@ -27,7 +31,7 @@ const BASIC_ATTACK_SKILL: SkillDef = {
   id: 'basic_attack', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
 };
 
-const SKILL_SLOT_KEYS = SKILL_SLOT_HOTKEYS.map(code => code.replace('Key', ''));
+const SKILL_SLOT_KEYS = Array.from({ length: 5 }, (_, index) => getSkillSlotHotkeyLabel(index) ?? '');
 
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
   healer: { id: 'passive_healer', key: SKILL_SLOT_KEYS[0], icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
@@ -108,6 +112,7 @@ export class UIManager {
     this.initResizeHandle();
     this.initRightPanelResizeHandle();
     this.initPanelLayoutSync();
+    this.syncHotkeyCopy();
   }
 
   // Sprint 42 A: слушаем resize #bottom-bar и адаптируем bottom правой панели
@@ -291,6 +296,11 @@ export class UIManager {
     });
 
     void tabContents; // used via CSS id matching
+  }
+
+  private syncHotkeyCopy() {
+    const hint = document.getElementById('battle-hotkey-hint');
+    if (hint) hint.textContent = getBattleHotkeyHintCopy();
   }
 
   public switchTab(tabId: string) {
@@ -601,7 +611,7 @@ export class UIManager {
     if (!skillBar) return;
     const name = this.partyMemberEls.get(entityId)?.querySelector('[data-party-member-name]')?.textContent ?? charId;
     const index = [...this.partyMemberEls.keys()].findIndex(id => id === entityId);
-    const keyLabel = HERO_SELECT_HOTKEYS[index] ?? 'клик';
+    const keyLabel = getHeroSelectHotkeyLabel(index) ?? 'клик';
     const indicator = document.createElement('div');
     indicator.className = 'active-hero-indicator';
     indicator.dataset.activeHeroIndicator = charId;
@@ -768,6 +778,8 @@ export class UIManager {
     for (const card of cards) {
       const node = document.createElement('button');
       node.dataset.prepChar = card.charId;
+      node.dataset.focused = card.focused ? 'true' : 'false';
+      node.dataset.selected = card.selected ? 'true' : 'false';
       node.style.cssText = [
         'text-align:left',
         'padding:10px 12px',

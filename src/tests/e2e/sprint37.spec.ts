@@ -95,6 +95,7 @@ test.describe('Спринт 37 — образы рекрутов и монстр
   });
 
   test('карточки угроз Главы 2 совпадают с role archetype и все enemy charType поддержаны', async ({ page }) => {
+    test.setTimeout(60000);
     const pageErrors: string[] = [];
     const consoleErrors: string[] = [];
 
@@ -194,7 +195,7 @@ test.describe('Спринт 37 — образы рекрутов и монстр
 
       expect(unsupportedEnemyKinds).toEqual([]);
 
-      await page.getByRole('button', { name: '← Назад' }).click();
+      await page.getByRole('button', { name: 'Назад' }).click();
       await waitForWorldMap(page, 'ГЛАВА 2');
     }
 

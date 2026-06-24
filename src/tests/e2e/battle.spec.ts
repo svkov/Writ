@@ -2,11 +2,14 @@ import { test, expect } from 'playwright/test';
 import { loadBattleDirect, dismissDialogs, navigateToBattle, unlockedProfileSave } from './helpers';
 
 test.describe('Combat log', () => {
-  test('panel is visible and expanded by default', async ({ page }) => {
+  test('panel is visible and collapsed by default', async ({ page }) => {
     await navigateToBattle(page);
 
     const panel = page.locator('#combat-log-panel');
     await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS('height', '46px');
+
+    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click());
     await expect(panel).toHaveCSS('height', '160px');
 
     await page.waitForFunction(
@@ -31,8 +34,6 @@ test.describe('Combat log', () => {
   test('collapses to 46px and hides script entries from compact view', async ({ page }) => {
     await loadBattleDirect(page);
 
-    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click());
-
     const panel = page.locator('#combat-log-panel');
     await expect(panel).toHaveCSS('height', '46px');
 
@@ -46,7 +47,6 @@ test.describe('Combat log', () => {
   test('expands back to 160px after manual toggle', async ({ page }) => {
     await loadBattleDirect(page);
 
-    await page.evaluate(() => document.getElementById('combat-log-toggle')?.click()); // collapse
     await expect(page.locator('#combat-log-panel')).toHaveCSS('height', '46px');
     await page.evaluate(() => document.getElementById('combat-log-toggle')?.click()); // expand
 

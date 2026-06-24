@@ -4,16 +4,12 @@ import { CHARACTER_DEFS, roster } from '../core/roster';
 import type { LevelEnemyCard } from '../core/levelManager';
 import type { LevelObjective } from '../core/combatStats';
 import {
-  getRuleLabel,
-  isPriorityScript,
   normalizeCharacterScript,
 } from '../core/scriptEngine';
 import type {
   CharacterScript,
   CharacterScriptInput,
-  TargetPriorityRule,
 } from '../core/scriptEngine';
-import { createReadonlyPriorityRow } from './scriptEditorControls';
 import { createThreatCard } from './prepSharedControls';
 import type { PrepPartyCard } from './uiManager';
 import { uiManager } from './uiManager';
@@ -83,49 +79,22 @@ function findEnemyEntityAtEvent(event: MouseEvent, canvas: HTMLCanvasElement): s
   return enemy?.id ?? null;
 }
 
-function getEquipmentSummary(charId: string): string {
-  const equipped = roster.getEquippedItems(charId);
-  if (equipped.length === 0) return 'Без экипировки';
-  return equipped.map(item => item.name).join(' · ');
-}
-
 function scriptHasSkillAutomationRule(script: CharacterScript): boolean {
   return script.rules.some(isSkillReadyUseSkillRule);
-}
-
-function isClassPriority(priority: TargetPriorityRule | undefined, characterClass: string): boolean {
-  return !!priority && priority.enabled && priority.selector.type === 'enemy_class' && priority.selector.value === characterClass;
-}
-
-function hasSupportPriorityFirst(script: CharacterScript): boolean {
-  return isPriorityScript(script) && isClassPriority(script.targetPriorities[0], 'support');
-}
-
-function isHealerEnemyCard(enemy: LevelEnemyCard): boolean {
-  return enemy.characterClass === 'support' || enemy.name.includes('Лекарь') || enemy.roleLabel.toLowerCase().includes('леч');
-}
-
-function isBruteEnemyCard(enemy: LevelEnemyCard): boolean {
-  return enemy.characterClass === 'warrior' || enemy.name.includes('Громила');
 }
 
 export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<ArenaPrepResult> {
   return new Promise<ArenaPrepResult>((resolve) => {
     const {
-      levelId,
-      missionName,
-      missionEnemies = '?',
       enemyCards = [],
       objectives = [],
       automationUnlocked = true,
       defaultAutoMode = true,
-      automationLockReason = 'Сначала пройди бой вручную.',
       initialSelectedCharIds,
       getEnemyCardForEntity,
       onSelectionChanged,
       onFocusCharacter,
       getScriptForChar,
-      openWorkshop,
     } = options;
 
     const syncUnlocked = () => roster.getUnlocked();
@@ -142,6 +111,10 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     let autoMode = automationUnlocked ? defaultAutoMode : false;
     let pinnedEnemyId: string | null = null;
     let prevSelectedIds: Set<string> = new Set(selectedIds);
+    let skillLessonOverlay: HTMLElement | null = null;
+    let skillLessonTimer: number | null = null;
+    let skillLessonRenderedStep: 'tab' | 'add-rule' | 'rule' | null = null;
+    let completionHint: HTMLElement | null = null;
 
     const overlay = document.createElement('div');
     overlay.dataset.arenaPlanning = 'true';
@@ -182,6 +155,12 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     const cleanup = () => {
       cleanupSceneListeners.forEach(dispose => dispose());
+      if (skillLessonTimer !== null) {
+        window.clearInterval(skillLessonTimer);
+        skillLessonTimer = null;
+      }
+      skillLessonOverlay?.remove();
+      completionHint?.remove();
       const flow = document.getElementById('battle-script-flow');
       if (flow) delete flow.dataset.prepThreats;
       overlay.remove();
@@ -215,6 +194,144 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       // Состав меняется → levelManager.loadLevel пере-загрузит ECS; старый entityId больше не валиден.
       pinnedEnemyId = null;
       onSelectionChanged?.([...selectedIds]);
+    };
+
+    const hasCompletedSkillLessonRule = () =>
+      [...selectedIds]
+        .map(charId => normalizeCharacterScript(getScriptForChar?.(charId) ?? []))
+        .some(scriptHasSkillAutomationRule);
+
+    const showCompletionHint = () => {
+      if (completionHint) return;
+      completionHint = document.createElement('div');
+      completionHint.dataset.skillAutomationCompleteHint = 'true';
+      completionHint.style.cssText = [
+        'position:fixed',
+        'left:50%',
+        'bottom:calc(var(--bottom-bar-height, 180px) + 18px)',
+        'transform:translateX(-50%)',
+        'z-index:720',
+        'max-width:min(420px, calc(100vw - 28px))',
+        'padding:12px 14px',
+        'border-radius:12px',
+        'background:#10243a',
+        'border:1px solid #2f8cff',
+        'box-shadow:0 18px 48px rgba(0,0,0,0.45)',
+        'color:#d7eaff',
+        'font-size:13px',
+        'line-height:1.45',
+        'pointer-events:auto',
+      ].join(';');
+      completionHint.innerHTML = `
+        <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">СКРИПТ ГОТОВ</div>
+        <div>Остальных героев можно настроить так же во вкладке «Скрипт».</div>
+        <button data-skill-lesson-close style="${BTN('margin-top:9px;background:#2f8cff;color:#fff;padding:7px 10px;font-size:11px;')}">Понятно</button>
+      `;
+      completionHint.querySelector('[data-skill-lesson-close]')?.addEventListener('click', () => completionHint?.remove());
+      document.body.appendChild(completionHint);
+    };
+
+    const getLessonTarget = (step: 'tab' | 'add-rule' | 'rule'): HTMLElement | null => {
+      if (step === 'tab') return document.querySelector<HTMLElement>('.tab-btn[data-tab="script"]');
+      if (step === 'add-rule') return document.getElementById('add-rule-btn');
+      return document.querySelector<HTMLElement>('#tab-script .rule-row');
+    };
+
+    const syncSkillAutomationLesson = () => {
+      if (!automationUnlocked || roster.hasSeenSkillAutomationLesson()) {
+        skillLessonOverlay?.remove();
+        skillLessonOverlay = null;
+        skillLessonRenderedStep = null;
+        return;
+      }
+
+      if (hasCompletedSkillLessonRule()) {
+        roster.markSkillAutomationLessonSeen();
+        skillLessonOverlay?.remove();
+        skillLessonOverlay = null;
+        skillLessonRenderedStep = null;
+        showCompletionHint();
+        return;
+      }
+
+      const scriptTabActive = document.getElementById('tab-script')?.classList.contains('active') ?? false;
+      const hasRule = document.querySelectorAll('#tab-script .rule-row').length > 0;
+      const step: 'tab' | 'add-rule' | 'rule' = !scriptTabActive ? 'tab' : (hasRule ? 'rule' : 'add-rule');
+      const target = getLessonTarget(step);
+      const rect = target?.getBoundingClientRect();
+
+      if (!skillLessonOverlay) {
+        skillLessonOverlay = document.createElement('div');
+        skillLessonOverlay.dataset.skillAutomationLesson = 'true';
+        skillLessonOverlay.style.cssText = [
+          'position:fixed',
+          'inset:0',
+          'z-index:700',
+          'pointer-events:none',
+          'font-family:system-ui,-apple-system,sans-serif',
+        ].join(';');
+        skillLessonOverlay.innerHTML = `
+          <div data-lesson-dim style="position:absolute;inset:0;background:rgba(0,0,0,0.58);"></div>
+          <div data-lesson-pointer style="position:absolute;border:2px solid #8fd3ff;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,0.12),0 0 24px rgba(143,211,255,0.7);"></div>
+          <div data-lesson-card style="position:absolute;max-width:340px;padding:13px 15px;border-radius:13px;background:#101722;border:1px solid #4f92d5;color:#d7eaff;box-shadow:0 18px 52px rgba(0,0,0,0.48);font-size:13px;line-height:1.45;pointer-events:auto;"></div>
+        `;
+        document.body.appendChild(skillLessonOverlay);
+      }
+
+      const pointer = skillLessonOverlay.querySelector<HTMLElement>('[data-lesson-pointer]');
+      const card = skillLessonOverlay.querySelector<HTMLElement>('[data-lesson-card]');
+      if (!pointer || !card) return;
+
+      if (rect) {
+        pointer.style.display = 'block';
+        pointer.style.left = `${Math.max(8, rect.left - 6)}px`;
+        pointer.style.top = `${Math.max(8, rect.top - 6)}px`;
+        pointer.style.width = `${rect.width + 12}px`;
+        pointer.style.height = `${rect.height + 12}px`;
+        const cardLeft = Math.min(window.innerWidth - 356, Math.max(12, rect.left));
+        const above = rect.top > 190;
+        card.style.left = `${cardLeft}px`;
+        card.style.top = above
+          ? `${Math.max(12, rect.top - 154)}px`
+          : `${Math.min(window.innerHeight - 170, rect.bottom + 14)}px`;
+      } else {
+        pointer.style.display = 'none';
+        card.style.left = '50%';
+        card.style.top = '50%';
+        card.style.transform = 'translate(-50%, -50%)';
+      }
+      card.dataset.skillAutomationStep = step;
+      card.style.transform = rect ? '' : 'translate(-50%, -50%)';
+
+      if (skillLessonRenderedStep === step) return;
+      skillLessonRenderedStep = step;
+
+      if (step === 'tab') {
+        card.innerHTML = `
+          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ПЕРВАЯ АВТОМАТИЗАЦИЯ</div>
+          <div>Скрипты настраиваются в нижней вкладке «Скрипт». Открой её и собери первое правило.</div>
+          <button data-open-script-tab style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">Открыть Скрипт</button>
+        `;
+        card.querySelector('[data-open-script-tab]')?.addEventListener('click', () => {
+          uiManager.switchTab('script');
+          window.setTimeout(syncSkillAutomationLesson, 40);
+        });
+      } else if (step === 'add-rule') {
+        card.innerHTML = `
+          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ШАГ 1</div>
+          <div>Добавь правило. В блоке «если» выбери «Скилл» и конкретный готовый навык.</div>
+          <button data-add-skill-rule style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">Добавить правило</button>
+        `;
+        card.querySelector('[data-add-skill-rule]')?.addEventListener('click', () => {
+          document.getElementById('add-rule-btn')?.click();
+          window.setTimeout(syncSkillAutomationLesson, 80);
+        });
+      } else {
+        card.innerHTML = `
+          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ШАГ 2</div>
+          <div>Сделай правило: <strong>если скилл готов</strong> → <strong>использовать этот скилл</strong>. Когда выберешь скилл слева, действие справа подставится само.</div>
+        `;
+      }
     };
 
     const buildPartyCards = (unlockedStates: ReturnType<typeof syncUnlocked>): PrepPartyCard[] => {
@@ -270,170 +387,6 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       notifySelectionChanged();
     };
 
-    const renderHeroInspector = (): HTMLElement => {
-      const section = document.createElement('section');
-      const inspectorMode = autoMode && automationUnlocked ? 'auto' : 'manual';
-      section.dataset.heroScriptInspector = focusedCharId;
-      section.dataset.prepInspectorMode = inspectorMode;
-      section.style.cssText = 'padding:14px 16px;border-radius:16px;background:rgba(8,12,18,0.94);border:1px solid rgba(127,188,255,0.5);box-shadow:0 14px 40px rgba(0,0,0,0.32);';
-
-      const def = roster.getDef(focusedCharId);
-      const state = roster.getState(focusedCharId);
-      const stats = roster.getEffectiveStats(focusedCharId);
-      if (!def || !state || !stats) {
-        section.textContent = 'Выбери доступного героя.';
-        return section;
-      }
-
-      const script = normalizeCharacterScript(getScriptForChar?.(focusedCharId) ?? []);
-      const enemyNames = enemyCards.map(enemy => enemy.name);
-      const skillLessonActive = automationUnlocked && !roster.hasSeenSkillAutomationLesson();
-      const supportEnemy = enemyCards.find(isHealerEnemyCard) ?? (
-        missionEnemies.includes('Лекарь')
-          ? { name: 'Лекарь', roleLabel: 'Лечит', summary: 'Возвращает здоровье союзникам.' }
-          : undefined
-      );
-      const warriorEnemy = enemyCards.find(isBruteEnemyCard) ?? (
-        missionEnemies.includes('Громила')
-          ? { name: 'Громила', roleLabel: 'Крепкий фронт', summary: 'Давит фронт и забирает время героя.' }
-          : undefined
-      );
-      const priorityLessonActive = automationUnlocked && !skillLessonActive && isPriorityScript(script) && !!supportEnemy && !!warriorEnemy;
-      const title = document.createElement('div');
-      title.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;';
-      title.innerHTML = `
-        <div>
-          <div style="font-size:11px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;">НАСТРОЙКА ГЕРОЯ</div>
-          <div style="font-size:19px;font-weight:bold;margin-top:4px;">${def.name}</div>
-          <div style="font-size:11px;color:#8ea6c4;margin-top:2px;">${def.characterClass.toUpperCase()} · ур. ${state.level}</div>
-        </div>
-        <div style="font-size:11px;color:#d7e5f5;text-align:right;line-height:1.45;">HP ${Math.round(stats.maxHp)}<br>ATK ${Math.round(stats.atk * 10) / 10}<br>DEF ${Math.round(stats.def * 10) / 10}</div>
-      `;
-      section.appendChild(title);
-
-      const equip = document.createElement('div');
-      equip.style.cssText = 'font-size:12px;color:#c8d7ea;line-height:1.5;margin-top:10px;';
-      equip.textContent = `Экипировка: ${getEquipmentSummary(focusedCharId)}`;
-      section.appendChild(equip);
-
-      const passive = document.createElement('div');
-      passive.style.cssText = 'font-size:12px;color:#d3dfef;line-height:1.5;margin-top:6px;';
-      passive.innerHTML = `<strong style="color:#8fd3ff;">${def.passiveName}:</strong> ${def.passiveDesc}`;
-      section.appendChild(passive);
-
-      if (inspectorMode !== 'auto') {
-        const manualNote = document.createElement('div');
-        manualNote.style.cssText = 'margin-top:12px;font-size:11px;color:#8ea6c4;line-height:1.5;';
-        manualNote.textContent = automationUnlocked
-          ? 'Переключи режим на «⚡ Скрипты», чтобы открыть приоритеты целей, правила и шаблоны.'
-          : (automationLockReason || 'Скрипты откроются после ручного обучения.');
-        section.appendChild(manualNote);
-        return section;
-      }
-
-      if (skillLessonActive) {
-        const lesson = document.createElement('div');
-        lesson.dataset.skillAutomationLesson = 'true';
-        lesson.style.cssText = 'margin-top:12px;padding:10px 11px;border-radius:11px;background:#10243a;border:1px solid #2f8cff;color:#d7eaff;font-size:12px;line-height:1.45;';
-        lesson.innerHTML = `
-          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ПЕРВАЯ АВТОМАТИЗАЦИЯ</div>
-          <div>Собери правило: <strong>если скилл готов</strong> → <strong>использовать этот скилл</strong>. Подсказка ниже предложит вторую половину.</div>
-        `;
-        section.appendChild(lesson);
-      }
-
-      if (priorityLessonActive) {
-        const lesson = document.createElement('div');
-        lesson.dataset.targetPriorityLesson = hasSupportPriorityFirst(script) ? 'complete' : 'active';
-        lesson.style.cssText = 'margin-top:12px;padding:10px 11px;border-radius:11px;background:#10243a;border:1px solid #2f8cff;color:#d7eaff;font-size:12px;line-height:1.45;';
-        const supportName = supportEnemy.name.replace(/\s+×\d+$/, '');
-        const warriorName = warriorEnemy.name.replace(/\s+×\d+$/, '');
-        lesson.innerHTML = `
-          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ПРИОРИТЕТ АТАКИ</div>
-          <div><strong>${supportName}</strong> — ${supportEnemy.roleLabel.toLowerCase()}: ${supportEnemy.summary}</div>
-          <div style="margin-top:5px;color:#bcd1ea;">Ожидаемая цель: сначала ${supportName}, потом ${warriorName}. Поэтому ${supportName} должен стоять выше ${warriorName} в P-списке.</div>
-        `;
-        section.appendChild(lesson);
-      }
-
-      const priorityTitle = document.createElement('div');
-      priorityTitle.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-top:12px;margin-bottom:7px;';
-      priorityTitle.textContent = 'ПРИОРИТЕТЫ ЦЕЛЕЙ';
-      section.appendChild(priorityTitle);
-
-      if (!isPriorityScript(script)) {
-        const legacy = document.createElement('div');
-        legacy.style.cssText = 'padding:10px;border-radius:10px;background:#251f16;border:1px solid #6d5729;color:#e8dcc0;font-size:12px;line-height:1.5;';
-        legacy.textContent = 'У героя старый пресет. Приоритеты и правила редактируются во вкладке «Скрипт».';
-        section.appendChild(legacy);
-      } else {
-        const list = document.createElement('div');
-        list.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-        script.targetPriorities.forEach((priority, index) => {
-          list.appendChild(createReadonlyPriorityRow({
-            priority,
-            index,
-            enemyNames,
-            compact: true,
-          }));
-        });
-        section.appendChild(list);
-      }
-
-      const ruleTitle = document.createElement('div');
-      ruleTitle.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-top:12px;margin-bottom:7px;';
-      ruleTitle.textContent = 'ПРАВИЛА';
-      section.appendChild(ruleTitle);
-
-      const rules = script.rules.slice(0, 3);
-      if (rules.length === 0) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size:12px;color:#8ea6c4;line-height:1.45;';
-        empty.textContent = 'Правил пока нет. Основной редактор открыт во вкладке «Скрипт».';
-        section.appendChild(empty);
-      } else {
-        rules.forEach((rule, index) => {
-          const row = document.createElement('div');
-          row.style.cssText = 'padding:7px 9px;border-radius:8px;background:#111722;border:1px solid #26384f;color:#d7e5f5;font-size:12px;line-height:1.4;margin-top:5px;';
-          row.textContent = `${index + 1}. ${getRuleLabel(rule, focusedCharId)}`;
-          section.appendChild(row);
-        });
-      }
-
-      if (!skillLessonActive) {
-        const advanced = document.createElement('details');
-        advanced.dataset.advancedSequence = 'true';
-        advanced.style.cssText = 'margin-top:10px;padding:9px 10px;border-radius:10px;background:#101722;border:1px solid #26384f;color:#c8d7ea;font-size:11px;line-height:1.5;';
-        const summary = document.createElement('summary');
-        summary.textContent = 'Продвинутые последовательности';
-        summary.style.cssText = 'cursor:pointer;color:#8ea6c4;font-weight:bold;';
-        advanced.appendChild(summary);
-
-        const text = document.createElement('div');
-        text.style.cssText = 'margin-top:7px;';
-        text.textContent = 'Правила и приоритеты редактируются в одном месте — во вкладке «Скрипт». Здесь остаётся только preview.';
-        advanced.appendChild(text);
-
-        const openAdvanced = document.createElement('button');
-        openAdvanced.dataset.openAdvancedSequence = focusedCharId;
-        openAdvanced.textContent = 'Открыть редактор';
-        openAdvanced.style.cssText = BTN('background:#1d2531;color:#bdd0e8;border:1px solid #324a66;margin-top:8px;font-size:11px;padding:7px 10px;');
-        openAdvanced.addEventListener('click', () => uiManager.switchTab('script'));
-        advanced.appendChild(openAdvanced);
-        section.appendChild(advanced);
-      }
-
-      const editorHint = document.createElement('div');
-      editorHint.dataset.rightPanelEditorPreviewOnly = 'true';
-      editorHint.style.cssText = 'font-size:11px;color:#8ea6c4;line-height:1.5;margin-top:10px;';
-      editorHint.textContent = skillLessonActive
-        ? 'Первый авто-успех собирается вручную в основном редакторе.'
-        : 'Right panel показывает подсказки и preview; редактирование живёт во вкладке «Скрипт».';
-      section.appendChild(editorHint);
-
-      return section;
-    };
-
     const render = () => {
       const unlockedStates = syncUnlocked();
       if (!unlockedStates.some(char => char.id === focusedCharId)) {
@@ -463,144 +416,19 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
       if (!flow) return;
 
-      const header = document.createElement('section');
-      header.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.42);';
+      const actions = document.createElement('section');
+      actions.dataset.prepActionsPanel = 'true';
+      actions.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.42);';
 
       const topRow = document.createElement('div');
-      topRow.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:flex-start;';
-
-      const titleWrap = document.createElement('div');
-      titleWrap.innerHTML = `
-        <div style="font-size:10px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;">АРЕНА: ПЛАНИРОВАНИЕ</div>
-        <div style="font-size:18px;font-weight:bold;margin-top:3px;">${missionName ?? `Уровень ${levelId}`}</div>
-        <div style="font-size:11px;color:#9db1cb;line-height:1.5;margin-top:4px;">Состав во вкладке <strong>Отряд</strong>. Клик по союзнику — тактика здесь.</div>
-      `;
-      topRow.appendChild(titleWrap);
+      topRow.style.cssText = 'display:flex;gap:8px;align-items:stretch;';
 
       const backBtn = document.createElement('button');
-      backBtn.textContent = '← Назад';
-      backBtn.style.cssText = BTN('background:#1d2531;color:#bdd0e8;border:1px solid #324a66;align-self:flex-start;');
+      backBtn.textContent = 'Назад';
+      backBtn.dataset.prepBack = 'true';
+      backBtn.style.cssText = BTN('background:#1d2531;color:#bdd0e8;border:1px solid #324a66;min-width:92px;');
       backBtn.addEventListener('click', () => finish({ selectedCharIds: [...selectedIds], autoMode, cancelled: true }));
       topRow.appendChild(backBtn);
-
-      header.appendChild(topRow);
-
-      const summary = document.createElement('div');
-      summary.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;';
-      [
-        `Противники: ${missionEnemies}`,
-        automationUnlocked ? 'Автоматизация доступна' : 'Этот бой обучающий: пока вручную',
-        'Клик по врагу на арене покажет его роль',
-      ].forEach((text) => {
-        const chip = document.createElement('div');
-        chip.style.cssText = 'padding:6px 9px;border-radius:999px;background:#121924;border:1px solid #243244;font-size:10px;color:#d7e5f5;';
-        chip.textContent = text;
-        summary.appendChild(chip);
-      });
-      header.appendChild(summary);
-
-      if (openWorkshop) {
-        const workshopRow = document.createElement('div');
-        workshopRow.style.cssText = 'display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;';
-
-        const workshopChars = document.createElement('button');
-        workshopChars.dataset.openWorkshop = 'true';
-        workshopChars.textContent = 'Настроить в Мастерской';
-        workshopChars.style.cssText = BTN('background:#213752;color:#cfe7ff;border:1px solid #43617f;font-size:11px;padding:7px 10px;');
-        workshopChars.addEventListener('click', async () => {
-          workshopChars.disabled = true;
-          overlay.style.visibility = 'hidden';
-          await openWorkshop({ initialSection: 'characters', initialCharId: focusedCharId });
-          overlay.style.visibility = 'visible';
-          render();
-          notifySelectionChanged({ force: true });
-        });
-        workshopRow.appendChild(workshopChars);
-
-        const workshopGear = document.createElement('button');
-        workshopGear.textContent = 'Экипировка и навыки';
-        workshopGear.style.cssText = BTN('background:#18263a;color:#bcd1ea;border:1px solid #38516d;font-size:11px;padding:7px 10px;');
-        workshopGear.addEventListener('click', async () => {
-          workshopGear.disabled = true;
-          overlay.style.visibility = 'hidden';
-          await openWorkshop({ initialSection: 'equipment', initialCharId: focusedCharId });
-          overlay.style.visibility = 'visible';
-          render();
-          notifySelectionChanged({ force: true });
-        });
-        workshopRow.appendChild(workshopGear);
-
-        header.appendChild(workshopRow);
-      }
-
-      flow.appendChild(header);
-
-      // Sprint 42 D: стационарный блок «Угрозы и цели» убран из правой панели —
-      // canvas-hover (inspectCard / createThreatCard scene mode) остаётся единственным
-      // источником карточек врагов. Шип «Противники: …» живёт в header выше.
-
-      // Inspector героя — сразу под header.
-      flow.appendChild(renderHeroInspector());
-
-      const footer = document.createElement('section');
-      footer.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
-
-      if (objectives.length > 0) {
-        const objectiveList = document.createElement('div');
-        objectiveList.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin-top:10px;';
-        objectives.forEach((objective) => {
-          const row = document.createElement('div');
-          row.dataset.objectiveId = objective.id;
-          row.style.cssText = 'padding:7px 9px;border-radius:9px;background:#121924;border:1px solid #243244;font-size:11px;color:#d7e5f5;line-height:1.45;';
-          row.textContent = `○ ${objective.description}`;
-          objectiveList.appendChild(row);
-        });
-        footer.appendChild(objectiveList);
-      }
-
-      const modeRow = document.createElement('div');
-      modeRow.style.cssText = 'display:flex;gap:6px;margin-top:10px;';
-
-      const manualBtn = document.createElement('button');
-      manualBtn.textContent = '🎮 Вручную';
-      manualBtn.style.cssText = BTN(
-        autoMode
-          ? 'flex:1;background:#111722;color:#7d90a8;border:1px solid #243244;font-size:11px;padding:8px 10px;'
-          : 'flex:1;background:#17304a;color:#8fd3ff;border:1px solid #4f92d5;font-size:11px;padding:8px 10px;',
-      );
-      manualBtn.addEventListener('click', () => {
-        autoMode = false;
-        render();
-      });
-      modeRow.appendChild(manualBtn);
-
-      const autoBtn = document.createElement('button');
-      autoBtn.textContent = automationUnlocked ? '⚡ Скрипты' : '🔒 Скрипты';
-      autoBtn.style.cssText = BTN(
-        autoMode
-          ? 'flex:1;background:#183824;color:#8df0b2;border:1px solid #2f9f63;font-size:11px;padding:8px 10px;'
-          : `flex:1;background:${automationUnlocked ? '#111722' : '#10131a'};color:${automationUnlocked ? '#95a8bf' : '#5b6b7f'};border:1px solid #243244;font-size:11px;padding:8px 10px;`,
-      );
-      autoBtn.disabled = !automationUnlocked;
-      if (automationUnlocked) {
-        autoBtn.addEventListener('click', () => {
-          autoMode = true;
-          render();
-        });
-      }
-      modeRow.appendChild(autoBtn);
-      footer.appendChild(modeRow);
-
-      if (!automationUnlocked) {
-        const lockBox = document.createElement('div');
-        lockBox.dataset.automationLocked = 'true';
-        lockBox.style.cssText = 'margin-top:10px;padding:9px 11px;border-radius:11px;background:#162233;border:1px solid #324866;font-size:11px;color:#d7e5f5;line-height:1.5;';
-        lockBox.textContent = automationLockReason;
-        footer.appendChild(lockBox);
-      }
-
-      const controls = document.createElement('div');
-      controls.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:12px;';
 
       const startBtn = document.createElement('button');
       startBtn.textContent = 'В бой';
@@ -616,21 +444,44 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         }
         finish({ selectedCharIds: [...selectedIds], autoMode });
       });
-      controls.appendChild(startBtn);
+      topRow.appendChild(startBtn);
+      actions.appendChild(topRow);
 
-      const hint = document.createElement('div');
-      hint.style.cssText = 'font-size:10px;color:#8ea6c4;line-height:1.4;max-width:120px;';
-      hint.textContent = automationUnlocked
-        ? 'Клик по союзнику во вкладке «Отряд» раскроет тактику здесь.'
-        : 'Клик по союзнику покажет locked-состояние автоматизации.';
-      controls.appendChild(hint);
+      flow.appendChild(actions);
 
-      footer.appendChild(controls);
-      flow.appendChild(footer);
+      // Sprint 42 D: стационарный блок «Угрозы и цели» убран из правой панели —
+      // canvas-hover (inspectCard / createThreatCard scene mode) остаётся единственным
+      // источником карточек врагов.
+
+      if (objectives.length > 0) {
+        const objectivesSection = document.createElement('section');
+        objectivesSection.dataset.prepObjectives = 'true';
+        objectivesSection.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
+        const objectiveTitle = document.createElement('div');
+        objectiveTitle.style.cssText = 'font-size:10px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:8px;';
+        objectiveTitle.textContent = 'ДОП. ЗАДАНИЯ';
+        objectivesSection.appendChild(objectiveTitle);
+
+        const objectiveList = document.createElement('div');
+        objectiveList.style.cssText = 'display:flex;flex-direction:column;gap:5px;';
+        objectives.forEach((objective) => {
+          const row = document.createElement('div');
+          row.dataset.objectiveId = objective.id;
+          row.style.cssText = 'padding:7px 9px;border-radius:9px;background:#121924;border:1px solid #243244;font-size:11px;color:#d7e5f5;line-height:1.45;';
+          row.textContent = `○ ${objective.description}`;
+          objectiveList.appendChild(row);
+        });
+        objectivesSection.appendChild(objectiveList);
+        flow.appendChild(objectivesSection);
+      }
     };
 
     document.body.appendChild(overlay);
     render();
+    if (automationUnlocked && !roster.hasSeenSkillAutomationLesson()) {
+      skillLessonTimer = window.setInterval(syncSkillAutomationLesson, 250);
+      window.requestAnimationFrame(syncSkillAutomationLesson);
+    }
 
     const handleExternalFocus = (event: Event) => {
       const charId = (event as CustomEvent<{ charId?: string }>).detail?.charId;
