@@ -431,14 +431,16 @@ class NodeEditor {
       },
     });
 
-    appendRuleAnalyzerFeedback(row, {
-      rule,
-      charId: this.selectedCharId ?? '',
-      onChange: ({ rerender: shouldRerender } = {}) => {
-        this.syncRules();
-        if (shouldRerender) this.renderCurrentView();
-      },
-    });
+    if (!this.readOnly) {
+      appendRuleAnalyzerFeedback(row, {
+        rule,
+        charId: this.selectedCharId ?? '',
+        onChange: ({ rerender: shouldRerender } = {}) => {
+          this.syncRules();
+          if (shouldRerender) this.renderCurrentView();
+        },
+      });
+    }
 
     // Delete button
     if (!this.readOnly) {
