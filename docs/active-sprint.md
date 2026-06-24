@@ -15,23 +15,59 @@
 
 ## Текущий спринт
 
-Нет активного dev-спринта: после PT 2026-06-24 Sprint 47 follow-up architecture gate пройден, но перед реализацией нужен явный OK пользователя на разбиение и порядок следующих работ.
+## Спринт 48 — UI/onboarding cleanup после Sprint 47
 
-## Proposed Next Sprints
+**Тема:** убрать stale hotkey copy, сделать первый вход в редактор скриптов guided, упростить right panel, поправить ergonomics редактора, selection sync и combat log layout.
 
-- **Recommendation:** делать отдельно и последовательно: Sprint 48 UI/onboarding cleanup → merge/проверка → Sprint 49 parallel default rule semantics. Объединять не рекомендуется: Sprint 48 чинит player-facing copy, prep layout, onboarding, editor ergonomics and selection/log layout без runtime migration; Sprint 49 меняет `scriptEngine` semantics/schema/debug contract. Оба трогают `uiManager`, `nodeEditor`, `scriptEditorControls`, `flowRenderer` и E2E expectations, поэтому параллельный запуск создаст конфликтующие UI/debug контракты.
-- **Sprint 48 — UI/onboarding cleanup после Sprint 47**: [post-sprint47-ui-onboarding-cleanup](design/active/post-sprint47-ui-onboarding-cleanup.md), `ready` после architecture gate. Scope: stale hotkey copy, hotkey text registry, first automation guided overlay, simplified prep right panel, editor ergonomics, scene selection sync, docked/collapsed combat log. Dev стартует только после OK пользователя.
-- **Sprint 49 — Parallel default rule semantics**: [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md), `ready` после architecture gate; стартовать после merge Sprint 48. Scope: `version: 3`, independent if-then evaluation, one-action-per-tick arbitration, migration/compat, flow/debug contract.
+**Design-doc:** [post-sprint47-ui-onboarding-cleanup](design/active/post-sprint47-ui-onboarding-cleanup.md)
+
+**Задачи:**
+
+- [ ] Вынести player-facing hotkey labels в общий registry/config и заменить устаревшие подсказки (`Z/X`, tab `Q/W/E`, battle top-right).
+- [ ] Нижние вкладки показывают только `Навыки`, `Скрипт`, `Отряд` без hotkey labels.
+- [ ] Первый automation lesson затемняет экран, указывает на bottom tab `Скрипт` и проводит через создание `skill ready -> use skill` для одного персонажа.
+- [ ] После завершения урока показать короткую подсказку, что остальных героев можно настроить так же.
+- [ ] Упростить prep right panel: сверху `Назад` + широкая `В бой`, ниже optional objectives; убрать hero priorities/rules/inspector.
+- [ ] Починить priority label stale bug: первый row обновляет label при смене selector (`any -> support` и т.п.).
+- [ ] В editor при выборе `если skill X ready` автоматически выставлять/предлагать `то use skill X`; изменение action не мутирует condition.
+- [ ] Analyzer suggestion chips не растягиваются на всю ширину editor.
+- [ ] Выбор героя во вкладке `Скрипт` синхронизирует yellow highlight на battle scene в prep.
+- [ ] Combat log attached к bottom panel и collapsed by default.
+- [ ] Добавить regression coverage по stale copy, guided overlay, right panel simplification, editor ergonomics, selection sync и combat log docking.
+
+### Порядок и зависимости
+
+Sprint 48 не меняет `scriptEngine.evaluateScript`, schema versions или runtime semantics. [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md) стартует отдельным Sprint 49 только после приёмки/merge Sprint 48.
+
+### Общие файлы Sprint 48
+
+| Файл/зона | Почему общий |
+|-----------|--------------|
+| `src/core/inputSystem.ts` / новый hotkey registry | source of truth для hotkey labels/copy |
+| `src/ui/uiManager.ts` | bottom tabs, top-right hint, combat log layout, selection sync |
+| `src/ui/arenaPrepScreen.ts` | right panel layout, guided overlay orchestration |
+| `src/ui/nodeEditor.ts` | script tab selection, first automation flow integration |
+| `src/ui/scriptEditorControls.ts` | priority label, skill condition/action auto-grow, suggestion chip layout |
+| `src/ui/flowRenderer.ts` | проверить copy/flow compatibility |
+| `src/tests/e2e/` | regression coverage |
+
+### Тест-кейсы Sprint 48
+
+- [ ] В UI нет player-facing `Z/X` и старых `Q/W/E` tab hints.
+- [ ] Нижние вкладки не показывают hotkeys.
+- [ ] Battle top-right hint показывает актуальную схему или не показывает конкретные клавиши.
+- [ ] Первый automation lesson затемняет экран, указывает на bottom script tab, проводит через skill condition -> use skill action, затем показывает подсказку про остальных героев.
+- [ ] Priority label меняется при изменении первого row с `any` на `support`.
+- [ ] Right panel prep содержит `Назад`, широкую `В бой`, optional objectives и не содержит hero priorities/rules.
+- [ ] Выбор `если skill X ready` автоматически выставляет/предлагает `то use skill X`; изменение action не меняет condition.
+- [ ] Suggestion chips в editor имеют content-width.
+- [ ] Выбор героя в script tab меняет yellow highlight на battle scene в prep.
+- [ ] Combat log attached к bottom panel и collapsed by default.
 
 ## Architecture Gate Next
 
 - [x] [post-sprint47-ui-onboarding-cleanup](design/active/post-sprint47-ui-onboarding-cleanup.md) — P1, `ready`: архитектурный план добавлен; hotkey registry, guided overlay, right panel simplification, editor sync и combat log docking разложены по существующим boundaries.
 - [x] [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md) — P1, `ready`: architecture gate пройден; dependency уточнён — запускать после Sprint 48, runtime migration остаётся отдельной.
-
-## Pending User OK
-
-- Подтвердить порядок: **Sprint 48 UI/onboarding cleanup первым**, затем **Sprint 49 script semantics** отдельным спринтом.
-- После OK запускать tech-lead/dev только на Sprint 48; Sprint 49 не стартовать silently.
 
 ## Roadmap
 
