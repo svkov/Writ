@@ -24,7 +24,7 @@
 - **Решение:** новые scripts создаются как `version: 3`: все enabled action rules оцениваются каждый тик независимо, matched rules собираются в candidates, затем `scriptEngine` выбирает максимум один fired action по documented resolver rank и пишет arbitration/debug reasons. `version: 1` и `version: 2` остаются compat modes без silent behavior change; migration в v3 только через явный preview/action в редакторе.
 - **Инвариант:** independent rules means "all conditions are evaluated and debugged", not "one hero executes multiple active actions per tick". `battleSystem` не получает action queue и не исполняет несколько `attack`/`use_skill` за тик одного героя. UI обязан показывать multiple matched candidates, selected target, fired action и rejected candidates/reasons.
 - **Затронутые системы:** `src/core/scriptEngine.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/core/ruleTemplates.ts`, `src/core/scriptLibrary.ts`, `src/core/replayRecorder.ts`, `src/core/replayPlayer.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/flowRenderer.ts`, `src/ui/nodeEditor.ts`, `src/ui/uiManager.ts`, script engine/analyzer/E2E tests.
-- **Ссылки:** [parallel-default-rule-semantics](../design/active/parallel-default-rule-semantics.md), [PT 2026-06-24 owner](../playtests/2026-06-24-owner-sprints43-46.md)
+- **Ссылки:** [parallel-default-rule-semantics](../design/reference/parallel-default-rule-semantics.md), [PT 2026-06-24 owner](../playtests/2026-06-24-owner-sprints43-46.md)
 
 ## 2026-06-22 — First-auto-win follows Sprint 43 manual-first L4 unlock flow
 

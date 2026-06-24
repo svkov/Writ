@@ -31,8 +31,9 @@ src/
     postBattleRewards.ts # чистый helper post-battle лута: auto-grant single drop vs real choice
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
-    scriptEngine.ts     # движок скриптов: legacy switch_target + новая модель
-                        #   target priorities (P1/P2/P3) + actions
+    scriptEngine.ts     # движок скриптов: v1/v2 compat + v3 independent rules,
+                        #   target priorities (P1/P2/P3), one-action arbitration
+                        #   и debug contract для flow/editor UI
     scriptRuleAnalyzer.ts # чистый pre-battle analyzer правил: suggestions,
                         #   warnings/impossible reasons по script data + skill metadata,
                         #   без DOM и live ECS evaluation
@@ -214,9 +215,16 @@ const y = (e.clientY - rect.top) * scaleY;
 `ConditionPredicate`: `is_ready | exists | has_class | hp_below | hp_above | has_skill_tag | has_status | has_attack_type | applies_status`
 `ActionType`: `attack | use_skill | switch_target | wait`
 
-**Двухрежимная логика `evaluateScript`**:
-- `version: 2` — сначала выбирает priority target по `P1/P2/P3`, затем возвращает первое сработавшее action-правило;
-- legacy `version: 1` — старый двухпроходный режим: pass 1 применяет `switch_target`, pass 2 строит `path[]` и возвращает первое сработавшее action-правило.
+**Версионная логика `evaluateScript`**:
+- `version: 3` — default для новых скриптов/templates: сначала выбирает priority target по `P1/P2/P3`, затем независимо оценивает все enabled action rules, собирает matched candidates и resolver выбирает максимум одно действие за тик;
+- `version: 2` — compat: сначала выбирает priority target по `P1/P2/P3`, затем возвращает первое сработавшее action-правило;
+- legacy `version: 1` — compat двухпроходный режим: pass 1 применяет `switch_target`, pass 2 строит `path[]` и возвращает первое сработавшее action-правило.
+
+`version: 1/2` не мигрируют silently: `normalizeCharacterScript` сохраняет входную версию, `scriptLibrary` пишет её в существующий ключ `automate_rpg_script_library_v1`, replay snapshots тоже остаются в своей версии. Редактор показывает compat banner и v3 migration preview; применение v3 — только явным действием пользователя.
+
+**v3 action arbitration:** active-action budget остаётся один `ScriptAction` на entity tick. `battleSystem` не получает очередь действий и не исполняет `skill+attack` в один тик героя. Resolver ranks: `urgent_support` > `defense_control` > `offense_skill` > `basic_attack` > `wait`; внутри одного rank tie-breaker — порядок rules с debug reason `same_rank_tie_by_rule_order`. Неисполнимые candidates не блокируют fallback: причины `skill_on_cooldown`, `skill_unavailable`, `no_valid_target`, `basic_attack_on_cooldown`, `switch_target_unsupported_v3`.
+
+Debug contract: `scriptEngine.getLastEvaluationDebug(entityId)` возвращает `selectedPriorityId`, `selectedTargetId/name`, `prioritySteps`, `ruleSteps`, `matchedRuleIds`, `candidateActions`, `selectedAction`, `arbitrationReason`, `rejectedCandidates`. Старые getters (`getLastEvaluatedPath`, `getActiveRuleId`, `getSelectedPriorityId`) остаются совместимыми projections для UI и v1/v2.
 
 **CHAR_SKILL_DEFS**: `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
 

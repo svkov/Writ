@@ -3,13 +3,29 @@ import {
   getActionLabel,
   getRuleLabel,
   getRuleConditions,
+  isParallelScript,
   isPriorityScript,
   normalizeCharacterScript,
 } from '../core/scriptEngine';
-import type { CharacterScriptInput, Rule } from '../core/scriptEngine';
+import type { ActionArbitrationReason, CharacterScriptInput, RejectedCandidateDebug, Rule } from '../core/scriptEngine';
 import { createReadonlyPriorityRow } from './scriptEditorControls';
 
-function renderRuleFlow(rules: Rule[], container: HTMLElement, charId?: string): void {
+export function getArbitrationReasonLabel(reason: ActionArbitrationReason): string {
+  const labels: Record<ActionArbitrationReason, string> = {
+    selected: 'выбрано resolver-ом',
+    wait_fallback: 'ожидание: нет другого исполнимого действия',
+    skill_unavailable: 'скилл недоступен',
+    skill_on_cooldown: 'скилл на кулдауне',
+    no_valid_target: 'нет валидной цели',
+    basic_attack_on_cooldown: 'базовая атака на кулдауне',
+    switch_target_unsupported_v3: 'switch_target не исполняется в v3',
+    higher_priority_action: 'есть действие выше рангом',
+    same_rank_tie_by_rule_order: 'одинаковый ранг: выбран порядок карточек',
+  };
+  return labels[reason];
+}
+
+function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | undefined, independent: boolean): void {
   if (rules.length === 0) {
     const empty = document.createElement('div');
     empty.style.cssText = 'color:#555;font-size:12px;text-align:center;padding:16px;';
@@ -70,7 +86,12 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId?: string):
     ruleRow.appendChild(actBlock);
     container.appendChild(ruleRow);
 
-    if (idx < rules.length - 1) {
+    const rejectNote = document.createElement('div');
+    rejectNote.className = 'flow-reject-note';
+    rejectNote.style.cssText = 'grid-column:1 / -1;display:none;margin-top:4px;padding:5px 7px;border-radius:6px;background:#2a2415;border:1px solid #6b5524;color:#f2d38b;font-size:10px;line-height:1.35;';
+    ruleRow.appendChild(rejectNote);
+
+    if (!independent && idx < rules.length - 1) {
       const connector = document.createElement('div');
       connector.className = 'flow-no';
       connector.dataset.afterRuleId = rule.id;
@@ -85,6 +106,15 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId?: string):
 export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: HTMLElement, charId?: string): void {
   container.innerHTML = '';
   const script = normalizeCharacterScript(scriptInput);
+  const independent = isParallelScript(script);
+
+  if (!independent) {
+    const compat = document.createElement('div');
+    compat.dataset.compatFlow = 'true';
+    compat.style.cssText = 'margin-bottom:8px;padding:7px 9px;border-radius:8px;background:#2a2417;border:1px solid #775f2b;color:#f0c36a;font-size:11px;line-height:1.35;';
+    compat.textContent = `Compat v${script.version}: правила исполняются в старом последовательном режиме.`;
+    container.appendChild(compat);
+  }
 
   if (isPriorityScript(script)) {
     const explanation = document.createElement('div');
@@ -92,7 +122,7 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
     explanation.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:10px;padding:9px 10px;border-radius:8px;background:#121924;border:1px solid #304866;color:#cbd7e8;font-size:11px;line-height:1.4;';
     explanation.innerHTML = `
       <div data-flow-priority-explanation>Цель: ждём первый расчёт приоритета.</div>
-      <div data-flow-rule-explanation>Действие: за тик сработает одна подходящая карточка.</div>
+      <div data-flow-rule-explanation>${independent ? 'Действие: v3 проверит все карточки и выберет одно действие.' : 'Действие: compat-режим берёт первую подходящую карточку.'}</div>
     `;
     container.appendChild(explanation);
 
@@ -126,7 +156,7 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
     return;
   }
 
-  renderRuleFlow(script.rules, container, charId);
+  renderRuleFlow(script.rules, container, charId, independent);
 }
 
 export function updateFlowExecutionExplanation(
@@ -136,6 +166,9 @@ export function updateFlowExecutionExplanation(
     activeRuleId: string | null;
     targetName?: string | null;
     running: boolean;
+    matchedRuleIds?: string[];
+    rejectedCandidates?: RejectedCandidateDebug[];
+    arbitrationReason?: ActionArbitrationReason | null;
   },
 ): void {
   const panel = container.querySelector<HTMLElement>('[data-flow-explanation="true"]');
@@ -168,9 +201,17 @@ export function updateFlowExecutionExplanation(
       ruleLine.textContent = 'Действие: скрипт остановлен.';
     } else if (ruleRow) {
       const label = ruleRow.dataset.ruleLabel ?? ruleRow.textContent?.trim() ?? 'выбранная карточка';
-      ruleLine.textContent = `Действие: сработала карточка «${label}». За тик выполняется только она.`;
+      const matchedCount = details.matchedRuleIds?.length;
+      const rejected = details.rejectedCandidates?.length ?? 0;
+      const reason = details.arbitrationReason ? ` (${getArbitrationReasonLabel(details.arbitrationReason)})` : '';
+      const matchedText = typeof matchedCount === 'number' ? ` Подошли: ${matchedCount}.` : '';
+      const rejectedText = rejected > 0 ? ` Отклонено: ${rejected}.` : '';
+      ruleLine.textContent = `Действие: сработала карточка «${label}»${reason}.${matchedText}${rejectedText}`;
     } else {
-      ruleLine.textContent = 'Действие: ни одна карточка пока не подошла.';
+      const matchedCount = details.matchedRuleIds?.length ?? 0;
+      ruleLine.textContent = matchedCount > 0
+        ? `Действие: подошли ${matchedCount}, но нет исполнимого действия.`
+        : 'Действие: ни одна карточка пока не подошла.';
     }
   }
 }

@@ -1,6 +1,6 @@
 // Менеджер пользовательского интерфейса
 
-import { renderFlowDiagram, updateFlowExecutionExplanation } from './flowRenderer';
+import { getArbitrationReasonLabel, renderFlowDiagram, updateFlowExecutionExplanation } from './flowRenderer';
 import { scriptEngine, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
 import type { CharacterScriptInput } from '../core/scriptEngine';
 import { ecs } from '../core/ecs';
@@ -496,6 +496,7 @@ export class UIManager {
 
     const path    = scriptEngine.getLastEvaluatedPath(entityId);
     const running = scriptEngine.isRunning();
+    const debug = scriptEngine.getLastEvaluationDebug(entityId);
     const selectedPriorityId = scriptEngine.getSelectedPriorityId(entityId);
     const activeRuleId = scriptEngine.getActiveRuleId(entityId);
     const entity = ecs.getEntity(entityId);
@@ -507,9 +508,11 @@ export class UIManager {
       const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
       const actEl  = ruleRow.querySelector<HTMLElement>('.flow-act');
       const yesEl  = ruleRow.querySelector<HTMLElement>('.flow-yes');
+      const noteEl = ruleRow.querySelector<HTMLElement>('.flow-reject-note');
       if (condEl) { condEl.style.borderColor = '#2c3e50'; condEl.style.background = '#1a2233'; }
       if (actEl)  { actEl.style.borderColor  = '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
       if (yesEl)  yesEl.style.color = '#444';
+      if (noteEl) { noteEl.style.display = 'none'; noteEl.textContent = ''; }
     });
     this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
       el.style.color = '#333';
@@ -532,6 +535,9 @@ export class UIManager {
       activeRuleId,
       targetName,
       running,
+      matchedRuleIds: debug?.matchedRuleIds,
+      rejectedCandidates: debug?.rejectedCandidates,
+      arbitrationReason: debug?.arbitrationReason,
     });
 
     if (!running || path.length === 0) return;
@@ -545,8 +551,18 @@ export class UIManager {
 
       if (step.conditionMet) {
         if (condEl) { condEl.style.borderColor = '#27ae60'; condEl.style.background = 'rgba(39,174,96,0.08)'; }
-        if (actEl)  { actEl.style.borderColor  = '#27ae60'; actEl.style.background  = 'rgba(39,174,96,0.08)'; }
         if (yesEl)  yesEl.style.color = '#27ae60';
+        const rejected = debug?.rejectedCandidates.find(candidate => candidate.ruleId === step.ruleId);
+        if (step.ruleId === activeRuleId) {
+          if (actEl) { actEl.style.borderColor = '#27ae60'; actEl.style.background = 'rgba(39,174,96,0.08)'; }
+        } else if (rejected) {
+          if (actEl) { actEl.style.borderColor = '#c6922b'; actEl.style.background = 'rgba(198,146,43,0.10)'; }
+          const note = ruleRow.querySelector<HTMLElement>('.flow-reject-note');
+          if (note) {
+            note.style.display = '';
+            note.textContent = getArbitrationReasonLabel(rejected.reason);
+          }
+        }
       } else {
         const noConn = this.battleScriptFlow.querySelector<HTMLElement>(`.flow-no[data-after-rule-id="${step.ruleId}"]`);
         const span = noConn?.querySelector('span');

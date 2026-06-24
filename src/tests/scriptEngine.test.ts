@@ -11,6 +11,7 @@ import {
   getSkillDisplayName,
   getRuleLabel,
   createPriorityScript,
+  createParallelScript,
 } from '../core/scriptEngine';
 import {
   HealthComponent, CooldownComponent, TargetComponent,
@@ -749,6 +750,132 @@ describe('ScriptEngine — evaluateScript', () => {
     scriptEngine.start();
     const action = scriptEngine.evaluateScript(p.id);
     expect(action?.ruleId).toBe('r2');
+  });
+});
+
+describe('ScriptEngine — v3 parallel semantics', () => {
+  it('оценивает нижнее правило даже если верхнее тоже matched', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('current_enemy', 'exists'), act('wait')),
+      rule('r2', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    const debug = scriptEngine.getLastEvaluationDebug(p.id);
+
+    expect(action?.ruleId).toBe('r2');
+    expect(scriptEngine.getLastEvaluatedPath(p.id).map(step => [step.ruleId, step.conditionMet])).toEqual([
+      ['r1', true],
+      ['r2', true],
+    ]);
+    expect(debug?.matchedRuleIds).toEqual(['r1', 'r2']);
+    expect(debug?.rejectedCandidates).toEqual([{ ruleId: 'r1', reason: 'higher_priority_action' }]);
+  });
+
+  it('ready skill выигрывает у basic attack независимо от порядка', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('attack', cond('current_enemy', 'exists'), act('attack')),
+      rule('skill', cond('current_enemy', 'exists'), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    const debug = scriptEngine.getLastEvaluationDebug(p.id);
+
+    expect(action?.ruleId).toBe('skill');
+    expect(debug?.rejectedCandidates).toEqual([{ ruleId: 'attack', reason: 'higher_priority_action' }]);
+  });
+
+  it('cooldown skill не блокирует attack fallback', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    const precise = ecs.getComponent<ActiveSkillsComponent>(p, 'activeSkills')!.skills.find(skill => skill.id === 'precise_shot')!;
+    precise.currentCd = 3;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('skill', cond('current_enemy', 'exists'), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+      rule('attack', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    const debug = scriptEngine.getLastEvaluationDebug(p.id);
+
+    expect(action?.ruleId).toBe('attack');
+    expect(debug?.rejectedCandidates).toEqual([{ ruleId: 'skill', reason: 'skill_on_cooldown' }]);
+  });
+
+  it('support skill выигрывает у offense skill', () => {
+    const healer = makePlayer();
+    ecs.addComponent<SkillComponent>(healer, 'skill', {
+      id: 'ally_heal',
+      type: 'heal',
+      value: 0.2,
+      cooldown: 4,
+      currentCd: 0,
+      targetType: 'lowest_hp_ally',
+      tags: ['heal'],
+    });
+    const ally = ecs.createEntity();
+    ecs.addComponent<FactionComponent>(ally, 'faction', { side: 'player' });
+    ecs.addComponent<HealthComponent>(ally, 'health', { current: 20, max: 80 });
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(healer, 'target')!.targetId = enemy.id;
+
+    scriptEngine.setEntityRules(healer.id, createParallelScript([], [
+      rule('offense', cond('current_enemy', 'exists'), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+      rule('support', cond('ally', 'hp_below', { type: 'percentage', value: 50 }), act('use_skill', { type: 'skill_id', value: 'ally_heal' })),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(healer.id);
+    const debug = scriptEngine.getLastEvaluationDebug(healer.id);
+
+    expect(action?.ruleId).toBe('support');
+    expect(debug?.candidateActions.find(candidate => candidate.ruleId === 'support')?.actionRank).toBe('urgent_support');
+    expect(debug?.rejectedCandidates).toEqual([{ ruleId: 'offense', reason: 'higher_priority_action' }]);
+  });
+
+  it('same-rank tie фиксируется как rule-order arbitration, а не sequential semantics', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    const volley = ecs.getComponent<ActiveSkillsComponent>(p, 'activeSkills')!.skills.find(skill => skill.id === 'volley')!;
+    volley.currentCd = 0;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('first-skill', cond('current_enemy', 'exists'), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+      rule('second-skill', cond('current_enemy', 'exists'), act('use_skill', { type: 'skill_id', value: 'volley' })),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    const debug = scriptEngine.getLastEvaluationDebug(p.id);
+
+    expect(action?.ruleId).toBe('first-skill');
+    expect(debug?.rejectedCandidates).toEqual([{ ruleId: 'second-skill', reason: 'same_rank_tie_by_rule_order' }]);
+  });
+
+  it('v2 сохраняет first matching compat behavior', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, createPriorityScript([], [
+      rule('wait-first', cond('current_enemy', 'exists'), act('wait')),
+      rule('attack-second', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+
+    expect(action?.ruleId).toBe('wait-first');
+    expect(scriptEngine.getLastEvaluationDebug(p.id)).toBeNull();
   });
 });
 

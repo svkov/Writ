@@ -3,11 +3,13 @@ import {
   APPLIED_STATUS_OPTIONS,
   ATTACK_TYPE_OPTIONS,
   CLASS_OPTIONS,
+  createParallelMigrationPreview,
   getCharacterSkillDefs,
   getConditionStatusOptions,
   getDefaultParam,
   getDefaultTargetPrioritySelector,
   getRuleConditions,
+  getRuleLabel,
   getSwitchTargetParamOptions,
   getTargetPriorityLabel,
   PERCENTAGE_OPTIONS,
@@ -29,6 +31,7 @@ import type {
   Rule,
   TargetPriorityRule,
   TargetPrioritySelectorType,
+  CharacterScript,
 } from '../core/scriptEngine';
 import type { AttackType, CharacterClass, SkillTag, StatusEffect } from '../core/components';
 
@@ -277,14 +280,64 @@ export function createReadonlyPriorityRow(options: {
   return row;
 }
 
-export function createRuleArbitrationNote(compact = false): HTMLElement {
+export function createRuleArbitrationNote(compact = false, scriptVersion: 2 | 3 = 3): HTMLElement {
   const note = document.createElement('div');
   note.dataset.ruleArbitration = 'true';
   note.style.cssText = compact
     ? 'padding:9px 10px;border-radius:10px;background:#162233;border:1px solid #324866;color:#d7e5f5;font-size:11px;line-height:1.5;'
     : 'padding:10px 12px;border-radius:8px;background:#182235;border:1px solid #304866;color:#cbd7e8;font-size:12px;line-height:1.5;';
-  note.textContent = 'За один тик герой выполняет одно действие. Если подходят несколько карточек, срабатывает первая подходящая в списке; цель уже выбрана приоритетами P1/P2.';
+  note.textContent = scriptVersion === 3
+    ? 'За один тик герой выполняет одно действие. В v3 все карточки проверяются независимо, затем resolver выбирает одно действие и показывает причины отклонения остальных.'
+    : 'Compat v2: за тик срабатывает первая подходящая карточка в списке; цель уже выбрана приоритетами P1/P2.';
   return note;
+}
+
+export function createCompatMigrationBanner(options: {
+  script: CharacterScript;
+  charId: string;
+  compact?: boolean;
+  onApply?: (script: CharacterScript) => void;
+}): HTMLElement | null {
+  const { script, charId, compact = false, onApply } = options;
+  if (script.version === 3) return null;
+
+  const preview = createParallelMigrationPreview(script);
+  const panel = document.createElement('section');
+  panel.dataset.legacyCompat = 'true';
+  panel.dataset.scriptVersion = String(script.version);
+  panel.style.cssText = compact
+    ? 'border:1px solid #775f2b;border-radius:10px;padding:10px;background:#2a2417;margin-bottom:8px;color:#e8dcc0;font-size:11px;line-height:1.45;'
+    : 'border:1px solid #775f2b;border-radius:10px;padding:12px;background:#2a2417;margin-bottom:10px;color:#e8dcc0;font-size:12px;line-height:1.5;';
+
+  const title = document.createElement('div');
+  title.style.cssText = 'font-size:11px;font-weight:bold;color:#f0c36a;letter-spacing:.05em;margin-bottom:6px;';
+  title.textContent = `COMPAT SCRIPT v${script.version}`;
+  panel.appendChild(title);
+
+  const body = document.createElement('div');
+  body.textContent = script.version === 1
+    ? 'Старые правила со «Сменить цель» продолжают работать в прежнем порядке. v3-preview ниже не применяется автоматически.'
+    : 'Этот v2 script сохраняет последовательную compat-семантику. v3-preview ниже не применяется автоматически.';
+  panel.appendChild(body);
+
+  const previewBox = document.createElement('div');
+  previewBox.dataset.migrationPreview = 'true';
+  previewBox.style.cssText = 'margin-top:8px;padding:8px;border-radius:8px;background:#1b1a14;border:1px solid #5f4d25;color:#f3dfab;';
+  const priorityCount = preview.targetPriorities.length;
+  const ruleLabels = preview.rules.slice(0, 3).map(rule => getRuleLabel(rule, charId));
+  previewBox.textContent = `v3 preview: P-правил ${priorityCount}, action cards ${preview.rules.length}${ruleLabels.length ? `: ${ruleLabels.join('; ')}` : ''}.`;
+  panel.appendChild(previewBox);
+
+  if (onApply) {
+    const apply = document.createElement('button');
+    apply.dataset.migrateLegacy = 'true';
+    apply.textContent = 'Применить v3';
+    apply.style.cssText = 'margin-top:8px;border:none;cursor:pointer;border-radius:7px;font-weight:bold;font-size:11px;padding:6px 9px;background:#c6922b;color:#1f1606;';
+    apply.addEventListener('click', () => onApply(preview));
+    panel.appendChild(apply);
+  }
+
+  return panel;
 }
 
 function setRuleCondition(rule: Rule, index: number, condition: ConditionBlock) {
@@ -600,12 +653,15 @@ export function appendRuleAnalyzerFeedback(
   options: {
     rule: Rule;
     charId: string;
+    scriptVersion?: 1 | 2 | 3;
+    allRules?: Rule[];
+    targetPriorities?: TargetPriorityRule[];
     compact?: boolean;
     onChange: (options?: { rerender?: boolean }) => void;
   },
 ) {
-  const { rule, charId, compact = false, onChange } = options;
-  const analysis = analyzeRule(rule, { charId });
+  const { rule, charId, scriptVersion, allRules, targetPriorities, compact = false, onChange } = options;
+  const analysis = analyzeRule(rule, { charId, scriptVersion, allRules, targetPriorities });
   if (analysis.suggestions.length === 0 && analysis.warnings.length === 0) return;
 
   const panel = document.createElement('div');

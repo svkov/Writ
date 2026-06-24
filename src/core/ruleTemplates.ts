@@ -1,5 +1,5 @@
 import { getCharacterSkillDefs } from './scriptEngine';
-import { createPriorityScript } from './scriptEngine';
+import { createParallelScript } from './scriptEngine';
 import type { CharacterScript, TargetPriorityRule } from './scriptEngine';
 
 export type RuleTemplateId = 'starter_focus' | 'skill_rotation' | 'focus_weakest' | 'anti_healer';
@@ -42,7 +42,7 @@ function createStarterPriorities(makeId: () => string): TargetPriorityRule[] {
 export function createBasicAttackScript(
   makeId: () => string = nextTemplateRuleId,
 ): CharacterScript {
-  return createPriorityScript([{
+  return createParallelScript([{
     id: makeId(),
     enabled: true,
     label: 'P1: любой враг',
@@ -63,7 +63,7 @@ export function createTemplateScript(
   if (templateId === 'starter_focus') {
     const firstSkill = getCharacterSkillDefs(charId)[0];
     const skillId = firstSkill?.id ?? 'precise_shot';
-    return createPriorityScript(createStarterPriorities(makeId), [
+    return createParallelScript(createStarterPriorities(makeId), [
       {
         id: makeId(),
         enabled: true,
@@ -82,7 +82,7 @@ export function createTemplateScript(
   }
 
   if (templateId === 'skill_rotation') {
-    return createPriorityScript([], getCharacterSkillDefs(charId).map(skill => ({
+    return createParallelScript([], getCharacterSkillDefs(charId).map(skill => ({
       id: makeId(),
       enabled: true,
       label: `${skill.name} по готовности`,
@@ -92,7 +92,7 @@ export function createTemplateScript(
   }
 
   if (templateId === 'focus_weakest') {
-    return createPriorityScript([{
+    return createParallelScript([{
       id: makeId(),
       enabled: true,
       label: 'P1: мин. HP',
@@ -100,7 +100,7 @@ export function createTemplateScript(
     }], []);
   }
 
-  return createPriorityScript([{
+  return createParallelScript([{
     id: makeId(),
     enabled: true,
     label: 'P1: саппорт',

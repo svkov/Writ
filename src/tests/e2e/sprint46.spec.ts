@@ -107,7 +107,7 @@ test.describe('Sprint 46 — target priorities and parallel-looking rules', () =
     await expect.poll(async () => explanation.textContent(), { timeout: 10000 }).toContain('P1: Лекарь');
     await expect(explanation).toContainText('Лекарь');
     await expect(explanation).toContainText('сработала карточка');
-    await expect(explanation).toContainText('За тик выполняется только она');
+    await expect(page.locator('#battle-script-flow [data-compat-flow="true"]')).toContainText('Compat v2');
   });
 
   test('legacy v1 and v2 scripts load without changing targeting behaviour', async ({ page }) => {

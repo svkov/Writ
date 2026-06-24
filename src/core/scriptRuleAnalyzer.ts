@@ -5,9 +5,11 @@ import {
 } from './scriptEngine';
 import type {
   ActionBlock,
+  CharacterScript,
   ConditionBlock,
   Rule,
   SkillDef,
+  TargetPriorityRule,
 } from './scriptEngine';
 
 type ScriptRuleSuggestionKind =
@@ -41,6 +43,9 @@ interface ScriptRuleAnalysis {
 interface ScriptRuleAnalyzerContext {
   charId: string;
   skills?: SkillDef[];
+  scriptVersion?: CharacterScript['version'];
+  allRules?: Rule[];
+  targetPriorities?: TargetPriorityRule[];
 }
 
 function cloneCondition(condition: ConditionBlock): ConditionBlock {
@@ -92,6 +97,10 @@ function isAnyEnemyExistsCondition(condition: ConditionBlock): boolean {
   return condition.subject === 'any_enemy' && condition.predicate === 'exists';
 }
 
+function isAnyEnemyTargetingCondition(condition: ConditionBlock): boolean {
+  return condition.subject === 'any_enemy' && condition.predicate !== 'exists';
+}
+
 function isSupportSkill(skill: SkillDef): boolean {
   const text = `${skill.id} ${skill.name} ${skill.description ?? ''}`.toLowerCase();
   return skill.id === 'ally_heal' ||
@@ -111,6 +120,16 @@ function suggestionExists(suggestions: ScriptRuleSuggestion[], id: string): bool
   return suggestions.some(suggestion => suggestion.id === id);
 }
 
+function isConcreteAction(rule: Rule): boolean {
+  return rule.action.type === 'attack' || rule.action.type === 'use_skill';
+}
+
+function conditionKey(rule: Rule): string {
+  return getRuleConditions(rule)
+    .map(condition => JSON.stringify(condition))
+    .join('|');
+}
+
 export function isSkillReadyUseSkillRule(rule: Rule): boolean {
   const actionSkillId = getSkillIdFromAction(rule.action);
   return !!actionSkillId && includesReadyCondition(rule, actionSkillId);
@@ -127,6 +146,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
   const impossibleReasons: string[] = [];
   const seenImpossibleMessages = new Set<string>();
   const conditions = getRuleConditions(rule);
+  const isV3 = context.scriptVersion === 3;
 
   const pushImpossible = (id: string, message: string) => {
     if (seenImpossibleMessages.has(message)) return;
@@ -160,6 +180,30 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
         `${getSkillDisplayName(actionSkillId, context.charId)} недоступен этому герою.`,
       );
     }
+  }
+
+  if (isV3 && rule.action.type === 'switch_target') {
+    warnings.push({
+      id: 'v3-switch-target',
+      message: 'В v3 цель выбирают P1/P2, а не действие "Сменить цель". Это правило останется compat-only.',
+      severity: 'warning',
+    });
+  }
+
+  if (isV3 && actionSkillId && hasSkill(skills, actionSkillId) && !includesReadyCondition(rule, actionSkillId)) {
+    warnings.push({
+      id: `v3-use-skill-without-ready-${actionSkillId}`,
+      message: `${getSkillDisplayName(actionSkillId, context.charId)} может проиграть arbitration из-за кулдауна. Добавь условие "скилл готов".`,
+      severity: 'warning',
+    });
+  }
+
+  if (isV3 && isConcreteAction(rule) && conditions.some(isAnyEnemyTargetingCondition) && (context.targetPriorities?.length ?? 0) === 0) {
+    warnings.push({
+      id: 'v3-any-enemy-needs-priority',
+      message: 'Условие "любой враг ..." не выбирает цель для атаки. Добавь P1/P2 с таким же фокусом.',
+      severity: 'warning',
+    });
   }
 
   for (const condition of conditions) {
@@ -231,6 +275,44 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
         applyLabel: `Использовать ${attackSkill.name}`,
         action: { type: 'use_skill', param: { type: 'skill_id', value: attackSkill.id } },
       });
+    }
+  }
+
+  if (isV3 && context.allRules) {
+    const enabledRules = context.allRules.filter(candidate => candidate.enabled);
+    const hasFallbackAttack = enabledRules.some(candidate =>
+      candidate.action.type === 'attack' &&
+      getRuleConditions(candidate).some(isAnyEnemyExistsCondition),
+    );
+    if (rule.id === enabledRules[0]?.id && !hasFallbackAttack) {
+      warnings.push({
+        id: 'v3-missing-attack-fallback',
+        message: 'Нет fallback-атаки на живого врага. Кулдаун скилла может оставить героя без действия.',
+        severity: 'warning',
+      });
+    }
+
+    if (rule.action.type === 'wait' && enabledRules.some(isConcreteAction)) {
+      warnings.push({
+        id: 'v3-wait-with-concrete-actions',
+        message: 'wait в v3 сработает только если нет исполнимой атаки или скилла.',
+        severity: 'warning',
+      });
+    }
+
+    if (isConcreteAction(rule)) {
+      const sameConditionConcreteRules = enabledRules.filter(candidate =>
+        candidate.id !== rule.id &&
+        isConcreteAction(candidate) &&
+        conditionKey(candidate) === conditionKey(rule),
+      );
+      if (sameConditionConcreteRules.length > 0) {
+        warnings.push({
+          id: 'v3-parallel-action-conflict',
+          message: 'Несколько v3-правил с тем же условием хотят активное действие в один тик. Resolver выберет одно и покажет причину.',
+          severity: 'warning',
+        });
+      }
     }
   }
 

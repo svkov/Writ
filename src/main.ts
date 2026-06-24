@@ -178,7 +178,11 @@ async function init() {
     uiManager.setScreen('preparation', node.levelId);
     const currentScripts = nodeEditor.getCharScripts();
     for (const [charId, rules] of currentScripts) scriptLibrary.ensureCharacter(charId, rules);
-    const scripts = new Map([...currentScripts.keys()].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
+    const scriptCharIds = new Set<string>(currentScripts.keys());
+    for (const state of roster.getUnlocked()) {
+      if (scriptLibrary.getCharacter(state.id)) scriptCharIds.add(state.id);
+    }
+    const scripts = new Map([...scriptCharIds].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
 
     if (node.levelId === 999) {
       // Sprint 42 G: Натиск (endless) использует аренa-prep flow (showArenaPrepScreen),

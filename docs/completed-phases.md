@@ -6,6 +6,37 @@
 
 ---
 
+## Спринт 49 — Parallel default rule semantics
+
+**Тема:** новые скрипты `version: 3` исполняются как независимые `если -> то` правила: все условия оцениваются каждый тик, но герой выполняет максимум одно действие через понятный action arbitration/debug contract.
+
+- [x] **v3 script schema/debug contract** — добавлены `ParallelCharacterScript`, `ScriptEvaluationDebug`, `ActionCandidateDebug`, action ranks/reasons и `getLastEvaluationDebug`; `normalizeCharacterScript` сохраняет v1/v2/v3 без silent migration.
+- [x] **Independent evaluation** — `scriptEngine` оценивает все enabled v3 rules, собирает matched candidates и выбирает максимум одно fired action per tick через deterministic resolver.
+- [x] **Compat behavior** — v1/v2 scripts продолжают старую sequential/priority семантику; editor/flow показывают compat banner и migration preview вместо автоматического апгрейда.
+- [x] **Arbitration semantics** — ready skill выигрывает у attack, cooldown/unavailable skill не блокирует fallback, support/defense/offense/basic/wait ranks и same-rank tie reasons попадают в debug/UI.
+- [x] **v3 defaults/storage** — rule templates, editor-created scripts and first automation path создают `version: 3`; existing script-library storage key сохраняет v1/v2/v3 и переживает reload.
+- [x] **Analyzer/flow UI** — analyzer предупреждает о v3 conflicts, `use_skill` без ready, `switch_target`, missing fallback; flow показывает selected priority, matched/fired/rejected candidates и arbitration reasons.
+- [x] **Regression coverage** — добавлены unit/storage/E2E по independent evaluation, arbitration, compat migration preview, v3 templates/storage and flow debug.
+
+### Тест-кейсы Sprint 49
+
+- [x] Два независимых правила с разными условиями оба оцениваются, даже если первое true.
+- [x] Если два rules хотят несовместимые active actions за один tick, UI показывает arbitration reason.
+- [x] Rule order больше не делает нижнее правило unreachable только потому, что верхнее true.
+- [x] Skill-ready use-skill выигрывает у basic attack; cooldown/unavailable skill не блокирует attack fallback.
+- [x] Старый v1/v2 script сохраняет compat behavior и показывает migration banner/preview без silent migration.
+- [x] New/default scripts/templates сохраняются как `version: 3` в existing script-library storage key and survive reload.
+- [x] Flow view показывает selected priority, matched rules, fired action and rejected candidates.
+- [x] `scriptEngine` по-прежнему возвращает максимум одно действие на тик; multi-action-per-tick не появляется.
+
+**Проверки:** `npm test` 318/318 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 117/117 PASS.
+
+**Отклонения от дока:** explicit `rule.actionPriority` в v3 UI не добавлялся; первый срез использует rank + visible `same_rank_tie_by_rule_order`, как рекомендовал архитектор. Multi-action-per-tick не вводился.
+
+→ [reference/parallel-default-rule-semantics.md](design/reference/parallel-default-rule-semantics.md)
+
+---
+
 ## Спринт 48 — UI/onboarding cleanup после Sprint 47
 
 **Тема:** убрать stale hotkey copy, сделать первый вход в редактор скриптов guided, упростить right panel, поправить ergonomics редактора, selection sync и combat log layout.

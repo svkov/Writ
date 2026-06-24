@@ -79,4 +79,54 @@ describe('scriptRuleAnalyzer', () => {
     expect(analysis.impossibleReasons).toEqual(['Лечение недоступен этому герою.']);
     expect(analysis.warnings.every(warning => warning.severity === 'error')).toBe(true);
   });
+
+  it('warns about v3 use_skill without ready condition', () => {
+    const tested = rule({
+      action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+    });
+
+    const analysis = analyzeRule(tested, { charId: 'archer', scriptVersion: 3, allRules: [tested] });
+
+    expect(analysis.warnings.map(warning => warning.id)).toContain('v3-use-skill-without-ready-precise_shot');
+  });
+
+  it('warns about switch_target in v3', () => {
+    const tested = rule({
+      action: { type: 'switch_target', param: { type: 'target_priority', value: 'lowest_hp' } },
+    });
+
+    const analysis = analyzeRule(tested, { charId: 'archer', scriptVersion: 3, allRules: [tested] });
+
+    expect(analysis.warnings.map(warning => warning.id)).toContain('v3-switch-target');
+  });
+
+  it('warns about v3 same-condition active action conflicts', () => {
+    const first = rule({ id: 'r1', action: { type: 'attack', param: null } });
+    const second = rule({ id: 'r2', action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } } });
+
+    const analysis = analyzeRule(first, { charId: 'archer', scriptVersion: 3, allRules: [first, second] });
+
+    expect(analysis.warnings.map(warning => warning.id)).toContain('v3-parallel-action-conflict');
+  });
+
+  it('warns when v3 script lacks attack fallback', () => {
+    const tested = rule({
+      action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+    });
+
+    const analysis = analyzeRule(tested, { charId: 'archer', scriptVersion: 3, allRules: [tested] });
+
+    expect(analysis.warnings.map(warning => warning.id)).toContain('v3-missing-attack-fallback');
+  });
+
+  it('warns when any_enemy condition tries to drive action target without P1/P2', () => {
+    const tested = rule({
+      condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
+      action: { type: 'attack', param: null },
+    });
+
+    const analysis = analyzeRule(tested, { charId: 'archer', scriptVersion: 3, allRules: [tested], targetPriorities: [] });
+
+    expect(analysis.warnings.map(warning => warning.id)).toContain('v3-any-enemy-needs-priority');
+  });
 });

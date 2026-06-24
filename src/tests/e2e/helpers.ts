@@ -141,6 +141,11 @@ type ScriptLike =
     version: 2;
     targetPriorities: TargetPriorityLike[];
     rules: RuleLike[];
+  }
+  | {
+    version: 3;
+    targetPriorities: TargetPriorityLike[];
+    rules: RuleLike[];
   };
 
 const defaultAttackRules: RuleLike[] = [

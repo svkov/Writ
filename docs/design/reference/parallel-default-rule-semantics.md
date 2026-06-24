@@ -3,10 +3,12 @@ priority: P1
 epic: core-loop-2
 tags: [editor, combat, tech-debt]
 size: XL
-status: ready
+status: done
 ---
 
 # parallel-default-rule-semantics — независимые if-then правила по умолчанию
+
+Исход: `docs/design/active/parallel-default-rule-semantics.md`
 
 ## Проблема
 
@@ -77,13 +79,13 @@ Success:
 
 ## Тест-кейсы
 
-- [ ] Два независимых правила с разными условиями оба оцениваются, даже если первое true.
-- [ ] Если два правила хотят несовместимые active actions за один tick, UI показывает arbitration reason.
-- [ ] Rule order больше не делает нижнее правило unreachable только потому, что верхнее true.
-- [ ] Старый v1/v2 script либо сохраняет старое поведение в compat mode, либо получает явную миграцию с предупреждением.
-- [ ] Flow view показывает, какие rules matched и какое действие реально применено.
+- [x] Два независимых правила с разными условиями оба оцениваются, даже если первое true.
+- [x] Если два правила хотят несовместимые active actions за один tick, UI показывает arbitration reason.
+- [x] Rule order больше не делает нижнее правило unreachable только потому, что верхнее true.
+- [x] Старый v1/v2 script либо сохраняет старое поведение в compat mode, либо получает явную миграцию с предупреждением.
+- [x] Flow view показывает, какие rules matched и какое действие реально применено.
 
 ## Открытые вопросы
 
-- Нужен ли explicit `rule.actionPriority` в v3 UI сразу, или достаточно rank + visible `same_rank_tie_by_rule_order` для первого dev-среза. Рекомендация архитектора: не добавлять UI-приоритет, пока плейтест не покажет непонятные same-rank conflicts.
-- Skill-specific targetability сейчас живёт в `battleSystem.activateSkill`. Если dev не сможет безопасно определить executable target в `scriptEngine`, допускается MVP: проверять только skill existence/cooldown и living target class, но обязательно записать residual risk в `friction-log`/follow-up.
+- Explicit `rule.actionPriority` в v3 UI не добавлялся: первый срез использует rank + visible `same_rank_tie_by_rule_order`.
+- Skill executable checks реализованы в `scriptEngine` на уровне existence/cooldown/target resolution; `battleSystem` остаётся владельцем фактического исполнения.

@@ -11,6 +11,7 @@ describe('rule templates', () => {
   it('создаёт базовый script без готового skill-rule preset', () => {
     const script = createBasicAttackScript(idFactory());
     expect(isPriorityScript(script)).toBe(true);
+    expect(script.version).toBe(3);
     expect(script.rules).toHaveLength(1);
     expect(script.rules[0].action).toEqual({ type: 'attack', param: null });
     expect(script.rules.some(rule => rule.action.type === 'use_skill')).toBe(false);
@@ -20,7 +21,7 @@ describe('rule templates', () => {
     const script = createTemplateScript('starter_focus', 'archer', idFactory());
     expect(isPriorityScript(script)).toBe(true);
     expect(script).toEqual({
-      version: 2,
+      version: 3,
       targetPriorities: [
         expect.objectContaining({
           label: 'P1: Лекарь',

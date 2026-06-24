@@ -1,7 +1,8 @@
 import { roster, CHARACTER_DEFS } from '../core/roster';
 import {
+  createParallelScript,
   getRuleConditions,
-  isPriorityScript, migrateLegacyRulesToPriorityScript, normalizeCharacterScript,
+  isPriorityScript, normalizeCharacterScript,
 } from '../core/scriptEngine';
 import type { CharacterScript, CharacterScriptInput } from '../core/scriptEngine';
 import { renderFlowDiagram } from './flowRenderer';
@@ -16,6 +17,7 @@ import {
   appendActionControls,
   appendConditionControls,
   appendRuleAnalyzerFeedback,
+  createCompatMigrationBanner,
   createEditablePriorityList,
 } from './scriptEditorControls';
 
@@ -86,7 +88,7 @@ export function showPreparationScreen(options: {
     // Ensure every unlocked char has an entry (with sensible defaults)
     for (const ch of roster.getUnlocked()) {
       if (!localScripts.has(ch.id)) {
-        localScripts.set(ch.id, ch.id === 'archer' ? makeDefaultArcherScript() : normalizeCharacterScript([]));
+        localScripts.set(ch.id, ch.id === 'archer' ? makeDefaultArcherScript() : createParallelScript([], []));
       }
     }
 
@@ -122,7 +124,7 @@ export function showPreparationScreen(options: {
       unlockedStates = roster.getUnlocked();
       for (const state of unlockedStates) {
         if (!localScripts.has(state.id)) {
-          localScripts.set(state.id, state.id === 'archer' ? makeDefaultArcherScript() : normalizeCharacterScript([]));
+          localScripts.set(state.id, state.id === 'archer' ? makeDefaultArcherScript() : createParallelScript([], []));
         }
       }
 
@@ -271,30 +273,15 @@ export function showPreparationScreen(options: {
       const rerender = () => renderScriptEditor(charId, container);
 
       if (!priorityMode) {
-        const legacyPanel = document.createElement('section');
-        legacyPanel.dataset.legacyCompat = 'true';
-        legacyPanel.style.cssText = 'border:1px solid #775f2b;border-radius:10px;padding:12px;background:#2a2417;margin-bottom:10px;';
-        const legacyTitle = document.createElement('div');
-        legacyTitle.style.cssText = 'font-size:11px;font-weight:bold;color:#f0c36a;letter-spacing:.05em;margin-bottom:6px;';
-        legacyTitle.textContent = 'СОВМЕСТИМЫЙ ПРЕСЕТ';
-        legacyPanel.appendChild(legacyTitle);
-        const legacyBody = document.createElement('div');
-        legacyBody.style.cssText = 'font-size:12px;color:#e8dcc0;line-height:1.5;margin-bottom:10px;';
-        legacyBody.textContent = 'Старые правила со «Сменить цель» продолжают работать. Для новой модели перенеси фокус в отдельный блок приоритета.';
-        legacyPanel.appendChild(legacyBody);
-        const migrated = migrateLegacyRulesToPriorityScript(rules);
-        if (migrated) {
-          const migrateBtn = document.createElement('button');
-          migrateBtn.dataset.migrateLegacy = 'true';
-          migrateBtn.textContent = 'Мигрировать в P1/P2';
-          migrateBtn.style.cssText = SBTN('background:#c6922b;color:#1f1606;padding:7px 12px;font-size:12px;');
-          migrateBtn.addEventListener('click', () => {
-            localScripts.set(charId, migrated);
+        const legacyPanel = createCompatMigrationBanner({
+          script,
+          charId,
+          onApply: (nextScript) => {
+            localScripts.set(charId, nextScript);
             renderScriptEditor(charId, container);
-          });
-          legacyPanel.appendChild(migrateBtn);
-        }
-        container.appendChild(legacyPanel);
+          },
+        });
+        if (legacyPanel) container.appendChild(legacyPanel);
       } else {
         const prioritySection = document.createElement('section');
         prioritySection.style.cssText = 'margin-bottom:12px;padding:12px;border-radius:10px;background:#182538;border:1px solid #365b83;';
@@ -467,6 +454,9 @@ export function showPreparationScreen(options: {
         appendRuleAnalyzerFeedback(row, {
           rule,
           charId,
+          scriptVersion: script.version,
+          allRules: rules,
+          targetPriorities: priorityMode ? script.targetPriorities : [],
           onChange: ({ rerender: shouldRerender } = {}) => {
             localScripts.set(charId, script);
             if (shouldRerender) rerender();
