@@ -43,7 +43,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] **Составить migration roadmap.** Разбить миграцию на независимые slices,
   оценить порядок, зависимости, общие файлы, что можно параллелить, что строго
   последовательно.
-- [ ] **Завести design-doc на каждый slice.** В каждом доке зафиксировать:
+- [x] **Завести design-doc на каждый slice.** В каждом доке зафиксировать:
   текущий owner, целевой owner, contract/interface, пошаговую миграцию,
   критерии удаления старого пути, tests/guardrails, ручной QA.
 - [x] **Оценить размер пакета.** Дать реалистичную оценку количества
@@ -116,15 +116,15 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 4. Design-doc backlog для migration slices
 
-- [ ] Создать design-doc `docs/design/active/domain-test-baseline.md` или backlog-doc, если scope окажется шире одного dev-спринта.
-- [ ] Создать design-doc `docs/design/active/text-input-domain.md`.
-- [ ] Создать design-doc `docs/design/active/graphics-visual-catalog-gallery.md`.
-- [ ] Создать design-doc `docs/design/active/content-enemy-view-model.md`.
-- [ ] Создать design-doc `docs/design/active/combat-trace-battle-summary.md`.
-- [ ] Создать design-doc `docs/design/backlog/rewards-postbattle-view-model.md`, если reward slice не войдёт в первый пакет.
-- [ ] Создать design-doc `docs/design/backlog/persistence-registry.md`, если storage slice не войдёт в первый пакет.
-- [ ] Создать design-doc `docs/design/backlog/presentation-view-model-guardrails.md`, если guardrails будут идти отдельным пакетом.
-- [ ] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки.
+- [x] Создать design-doc [`docs/design/active/domain-test-baseline.md`](design/active/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта.
+- [x] Создать design-doc [`docs/design/active/text-input-domain.md`](design/active/text-input-domain.md).
+- [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
+- [x] Создать design-doc [`docs/design/active/content-enemy-view-model.md`](design/active/content-enemy-view-model.md).
+- [x] Создать design-doc [`docs/design/active/combat-trace-battle-summary.md`](design/active/combat-trace-battle-summary.md).
+- [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
+- [x] Создать design-doc [`docs/design/backlog/persistence-registry.md`](design/backlog/persistence-registry.md), если storage slice не войдёт в первый пакет.
+- [x] Создать design-doc [`docs/design/backlog/presentation-view-model-guardrails.md`](design/backlog/presentation-view-model-guardrails.md), если guardrails будут идти отдельным пакетом.
+- [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки.
 
 #### 5. Guardrails и критерии готовности к dev
 
