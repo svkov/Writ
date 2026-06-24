@@ -6,6 +6,64 @@
 
 ---
 
+## Sprint D5a — DamageCalculationTrace
+
+**Тема:** Combat Runtime получил первый explainability contract для одного
+damage/heal calculation event без изменения боевых чисел, tick timing, target
+selection, cooldowns, status semantics, replay schema, rewards или result flow.
+
+- [x] **Pure trace contract** — добавлен `src/core/combatTrace.ts` с public
+  `DamageCalculationTrace`: source/target ids, calculation source, optional
+  skill/status ids, original/base amount, defense step, modifier steps,
+  incoming cap, shield absorb, final/applied/prevented amounts.
+- [x] **BattleSystem wiring** — `battleSystem.ts` остаётся orchestrator-ом
+  HP/cooldowns/events/stats/replay; damage paths используют единый trace helper
+  для basic attack, `SkillComponent` attack/heal, active skills
+  `precise_shot`/`volley`/`shrapnel`/`firestorm`/`blood_cleave`,
+  Paladin counterattack, burn/poison/regeneration ticks and internal
+  `healEntity` callers.
+- [x] **Read-only trace API** —
+  `getDamageCalculationTraces()`/`consumeDamageCalculationTraces()` доступны для
+  tests/debug projection; UI, rewards, replay event schema and BattleSummary не
+  менялись.
+- [x] **Regression coverage** — `combatTrace.test.ts` покрывает order
+  defense -> modifiers -> cap -> shield, modifier reasons, cap, shield absorb,
+  heal clamp, DoT/regeneration ticks, active-skill paths and stack regression
+  final HP/emitted amount; existing `battleSystem.test.ts` остался зелёным.
+- [x] **Док-гигиена D5a** — новый `src/core/combatTrace.ts` и trace API
+  добавлены в `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/combat-trace-battle-summary.md](design/reference/combat-trace-battle-summary.md).
+
+### Тест-кейсы Sprint D5a
+
+- [x] Golden trace показывает порядок defense -> modifiers -> cap -> shield и
+  итоговые final/applied/prevented amounts.
+- [x] Modifier reasons перечисляют `marked`, `rallied`, attacker/target
+  `weakened`, `damage_affinity` и equipment bonus.
+- [x] Shield/cap stack сохраняет прежние final HP and emitted damage amount.
+- [x] Heal clamp trace фиксирует prevented overheal while preserving legacy
+  emitted heal amount for `SkillComponent` heal.
+- [x] Burn/poison and regeneration status ticks create traces without adding
+  shield/cap semantics.
+- [x] Story battle/post-battle and active skill targeted E2E smoke остаются
+  зелёными.
+
+**Проверки:** `npm test` 333/333 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite `http://localhost:5174/`
+(`5173` занят D4 graphics worktree) · targeted `chapter1-smoke` + `sprint43`
+E2E PASS.
+
+**Отклонения от дока:** `BattleSummary` не вводился намеренно и остаётся D5b.
+Rewards, level progression, loot, XP, essence, unlocks, analytics,
+post-battle UI payloads, replay schema and combat balance не менялись. Для
+старого `SkillComponent` heal сохранён legacy emitted heal amount; trace
+дополнительно показывает clamped final amount and prevented overheal.
+
+→ [reference/combat-trace-battle-summary.md](design/reference/combat-trace-battle-summary.md)
+
+---
+
 ## Sprint D3 — Content enemy view-model
 
 **Тема:** enemy display facts собираются одним Content Catalog contract-ом:

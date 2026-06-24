@@ -13,10 +13,16 @@ src/
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
                         #   интеграция scriptEngine; onAllyDefeated callback;
                         #   статусные/пассивные эффекты снаряжения
+                        #   getDamageCalculationTraces()/consumeDamageCalculationTraces()
+                        #   как read-only trace API для combat calculation tests/debug
                         #   manualInputUsed / wonWithoutInput для первой авто-победы
                         #   механики врагов Главы 2 (buff / summon / boss phases)
                         #   и hooks записи replay / endless wave clear
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
+    combatTrace.ts      # pure contract DamageCalculationTrace для одного damage/heal
+                        #   calculation event: source/target ids, defense,
+                        #   modifiers, cap, shield absorb, final/applied/prevented
+                        #   amounts без второго combat runtime
     endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()

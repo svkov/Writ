@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, combat, testing]
 size: L
-status: ready
+status: done
 ---
 
 # combat-trace-battle-summary — D5a DamageCalculationTrace
@@ -18,6 +18,10 @@ status: ready
 Сделать первый полезный срез combat calculations объяснимым через
 `DamageCalculationTrace` без изменения чисел, tick timing, target selection,
 script semantics, rewards или result flow.
+
+Исход: D5a сработал как contract extraction. `DamageCalculationTrace` добавлен
+для damage/heal calculation events, все D5a calculation paths покрыты trace
+или существующими behavior regression tests; `BattleSummary` не вводился.
 
 Полный `BattleSummary` остаётся follow-up D5b после trace: он должен опираться
 на готовые calculation traces и отдельно пройти architecture gate, потому что
@@ -121,18 +125,18 @@ script semantics, rewards или result flow.
 
 ## Проверка
 
-- [ ] Golden trace: defense -> modifier -> cap -> shield -> final damage.
-- [ ] Existing `battleSystem.test.ts` остаётся зелёным без изменения expected
+- [x] Golden trace: defense -> modifier -> cap -> shield -> final damage.
+- [x] Existing `battleSystem.test.ts` остаётся зелёным без изменения expected
       combat outcomes.
-- [ ] Unit coverage for exact calculation paths or explicit documented
+- [x] Unit coverage for exact calculation paths or explicit documented
       follow-up for any skipped path before closing.
-- [ ] `combatTrace.test.ts`/equivalent covers modifier reasons, cap, shield
+- [x] `combatTrace.test.ts`/equivalent covers modifier reasons, cap, shield
       absorb, heal clamp and DoT/regeneration ticks.
-- [ ] Replay/combatStats tests зелёные, если затронуты events; replay event
+- [x] Replay/combatStats tests зелёные, если затронуты events; replay event
       schema не меняется в D5a.
-- [ ] Targeted E2E/manual smoke: один story battle, one active skill use,
+- [x] Targeted E2E/manual smoke: один story battle, one active skill use,
       post-battle result opens with unchanged rewards/CTA.
-- [ ] `npm test`, `npm run lint:process`, `npm run lint:docs` зелёные после
+- [x] `npm test`, `npm run lint:process`, `npm run lint:docs` зелёные после
       doc/code changes.
 
 ## Follow-up D5b: BattleSummary

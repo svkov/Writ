@@ -15,9 +15,9 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D3 — Content enemy view-model
+Нет активного разработческого спринта. Sprint D5a — DamageCalculationTrace
 реализован в отдельном worktree и перенесён в
-[`completed-phases.md`](completed-phases.md#sprint-d3--content-enemy-view-model).
+[`completed-phases.md`](completed-phases.md#sprint-d5a--damagecalculationtrace).
 Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему
@@ -123,7 +123,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] Создать design-doc [`docs/design/reference/text-input-domain.md`](design/reference/text-input-domain.md); D2 закрыт.
 - [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
 - [x] Создать design-doc [`docs/design/reference/content-enemy-view-model.md`](design/reference/content-enemy-view-model.md); D3 закрыт.
-- [x] Создать design-doc [`docs/design/active/combat-trace-battle-summary.md`](design/active/combat-trace-battle-summary.md).
+- [x] Создать design-doc [`docs/design/reference/combat-trace-battle-summary.md`](design/reference/combat-trace-battle-summary.md); D5a закрыт.
 - [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/persistence-registry.md`](design/backlog/persistence-registry.md), если storage slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/presentation-view-model-guardrails.md`](design/backlog/presentation-view-model-guardrails.md), если guardrails будут идти отдельным пакетом.
