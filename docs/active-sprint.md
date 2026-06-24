@@ -168,7 +168,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 | Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
 | Combat trace / BattleSummary | Объяснимые расчёты урона/лечения/status modifiers и summary для потребителей | roadmap-ready, needs-design |
 | Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | needs-design |
-| Persistence registry | Owner/version/reset/migration policy для localStorage keys | needs-design |
+| Persistence registry | Owner/version/reset/migration policy для localStorage keys | ready |
 | Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |
 
 ### Контекст уже закрытого gate
