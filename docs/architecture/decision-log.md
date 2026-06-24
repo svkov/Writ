@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-24 — Default script rules evaluate independently with one-action arbitration
+
+- **Статус:** accepted
+- **Контекст:** owner-плейтест 2026-06-24 подтвердил, что Sprint 46 UI-only framing недостаточен: игрок ожидает, что каждое `если -> то` проверяется независимо, а нижние карточки не становятся unreachable из-за верхней true-карточки. При этом боевой runtime уже построен вокруг одного действия героя за тик.
+- **Решение:** новые scripts создаются как `version: 3`: все enabled action rules оцениваются каждый тик независимо, matched rules собираются в candidates, затем `scriptEngine` выбирает максимум один fired action по documented resolver rank и пишет arbitration/debug reasons. `version: 1` и `version: 2` остаются compat modes без silent behavior change; migration в v3 только через явный preview/action в редакторе.
+- **Инвариант:** independent rules means "all conditions are evaluated and debugged", not "one hero executes multiple active actions per tick". `battleSystem` не получает action queue и не исполняет несколько `attack`/`use_skill` за тик одного героя. UI обязан показывать multiple matched candidates, selected target, fired action и rejected candidates/reasons.
+- **Затронутые системы:** `src/core/scriptEngine.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/core/ruleTemplates.ts`, `src/core/scriptLibrary.ts`, `src/core/replayRecorder.ts`, `src/core/replayPlayer.ts`, `src/ui/scriptEditorControls.ts`, `src/ui/flowRenderer.ts`, `src/ui/nodeEditor.ts`, `src/ui/uiManager.ts`, script engine/analyzer/E2E tests.
+- **Ссылки:** [parallel-default-rule-semantics](../design/active/parallel-default-rule-semantics.md), [PT 2026-06-24 owner](../playtests/2026-06-24-owner-sprints43-46.md)
+
 ## 2026-06-22 — First-auto-win follows Sprint 43 manual-first L4 unlock flow
 
 - **Статус:** accepted
@@ -19,7 +28,7 @@
 
 ## 2026-06-22 — Script rules stay one-action-per-tick; parallel is novice UI framing
 
-- **Статус:** accepted
+- **Статус:** superseded
 - **Контекст:** lorwok playtest показал, что игроки читают правила как независимые поведения и ловят ошибки, когда UI выглядит как последовательная программа. При этом текущий `scriptEngine` v2 уже имеет рабочую модель `targetPriorities -> first matching action rule`; новый движок multi-action-per-tick перед валидацией хука слишком рискованен.
 - **Решение:** в Sprint 46 "параллельные правила" означают UI/mental model: action cards выглядят как независимые поведения, но execution semantics остаётся прежней — одно действие героя за тик, target priority выбирает цель, action-rule arbitration выбирает одно действие. Последовательные/legacy команды остаются advanced affordance и compatibility path, не основной путь новичка.
 - **Инвариант:** не создавать второй script engine и не вводить multi-action-per-tick без отдельной future decision-log записи. UI обязан объяснять arbitration, если несколько action cards применимы одновременно.

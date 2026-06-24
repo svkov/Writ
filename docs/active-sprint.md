@@ -61,7 +61,7 @@ Sprint 47 не меняет semantics `scriptEngine`: последователь
 
 ## Architecture Gate Next
 
-- [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md) — P1, `needs-architecture`: определить новую default semantics независимых `если -> то`, action arbitration, migration и flow/debug contract до разработки.
+- [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md) — P1, `ready`: architecture gate пройден; dev берёт v3 independent if-then semantics, action arbitration, migration и flow/debug contract из design-doc.
 
 ## Roadmap
 
