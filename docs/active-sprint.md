@@ -40,13 +40,13 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] **Провести доменный inventory.** Найти текущие места дублирования фактов:
   текст/hotkeys, enemy cards, reward summaries, script diagnostics, visual ids,
   storage keys, combat calculations/view-models.
-- [ ] **Составить migration roadmap.** Разбить миграцию на независимые slices,
+- [x] **Составить migration roadmap.** Разбить миграцию на независимые slices,
   оценить порядок, зависимости, общие файлы, что можно параллелить, что строго
   последовательно.
 - [ ] **Завести design-doc на каждый slice.** В каждом доке зафиксировать:
   текущий owner, целевой owner, contract/interface, пошаговую миграцию,
   критерии удаления старого пути, tests/guardrails, ручной QA.
-- [ ] **Оценить размер пакета.** Дать реалистичную оценку количества
+- [x] **Оценить размер пакета.** Дать реалистичную оценку количества
   разработческих спринтов и выделить минимальный полезный первый пакет, который
   уменьшает дублирование без big-bang refactor.
 - [ ] **Подготовить tech-lead handoff.** Сформировать список ready-задач,
@@ -100,9 +100,9 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 3. Migration roadmap
 
-- [ ] Завести `docs/architecture/domain-migration-roadmap.md`.
-- [ ] Разбить миграцию на slices так, чтобы каждый slice оставлял игру playable и уменьшал один конкретный класс дублирования.
-- [ ] Для каждого slice указать:
+- [x] Завести [`docs/architecture/domain-migration-roadmap.md`](architecture/domain-migration-roadmap.md).
+- [x] Разбить миграцию на slices так, чтобы каждый slice оставлял игру playable и уменьшал один конкретный класс дублирования.
+- [x] Для каждого slice указать:
   - цель и owner domain;
   - touched files/shared files;
   - dependency order;
@@ -111,8 +111,8 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
   - deletion criteria for old paths;
   - unit/contract/E2E/manual QA;
   - expected sprint size: S/M/L/XL.
-- [ ] Выделить минимальный первый dev-пакет на 2-3 спринта, который даст пользу без big-bang refactor.
-- [ ] Отдельно отметить slices, которые требуют нового shared guardrail/lint.
+- [x] Выделить минимальный первый dev-пакет на 2-3 спринта, который даст пользу без big-bang refactor.
+- [x] Отдельно отметить slices, которые требуют нового shared guardrail/lint.
 
 #### 4. Design-doc backlog для migration slices
 
@@ -159,11 +159,11 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 | Slice | Цель | Предварительный статус |
 |-------|------|------------------------|
-| Test baseline / characterization | Защитить текущее поведение до миграции | needs-audit |
-| Text / Copy / Input Language | Убрать строки с hotkey literals и ввести token/action-id контракт | needs-design |
-| Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | needs-design |
-| Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | needs-design |
-| Combat trace / BattleSummary | Объяснимые расчёты урона/лечения/status modifiers и summary для потребителей | needs-design |
+| Test baseline / characterization | Защитить текущее поведение до миграции | roadmap-ready, needs-design |
+| Text / Copy / Input Language | Убрать строки с hotkey literals и ввести token/action-id контракт | roadmap-ready, needs-design |
+| Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | roadmap-ready, needs-design |
+| Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
+| Combat trace / BattleSummary | Объяснимые расчёты урона/лечения/status modifiers и summary для потребителей | roadmap-ready, needs-design |
 | Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | needs-design |
 | Persistence registry | Owner/version/reset/migration policy для localStorage keys | needs-design |
 | Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |
