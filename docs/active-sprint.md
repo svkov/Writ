@@ -15,8 +15,8 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D1 — Domain baseline guardrails
-закрыт и перенесён в [`completed-phases.md`](completed-phases.md#sprint-d1--domain-baseline-guardrails).
+Нет активного разработческого спринта. Sprint D2 — Text/Input domain
+закрыт и перенесён в [`completed-phases.md`](completed-phases.md#sprint-d2--textinput-domain).
 Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему
@@ -119,7 +119,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 #### 4. Design-doc backlog для migration slices
 
 - [x] Создать design-doc [`docs/design/reference/domain-test-baseline.md`](design/reference/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта; D1 закрыт.
-- [x] Создать design-doc [`docs/design/active/text-input-domain.md`](design/active/text-input-domain.md).
+- [x] Создать design-doc [`docs/design/reference/text-input-domain.md`](design/reference/text-input-domain.md); D2 закрыт.
 - [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
 - [x] Создать design-doc [`docs/design/active/content-enemy-view-model.md`](design/active/content-enemy-view-model.md).
 - [x] Создать design-doc [`docs/design/active/combat-trace-battle-summary.md`](design/active/combat-trace-battle-summary.md).
@@ -177,6 +177,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 - [x] [post-sprint47-ui-onboarding-cleanup](design/reference/post-sprint47-ui-onboarding-cleanup.md) — P1, `done`: Sprint 48 реализован; hotkey registry, guided overlay, right panel simplification, editor sync и combat log docking закрыты без изменения runtime semantics.
 - [x] [parallel-default-rule-semantics](design/reference/parallel-default-rule-semantics.md) — P1, `done`: Sprint 49 реализован; новые/default scripts используют `version: 3`, runtime оценивает правила независимо и выбирает максимум одно действие через arbitration/debug contract; v1/v2 остаются compat без silent migration.
+- [x] [text-input-domain](design/reference/text-input-domain.md) — P1, `done`: Sprint D2 реализован; active production hotkey/action copy идёт через `src/core/hotkeys.ts`, scanner allowlist сузился до deprecated `preparationScreen`, runtime `e.code` routing не менялся.
 
 ## Roadmap
 

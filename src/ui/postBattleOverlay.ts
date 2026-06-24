@@ -1,6 +1,7 @@
 import type { EntityBattleStats } from '../core/combatStats';
 import type { EquipmentItem } from '../core/equipment';
 import type { CharacterDef } from '../core/roster';
+import { getPostBattleConfirmHintCopy } from '../core/hotkeys';
 import { renderLootChoices } from './lootScreen';
 import { type LevelUpArgs, formatLevelUpSummary } from './levelUpScreen';
 import { formatUnlockSummary } from './unlockScreen';
@@ -369,7 +370,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
         const footnote = document.createElement('div');
         footnote.style.cssText = 'font-size:12px;color:#8fb2d9;margin-bottom:24px;';
-        footnote.textContent = 'Пауза на вдох. Нажми Space / Enter, если хочешь сразу посмотреть итоги.';
+        footnote.textContent = getPostBattleConfirmHintCopy();
         boxEl.appendChild(footnote);
 
         const primaryButton = document.createElement('button');

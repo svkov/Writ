@@ -12,9 +12,10 @@ import {
   type BattleSpeed,
 } from '../core/playerSettings';
 import {
+  getBasicAttackHotkeyLabel,
   getBattleHotkeyHintCopy,
   getHeroSelectHotkeyLabel,
-  getSkillSlotHotkeyLabel,
+  getSkillSlotHotkeyLabels,
 } from '../core/hotkeys';
 
 export type TimeScale = BattleSpeed;
@@ -28,10 +29,10 @@ interface SkillDef {
 }
 
 const BASIC_ATTACK_SKILL: SkillDef = {
-  id: 'basic_attack', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
+  id: 'basic_attack', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
 };
 
-const SKILL_SLOT_KEYS = Array.from({ length: 5 }, (_, index) => getSkillSlotHotkeyLabel(index) ?? '');
+const SKILL_SLOT_KEYS = getSkillSlotHotkeyLabels();
 
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
   healer: { id: 'passive_healer', key: SKILL_SLOT_KEYS[0], icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
@@ -42,11 +43,11 @@ const PASSIVE_SKILLS: Record<string, SkillDef> = {
 };
 
 const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
-  healer:  { id: 'basic_attack_healer', key: 'Space', icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · КД 2.0с' },
-  paladin: { id: 'basic_attack_paladin', key: 'Space', icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · КД 1.8с' },
-  zara:    { id: 'basic_attack_zara', key: 'Space', icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · КД 1.9с' },
-  kaios:   { id: 'basic_attack_kaios', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · КД 1.4с' },
-  grim:    { id: 'basic_attack_grim', key: 'Space', icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · КД 1.8с' },
+  healer:  { id: 'basic_attack_healer', key: getBasicAttackHotkeyLabel(), icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · КД 2.0с' },
+  paladin: { id: 'basic_attack_paladin', key: getBasicAttackHotkeyLabel(), icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · КД 1.8с' },
+  zara:    { id: 'basic_attack_zara', key: getBasicAttackHotkeyLabel(), icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · КД 1.9с' },
+  kaios:   { id: 'basic_attack_kaios', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · КД 1.4с' },
+  grim:    { id: 'basic_attack_grim', key: getBasicAttackHotkeyLabel(), icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · КД 1.8с' },
 };
 
 const PASSIVE_SKILL_IDS = new Set(['ally_heal', 'taunt', 'ember_bolt', 'frenzy_strike', 'bone_guard']);

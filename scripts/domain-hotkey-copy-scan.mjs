@@ -12,21 +12,7 @@ const ownerFiles = new Set([
   "src/core/hotkeys.ts",
 ]);
 
-const productionAllowlist = new Map([
-  ["src/main.ts", new Set([
-    "Нажми [Пробел] для атаки. [Tab] — сменить цель, [1][2] — скиллы.",
-    "Нажми Tab или кликни по Лекарю, чтобы выбранный герой бил нужную цель. ",
-    "💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп",
-  ])],
-  ["src/ui/dialogueBox.ts", new Set(["Space"])],
-  ["src/ui/postBattleOverlay.ts", new Set([
-    "Space",
-    "Пауза на вдох. Нажми Space / Enter, если хочешь сразу посмотреть итоги.",
-  ])],
-  ["src/ui/uiManager.ts", new Set([
-    "Space",
-  ])],
-]);
+const productionAllowlist = new Map();
 
 // Deprecated prep keeps historical player-facing hotkey copy until the prep-domain slice retires it.
 productionAllowlist.set("src/ui/preparationScreen.ts", new Set(["*"]));
@@ -68,7 +54,7 @@ function extractStringLiterals(text) {
   const literals = [];
   function add(value, node) {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-    literals.push({ value, line });
+    literals.push({ value, line, node });
   }
   function visit(node) {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -87,6 +73,23 @@ function isForbiddenLiteral(value) {
   return literalPatterns.some((pattern) => pattern.test(value));
 }
 
+function isCodePropertyAccess(node) {
+  return ts.isPropertyAccessExpression(node) && node.name.text === "code";
+}
+
+function isRoutingCodeComparison(node) {
+  const parent = node.parent;
+  if (!parent || !ts.isBinaryExpression(parent)) return false;
+  const operator = parent.operatorToken.kind;
+  const isEquality =
+    operator === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+    operator === ts.SyntaxKind.EqualsEqualsToken ||
+    operator === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+    operator === ts.SyntaxKind.ExclamationEqualsToken;
+  if (!isEquality) return false;
+  return isCodePropertyAccess(parent.left) || isCodePropertyAccess(parent.right);
+}
+
 const violations = [];
 
 for (const file of listProductionFiles()) {
@@ -94,6 +97,7 @@ for (const file of listProductionFiles()) {
   const text = readFileSync(resolve(root, file), "utf8");
   for (const literal of extractStringLiterals(text)) {
     if (!isForbiddenLiteral(literal.value)) continue;
+    if (isRoutingCodeComparison(literal.node)) continue;
     const fileAllowlist = productionAllowlist.get(file);
     if (fileAllowlist?.has("*") || fileAllowlist?.has(literal.value)) continue;
     violations.push(`${file}:${literal.line}: ${JSON.stringify(literal.value)}`);

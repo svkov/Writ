@@ -6,6 +6,52 @@
 
 ---
 
+## Sprint D2 — Text/Input domain
+
+**Тема:** active production UI больше не хранит player-facing truth о кнопках:
+горячие клавиши и action hints строятся через минимальный `src/core/hotkeys.ts`
+contract поверх текущего `inputSystem` routing.
+
+- [x] **Action/hotkey contract** — `hotkeys.ts` расширен action ids,
+  binding labels, short labels и helper-ами для battle hints, onboarding tooltip
+  и post-battle confirm copy без отдельного i18n registry.
+- [x] **Active UI migration** — `main.ts`, `uiManager` и `postBattleOverlay`
+  получают key/action copy через `hotkeys.ts`; skill slots и basic attack slots
+  больше не держат локальный `Space`/`Q-T` truth.
+- [x] **Scanner cleanup** — `domain:hotkey-copy` игнорирует только технические
+  `event.code` comparisons, active production allowlist очищен, остался один
+  documented deprecated exception для `preparationScreen`.
+- [x] **Regression coverage** — `hotkeys.test.ts` покрывает action labels,
+  bindings, slot labels, onboarding/result copy и stale-label guards.
+- [x] **Док-гигиена D2** — design-doc перенесён в
+  [reference/text-input-domain.md](design/reference/text-input-domain.md).
+
+### Тест-кейсы Sprint D2
+
+- [x] Battle top-right hint показывает актуальные `Space`, `Tab / клик`, `1-5`,
+  `Q-T` из helper-ов.
+- [x] Первый manual tooltip показывает реальный skill-slot ввод `Q/W`, а не
+  устаревшее `1/2`.
+- [x] Skill slots для active hero сохраняют прежние `data-skill-hotkey` values:
+  basic attack `Space`, первый skill `Q`, последующие skills `W/E/...`.
+- [x] Manual controls E2E подтверждает, что `Digit1/Digit2`, `Space` и skill
+  slots работают по прежнему routing.
+- [x] Deprecated `preparationScreen` остаётся compatibility exception до
+  отдельного prep-domain slice.
+
+**Проверки:** `npm test` 323/323 PASS · `npm run lint:process` PASS ·
+`npm run domain:hotkey-copy` PASS, 62 production files, 1 allowlist entry ·
+`npm run lint:exports` PASS · `npm run lint:docs` PASS · fresh Vite
+`http://localhost:5173/` · targeted `sprint43`/`sprint48` E2E PASS.
+
+**Отклонения от дока:** вместо сохранения stale first-battle copy `[1][2]`
+tooltip теперь подставляет реальные skill-slot keys `[Q][W]` через helper.
+Runtime behavior и `e.code` routing не менялись.
+
+→ [reference/text-input-domain.md](design/reference/text-input-domain.md)
+
+---
+
 ## Sprint D1 — Domain baseline guardrails
 
 **Тема:** перед доменной миграцией добавлены первые machine-checkable guardrails

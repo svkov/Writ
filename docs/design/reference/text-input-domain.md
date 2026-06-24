@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, ux, input, text]
 size: M
-status: ready
+status: done
 ---
 
 # text-input-domain — Тексты управления через actionId
@@ -97,11 +97,20 @@ Related backlog: [`text-registry-and-plain-language`](../backlog/text-registry-a
 
 ## Проверка
 
-- [ ] `hotkeys.test.ts` покрывает все action labels, которые выводятся в UI.
-- [ ] Scanner не находит forbidden hotkey/action literals в production UI.
-- [ ] `sprint43`/targeted manual-control E2E остаётся зелёным.
-- [ ] `sprint48`/onboarding-copy E2E или targeted equivalent остаётся зелёным.
-- [ ] Manual QA: battle hint, skill slots, target switching and prep/editor CTA
+- [x] `hotkeys.test.ts` покрывает все action labels, которые выводятся в UI.
+- [x] Scanner не находит forbidden hotkey/action literals в production UI.
+- [x] `sprint43`/targeted manual-control E2E остаётся зелёным.
+- [x] `sprint48`/onboarding-copy E2E или targeted equivalent остаётся зелёным.
+- [x] Manual QA: battle hint, skill slots, target switching and prep/editor CTA
       показывают те же кнопки, что реально работают.
-- [ ] `npm run lint:process` и `npm run lint:docs` зелёные после doc/code
+- [x] `npm run lint:process` и `npm run lint:docs` зелёные после doc/code
       изменений.
+
+## Исход:
+
+Сработало: active production UI больше не хранит player-facing hotkey/action
+truth. `src/core/hotkeys.ts` стал минимальным Text/Input contract для action
+labels, binding labels и onboarding/result hints; `inputSystem` сохранил прежнее
+`e.code` routing. Scanner сузился до одной compatibility-записи для deprecated
+`preparationScreen`, а active paths проходят через helper-ы без нового i18n/text
+registry.

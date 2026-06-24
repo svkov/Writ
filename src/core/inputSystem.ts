@@ -6,6 +6,8 @@ import { battleSystem } from '../core/battleSystem';
 
 export const HERO_SELECT_HOTKEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] as const;
 export const SKILL_SLOT_HOTKEYS = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT'] as const;
+export const BASIC_ATTACK_HOTKEY = 'Space' as const;
+export const TARGET_CYCLE_HOTKEY = 'Tab' as const;
 
 export function getHeroSelectHotkeyIndex(code: string): number | null {
   const index = HERO_SELECT_HOTKEYS.findIndex(key => key === code);
@@ -89,11 +91,11 @@ class InputSystem {
         return;
       }
 
-      if (e.code === 'Tab') {
+      if (e.code === TARGET_CYCLE_HOTKEY) {
         e.preventDefault();
         battleSystem.recordManualInput();
         this.cycleTarget();
-      } else if (e.code === 'Space') {
+      } else if (e.code === BASIC_ATTACK_HOTKEY) {
         // Пропускаем если диалог открыт (Space там перелистывает реплики)
         const dialogueOverlay = document.getElementById('dialogue-overlay');
         if (dialogueOverlay && dialogueOverlay.style.display !== 'none') return;

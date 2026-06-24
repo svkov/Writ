@@ -38,7 +38,12 @@ import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
 import type { CharacterScriptInput } from './core/scriptEngine';
-import { getHeroSelectionHintCopy } from './core/hotkeys';
+import {
+  getFirstBattleHotkeyTooltipCopy,
+  getHealerTargetingTooltipCopy,
+  getHeroSelectionHintCopy,
+  getManualControlDebugCopy,
+} from './core/hotkeys';
 
 const app = new Application();
 
@@ -494,12 +499,12 @@ async function init() {
       if (levelManager.currentLevel === 1 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'first_battle',
-          'Нажми [Пробел] для атаки. [Tab] — сменить цель, [1][2] — скиллы.',
+          getFirstBattleHotkeyTooltipCopy(),
         );
       } else if (levelManager.currentLevel === 2 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'healer_unlock',
-          `Нажми Tab или кликни по Лекарю, чтобы выбранный герой бил нужную цель. ${getHeroSelectionHintCopy()}.`,
+          getHealerTargetingTooltipCopy(),
         );
       }
     },
@@ -596,7 +601,7 @@ async function init() {
     await goToWorldMap();
   }
 
-  console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
+  console.log(`💡 ${getManualControlDebugCopy()}`);
 }
 
 function updatePartyTab() {
