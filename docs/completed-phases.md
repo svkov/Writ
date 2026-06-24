@@ -6,6 +6,51 @@
 
 ---
 
+## Sprint D1 — Domain baseline guardrails
+
+**Тема:** перед доменной миграцией добавлены первые machine-checkable guardrails
+и characterization fixtures без изменения runtime behavior.
+
+- [x] **Hardcoded hotkey/action copy scanner** — `domain:hotkey-copy` сканирует
+  production TS-файлы, пропускает текущий baseline через production allowlist и
+  подключён к `lint:process`.
+- [x] **Read-only storage registry report** — `domain:storage-report`
+  перечисляет owner-ы и текущие references для ключей из `domain-map`, включая
+  `__noTrack` test-mode key.
+- [x] **Informational core -> ui boundary report** —
+  `domain:import-boundary-report` показывает текущие `core -> ui` imports и
+  причины allowlist без enforcement.
+- [x] **Enemy-card golden fixtures** — `levelManager.test.ts` фиксирует L2
+  healer preview, L4 aggregate/per-entity duplicate cards и Chapter 2 boss card
+  перед будущим `content-enemy-view-model`.
+- [x] **Док-гигиена D1** — design-doc перенесён в
+  [reference/domain-test-baseline.md](design/reference/domain-test-baseline.md),
+  `active-sprint.md` больше не держит завершённый D1 как текущую работу.
+
+### Тест-кейсы Sprint D1
+
+- [x] `npm test` — 321/321 PASS.
+- [x] `npm run lint:docs` — PASS.
+- [x] `npm run lint:process` — PASS, включая hotkey/action copy scanner.
+- [x] `npm run lint:exports` — PASS.
+- [x] `npm run domain:hotkey-copy` — PASS, 62 production files, 5 allowlist entries.
+- [x] `npm run domain:storage-report` — PASS, все ключи из D1 registry найдены.
+- [x] `npm run domain:import-boundary-report` — PASS, report-only текущих исключений.
+- [x] `npm run build` — PASS.
+- [x] E2E не запускался: runtime code и E2E helpers не менялись, D1 manual QA не требует полного прохода.
+
+**Проверки:** `npm test` 321/321 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS ·
+`npm run domain:hotkey-copy` PASS · `npm run domain:storage-report` PASS ·
+`npm run domain:import-boundary-report` PASS · `npm run build` PASS.
+
+**Отклонения от дока:** нет. Storage/import boundary checks оставлены
+read-only/informational; import-boundary enforcement не включался.
+
+→ [reference/domain-test-baseline.md](design/reference/domain-test-baseline.md)
+
+---
+
 ## Спринт 49 — Parallel default rule semantics
 
 **Тема:** новые скрипты `version: 3` исполняются как независимые `если -> то` правила: все условия оцениваются каждый тик, но герой выполняет максимум одно действие через понятный action arbitration/debug contract.

@@ -15,9 +15,9 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Следующий пакет после Sprint 49 прошёл
-architect planning gate и готов к tech-lead handoff ниже, но dev-агенты ещё не
-стартовали.
+Нет активного разработческого спринта. Sprint D1 — Domain baseline guardrails
+закрыт и перенесён в [`completed-phases.md`](completed-phases.md#sprint-d1--domain-baseline-guardrails).
+Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему
 
@@ -118,7 +118,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 4. Design-doc backlog для migration slices
 
-- [x] Создать design-doc [`docs/design/active/domain-test-baseline.md`](design/active/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта.
+- [x] Создать design-doc [`docs/design/reference/domain-test-baseline.md`](design/reference/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта; D1 закрыт.
 - [x] Создать design-doc [`docs/design/active/text-input-domain.md`](design/active/text-input-domain.md).
 - [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
 - [x] Создать design-doc [`docs/design/active/content-enemy-view-model.md`](design/active/content-enemy-view-model.md).
@@ -126,7 +126,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/persistence-registry.md`](design/backlog/persistence-registry.md), если storage slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/presentation-view-model-guardrails.md`](design/backlog/presentation-view-model-guardrails.md), если guardrails будут идти отдельным пакетом.
-- [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки; D1 после readiness переведён в `ready`.
+- [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки; D1 после реализации перенесён в `reference` со статусом `done`.
 
 #### 5. Guardrails и критерии готовности к dev
 
@@ -156,50 +156,6 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
   - не создавать второй engine/renderer/storage path;
   - не удалять deprecated path без deletion criteria из design-doc.
 - [x] Подготовить ручной QA-чеклист для владельца игры после каждого 1-2 dev-спринтов.
-
-### Tech-lead handoff: Sprint D1 — Domain baseline guardrails
-
-**Статус:** ready for tech-lead launch, dev not started.
-
-**Цель:** добавить первые characterization/guardrail checks из
-[domain-test-baseline](design/active/domain-test-baseline.md) без изменения
-runtime behavior.
-
-**Branch/worktree:** создать отдельный worktree и ветку
-`codex/domain-baseline-guardrails`. Main checkout остаётся для PM/приёмки и
-финального merge.
-
-**Ready tasks:**
-
-- Реализовать hardcoded hotkey/action copy scanner с production allowlist.
-- Добавить read-only storage registry report по ключам из
-  [domain-map](architecture/domain-map.md#persistence).
-- Добавить informational `core -> ui` import-boundary report.
-- Добавить golden fixtures для enemy cards, которые нужны перед
-  [content-enemy-view-model](design/active/content-enemy-view-model.md).
-- Обновить `npm run lint:process` или отдельные scripts только если false
-  positives достаточно контролируемы.
-
-**Не делать в D1:**
-
-- Не переносить level definitions, reward logic, renderer recipes или storage
-  payloads.
-- Не менять hotkeys, save keys, combat numbers, enemy names или reward amounts.
-- Не включать жёсткий import-boundary enforcement, пока текущие исключения не
-  мигрированы.
-
-**Verification:**
-
-- `npm test`.
-- `npm run lint:docs`.
-- `npm run lint:process`.
-- `npm run lint:exports`.
-- Новый scanner/report commands.
-- Если E2E helpers менялись: fresh Vite + targeted E2E smoke.
-
-**Manual QA после D1:** не требуется полный проход, если runtime code не менялся.
-Если менялись E2E helpers или production helper exports, пройти title → L1 manual
-smoke.
 
 ### Предварительные migration slices
 

@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, testing, migration]
 size: M
-status: ready
+status: done
 ---
 
 # domain-test-baseline — Characterization перед доменной миграцией
@@ -46,10 +46,16 @@ graphics catalog и storage registry.
 
 ## Проверка
 
-- [ ] `npm test`.
-- [ ] `npm run lint:process`.
-- [ ] Новый scanner ловит заведомо добавленный forbidden hotkey literal в
+- [x] `npm test`.
+- [x] `npm run lint:process`.
+- [x] Новый scanner ловит заведомо добавленный forbidden hotkey literal в
       production-файле и пропускает allowlist.
-- [ ] Storage report перечисляет все известные ключи из domain map.
-- [ ] Import-boundary report показывает текущие `core -> ui` исключения без
+- [x] Storage report перечисляет все известные ключи из domain map.
+- [x] Import-boundary report показывает текущие `core -> ui` исключения без
       падения build-а.
+
+## Исход:
+
+Сработало: Sprint D1 добавил baseline guardrails и enemy-card golden fixtures без
+runtime-миграций. Scanner включён в `lint:process`, storage/import reports
+оставлены read-only/informational для следующих slices.

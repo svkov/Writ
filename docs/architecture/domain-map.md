@@ -257,6 +257,7 @@ corrupt-save fallback, debug dump/import.
 | `automate_rpg_endless_records_v1` | Endless mode records |
 | `automate_rpg_anon_id_v1` | Analytics |
 | `automate_rpg_track_buffer_v1` | Analytics |
+| `__noTrack` | Analytics test mode |
 | `tip_seen_<id>` | Tutorial/Tooltip state |
 
 ## Presentation / View Models
