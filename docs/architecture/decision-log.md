@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-24 — UI onboarding uses shared hotkey text and one prep editing surface
+
+- **Статус:** accepted
+- **Контекст:** Sprint 47 перенёс manual battle hotkeys на `Digit1…Digit5` для выбора героев и `KeyQ…KeyT` для skill slots, но follow-up плейтест нашёл stale player-facing copy (`Z/X`, `Q/W/E` tabs), неочевидный первый вход в script tab и продолжающееся дублирование right panel vs bottom editor.
+- **Решение:** физический ввод остаётся во `src/core/inputSystem.ts`, а пользовательские подписи хоткеев и hint-copy берутся из общего hotkey text registry/helper. Prep `#battle-script-panel.planning-mode` перестаёт быть hero tactics/script preview surface: в нём остаются только prep actions и optional objectives; редактирование script/priority/rules живёт в bottom `#tab-script` через shared `scriptEditorControls`. First automation guided overlay использует существующий `roster.skillAutomationLessonSeen` как единственный durable completion flag.
+- **Инвариант:** новые player-facing строки про хоткеи не хардкодят физические клавиши локально в `index.html`, `uiManager`, `arenaPrepScreen`, `nodeEditor` или E2E fixtures; они получают display labels из shared contract. Новые priority/rule controls и skill-ready/use-skill suggestions не реализуются в right panel or local UI; only shared editor/analyzer path. Не добавлять второй persistence flag/store для первого automation lesson.
+- **Затронутые системы:** `src/core/inputSystem.ts`, future hotkey text helper, `src/ui/uiManager.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/nodeEditor.ts`, `src/ui/scriptEditorControls.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/core/roster.ts`, `src/ui/combatLogPanel.ts`, E2E onboarding/layout tests.
+- **Ссылки:** [post-sprint47-ui-onboarding-cleanup](../design/active/post-sprint47-ui-onboarding-cleanup.md), [PT 2026-06-24 owner follow-up](../playtests/2026-06-24-owner-sprint47-followup.md)
+
 ## 2026-06-24 — Default script rules evaluate independently with one-action arbitration
 
 - **Статус:** accepted

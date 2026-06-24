@@ -15,17 +15,23 @@
 
 ## Текущий спринт
 
-Нет активного dev-спринта: после PT 2026-06-24 Sprint 47 follow-up нужен architecture gate и явное OK пользователя на разбиение следующих работ.
+Нет активного dev-спринта: после PT 2026-06-24 Sprint 47 follow-up architecture gate пройден, но перед реализацией нужен явный OK пользователя на разбиение и порядок следующих работ.
 
 ## Proposed Next Sprints
 
-- **Sprint 48 — UI/onboarding cleanup после Sprint 47**: [post-sprint47-ui-onboarding-cleanup](design/active/post-sprint47-ui-onboarding-cleanup.md), `needs-architecture`. Scope: stale hotkey copy, hotkey text registry, first automation guided overlay, simplified prep right panel, editor ergonomics, scene selection sync, docked/collapsed combat log.
-- **Sprint 49 — Parallel default rule semantics**: [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md), `ready` после architecture gate. Scope: `version: 3`, independent if-then evaluation, one-action-per-tick arbitration, migration/compat, flow/debug contract.
+- **Recommendation:** делать отдельно и последовательно: Sprint 48 UI/onboarding cleanup → merge/проверка → Sprint 49 parallel default rule semantics. Объединять не рекомендуется: Sprint 48 чинит player-facing copy, prep layout, onboarding, editor ergonomics and selection/log layout без runtime migration; Sprint 49 меняет `scriptEngine` semantics/schema/debug contract. Оба трогают `uiManager`, `nodeEditor`, `scriptEditorControls`, `flowRenderer` и E2E expectations, поэтому параллельный запуск создаст конфликтующие UI/debug контракты.
+- **Sprint 48 — UI/onboarding cleanup после Sprint 47**: [post-sprint47-ui-onboarding-cleanup](design/active/post-sprint47-ui-onboarding-cleanup.md), `ready` после architecture gate. Scope: stale hotkey copy, hotkey text registry, first automation guided overlay, simplified prep right panel, editor ergonomics, scene selection sync, docked/collapsed combat log. Dev стартует только после OK пользователя.
+- **Sprint 49 — Parallel default rule semantics**: [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md), `ready` после architecture gate; стартовать после merge Sprint 48. Scope: `version: 3`, independent if-then evaluation, one-action-per-tick arbitration, migration/compat, flow/debug contract.
 
 ## Architecture Gate Next
 
-- [post-sprint47-ui-onboarding-cleanup](design/active/post-sprint47-ui-onboarding-cleanup.md) — P1, `needs-architecture`: разложить hotkey registry, guided overlay, right panel simplification, editor sync и combat log docking по коду.
-- [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md) — P1, `ready`: architecture gate пройден; архитектор должен только проверить совместимость порядка Sprint 48/49 и отметить дополнительные зависимости, если они есть.
+- [x] [post-sprint47-ui-onboarding-cleanup](design/active/post-sprint47-ui-onboarding-cleanup.md) — P1, `ready`: архитектурный план добавлен; hotkey registry, guided overlay, right panel simplification, editor sync и combat log docking разложены по существующим boundaries.
+- [x] [parallel-default-rule-semantics](design/active/parallel-default-rule-semantics.md) — P1, `ready`: architecture gate пройден; dependency уточнён — запускать после Sprint 48, runtime migration остаётся отдельной.
+
+## Pending User OK
+
+- Подтвердить порядок: **Sprint 48 UI/onboarding cleanup первым**, затем **Sprint 49 script semantics** отдельным спринтом.
+- После OK запускать tech-lead/dev только на Sprint 48; Sprint 49 не стартовать silently.
 
 ## Roadmap
 
