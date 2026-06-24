@@ -31,6 +31,7 @@ whisper-cli -m <ggml-model.bin> -f /tmp/playtest-audio.wav -l ru -otxt -osrt -of
 
 | Дата | Кто | Персона | Контекст | Находки |
 |------|-----|---------|----------|---------|
+| [2026-06-24](2026-06-24-owner-sprint49-followup.md) | owner | разработчик/owner, опытный | ручная проверка после Sprint 48/49: UI cleanup + parallel rules | F-78…F-83 + positive signal |
 | [2026-06-24](2026-06-24-owner-sprint47-followup.md) | owner | разработчик/owner, опытный | ручная проверка после Sprint 47 unblock fixes | F-67…F-77 + повтор F-66 |
 | [2026-06-24](2026-06-24-owner-sprints43-46.md) | owner | разработчик/owner, опытный | ручная проверка пачки Sprint 43-46 после закрытия Sprint 46 | F-60…F-66 |
 | [2026-06-22](2026-06-22-lorwok.md) | lorwok | целевая ниша/опытный | внешний/дружественный плейтест вертикального среза из Telegram | F-53…F-59 + повторы F-11/F-18/F-27/F-28/F-32/F-46/F-47 |
