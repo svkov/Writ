@@ -13,12 +13,14 @@ import type {
   CharacterScript,
   CharacterScriptInput,
   Rule,
+  TargetPriorityRule,
 } from '../core/scriptEngine';
 import {
   appendActionControls,
   appendConditionControls,
   appendRuleAnalyzerFeedback,
   createEditablePriorityList,
+  createRuleArbitrationNote,
 } from './scriptEditorControls';
 import { createThreatCard } from './prepSharedControls';
 import { RULE_TEMPLATES, createTemplateScript } from '../core/ruleTemplates';
@@ -123,6 +125,69 @@ function createGuidedSkillRule(): Rule {
 
 function scriptHasSkillAutomationRule(script: CharacterScript): boolean {
   return script.rules.some(isSkillReadyUseSkillRule);
+}
+
+function isClassPriority(priority: TargetPriorityRule | undefined, characterClass: string): boolean {
+  return !!priority && priority.enabled && priority.selector.type === 'enemy_class' && priority.selector.value === characterClass;
+}
+
+function hasSupportPriorityFirst(script: CharacterScript): boolean {
+  return isPriorityScript(script) && isClassPriority(script.targetPriorities[0], 'support');
+}
+
+function ensureGuidedPriorityOrder(priorities: TargetPriorityRule[], makePriorityId: () => string) {
+  const support = priorities.find(priority => isClassPriority(priority, 'support')) ?? {
+    id: makePriorityId(),
+    enabled: true,
+    label: 'P1: Лекарь',
+    selector: { type: 'enemy_class' as const, value: 'support' as const },
+  };
+  support.enabled = true;
+  support.label = 'P1: Лекарь';
+
+  const withoutSupport = priorities.filter(priority => priority !== support && !isClassPriority(priority, 'support'));
+  let warriorIndex = withoutSupport.findIndex(priority => isClassPriority(priority, 'warrior'));
+  if (warriorIndex === -1) {
+    withoutSupport.unshift({
+      id: makePriorityId(),
+      enabled: true,
+      label: 'P2: Громила',
+      selector: { type: 'enemy_class', value: 'warrior' },
+    });
+    warriorIndex = 0;
+  } else {
+    withoutSupport[warriorIndex].label = 'P2: Громила';
+  }
+
+  withoutSupport.splice(warriorIndex, 0, support);
+  const hasAnyFallback = withoutSupport.some(priority =>
+    priority.selector.type === 'target_priority' && priority.selector.value === 'any',
+  );
+  if (!hasAnyFallback) {
+    withoutSupport.push({
+      id: makePriorityId(),
+      enabled: true,
+      selector: { type: 'target_priority', value: 'any' },
+    });
+  }
+
+  withoutSupport.forEach((priority, index) => {
+    if (isClassPriority(priority, 'support')) priority.label = `P${index + 1}: Лекарь`;
+    else if (isClassPriority(priority, 'warrior')) priority.label = `P${index + 1}: Громила`;
+    else if (priority.selector.type === 'target_priority' && priority.selector.value === 'any') {
+      priority.label = `P${index + 1}: любой враг`;
+    }
+  });
+
+  priorities.splice(0, priorities.length, ...withoutSupport);
+}
+
+function isHealerEnemyCard(enemy: LevelEnemyCard): boolean {
+  return enemy.characterClass === 'support' || enemy.name.includes('Лекарь') || enemy.roleLabel.toLowerCase().includes('леч');
+}
+
+function isBruteEnemyCard(enemy: LevelEnemyCard): boolean {
+  return enemy.characterClass === 'warrior' || enemy.name.includes('Громила');
 }
 
 export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<ArenaPrepResult> {
@@ -310,6 +375,17 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       const script = normalizeCharacterScript(getScriptForChar?.(focusedCharId) ?? []);
       const enemyNames = enemyCards.map(enemy => enemy.name);
       const skillLessonActive = automationUnlocked && !roster.hasSeenSkillAutomationLesson();
+      const supportEnemy = enemyCards.find(isHealerEnemyCard) ?? (
+        missionEnemies.includes('Лекарь')
+          ? { name: 'Лекарь', roleLabel: 'Лечит', summary: 'Возвращает здоровье союзникам.' }
+          : undefined
+      );
+      const warriorEnemy = enemyCards.find(isBruteEnemyCard) ?? (
+        missionEnemies.includes('Громила')
+          ? { name: 'Громила', roleLabel: 'Крепкий фронт', summary: 'Давит фронт и забирает время героя.' }
+          : undefined
+      );
+      const priorityLessonActive = automationUnlocked && !skillLessonActive && isPriorityScript(script) && !!supportEnemy && !!warriorEnemy;
       const title = document.createElement('div');
       title.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;';
       title.innerHTML = `
@@ -350,6 +426,31 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ПЕРВАЯ АВТОМАТИЗАЦИЯ</div>
           <div>Собери правило: <strong>если скилл готов</strong> → <strong>использовать этот скилл</strong>. Подсказка ниже предложит вторую половину.</div>
         `;
+        section.appendChild(lesson);
+      }
+
+      if (priorityLessonActive) {
+        const lesson = document.createElement('div');
+        lesson.dataset.targetPriorityLesson = hasSupportPriorityFirst(script) ? 'complete' : 'active';
+        lesson.style.cssText = 'margin-top:12px;padding:10px 11px;border-radius:11px;background:#10243a;border:1px solid #2f8cff;color:#d7eaff;font-size:12px;line-height:1.45;';
+        const supportName = supportEnemy.name.replace(/\s+×\d+$/, '');
+        const warriorName = warriorEnemy.name.replace(/\s+×\d+$/, '');
+        lesson.innerHTML = `
+          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ПРИОРИТЕТ АТАКИ</div>
+          <div><strong>${supportName}</strong> — ${supportEnemy.roleLabel.toLowerCase()}: ${supportEnemy.summary}</div>
+          <div style="margin-top:5px;color:#bcd1ea;">Ожидаемая цель: сначала ${supportName}, потом ${warriorName}. Поэтому ${supportName} должен стоять выше ${warriorName} в P-списке.</div>
+        `;
+        if (!hasSupportPriorityFirst(script) && isPriorityScript(script)) {
+          const addPriority = document.createElement('button');
+          addPriority.dataset.guidedAddHealerPriority = focusedCharId;
+          addPriority.textContent = 'Добавить Лекаря выше Громилы';
+          addPriority.style.cssText = BTN('background:#2f8cff;color:#fff;margin-top:8px;');
+          addPriority.addEventListener('click', () => {
+            ensureGuidedPriorityOrder(script.targetPriorities, () => `prep_priority_${++arenaPrepPriorityCounter}`);
+            persistScript(focusedCharId, script);
+          });
+          lesson.appendChild(addPriority);
+        }
         section.appendChild(lesson);
       }
 
@@ -400,14 +501,15 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
         rules.slice(0, 3).forEach((rule, index) => {
           const row = document.createElement('div');
-          row.className = 'rule-row';
+          row.className = 'rule-row action-rule-card';
           row.dataset.ruleId = rule.id;
           row.dataset.prepRule = String(index + 1);
-          row.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:8px;border-radius:10px;background:#111722;border:1px solid #2e4360;';
+          row.dataset.actionCard = String(index + 1);
+          row.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:9px;border-radius:12px;background:#111722;border:1px solid #2e4360;box-shadow:0 8px 18px rgba(0,0,0,0.16);';
 
           const num = document.createElement('span');
-          num.style.cssText = 'color:#8ea6c4;font-size:11px;min-width:14px;text-align:right;';
-          num.textContent = String(index + 1);
+          num.style.cssText = 'flex-basis:100%;color:#8fd3ff;font-size:10px;font-weight:bold;letter-spacing:.08em;';
+          num.textContent = `КАРТОЧКА ДЕЙСТВИЯ ${index + 1}`;
           row.appendChild(num);
 
           const conditions = getRuleConditions(rule);
@@ -512,6 +614,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           list.appendChild(row);
         });
 
+        list.appendChild(createRuleArbitrationNote(true));
+
         if (!skillLessonActive && rules.length < 3) {
           const addRule = document.createElement('button');
           addRule.dataset.prepAddRule = focusedCharId;
@@ -540,6 +644,29 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
             section.appendChild(row);
           });
         }
+      }
+
+      if (!skillLessonActive) {
+        const advanced = document.createElement('details');
+        advanced.dataset.advancedSequence = 'true';
+        advanced.style.cssText = 'margin-top:10px;padding:9px 10px;border-radius:10px;background:#101722;border:1px solid #26384f;color:#c8d7ea;font-size:11px;line-height:1.5;';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Продвинутые последовательности';
+        summary.style.cssText = 'cursor:pointer;color:#8ea6c4;font-weight:bold;';
+        advanced.appendChild(summary);
+
+        const text = document.createElement('div');
+        text.style.cssText = 'margin-top:7px;';
+        text.textContent = 'Обычный путь — независимые карточки выше. Если нужен точный порядок строк или совместимость старых switch-target правил, открой список правил во вкладке W.';
+        advanced.appendChild(text);
+
+        const openAdvanced = document.createElement('button');
+        openAdvanced.dataset.openAdvancedSequence = focusedCharId;
+        openAdvanced.textContent = 'Открыть список W';
+        openAdvanced.style.cssText = BTN('background:#1d2531;color:#bdd0e8;border:1px solid #324a66;margin-top:8px;font-size:11px;padding:7px 10px;');
+        openAdvanced.addEventListener('click', () => uiManager.switchTab('script'));
+        advanced.appendChild(openAdvanced);
+        section.appendChild(advanced);
       }
 
       if (skillLessonActive) {

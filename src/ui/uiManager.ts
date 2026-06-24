@@ -1,8 +1,10 @@
 // Менеджер пользовательского интерфейса
 
-import { renderFlowDiagram } from './flowRenderer';
+import { renderFlowDiagram, updateFlowExecutionExplanation } from './flowRenderer';
 import { scriptEngine, EvalStep, getCharacterSkillDefs } from '../core/scriptEngine';
 import type { CharacterScriptInput } from '../core/scriptEngine';
+import { ecs } from '../core/ecs';
+import type { NameComponent, TargetComponent } from '../core/components';
 import {
   playerSettings,
   PREP_RIGHT_PANEL_WIDTH_MAX,
@@ -494,6 +496,12 @@ export class UIManager {
 
     const path    = scriptEngine.getLastEvaluatedPath(entityId);
     const running = scriptEngine.isRunning();
+    const selectedPriorityId = scriptEngine.getSelectedPriorityId(entityId);
+    const activeRuleId = scriptEngine.getActiveRuleId(entityId);
+    const entity = ecs.getEntity(entityId);
+    const targetId = entity ? ecs.getComponent<TargetComponent>(entity, 'target')?.targetId ?? null : null;
+    const targetEntity = targetId ? ecs.getEntity(targetId) : null;
+    const targetName = targetEntity ? ecs.getComponent<NameComponent>(targetEntity, 'name')?.name ?? null : null;
 
     this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-rule').forEach(ruleRow => {
       const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
@@ -511,7 +519,6 @@ export class UIManager {
       priorityRow.style.background = '#1b2334';
     });
 
-    const selectedPriorityId = scriptEngine.getSelectedPriorityId(entityId);
     if (selectedPriorityId) {
       const priorityRow = this.battleScriptFlow.querySelector<HTMLElement>(`.flow-priority[data-priority-id="${selectedPriorityId}"]`);
       if (priorityRow) {
@@ -519,6 +526,13 @@ export class UIManager {
         priorityRow.style.background = 'rgba(39,174,96,0.08)';
       }
     }
+
+    updateFlowExecutionExplanation(this.battleScriptFlow, {
+      selectedPriorityId,
+      activeRuleId,
+      targetName,
+      running,
+    });
 
     if (!running || path.length === 0) return;
 

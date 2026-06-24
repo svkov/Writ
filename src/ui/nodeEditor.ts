@@ -3,12 +3,15 @@ import {
   getRuleConditions, isPriorityScript, normalizeCharacterScript,
 } from '../core/scriptEngine';
 import type { CharacterScript, CharacterScriptInput, TargetPriorityRule } from '../core/scriptEngine';
-import { renderFlowDiagram } from './flowRenderer';
+import { renderFlowDiagram, updateFlowExecutionExplanation } from './flowRenderer';
 import { createBasicAttackScript } from '../core/ruleTemplates';
+import { ecs } from '../core/ecs';
+import type { NameComponent, TargetComponent } from '../core/components';
 import {
   appendActionControls,
   appendConditionControls,
   appendRuleAnalyzerFeedback,
+  createRuleArbitrationNote,
   createReadonlyPriorityRow,
 } from './scriptEditorControls';
 
@@ -301,6 +304,7 @@ class NodeEditor {
       const row = this.buildRuleRow(rule, idx);
       this.rulesList!.appendChild(row);
     });
+    if (this.priorityMode) this.rulesList.appendChild(createRuleArbitrationNote());
   }
 
   private buildRuleRow(rule: Rule, idx: number): HTMLElement {
@@ -469,6 +473,12 @@ class NodeEditor {
 
     const path    = scriptEngine.getLastEvaluatedPath(member.entityId);
     const running = scriptEngine.isRunning();
+    const selectedPriorityId = scriptEngine.getSelectedPriorityId(member.entityId);
+    const activeRuleId = scriptEngine.getActiveRuleId(member.entityId);
+    const entity = ecs.getEntity(member.entityId);
+    const targetId = entity ? ecs.getComponent<TargetComponent>(entity, 'target')?.targetId ?? null : null;
+    const targetEntity = targetId ? ecs.getEntity(targetId) : null;
+    const targetName = targetEntity ? ecs.getComponent<NameComponent>(targetEntity, 'name')?.name ?? null : null;
 
     this.flowContainer.querySelectorAll<HTMLElement>('.flow-rule').forEach(ruleRow => {
       const condEl = ruleRow.querySelector<HTMLElement>('.flow-cond');
@@ -486,7 +496,6 @@ class NodeEditor {
       priorityRow.style.background = '#1b2334';
     });
 
-    const selectedPriorityId = scriptEngine.getSelectedPriorityId(member.entityId);
     if (selectedPriorityId) {
       const priorityRow = this.flowContainer.querySelector<HTMLElement>(`.flow-priority[data-priority-id="${selectedPriorityId}"]`);
       if (priorityRow) {
@@ -494,6 +503,13 @@ class NodeEditor {
         priorityRow.style.background = 'rgba(39,174,96,0.08)';
       }
     }
+
+    updateFlowExecutionExplanation(this.flowContainer, {
+      selectedPriorityId,
+      activeRuleId,
+      targetName,
+      running,
+    });
 
     if (!running || path.length === 0) return;
 

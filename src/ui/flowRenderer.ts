@@ -26,6 +26,7 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId?: string):
     const ruleRow = document.createElement('div');
     ruleRow.className = 'flow-rule';
     ruleRow.dataset.ruleId = rule.id;
+    ruleRow.dataset.ruleLabel = ruleLabel;
     ruleRow.style.cssText =
       'display:grid;grid-template-columns:1fr 26px 1fr;align-items:stretch;gap:3px;position:relative;padding-top:17px;';
 
@@ -86,6 +87,15 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
   const script = normalizeCharacterScript(scriptInput);
 
   if (isPriorityScript(script)) {
+    const explanation = document.createElement('div');
+    explanation.dataset.flowExplanation = 'true';
+    explanation.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:10px;padding:9px 10px;border-radius:8px;background:#121924;border:1px solid #304866;color:#cbd7e8;font-size:11px;line-height:1.4;';
+    explanation.innerHTML = `
+      <div data-flow-priority-explanation>Цель: ждём первый расчёт приоритета.</div>
+      <div data-flow-rule-explanation>Действие: за тик сработает одна подходящая карточка.</div>
+    `;
+    container.appendChild(explanation);
+
     const prioritySection = document.createElement('div');
     prioritySection.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-bottom:12px;';
 
@@ -117,4 +127,50 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
   }
 
   renderRuleFlow(script.rules, container, charId);
+}
+
+export function updateFlowExecutionExplanation(
+  container: HTMLElement,
+  details: {
+    selectedPriorityId: string | null;
+    activeRuleId: string | null;
+    targetName?: string | null;
+    running: boolean;
+  },
+): void {
+  const panel = container.querySelector<HTMLElement>('[data-flow-explanation="true"]');
+  if (!panel) return;
+
+  const priorityLine = panel.querySelector<HTMLElement>('[data-flow-priority-explanation]');
+  const ruleLine = panel.querySelector<HTMLElement>('[data-flow-rule-explanation]');
+  const priorityRow = details.selectedPriorityId
+    ? container.querySelector<HTMLElement>(`.flow-priority[data-priority-id="${details.selectedPriorityId}"]`)
+    : null;
+  const ruleRow = details.activeRuleId
+    ? container.querySelector<HTMLElement>(`.flow-rule[data-rule-id="${details.activeRuleId}"]`)
+    : null;
+
+  if (priorityLine) {
+    if (!details.running) {
+      priorityLine.textContent = 'Цель: скрипт остановлен.';
+    } else if (priorityRow) {
+      const label = priorityRow.dataset.priorityLabel ?? priorityRow.textContent?.trim() ?? 'выбранный приоритет';
+      const target = details.targetName ? ` → ${details.targetName}` : '';
+      priorityLine.textContent = `Цель: выбран ${label}${target}.`;
+    } else {
+      const target = details.targetName ? ` → ${details.targetName}` : '';
+      priorityLine.textContent = `Цель: подходящий P не найден, fallback берёт любого живого врага${target}.`;
+    }
+  }
+
+  if (ruleLine) {
+    if (!details.running) {
+      ruleLine.textContent = 'Действие: скрипт остановлен.';
+    } else if (ruleRow) {
+      const label = ruleRow.dataset.ruleLabel ?? ruleRow.textContent?.trim() ?? 'выбранная карточка';
+      ruleLine.textContent = `Действие: сработала карточка «${label}». За тик выполняется только она.`;
+    } else {
+      ruleLine.textContent = 'Действие: ни одна карточка пока не подошла.';
+    }
+  }
 }

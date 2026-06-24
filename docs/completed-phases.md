@@ -6,6 +6,35 @@
 
 ---
 
+## Спринт 46 — Приоритеты атак и параллельные правила
+
+**Тема:** после первого skill automation игрок учится задавать priority targets ("Лекарь выше Громилы"), а правила в novice UI читаются как независимые action cards с явным объяснением arbitration.
+
+- [x] **Guided priority lesson** — arena prep/right panel показывает роль Лекаря, ожидаемую цель и guided action, который добавляет `Лекарь` выше `Громила` в существующий v2 priority list.
+- [x] **Independent action cards** — novice prep UI показывает правила как карточки действий (`data-action-card`) и использует общий analyzer/shared controls из Sprint 45.
+- [x] **Explicit arbitration** — prep UI и full list W объясняют: за тик выполняется одно действие, при нескольких применимых карточках выбирается первая подходящая по существующей v2-модели.
+- [x] **Advanced sequence affordance** — продвинутые последовательности спрятаны за collapsed `details` и ведут в существующий список W; второй priority/rule editor не создан.
+- [x] **Flow explanation** — battle flow показывает выбранный priority, имя цели и fired rule; подсветка priority/rule осталась совместимой с существующим flow renderer.
+- [x] **Legacy/v2 regression** — E2E покрывает guided priority lesson, target reason в бою и загрузку v1/v2 scripts без потери поведения.
+
+### Тест-кейсы Sprint 46
+
+- [x] В guided lesson игрок добавляет `Лекарь` выше `Громила` в priority list (auto E2E: Sprint 46).
+- [x] Правое окно объясняет роль лекаря и показывает, что герой будет фокусить его первым (auto E2E: Sprint 46).
+- [x] Новое правило по умолчанию отображается как независимая карточка, без требования понимать порядок строк (auto E2E: Sprint 46).
+- [x] UI явно объясняет arbitration: одно действие героя за тик; если применимо несколько карточек, выбирается первое/приоритетное по существующей v2-модели (auto E2E: Sprint 46).
+- [x] Advanced sequence можно раскрыть/создать, но он не виден как основной путь новичка (auto E2E: Sprint 46).
+- [x] Старый скрипт загружается без потери поведения или получает безопасную миграцию (auto E2E: Sprint 46 legacy v1/v2).
+- [x] В бою видно, что герой атакует приоритетную цель и почему (auto E2E: Sprint 46 flow explanation).
+
+**Проверки:** `npm test` 297/297 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e -- --grep "Sprint 46"` 3/3 PASS · полный `npm run test:e2e` 106/106 PASS.
+
+**Отклонения от дока:** нет. "Parallel rules" реализованы как UI/mental model; `scriptEngine` не переведён на multi-action-per-tick.
+
+→ [reference/guided-target-priorities-parallel-rules.md](design/reference/guided-target-priorities-parallel-rules.md)
+
+---
+
 ## Спринт 45 — Первое правило навыка без пресетов
 
 **Тема:** первое знакомство с автоматизацией стало guided, но не пресетом: игрок сам собирает `если скилл готов -> использовать скилл`, получает автодополнение/диагностику и видит срабатывание в бою.

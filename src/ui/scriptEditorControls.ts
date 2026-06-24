@@ -253,6 +253,7 @@ export function createReadonlyPriorityRow(options: {
   row.dataset.priorityId = priority.id;
   row.dataset.priorityIndex = String(index);
   row.dataset.scriptMode = 'readonly';
+  row.dataset.priorityLabel = getTargetPriorityLabel(priority, index, enemyNames);
   row.style.cssText = compact
     ? 'padding:7px 9px;border-radius:7px;background:#1b2334;border:1px solid #324562;color:#dce6f4;font-size:12px;'
     : 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#1b2334;border:1.5px solid #324562;transition:border-color .15s,background .15s;';
@@ -272,6 +273,16 @@ export function createReadonlyPriorityRow(options: {
 
   row.append(badge, text);
   return row;
+}
+
+export function createRuleArbitrationNote(compact = false): HTMLElement {
+  const note = document.createElement('div');
+  note.dataset.ruleArbitration = 'true';
+  note.style.cssText = compact
+    ? 'padding:9px 10px;border-radius:10px;background:#162233;border:1px solid #324866;color:#d7e5f5;font-size:11px;line-height:1.5;'
+    : 'padding:10px 12px;border-radius:8px;background:#182235;border:1px solid #304866;color:#cbd7e8;font-size:12px;line-height:1.5;';
+  note.textContent = 'За один тик герой выполняет одно действие. Если подходят несколько карточек, срабатывает первая подходящая в списке; цель уже выбрана приоритетами P1/P2.';
+  return note;
 }
 
 function setRuleCondition(rule: Rule, index: number, condition: ConditionBlock) {
