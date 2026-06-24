@@ -65,18 +65,25 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
 
     await openPreparation(page, 'Логово громил');
     await expect(page.locator('[data-automation-locked="true"]')).toContainText('Отряд уже больше одного героя');
-    // Sprint 42 D: compact threats убран — карточка Стража через canvas-hover.
-    await clickSceneEntity(page, 'Страж');
-    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Мешает');
+    await clickSceneEntity(page, 'Лекарь');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит');
     await startBattleFromPreparation(page);
     await forceVictory(page);
     await closeResultOverlay(page, 'ГЛАВА 1');
 
-    await openPreparation(page, 'Крепость');
+    await openPreparation(page, 'Два лекаря');
     await expect(page.locator('[data-automation-locked="true"]')).toContainText('Последний ручной бой перед автоматизацией');
     await startBattleFromPreparation(page);
     await forceVictory(page);
     await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
+    await closeResultOverlay(page, 'ГЛАВА 1');
+
+    await openPreparation(page, 'Страж у ворот');
+    await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
+    await clickSceneEntity(page, 'Страж');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Мешает');
+    await startBattleFromPreparation(page, { autoMode: true });
+    await forceVictory(page);
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Командир крепости');

@@ -34,7 +34,7 @@ async function clickSceneEntity(page: Page, entityName: string) {
 }
 
 test.describe('arena battle prep', () => {
-  test('inspector героя в prep редактирует priority model для Лиры и второго героя', async ({ page }) => {
+  test('main script editor редактирует priority model для Лиры и второго героя', async ({ page }) => {
     await page.addInitScript((saveData) => {
       const save = structuredClone(saveData);
       save.states = save.states.map((state) =>
@@ -60,8 +60,12 @@ test.describe('arena battle prep', () => {
 
     await expect(page.locator('[data-hero-script-inspector="archer"]')).toContainText('Лира');
     await expect(page.locator('[data-hero-script-inspector="archer"]')).toContainText('ПРИОРИТЕТЫ ЦЕЛЕЙ');
+    await expect(page.locator('[data-hero-script-inspector="archer"] [data-right-panel-editor-preview-only="true"]')).toBeVisible();
 
-    const archerP1 = page.locator('[data-hero-script-inspector="archer"] [data-prep-priority-row="1"]');
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    const editor = page.locator('#tab-script');
+
+    const archerP1 = editor.locator('[data-priority-row="1"]');
     await expect(archerP1).toHaveClass(/script-priority-row/);
     await expect(archerP1).toHaveAttribute('data-script-mode', 'editable');
     await expect(archerP1).toHaveAttribute('data-priority-index', '0');
@@ -70,10 +74,9 @@ test.describe('arena battle prep', () => {
 
     await clickSceneEntity(page, 'Фрея');
     await expect(page.locator('[data-hero-script-inspector="healer"]')).toContainText('Фрея');
-    // Sprint 41: inspector в правой панели (#battle-script-flow), вкладка не переключается.
-    await page.locator('[data-prep-enable-priority="healer"]').click();
+    await page.locator('#tab-script [data-enable-priority-mode="healer"]').click();
 
-    const healerP1 = page.locator('[data-hero-script-inspector="healer"] [data-prep-priority-row="1"]');
+    const healerP1 = editor.locator('[data-priority-row="1"]');
     await expect(healerP1).toHaveClass(/script-priority-row/);
     await healerP1.locator('select').first().selectOption('enemy_class');
     await healerP1.locator('select').nth(1).selectOption('support');
@@ -135,15 +138,16 @@ test.describe('arena battle prep', () => {
           s2: 'completed',
           side1: 'completed',
           s3: 'completed',
-          s4: 'available',
-          boss1: 'locked',
+          s4: 'completed',
+          s4b: 'completed',
+          boss1: 'available',
         },
       }));
     }, unlockedProfileSave);
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
-    await openPreparation(page, 'Логово главаря');
+    await openPreparation(page, 'Командир крепости');
 
     await clickSceneEntity(page, 'Громила');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Громила');
@@ -425,7 +429,7 @@ test.describe('arena battle prep', () => {
     await expect(inspector).toContainText('Экипировка');
   });
 
-  test('auto-mode inspector показывает priority editor и 4 кнопки шаблонов; skill_rotation добавляет правила', async ({ page }) => {
+  test('auto-mode inspector показывает preview, а основной editor содержит priority/rule controls', async ({ page }) => {
     await page.addInitScript((saveData) => {
       const save = { ...saveData, firstEditorTutorialSeen: true };
       localStorage.clear();
@@ -439,22 +443,14 @@ test.describe('arena battle prep', () => {
     const inspector = page.locator('[data-prep-inspector-mode="auto"]');
     await expect(inspector).toBeVisible();
     await expect(inspector.locator('[data-priority-id]')).not.toHaveCount(0);
-    await expect(inspector.locator('[data-prep-template="starter_focus"]')).toBeVisible();
-    await expect(inspector.locator('[data-prep-template="skill_rotation"]')).toBeVisible();
-    await expect(inspector.locator('[data-prep-template="focus_weakest"]')).toBeVisible();
-    await expect(inspector.locator('[data-prep-template="anti_healer"]')).toBeVisible();
+    await expect(inspector.locator('[data-prep-template]')).toHaveCount(0);
+    await expect(inspector.locator('[data-right-panel-editor-preview-only="true"]')).toBeVisible();
 
-    await page.locator('[data-prep-template="skill_rotation"]').click();
-
-    const ruleRows = await page.evaluate(async () => {
-      // @ts-expect-error browser-side Vite source import
-      const { nodeEditor } = await import('/src/ui/nodeEditor.ts');
-      const scripts = nodeEditor.getCharScripts();
-      const archer = scripts.get('archer');
-      return archer?.rules?.map((rule: { action: { type: string } }) => rule.action.type) ?? [];
-    });
-    expect(ruleRows.some((type: string) => type === 'use_skill')).toBe(true);
-    await expect(inspector).toContainText('ПРАВИЛА');
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    await expect(page.locator('#tab-script [data-priority-row="1"]')).toBeVisible();
+    await expect(page.locator('#tab-script .rule-row').first()).toBeVisible();
+    await page.locator('#add-rule-btn').click();
+    await expect(page.locator('#tab-script .rule-row')).toHaveCount(2);
   });
 
   test('клик по уже выбранному герою не пере-загружает levelManager.loadLevel', async ({ page }) => {
@@ -503,13 +499,13 @@ test.describe('arena battle prep', () => {
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
-    await openPreparation(page, 'Крепость');
+    await openPreparation(page, 'Два лекаря');
 
     await clickSceneEntity(page, 'Громила');
-    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('165');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('150');
 
     await clickSceneEntity(page, 'Громила 2');
-    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('160');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('145');
   });
 
   test('layout: inspector над footer в #battle-script-flow; состав в #tab-party (Sprint 42 D: threats убран)', async ({ page }) => {
@@ -556,7 +552,7 @@ test.describe('arena battle prep', () => {
     expect(footerNode.text).not.toContain('ФОКУС ГЕРОЯ');
   });
 
-  test('первый skill automation lesson скрывает шаблоны; после урока видны все 4', async ({ page }) => {
+  test('первый skill automation lesson оставляет right panel preview-only', async ({ page }) => {
     await page.addInitScript((saveData) => {
       const save = { ...saveData, firstEditorTutorialSeen: false, skillAutomationLessonSeen: false };
       localStorage.clear();
@@ -571,6 +567,7 @@ test.describe('arena battle prep', () => {
     await expect(inspector).toBeVisible();
     await expect(inspector.locator('[data-skill-automation-lesson="true"]')).toBeVisible();
     await expect(inspector.locator('[data-prep-template]')).toHaveCount(0);
+    await expect(inspector.locator('[data-right-panel-editor-preview-only="true"]')).toBeVisible();
 
     await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
@@ -579,7 +576,8 @@ test.describe('arena battle prep', () => {
     });
     await page.locator('#tab-party [data-prep-char="archer"]').click();
 
-    await expect(inspector.locator('[data-prep-template]')).toHaveCount(4);
+    await expect(inspector.locator('[data-prep-template]')).toHaveCount(0);
+    await expect(inspector.locator('[data-right-panel-editor-preview-only="true"]')).toBeVisible();
   });
 
   // ── Sprint 41: layout v3 — состав в #tab-party, drag-resize, видимость героев ──

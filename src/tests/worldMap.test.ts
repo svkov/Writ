@@ -16,7 +16,7 @@ function makeMap(store?: Map<string, string>) {
 }
 
 describe('worldMap chapter 2 progression', () => {
-  it('ведёт Chapter 1 main path к Крепости и Командиру без обязательной арены', () => {
+  it('ведёт Chapter 1 main path через новые L3/L4/L5/L6 без обязательной арены', () => {
     const wm = makeMap();
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s1');
 
@@ -33,7 +33,11 @@ describe('worldMap chapter 2 progression', () => {
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s4');
 
     wm.markCompleted('s4');
+    expect(wm.getState('s4b')).toBe('available');
     expect(wm.getState('farm1')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s4b');
+
+    wm.markCompleted('s4b');
     expect(wm.getState('boss1')).toBe('available');
     expect(wm.getSuggestedMainPathNode()?.id).toBe('boss1');
   });
@@ -44,7 +48,9 @@ describe('worldMap chapter 2 progression', () => {
     wm.markCompleted('s2');
     wm.markCompleted('s3');
 
-    expect(wm.getSuggestedMainPathNode('s4')?.id).toBe('boss1');
+    expect(wm.getSuggestedMainPathNode('s4')?.id).toBe('s4b');
+    wm.markCompleted('s4');
+    expect(wm.getSuggestedMainPathNode('s4b')?.id).toBe('boss1');
   });
 
   it('открывает узлы главы 2 цепочкой после boss1', () => {
@@ -88,6 +94,24 @@ describe('worldMap persistence', () => {
     const wm2 = makeMap(store);
     expect(wm2.getState('s1')).toBe('completed');
     expect(wm2.getState('s2')).toBe('available');
+  });
+
+  it('мигрирует старый сейв: completed s4 открывает новый промежуточный s4b', () => {
+    const store = makeStorage();
+    store.set(WORLDMAP_STORAGE_KEY, JSON.stringify({
+      nodes: {
+        s1: 'completed',
+        s2: 'completed',
+        s3: 'completed',
+        s4: 'completed',
+        boss1: 'locked',
+      },
+    }));
+
+    const wm = makeMap(store);
+
+    expect(wm.getState('s4b')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s4b');
   });
 
   it('reset() сбрасывает состояние в памяти и персистит дефолт', () => {

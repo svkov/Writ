@@ -21,7 +21,7 @@ src/
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
     inputSystem.ts      # ввод: active battle entity, Tab — цель выбранного героя,
-                        #   Space/1/2 — manual actions, KeyZ/KeyX/KeyC — выбор героев,
+                        #   Space + KeyQ…KeyT — manual actions, Digit1…Digit5 — выбор героев,
                         #   клик мышью по Canvas
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
@@ -53,7 +53,7 @@ src/
     equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
     feedbackButton.ts   # глобальная кнопка фидбека: форма, screen/levelId context и отправка через analytics tracker
     heroPortraits.ts    # процедурные SVG-портреты героев для титула и Мастерской
-    uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, вкладки Q/W/E, слоты кулдаунов
+    uiManager.ts        # DOM-интерфейс: скорость времени, battle-controls, кликовые вкладки, слоты кулдаунов
                         #   + текущее screen/levelId context для фидбек-канала
                         #   + planning-режим: fillPartyTabForPrep заполняет #tab-party prep-карточками,
                         #     #battle-script-panel.planning-mode + initRightPanelResizeHandle
@@ -163,7 +163,7 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 
 ## Режимы управления
 
-**Ручной режим** (скрипт не запущен): все сущности с компонентом `charId` + `side === 'player'` пассивны и действуют только через manual input. `InputSystem` хранит одну active battle entity: `Space` запускает базовую атаку выбранного героя, `Digit1/2/...` запускают его skill slots, `Tab` и клик по врагу меняют цель выбранного героя. `KeyZ/KeyX/KeyC` выбирают героев 1-3 только в battle mode и не срабатывают в `input/select/textarea`. Тестовые сущности без `charId` продолжают авто-атаковать — тесты не ломаются.
+**Ручной режим** (скрипт не запущен): все сущности с компонентом `charId` + `side === 'player'` пассивны и действуют только через manual input. `InputSystem` хранит одну active battle entity: `Space` запускает базовую атаку выбранного героя, `KeyQ/KeyW/KeyE/KeyR/KeyT` запускают его skill slots, `Tab` и клик по врагу меняют цель выбранного героя. `Digit1`…`Digit5` выбирают героев 1-5 только в battle mode и не срабатывают в `input/select/textarea`. Тестовые сущности без `charId` продолжают авто-атаковать — тесты не ломаются.
 
 **Режим автозапуска**: `PrepResult.autoMode` → `pendingAutoMode` в `main.ts`. В `onPartyCreated`, если `pendingAutoMode === true` → `scriptEngine.start()` + `nodeEditor.syncUI()`. В `onBeforeLoad` всегда вызывается `scriptEngine.stop()`.
 
@@ -173,10 +173,12 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 
 `#bottom-bar` имеет `position: fixed; bottom: 0` — **перекрывает** игровую область, не сжимает. Canvas занимает всё пространство ниже top-bar.
 
-Три вкладки (горячие клавиши по физической позиции через `e.code`):
-- `KeyQ` → `#tab-skills` — слоты скиллов текущего персонажа
-- `KeyW` → `#tab-script` — нодовый редактор
-- `KeyE` → `#tab-party` — список союзников с HP-барами
+Три вкладки переключаются кликом:
+- `#tab-skills` — слоты скиллов текущего персонажа
+- `#tab-script` — нодовый редактор
+- `#tab-party` — список союзников с HP-барами
+
+Интерфейсные hotkeys для `Q/W/E` временно отключены: эти физические клавиши зарезервированы под manual skill slots.
 
 **Конвенция хоткеев**: всегда `e.code`, не `e.key` — не зависит от раскладки клавиатуры.
 

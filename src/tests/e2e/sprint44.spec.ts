@@ -86,8 +86,14 @@ test.describe('Sprint 44 — linear Chapter 1 and honest skill branches', () => 
     await expect(page.locator('[data-worldmap-optional="true"]')).toContainText('Необязательная тренировка');
     await expect(page.locator('[data-worldmap-optional="true"]')).toContainText('Крепости и Командиру');
 
-    await openPreparation(page, 'Крепость');
+    await openPreparation(page, 'Два лекаря');
     await startBattleFromPreparation(page);
+    await forceVictory(page);
+    await expect(page.locator('[data-postbattle-card="next-step"]')).toContainText('Страж у ворот');
+    await closeResultOverlay(page, 'ГЛАВА 1');
+
+    await openPreparation(page, 'Страж у ворот');
+    await startBattleFromPreparation(page, { autoMode: true });
     await forceVictory(page);
     await expect(page.locator('[data-postbattle-card="next-step"]')).toContainText('Командир крепости');
     await closeResultOverlay(page, 'ГЛАВА 1');

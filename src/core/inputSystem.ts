@@ -4,10 +4,16 @@ import { ecs } from '../core/ecs';
 import { TransformComponent, TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent, SkillComponent } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 
-export const HERO_SELECT_HOTKEYS = ['KeyZ', 'KeyX', 'KeyC'] as const;
+export const HERO_SELECT_HOTKEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] as const;
+export const SKILL_SLOT_HOTKEYS = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT'] as const;
 
 export function getHeroSelectHotkeyIndex(code: string): number | null {
   const index = HERO_SELECT_HOTKEYS.findIndex(key => key === code);
+  return index === -1 ? null : index;
+}
+
+export function getSkillSlotHotkeyIndex(code: string): number | null {
+  const index = SKILL_SLOT_HOTKEYS.findIndex(key => key === code);
   return index === -1 ? null : index;
 }
 
@@ -75,6 +81,14 @@ class InputSystem {
         return;
       }
 
+      const skillIndex = getSkillSlotHotkeyIndex(e.code);
+      if (skillIndex !== null) {
+        if (!this.battleMode || !this.manualActionsEnabled || e.ctrlKey || e.metaKey || isTextEntryTarget(e.target)) return;
+        e.preventDefault();
+        this.activateSkillSlot(skillIndex);
+        return;
+      }
+
       if (e.code === 'Tab') {
         e.preventDefault();
         battleSystem.recordManualInput();
@@ -86,12 +100,6 @@ class InputSystem {
         e.preventDefault();
         if (!this.manualActionsEnabled) return;
         this.triggerBasicAttack();
-      } else if (e.code === 'Digit1') {
-        if (!this.manualActionsEnabled) return;
-        this.activateSkillSlot(0);
-      } else if (e.code === 'Digit2') {
-        if (!this.manualActionsEnabled) return;
-        this.activateSkillSlot(1);
       }
     });
 

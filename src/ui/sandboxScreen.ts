@@ -10,8 +10,10 @@ interface SandboxConfig {
 const ENEMY_SETUPS = [
   { levelId: 1, label: 'Громила' },
   { levelId: 2, label: 'Громила + Лекарь' },
-  { levelId: 3, label: 'Громила + Страж + Лекарь' },
-  { levelId: 4, label: 'Полная группа' },
+  { levelId: 3, label: 'Лекарь + 2 Громилы' },
+  { levelId: 4, label: '2 Лекаря + 2 Громилы' },
+  { levelId: 5, label: 'Громила + Страж + Лекарь' },
+  { levelId: 6, label: 'Колдун и лекаря' },
 ];
 
 export function showSandboxScreen(): Promise<SandboxConfig | null> {

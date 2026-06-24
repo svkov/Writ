@@ -6,6 +6,36 @@
 
 ---
 
+## Спринт 47 — Unblock fixes после плейтеста 43-46
+
+**Тема:** убрать P1-трение из owner-плейтеста 43-46 до следующего внешнего показа: хоткеи, ранний баланс, третий skill slot, дублирование редактора и устаревшие кнопки.
+
+- [x] **Hotkeys remap** — герои выбираются через `Digit1`…`Digit5`, навыки активного героя запускаются через `KeyQ`…`KeyT`, интерфейсные hotkeys `KeyQ/KeyW/KeyE` временно отключены.
+- [x] **Skill slot 3+** — общий skill-slot routing работает для третьего и следующих навыков; "Осколки" Лиры запускаются кликом и `KeyE`.
+- [x] **Мягкая лестница Главы 1** — L3 = `Лекарь + 2 Громилы`, L4 = `2 Лекаря + 2 Громилы`; старые уровни с колдунами сдвинуты ниже, добавлены новые узлы Главы 1 и миграция completed-узлов старых save states.
+- [x] **Один editing surface** — right panel в prep оставлен как guidance/preview only; priority/rules редактируются через основной script editor.
+- [x] **Priority lesson без magic button** — кнопка "Лекарь выше Громилы" удалена; игрок меняет priority через существующий control.
+- [x] **Script screen cleanup** — устаревшая кнопка "Запустить" удалена.
+- [x] **Regression coverage** — обновлены unit/E2E по hotkeys, skill slot 3, новой лестнице L3/L4, preview-only right panel и отсутствию устаревших кнопок.
+
+### Тест-кейсы Sprint 47
+
+- [x] В бою `Digit1`…`Digit5` выбирают героев, `KeyQ`…`KeyT` запускают навыки активного героя (unit + auto E2E: Sprint 43).
+- [x] `KeyQ/KeyW/KeyE` больше не переключают интерфейсные вкладки во время обычного боя/редактора (auto E2E: Sprint 43).
+- [x] Третий навык Лиры после прокачки "Осколков" запускается хоткеем и кликом (auto E2E: Sprint 43).
+- [x] Новый профиль проходит L3 (`Лекарь + 2 Громилы`) и L4 (`2 Лекаря + 2 Громилы`) без обязательной арены; колдуны появляются позже (unit + auto E2E: Chapter 1/Sprint 44).
+- [x] В prep/editor нет двух равноправных мест редактирования одного скрипта (auto E2E: arena prep/Sprint 46).
+- [x] Нет кнопки "Лекарь выше Громилы"; игрок меняет priority order через основной control (auto E2E: Sprint 46).
+- [x] На script screen нет бесполезной кнопки "Запустить" (auto E2E: Sprint 46).
+
+**Проверки:** `npm test` 299/299 PASS · `npm run lint:docs` PASS · `npm run lint:exports` PASS · `npm run lint:process` PASS · `npm run lint:feedback` PASS · `npm run build` PASS · fresh Vite `http://localhost:5173/` · `npm run test:e2e` 108/108 PASS.
+
+**Отклонения от дока:** нет. `scriptEngine` execution semantics и `version:3`/parallel-default-rule-semantics не менялись.
+
+→ [reference/post-sprint46-unblock-fixes.md](design/reference/post-sprint46-unblock-fixes.md)
+
+---
+
 ## Спринт 46 — Приоритеты атак и параллельные правила
 
 **Тема:** после первого skill automation игрок учится задавать priority targets ("Лекарь выше Громилы"), а правила в novice UI читаются как независимые action cards с явным объяснением arbitration.

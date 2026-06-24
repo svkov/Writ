@@ -26,6 +26,13 @@ const manualWinSave = {
   })),
 };
 
+const archerShrapnelSave = {
+  ...manualTeamSave,
+  states: manualTeamSave.states.map(state => state.id === 'archer'
+    ? { ...state, skillPoints: 2, unlockedNodes: ['archer_volley_1', 'archer_volley_2'] }
+    : state),
+};
+
 async function pressPhysical(page: Page, code: string) {
   await page.evaluate((physicalCode) => {
     window.dispatchEvent(new KeyboardEvent('keydown', {
@@ -80,8 +87,21 @@ async function heroCooldown(page: Page, charId: string, component: 'cooldown' | 
   }, { charId, component });
 }
 
+async function activeSkillCooldown(page: Page, charId: string, skillId: string) {
+  return page.evaluate(async ({ charId: targetCharId, skillId: targetSkillId }) => {
+    // @ts-expect-error browser-side Vite source import
+    const { ecs } = await import('/src/core/ecs.ts');
+    const hero = ecs.getEntities().find((entity: any) =>
+      (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId === targetCharId &&
+      (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side === 'player',
+    );
+    const activeSkills = hero ? ecs.getComponent(hero, 'activeSkills') as { skills: Array<{ id: string; currentCd: number }> } | undefined : null;
+    return activeSkills?.skills.find(skill => skill.id === targetSkillId)?.currentCd ?? null;
+  }, { charId, skillId });
+}
+
 test.describe('Sprint 43 — честный ручной режим команды', () => {
-  test('active hero можно выбрать мышью и KeyZ/KeyX; Space атакует выбранным героем', async ({ page }) => {
+  test('active hero можно выбрать мышью и Digit1/Digit2; Space атакует выбранным героем', async ({ page }) => {
     await loadBattleDirect(page, {
       autoMode: false,
       levelId: 2,
@@ -90,7 +110,7 @@ test.describe('Sprint 43 — честный ручной режим команд
     });
 
     await expect(page.locator('[data-active-hero-indicator="archer"]')).toBeVisible();
-    await pressPhysical(page, 'KeyX');
+    await pressPhysical(page, 'Digit2');
     await expect(page.locator('[data-active-hero-indicator="healer"]')).toBeVisible();
 
     const beforeFreyaAttack = await enemyHp(page);
@@ -100,13 +120,13 @@ test.describe('Sprint 43 — честный ручной режим команд
 
     await clickHeroOnCanvas(page, 'archer');
     await expect(page.locator('[data-active-hero-indicator="archer"]')).toBeVisible();
-    await pressPhysical(page, 'KeyX');
+    await pressPhysical(page, 'Digit2');
     await expect(page.locator('[data-active-hero-indicator="healer"]')).toBeVisible();
-    await pressPhysical(page, 'KeyZ');
+    await pressPhysical(page, 'Digit1');
     await expect(page.locator('[data-active-hero-indicator="archer"]')).toBeVisible();
   });
 
-  test('KeyZ/KeyX/KeyC не срабатывают в input и вне battle mode', async ({ page }) => {
+  test('Digit1/Digit2/Digit3 не срабатывают в input и вне battle mode', async ({ page }) => {
     await loadBattleDirect(page, {
       autoMode: false,
       levelId: 2,
@@ -120,12 +140,12 @@ test.describe('Sprint 43 — честный ручной режим команд
       input.id = 'hero-hotkey-probe';
       document.body.appendChild(input);
       input.focus();
-      input.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX', key: 'x', bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2', bubbles: true }));
     });
     await expect(page.locator('[data-active-hero-indicator="archer"]')).toBeVisible();
 
     await page.evaluate(() => document.getElementById('hero-hotkey-probe')?.remove());
-    await pressPhysical(page, 'KeyX');
+    await pressPhysical(page, 'Digit2');
     await expect(page.locator('[data-active-hero-indicator="healer"]')).toBeVisible();
 
     await page.evaluate(async () => {
@@ -133,7 +153,7 @@ test.describe('Sprint 43 — честный ручной режим команд
       const { inputSystem } = await import('/src/core/inputSystem.ts');
       inputSystem.setBattleMode(false);
     });
-    await pressPhysical(page, 'KeyC');
+    await pressPhysical(page, 'Digit3');
     await expect(page.locator('[data-active-hero-indicator="healer"]')).toBeVisible();
   });
 
@@ -145,15 +165,15 @@ test.describe('Sprint 43 — честный ручной режим команд
       saveData: manualTeamSave,
     });
 
-    await pressPhysical(page, 'KeyX');
+    await pressPhysical(page, 'Digit2');
     await expect(page.locator('[data-skill-slot="basic_attack_healer"][data-skill-hotkey="Space"]')).toBeVisible();
-    await expect(page.locator('[data-skill-slot="passive_healer"][data-skill-hotkey="1"]')).toBeVisible();
+    await expect(page.locator('[data-skill-slot="passive_healer"][data-skill-hotkey="Q"]')).toBeVisible();
     await page.locator('[data-skill-slot="passive_healer"]').click();
     expect((await heroCooldown(page, 'healer', 'skill'))?.currentCd).toBeGreaterThan(0);
 
-    await pressPhysical(page, 'KeyC');
+    await pressPhysical(page, 'Digit3');
     await expect(page.locator('[data-skill-slot="basic_attack_paladin"][data-skill-hotkey="Space"]')).toBeVisible();
-    await expect(page.locator('[data-skill-slot="passive_paladin"][data-skill-hotkey="1"]')).toBeVisible();
+    await expect(page.locator('[data-skill-slot="passive_paladin"][data-skill-hotkey="Q"]')).toBeVisible();
     const beforeEitanAttack = await enemyHp(page);
     await page.keyboard.press('Space');
     await expect.poll(() => enemyHp(page)).toBeLessThan(beforeEitanAttack ?? 0);
@@ -169,7 +189,7 @@ test.describe('Sprint 43 — честный ручной режим команд
       saveData: manualWinSave,
     });
     await page.keyboard.press('Space');
-    await pressPhysical(page, 'KeyX');
+    await pressPhysical(page, 'Digit2');
     await page.keyboard.press('Space');
     await waitForResultOverlay(page);
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
@@ -186,7 +206,7 @@ test.describe('Sprint 43 — честный ручной режим команд
       selectedCharIds: ['archer', 'healer'],
       saveData: manualWinSave,
     });
-    await page.keyboard.press('Digit2');
+    await page.keyboard.press('KeyW');
     await waitForResultOverlay(page);
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
     const l3ScriptRunning = await page.evaluate(async () => {
@@ -195,5 +215,59 @@ test.describe('Sprint 43 — честный ручной режим команд
       return scriptEngine.isRunning();
     });
     expect(l3ScriptRunning).toBe(false);
+  });
+
+  test('KeyQ/KeyW/KeyE запускают skill slots и не переключают интерфейсные вкладки', async ({ page }) => {
+    await loadBattleDirect(page, {
+      autoMode: false,
+      levelId: 2,
+      selectedCharIds: ['archer', 'healer'],
+      saveData: manualTeamSave,
+    });
+
+    await page.evaluate(() => {
+      (document.querySelector('.tab-btn[data-tab="party"]') as HTMLButtonElement | null)?.click();
+    });
+    await expect(page.locator('#tab-party')).toHaveClass(/active/);
+
+    await page.keyboard.press('KeyQ');
+    await expect(page.locator('#tab-party')).toHaveClass(/active/);
+    expect(await activeSkillCooldown(page, 'archer', 'precise_shot')).toBeGreaterThan(0);
+
+    await pressPhysical(page, 'Digit2');
+    await page.keyboard.press('KeyQ');
+    await expect(page.locator('#tab-party')).toHaveClass(/active/);
+    expect((await heroCooldown(page, 'healer', 'skill'))?.currentCd).toBeGreaterThan(0);
+  });
+
+  test('третий skill slot Лиры запускает Осколки кликом и KeyE', async ({ page }) => {
+    await loadBattleDirect(page, {
+      autoMode: false,
+      levelId: 2,
+      selectedCharIds: ['archer', 'healer'],
+      saveData: archerShrapnelSave,
+    });
+
+    await pressPhysical(page, 'Digit1');
+    const shrapnelSlot = page.locator('[data-skill-slot="shrapnel"][data-skill-hotkey="E"]');
+    await expect(shrapnelSlot).toBeVisible();
+
+    await shrapnelSlot.click();
+    expect(await activeSkillCooldown(page, 'archer', 'shrapnel')).toBeGreaterThan(0);
+
+    await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { ecs } = await import('/src/core/ecs.ts');
+      const archer = ecs.getEntities().find((entity: any) =>
+        (ecs.getComponent(entity, 'charId') as { charId: string } | undefined)?.charId === 'archer' &&
+        (ecs.getComponent(entity, 'faction') as { side: string } | undefined)?.side === 'player',
+      );
+      const activeSkills = archer ? ecs.getComponent(archer, 'activeSkills') as { skills: Array<{ id: string; currentCd: number }> } | undefined : null;
+      const shrapnel = activeSkills?.skills.find(skill => skill.id === 'shrapnel');
+      if (shrapnel) shrapnel.currentCd = 0;
+    });
+
+    await page.keyboard.press('KeyE');
+    expect(await activeSkillCooldown(page, 'archer', 'shrapnel')).toBeGreaterThan(0);
   });
 });

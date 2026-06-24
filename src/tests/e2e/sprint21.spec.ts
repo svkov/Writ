@@ -119,7 +119,7 @@ test.describe('Спринт 21 — Chapter 2', () => {
       if (!getTree('zara')) throw new Error('tree missing');
 
       void showPreparationScreen({
-        levelId: 5,
+        levelId: 7,
         missionName: 'Тест Главы 2',
         missionEnemies: '2 Болотника + Шаман',
         scripts: new Map<string, []>(roster.getUnlocked().map((state: { id: string }) => [state.id, []])),

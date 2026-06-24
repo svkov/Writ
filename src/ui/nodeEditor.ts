@@ -11,8 +11,8 @@ import {
   appendActionControls,
   appendConditionControls,
   appendRuleAnalyzerFeedback,
+  createEditablePriorityList,
   createRuleArbitrationNote,
-  createReadonlyPriorityRow,
 } from './scriptEditorControls';
 
 let ruleCounter = 0;
@@ -37,7 +37,6 @@ export interface PartyMember {
 }
 
 class NodeEditor {
-  private runBtn: HTMLElement | null = null;
   private rulesList: HTMLElement | null = null;
   private charTabsEl: HTMLElement | null = null;
   private addRuleBtn: HTMLElement | null = null;
@@ -74,7 +73,6 @@ class NodeEditor {
           <button id="view-flow-btn" style="${SBTN('background:#252525;color:#888;border:1px solid #444;')}">⤷ Поток</button>
         </div>
         <span id="readonly-badge" style="display:none;font-size:10px;color:#888;background:#252525;border:1px solid #444;border-radius:4px;padding:2px 7px;white-space:nowrap;">только просмотр</span>
-        <button id="script-run-btn" style="${BTN('background:#27ae60;color:#fff;')}">▶ Запустить</button>
       </div>
       <div style="margin:-2px 0 10px;font-size:11px;color:#8fa4bf;line-height:1.45;">
         Приоритет атаки выбирает цель. Атака и боевые приёмы применяются к ней.
@@ -87,7 +85,6 @@ class NodeEditor {
       </button>
     `;
 
-    this.runBtn        = container.querySelector('#script-run-btn');
     this.rulesList     = container.querySelector('#rules-list');
     this.charTabsEl    = container.querySelector('#char-tabs');
     this.addRuleBtn    = container.querySelector('#add-rule-btn');
@@ -97,7 +94,6 @@ class NodeEditor {
     this.viewFlowBtn   = container.querySelector('#view-flow-btn');
     this.prioritySummary = container.querySelector('#priority-summary');
 
-    this.runBtn?.addEventListener('click', () => this.toggleScript());
     this.addRuleBtn?.addEventListener('click', () => this.addRule());
     this.viewListBtn?.addEventListener('click', () => this.switchView('list'));
     this.viewFlowBtn?.addEventListener('click', () => this.switchView('flow'));
@@ -242,6 +238,17 @@ class NodeEditor {
     this.renderCurrentView();
   }
 
+  private enablePriorityMode() {
+    this.priorityMode = true;
+    this.targetPriorities = [{
+      id: makeRuleId(),
+      enabled: true,
+      selector: { type: 'target_priority', value: 'any' },
+    }];
+    this.syncRules();
+    this.renderCurrentView();
+  }
+
   private deleteRule(ruleId: string) {
     this.rules = this.rules.filter(r => r.id !== ruleId);
     this.syncRules();
@@ -277,27 +284,35 @@ class NodeEditor {
     this.rulesList.innerHTML = '';
     if (this.prioritySummary) {
       this.prioritySummary.innerHTML = '';
-      this.prioritySummary.style.display = this.priorityMode ? 'flex' : 'none';
+      this.prioritySummary.style.display = (this.priorityMode || !this.readOnly) ? 'flex' : 'none';
       if (this.priorityMode) {
         const title = document.createElement('div');
         title.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8ab4d8;';
         title.textContent = 'ПРИОРИТЕТ АТАКИ';
         this.prioritySummary.appendChild(title);
-        this.targetPriorities.forEach((priority, index) => {
-          const row = createReadonlyPriorityRow({
-            priority,
-            index,
-            enemyNames: this.enemyNames,
-            compact: true,
-          });
-          this.prioritySummary?.appendChild(row);
-        });
-        if (!this.readOnly) {
-          const hint = document.createElement('div');
-          hint.style.cssText = 'font-size:11px;color:#8fa4bf;';
-          hint.textContent = 'Приоритеты редактируются на экране подготовки.';
-          this.prioritySummary.appendChild(hint);
-        }
+        this.prioritySummary.appendChild(createEditablePriorityList({
+          priorities: this.targetPriorities,
+          enemyNames: this.enemyNames,
+          mode: 'full',
+          disabled: this.readOnly,
+          makePriorityId: makeRuleId,
+          onChange: () => {
+            this.syncRules();
+            this.renderCurrentView();
+          },
+        }));
+      } else if (!this.readOnly) {
+        const note = document.createElement('div');
+        note.style.cssText = 'font-size:11px;color:#8fa4bf;line-height:1.45;';
+        note.textContent = 'У героя старый пресет без P1/P2.';
+        this.prioritySummary.appendChild(note);
+
+        const enable = document.createElement('button');
+        enable.dataset.enablePriorityMode = this.selectedCharId ?? 'true';
+        enable.textContent = 'Включить P1/P2';
+        enable.style.cssText = BTN('background:#c6922b;color:#1f1606;align-self:flex-start;');
+        enable.addEventListener('click', () => this.enablePriorityMode());
+        this.prioritySummary.appendChild(enable);
       }
     }
     this.rules.forEach((rule, idx) => {
@@ -581,26 +596,7 @@ class NodeEditor {
     });
   }
 
-  // ── Run / Stop ─────────────────────────────────────────────────────────
-
-  private toggleScript() {
-    if (scriptEngine.isRunning()) scriptEngine.stop();
-    else scriptEngine.start();
-    this.updateRunBtn();
-    this.updateAutoTabIndicator();
-  }
-
-  private updateRunBtn() {
-    if (!this.runBtn) return;
-    const el = this.runBtn as HTMLElement;
-    if (scriptEngine.isRunning()) {
-      el.textContent = '⏹ Стоп';
-      el.style.background = '#c0392b';
-    } else {
-      el.textContent = '▶ Запустить';
-      el.style.background = '#27ae60';
-    }
-  }
+  // ── Running indicator ─────────────────────────────────────────────────
 
   private updateAutoTabIndicator() {
     const btn = document.querySelector<HTMLElement>('.tab-btn[data-tab="script"]');
@@ -609,7 +605,6 @@ class NodeEditor {
   }
 
   syncUI() {
-    this.updateRunBtn();
     this.updateAutoTabIndicator();
   }
 

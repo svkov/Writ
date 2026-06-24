@@ -50,7 +50,7 @@ const legacyV1Script = {
 };
 
 test.describe('Sprint 46 — target priorities and parallel-looking rules', () => {
-  test('guided priority lesson adds Лекарь above Громила and keeps action cards as novice path', async ({ page }) => {
+  test('priority lesson teaches via main editor without magic right-panel action', async ({ page }) => {
     await page.addInitScript((saveData) => {
       const save = {
         ...saveData,
@@ -81,22 +81,29 @@ test.describe('Sprint 46 — target priorities and parallel-looking rules', () =
     await expect(lesson).toContainText('Лекарь');
     await expect(lesson).toContainText('Ожидаемая цель');
     await expect(lesson).toContainText('выше Громила');
+    await expect(inspector.locator('[data-guided-add-healer-priority]')).toHaveCount(0);
+    await expect(inspector.locator('[data-right-panel-editor-preview-only="true"]')).toBeVisible();
 
-    await inspector.locator('[data-guided-add-healer-priority="archer"]').click();
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    const editor = page.locator('#tab-script');
+    await expect(editor.locator('[data-priority-row="1"]')).toBeVisible();
+    await editor.locator('[data-priority-row="1"] [data-control="priority-type"]').selectOption('enemy_class');
+    await editor.locator('[data-priority-row="1"] [data-control="priority-value"]').selectOption('support');
+    await editor.locator('[data-prep-add-priority="true"]').click();
+    await editor.locator('[data-priority-row="2"] [data-control="priority-type"]').selectOption('enemy_class');
+    await editor.locator('[data-priority-row="2"] [data-control="priority-value"]').selectOption('warrior');
+    await expect(editor.locator('[data-priority-row="1"] [data-control="priority-value"]')).toHaveValue('support');
+    await expect(editor.locator('[data-priority-row="2"] [data-control="priority-value"]')).toHaveValue('warrior');
 
-    await expect(inspector.locator('[data-target-priority-lesson="complete"]')).toBeVisible();
-    await expect(inspector.locator('[data-prep-priority-row="1"]')).toContainText('Лекарь');
-    await expect(inspector.locator('[data-prep-priority-row="2"]')).toContainText('Громила');
-
-    const actionCards = inspector.locator('[data-action-card]');
-    await expect(actionCards.first()).toContainText('КАРТОЧКА ДЕЙСТВИЯ');
-    await expect(inspector.locator('[data-rule-arbitration="true"]')).toContainText('За один тик герой выполняет одно действие');
+    await expect(inspector.locator('[data-action-card]')).toHaveCount(0);
 
     const advanced = inspector.locator('[data-advanced-sequence="true"]');
     await expect(advanced).toBeVisible();
     await expect(advanced).not.toHaveAttribute('open', '');
     await advanced.locator('summary').click();
     await expect(advanced.locator('[data-open-advanced-sequence="archer"]')).toBeVisible();
+    await expect(page.locator('#script-run-btn')).toHaveCount(0);
+    await expect(page.locator('#tab-script')).not.toContainText('Запустить');
   });
 
   test('battle flow shows selected priority, target name and fired rule', async ({ page }) => {

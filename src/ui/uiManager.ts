@@ -11,6 +11,7 @@ import {
   PREP_RIGHT_PANEL_WIDTH_MIN,
   type BattleSpeed,
 } from '../core/playerSettings';
+import { HERO_SELECT_HOTKEYS, SKILL_SLOT_HOTKEYS } from '../core/inputSystem';
 
 export type TimeScale = BattleSpeed;
 
@@ -26,18 +27,14 @@ const BASIC_ATTACK_SKILL: SkillDef = {
   id: 'basic_attack', key: 'Space', icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
 };
 
-const HERO_SELECT_KEYS: Record<number, string> = {
-  0: 'Z',
-  1: 'X',
-  2: 'C',
-};
+const SKILL_SLOT_KEYS = SKILL_SLOT_HOTKEYS.map(code => code.replace('Key', ''));
 
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
-  healer: { id: 'passive_healer', key: '1', icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
-  paladin: { id: 'passive_paladin', key: '1', icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
-  zara: { id: 'passive_zara', key: '1', icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · КД 5с' },
-  kaios: { id: 'passive_kaios', key: '1', icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком HP · КД 5с' },
-  grim: { id: 'passive_grim', key: '1', icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · КД 9с' },
+  healer: { id: 'passive_healer', key: SKILL_SLOT_KEYS[0], icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
+  paladin: { id: 'passive_paladin', key: SKILL_SLOT_KEYS[0], icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
+  zara: { id: 'passive_zara', key: SKILL_SLOT_KEYS[0], icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · КД 5с' },
+  kaios: { id: 'passive_kaios', key: SKILL_SLOT_KEYS[0], icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком HP · КД 5с' },
+  grim: { id: 'passive_grim', key: SKILL_SLOT_KEYS[0], icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · КД 9с' },
 };
 
 const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
@@ -291,13 +288,6 @@ export class UIManager {
         const tabId = (btn as HTMLElement).dataset.tab;
         if (tabId) this.switchTab(tabId);
       });
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if (e.target instanceof Element && e.target.matches('input, select, textarea')) return;
-      if (e.code === 'KeyQ') this.switchTab('skills');
-      else if (e.code === 'KeyW') this.switchTab('script');
-      else if (e.code === 'KeyE') this.switchTab('party');
     });
 
     void tabContents; // used via CSS id matching
@@ -584,7 +574,7 @@ export class UIManager {
       extraSkills.forEach((skill, index) => {
         this.initActiveSlot({
           id: skill.id,
-          key: String(index + 2),
+          key: SKILL_SLOT_KEYS[index + 1],
           icon: skill.icon,
           name: skill.name,
           desc: skill.description ?? skill.name,
@@ -611,7 +601,7 @@ export class UIManager {
     if (!skillBar) return;
     const name = this.partyMemberEls.get(entityId)?.querySelector('[data-party-member-name]')?.textContent ?? charId;
     const index = [...this.partyMemberEls.keys()].findIndex(id => id === entityId);
-    const keyLabel = HERO_SELECT_KEYS[index] ? `Key${HERO_SELECT_KEYS[index]}` : 'клик';
+    const keyLabel = HERO_SELECT_HOTKEYS[index] ?? 'клик';
     const indicator = document.createElement('div');
     indicator.className = 'active-hero-indicator';
     indicator.dataset.activeHeroIndicator = charId;
@@ -632,7 +622,7 @@ export class UIManager {
     getCharacterSkillDefs('archer').forEach((skill, index) => {
       this.initActiveSlot({
         id: skill.id,
-        key: String(index + 1),
+        key: SKILL_SLOT_KEYS[index],
         icon: skill.icon,
         name: skill.name,
         desc: skill.description ?? skill.name,

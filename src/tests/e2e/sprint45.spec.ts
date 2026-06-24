@@ -26,9 +26,10 @@ test.describe('Sprint 45 — first skill automation without presets', () => {
     const inspector = page.locator('[data-prep-inspector-mode="auto"]');
     await expect(inspector.locator('[data-skill-automation-lesson="true"]')).toBeVisible();
     await expect(inspector.locator('[data-prep-template]')).toHaveCount(0);
-    await expect(inspector.locator('[data-prep-templates-hidden="first-skill-lesson"]')).toBeVisible();
+    await expect(inspector.locator('[data-right-panel-editor-preview-only="true"]')).toBeVisible();
 
-    const ruleRow = inspector.locator('.rule-row').first();
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    const ruleRow = page.locator('#tab-script .rule-row').first();
     await ruleRow.locator('[data-control="condition-subject"]').selectOption('skill');
     await ruleRow.locator('[data-control="condition-param"]').selectOption('precise_shot');
 
