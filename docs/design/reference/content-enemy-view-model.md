@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, content, ui]
 size: L
-status: ready
+status: done
 ---
 
 # content-enemy-view-model — Один владелец enemy display facts
@@ -116,13 +116,22 @@ UI только отображал готовую модель.
 
 ## Проверка
 
-- [ ] Unit golden: L2, L4 duplicate enemies, Chapter 2 boss.
-- [ ] `enemyViewModel.test.ts` или эквивалентный content contract test
+- [x] Unit golden: L2, L4 duplicate enemies, Chapter 2 boss.
+- [x] `enemyViewModel.test.ts` или эквивалентный content contract test
       подтверждает прежние facts, counts, stats and immutable arrays.
-- [ ] `levelManager.test.ts` подтверждает прежний `entityId -> EnemyViewModel`
+- [x] `levelManager.test.ts` подтверждает прежний `entityId -> EnemyViewModel`
       mapping после spawn-а.
-- [ ] `arena-battle-prep` targeted E2E зелёный.
-- [ ] World-map smoke/targeted E2E подтверждает прежний encounter summary/cards.
-- [ ] `npm test`, `npm run lint:process`, `npm run lint:docs` зелёные.
+- [x] `arena-battle-prep` targeted E2E зелёный.
+- [x] World-map smoke/targeted E2E подтверждает прежний encounter summary/cards.
+- [x] `npm test`, `npm run lint:process`, `npm run lint:docs` зелёные.
 - [ ] Manual QA: world-map preview, prep compact/hover card, battle target names
       and replay target names совпадают с baseline.
+
+## Исход:
+
+Сработало на уровне contract extraction: `EnemyViewModel` /
+`EncounterViewModel` стали единым Content Catalog builder-ом для summary,
+aggregate preview, duplicate-name lookup и per-entity runtime cards. Runtime
+content facts, encounters, stats, rewards и UI selectors не менялись.
+Проверки прошли: `npm test`, build, lint/process/export checks, fresh Vite
+targeted `arena-battle-prep` + `chapter1-smoke` E2E.

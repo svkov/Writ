@@ -88,86 +88,6 @@ describe('getLevelEnemyCards', () => {
   });
 });
 
-describe('enemy card golden fixtures before Content enemy view-model', () => {
-  it('фиксирует L2 healer preview как baseline для будущего EnemyViewModel', () => {
-    expect(getLevelEnemyCards(2)).toEqual([
-      {
-        name: 'Лекарь',
-        roleLabel: 'Лечит',
-        summary: 'Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.',
-        focusHint: 'Сначала выбери его целью.',
-        count: 1,
-        hp: 90,
-        atk: 6,
-        def: 4,
-        characterClass: 'support',
-        attackType: 'magic',
-        rank: undefined,
-        tactics: ['Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.'],
-        weaknesses: undefined,
-      },
-    ]);
-  });
-
-  it('фиксирует L4 duplicate enemy cards: aggregate preview и per-entity факты', () => {
-    expect(getLevelEnemyCards(4)).toEqual([
-      {
-        name: 'Лекарь ×2',
-        roleLabel: 'Лечит',
-        summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
-        focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
-        count: 2,
-        hp: 88,
-        atk: 6,
-        def: 4,
-        characterClass: 'support',
-        attackType: 'magic',
-        rank: undefined,
-        tactics: ['Возвращает здоровье всей передней линии, пока стоит в живых.'],
-        weaknesses: undefined,
-      },
-    ]);
-
-    levelManager.loadLevel(4, ['archer'], 'Тест', 's4');
-    const cardsByName = new Map(
-      ecs.getEntities()
-        .filter(entity => ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'enemy')
-        .map(entity => [
-          ecs.getComponent<NameComponent>(entity, 'name')?.name ?? '',
-          levelManager.getEnemyCardByEntityId(entity.id),
-        ]),
-    );
-
-    expect(cardsByName.get('Громила')).toMatchObject({ name: 'Громила', count: 1, hp: 150, atk: 17, def: 8 });
-    expect(cardsByName.get('Громила 2')).toMatchObject({ name: 'Громила 2', count: 1, hp: 145, atk: 17, def: 8 });
-    expect(cardsByName.get('Лекарь')).toMatchObject({ name: 'Лекарь', count: 1, hp: 88, roleLabel: 'Лечит' });
-    expect(cardsByName.get('Лекарь 2')).toMatchObject({ name: 'Лекарь 2', count: 1, hp: 88, roleLabel: 'Лечит' });
-  });
-
-  it('фиксирует Chapter 2 boss card без изменения boss facts', () => {
-    expect(getLevelEnemyCards(10)).toEqual([
-      {
-        name: 'Маршал бездны',
-        roleLabel: 'Фазовый босс',
-        summary: 'Меняет стойку по HP: сначала жжёт, потом уходит в summon+shield, а в финале травит.',
-        focusHint: 'Смотри на текущую фазу и меняй тип ответа по уязвимости босса.',
-        count: 1,
-        hp: 430,
-        atk: 24,
-        def: 14,
-        characterClass: 'mage',
-        attackType: 'magic',
-        rank: 'boss',
-        tactics: [
-          'Меняет стойку по HP: burn → summon+shield → poison',
-          'В каждой фазе уязвим к своему типу контр-атаки',
-        ],
-        weaknesses: ['Подстраивать фокус по фазе', 'Срывать щит до бурста'],
-      },
-    ]);
-  });
-});
-
 describe('layoutParty', () => {
   it('раскладывает 6 бойцов по двум рядам без наложения внутри ряда', () => {
     const slots = layoutParty([
@@ -265,6 +185,22 @@ describe('levelManager sprint 40 enemy card mapping', () => {
     expect(card2!.count).toBe(1);
     expect(card1!.hp).toBe(150);
     expect(card2!.hp).toBe(145);
+
+    const healer1 = byName.get('Лекарь');
+    const healer2 = byName.get('Лекарь 2');
+    expect(healer1 && healer2).toBeTruthy();
+    expect(healer1 ? levelManager.getEnemyCardByEntityId(healer1.id) : null).toMatchObject({
+      name: 'Лекарь',
+      count: 1,
+      hp: 88,
+      roleLabel: 'Лечит',
+    });
+    expect(healer2 ? levelManager.getEnemyCardByEntityId(healer2.id) : null).toMatchObject({
+      name: 'Лекарь 2',
+      count: 1,
+      hp: 88,
+      roleLabel: 'Лечит',
+    });
 
     expect(levelManager.getEnemyCardByEntityId('nonexistent-id')).toBeNull();
   });

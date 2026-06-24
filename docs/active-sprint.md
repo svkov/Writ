@@ -15,8 +15,9 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D2 — Text/Input domain
-закрыт и перенесён в [`completed-phases.md`](completed-phases.md#sprint-d2--textinput-domain).
+Нет активного разработческого спринта. Sprint D3 — Content enemy view-model
+реализован в отдельном worktree и перенесён в
+[`completed-phases.md`](completed-phases.md#sprint-d3--content-enemy-view-model).
 Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему
@@ -121,7 +122,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] Создать design-doc [`docs/design/reference/domain-test-baseline.md`](design/reference/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта; D1 закрыт.
 - [x] Создать design-doc [`docs/design/reference/text-input-domain.md`](design/reference/text-input-domain.md); D2 закрыт.
 - [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
-- [x] Создать design-doc [`docs/design/active/content-enemy-view-model.md`](design/active/content-enemy-view-model.md).
+- [x] Создать design-doc [`docs/design/reference/content-enemy-view-model.md`](design/reference/content-enemy-view-model.md); D3 закрыт.
 - [x] Создать design-doc [`docs/design/active/combat-trace-battle-summary.md`](design/active/combat-trace-battle-summary.md).
 - [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/persistence-registry.md`](design/backlog/persistence-registry.md), если storage slice не войдёт в первый пакет.

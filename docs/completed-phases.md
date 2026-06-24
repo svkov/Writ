@@ -6,6 +6,57 @@
 
 ---
 
+## Sprint D3 — Content enemy view-model
+
+**Тема:** enemy display facts собираются одним Content Catalog contract-ом:
+`EnemyViewModel` / `EncounterViewModel` строят summary, aggregate preview,
+duplicate-name lookup и per-entity runtime cards без изменения enemy content или
+UI selectors.
+
+- [x] **Enemy view-model contract** — добавлен `src/core/enemyViewModel.ts` с
+  pure builders `buildEnemyViewModel` / `buildEncounterViewModel`, clone-ом
+  `tactics`/`weaknesses`, fallback role/summary и duplicate-name aggregation.
+- [x] **Thin levelManager wrappers** — `getLevelEnemyCards`,
+  `getLevelEnemyCardByName`, `getLevelEnemySummary` и runtime
+  `entityId -> EnemyViewModel` mapping используют общий builder; старый
+  `LevelEnemyCard` оставлен compatibility alias-ом.
+- [x] **UI migration** — world map, arena prep, shared threat card и deprecated
+  `preparationScreen` принимают готовые `EnemyViewModel`/`EncounterViewModel`
+  данные без локальной сборки facts.
+- [x] **Regression coverage** — `enemyViewModel.test.ts` держит L2 healer, L4
+  duplicates, Chapter 2 boss и clone immutability; `levelManager.test.ts`
+  оставляет spawn mapping regression.
+- [x] **Док-гигиена D3** — новый `src/core/enemyViewModel.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/content-enemy-view-model.md](design/reference/content-enemy-view-model.md).
+
+### Тест-кейсы Sprint D3
+
+- [x] L2 preview показывает Лекаря с прежними roleLabel, summary, focusHint,
+  stats и tactics.
+- [x] L4 aggregate preview остаётся `Лекарь ×2`, а runtime hover-card по
+  entityId остаётся per-entity (`Лекарь`, `Лекарь 2`, `Громила`, `Громила 2`).
+- [x] Chapter 2 boss card сохраняет прежние boss facts, tactics и weaknesses.
+- [x] World-map и arena-prep получают одну `EncounterViewModel`/`EnemyViewModel`
+  shape; DOM selectors не менялись.
+- [x] Fresh Vite targeted E2E `arena-battle-prep` и world-map/prep smoke:
+  `arena-battle-prep` + `chapter1-smoke` прошли 22/22.
+- [ ] Manual QA world-map preview, prep hover card, battle/replay target names:
+  требует проверки человеком.
+
+**Проверки:** `npm test` 325/325 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · `npm run domain:import-boundary-report`
+PASS · fresh Vite `http://localhost:5173/` · targeted `arena-battle-prep` +
+`chapter1-smoke` E2E 22/22 PASS · `git diff --check` PASS.
+
+**Отклонения от дока:** нет. Runtime/content facts, encounters, stats, rewards
+и UI selectors не менялись; D3 ограничен contract extraction.
+
+→ [reference/content-enemy-view-model.md](design/reference/content-enemy-view-model.md)
+
+---
+
 ## Sprint D2 — Text/Input domain
 
 **Тема:** active production UI больше не хранит player-facing truth о кнопках:

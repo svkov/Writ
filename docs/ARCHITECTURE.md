@@ -24,6 +24,9 @@ src/
     inputSystem.ts      # ввод: active battle entity, Tab — цель выбранного героя,
                         #   Space + KeyQ…KeyT — manual actions, Digit1…Digit5 — выбор героев,
                         #   клик мышью по Canvas
+    enemyViewModel.ts   # чистый Content Catalog contract для enemy display facts:
+                        #   EnemyViewModel / EncounterViewModel, summary, duplicate-name
+                        #   aggregation и per-entity fallback без DOM/runtime ECS
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,

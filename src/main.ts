@@ -7,10 +7,10 @@ import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import {
+  getLevelEncounterViewModel,
   getLevelEnemyCards,
   getLevelEnemyNames,
   getLevelObjectives,
-  getLevelEnemySummary,
   isAutomationTutorialLocked,
   levelManager,
 } from './core/levelManager';
@@ -281,12 +281,13 @@ async function init() {
     uiManager.setTimeScale(0, false);
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
     levelManager.loadLevel(node.levelId, initialSelectedCharIds, node.name, nodeId, { startBattle: false });
+    const encounter = getLevelEncounterViewModel(node.levelId);
 
     const result = await showArenaPrepScreen({
       levelId: node.levelId,
       missionName: node.name,
-      missionEnemies: getLevelEnemySummary(node.levelId),
-      enemyCards: getLevelEnemyCards(node.levelId),
+      missionEnemies: encounter.summary,
+      enemyCards: encounter.enemies,
       objectives: getLevelObjectives(node.levelId),
       automationUnlocked: planningAutomationUnlocked,
       defaultAutoMode: roster.isAutomationUnlocked(),

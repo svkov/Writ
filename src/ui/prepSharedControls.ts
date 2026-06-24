@@ -1,4 +1,4 @@
-import type { LevelEnemyCard } from '../core/levelManager';
+import type { EnemyViewModel } from '../core/enemyViewModel';
 
 /**
  * Единственный builder карточки угрозы для аренa-prep и sandbox-prep.
@@ -6,12 +6,12 @@ import type { LevelEnemyCard } from '../core/levelManager';
  * `mode: 'scene'` — canvas-hover карточка (фиксируется по клику на врага).
  * `mode: 'compact'` — chip в правой панели «Угрозы и цели».
  *
- * Источник данных — один и тот же `LevelEnemyCard` (per-entity при scene,
+ * Источник данных — один и тот же `EnemyViewModel` (per-entity при scene,
  * агрегат по имени при compact), так что текст не расходится между двумя
  * способами отрисовки одной и той же угрозы.
  */
 export function createThreatCard(
-  enemy: LevelEnemyCard,
+  enemy: EnemyViewModel,
   mode: 'compact' | 'scene',
   options: { displayName?: string } = {},
 ): HTMLElement {

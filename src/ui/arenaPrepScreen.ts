@@ -1,7 +1,7 @@
 import { ecs } from '../core/ecs';
 import { FactionComponent, NameComponent, TransformComponent } from '../core/components';
 import { CHARACTER_DEFS, roster } from '../core/roster';
-import type { LevelEnemyCard } from '../core/levelManager';
+import type { EnemyViewModel } from '../core/enemyViewModel';
 import type { LevelObjective } from '../core/combatStats';
 import {
   normalizeCharacterScript,
@@ -32,13 +32,13 @@ interface ArenaPrepScreenOptions {
   levelId: number;
   missionName?: string;
   missionEnemies?: string;
-  enemyCards?: LevelEnemyCard[];
+  enemyCards?: EnemyViewModel[];
   objectives?: LevelObjective[];
   automationUnlocked?: boolean;
   defaultAutoMode?: boolean;
   automationLockReason?: string;
   initialSelectedCharIds?: string[];
-  getEnemyCardForEntity?: (entityId: string) => LevelEnemyCard | null;
+  getEnemyCardForEntity?: (entityId: string) => EnemyViewModel | null;
   onSelectionChanged?: (selectedCharIds: string[]) => void;
   onFocusCharacter?: (charId: string) => void;
   getScriptForChar?: (charId: string) => CharacterScriptInput;

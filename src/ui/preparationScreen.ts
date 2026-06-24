@@ -8,7 +8,8 @@ import type { CharacterScript, CharacterScriptInput } from '../core/scriptEngine
 import { renderFlowDiagram } from './flowRenderer';
 import { tooltipSystem } from './tooltipSystem';
 import { scriptLibrary } from '../core/scriptLibrary';
-import { getLevelEnemyNames, type LevelEnemyCard } from '../core/levelManager';
+import { getLevelEnemyNames } from '../core/levelManager';
+import type { EnemyViewModel } from '../core/enemyViewModel';
 import type { LevelObjective } from '../core/combatStats';
 import { createTemplateScript, RULE_TEMPLATES } from '../core/ruleTemplates';
 import type { RuleTemplateId } from '../core/ruleTemplates';
@@ -55,7 +56,7 @@ export function showPreparationScreen(options: {
   scripts: Map<string, CharacterScriptInput>;
   missionName?: string;
   missionEnemies?: string;
-  enemyCards?: LevelEnemyCard[];
+  enemyCards?: EnemyViewModel[];
   objectives?: LevelObjective[];
   automationUnlocked?: boolean;
   defaultAutoMode?: boolean;

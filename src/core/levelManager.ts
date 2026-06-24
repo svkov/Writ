@@ -28,6 +28,12 @@ import { showPostBattleOverlay } from '../ui/postBattleOverlay';
 import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
 import { resolvePostBattleLoot } from './postBattleRewards';
 import { shouldCelebrateFirstAutoWin } from './firstAutoWin';
+import {
+  buildEncounterViewModel,
+  buildEnemyViewModel,
+  type EncounterViewModel,
+  type EnemyViewModel,
+} from './enemyViewModel';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -543,127 +549,25 @@ const LEVELS: LevelDef[] = [
   },
 ];
 
-export interface LevelEnemyCard {
-  name: string;
-  roleLabel: string;
-  summary: string;
-  focusHint?: string;
-  count: number;
-  hp: number;
-  atk: number;
-  def: number;
-  characterClass?: CharacterClass;
-  attackType?: AttackType;
-  rank?: 'elite' | 'boss';
-  tactics: string[];
-  weaknesses?: string[];
-}
+export type LevelEnemyCard = EnemyViewModel;
 
-function normalizeEnemyPreviewName(name: string): string {
-  return name.replace(/\s+×\d+$/, '').replace(/\s+\d+$/, '');
-}
-
-function getFallbackRoleLabel(enemy: EnemyConfig): string {
-  if (enemy.characterClass === 'support') return 'Лечит';
-  if (enemy.characterClass === 'mage') return 'Опасный урон';
-  if (enemy.characterClass === 'warrior') return 'Крепкий фронт';
-  return 'Угроза';
-}
-
-function buildEnemyCardFromConfig(enemy: EnemyConfig): LevelEnemyCard {
-  const baseName = normalizeEnemyPreviewName(enemy.name);
-  const tactics = enemy.aiCard?.tactics
-    ? [...enemy.aiCard.tactics]
-    : [enemy.preview?.summary ?? `${baseName} давит фронт.`];
-  return {
-    name: enemy.name,
-    roleLabel: enemy.preview?.roleLabel ?? getFallbackRoleLabel(enemy),
-    summary: enemy.preview?.summary ?? tactics[0],
-    focusHint: enemy.preview?.focusHint,
-    count: 1,
-    hp: enemy.hp,
-    atk: enemy.atk,
-    def: enemy.def,
-    characterClass: enemy.characterClass,
-    attackType: enemy.attackType,
-    rank: enemy.aiCard?.rank,
-    tactics,
-    weaknesses: enemy.aiCard?.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
-  };
+export function getLevelEncounterViewModel(levelId: number): EncounterViewModel {
+  const level = LEVELS.find(candidate => candidate.id === levelId);
+  return buildEncounterViewModel(level?.enemies ?? []);
 }
 
 export function getLevelEnemyCards(levelId: number): LevelEnemyCard[] {
-  const level = LEVELS.find(candidate => candidate.id === levelId);
-  if (!level) return [];
-
-  const cards = new Map<string, LevelEnemyCard>();
-  for (const enemy of level.enemies) {
-    if (!enemy.aiCard && !enemy.preview) continue;
-    const key = normalizeEnemyPreviewName(enemy.name);
-    const existing = cards.get(key);
-    if (existing) {
-      existing.count += 1;
-      existing.name = `${key} ×${existing.count}`;
-      continue;
-    }
-
-    const tactics = enemy.aiCard?.tactics ? [...enemy.aiCard.tactics] : [enemy.preview?.summary ?? `${key} давит фронт.`];
-    cards.set(key, {
-      name: key,
-      roleLabel: enemy.preview?.roleLabel ?? getFallbackRoleLabel(enemy),
-      summary: enemy.preview?.summary ?? tactics[0],
-      focusHint: enemy.preview?.focusHint,
-      count: 1,
-      hp: enemy.hp,
-      atk: enemy.atk,
-      def: enemy.def,
-      characterClass: enemy.characterClass,
-      attackType: enemy.attackType,
-      rank: enemy.aiCard?.rank,
-      tactics,
-      weaknesses: enemy.aiCard?.weaknesses ? [...enemy.aiCard.weaknesses] : undefined,
-    });
-  }
-
-  return [...cards.values()];
+  return getLevelEncounterViewModel(levelId).enemies;
 }
 
 export function getLevelEnemyCardByName(levelId: number, enemyName: string): LevelEnemyCard | null {
-  const normalizedName = normalizeEnemyPreviewName(enemyName);
-  const explicitCard = getLevelEnemyCards(levelId)
-    .find(card => normalizeEnemyPreviewName(card.name) === normalizedName);
-  if (explicitCard) return explicitCard;
-
-  const enemy = LEVELS.find(candidate => candidate.id === levelId)?.enemies
-    .find(candidate => normalizeEnemyPreviewName(candidate.name) === normalizedName);
-  if (!enemy) return null;
-  return {
-    name: normalizedName,
-    roleLabel: getFallbackRoleLabel(enemy),
-    summary: `${normalizedName} давит фронт.`,
-    count: 1,
-    hp: enemy.hp,
-    atk: enemy.atk,
-    def: enemy.def,
-    characterClass: enemy.characterClass,
-    attackType: enemy.attackType,
-    tactics: [`${normalizedName} давит фронт.`],
-  };
+  return getLevelEncounterViewModel(levelId).getByDisplayName(enemyName);
 }
 
 export function getLevelEnemySummary(levelId: number): string {
   const level = LEVELS.find(candidate => candidate.id === levelId);
   if (!level) return '?';
-
-  const counts = new Map<string, number>();
-  for (const enemy of level.enemies) {
-    const key = normalizeEnemyPreviewName(enemy.name);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-
-  return [...counts.entries()]
-    .map(([name, count]) => count > 1 ? `${name} ×${count}` : name)
-    .join(' + ');
+  return buildEncounterViewModel(level.enemies).summary;
 }
 
 export function getLevelEnemyNames(levelId: number): string[] {
@@ -762,7 +666,7 @@ class LevelManager {
   private primaryHeroId: string | null = null;
   private heroIds: string[] = [];
   private heroCharMap: Map<string, string> = new Map(); // entityId → charId
-  private enemyCardByEntityId: Map<string, LevelEnemyCard> = new Map();
+  private enemyCardByEntityId: Map<string, EnemyViewModel> = new Map();
   private loadLevelCount: number = 0;
   private callbacks: LevelManagerCallbacks | null = null;
   private currentNodeName: string = '';
@@ -817,7 +721,7 @@ class LevelManager {
     return this.heroCharMap.get(entityId) ?? null;
   }
 
-  getEnemyCardByEntityId(entityId: string): LevelEnemyCard | null {
+  getEnemyCardByEntityId(entityId: string): EnemyViewModel | null {
     return this.enemyCardByEntityId.get(entityId) ?? null;
   }
 
@@ -1092,7 +996,7 @@ class LevelManager {
 
     enemyConfigs.forEach((cfg, index) => {
       const entity = enemies[index];
-      if (entity) this.enemyCardByEntityId.set(entity.id, buildEnemyCardFromConfig(cfg));
+      if (entity) this.enemyCardByEntityId.set(entity.id, buildEnemyViewModel(cfg));
     });
 
     this.assignTargetsForWave(enemies);
