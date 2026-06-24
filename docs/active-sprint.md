@@ -31,13 +31,13 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 ### Верхнеуровневые TODO
 
-- [ ] **Проверить baseline поведения.** Составить regression matrix текущей игры:
+- [x] **Проверить baseline поведения.** Составить regression matrix текущей игры:
   новый профиль, ручной бой, automation unlock, script editor, rewards,
   workshop, replay/endless, localStorage/reset, analytics/feedback.
-- [ ] **Проверить достаточность тестов.** Сопоставить matrix с unit/E2E:
+- [x] **Проверить достаточность тестов.** Сопоставить matrix с unit/E2E:
   какие сценарии уже закрыты, где нужны characterization tests до миграции,
   какие старые Playwright-сценарии защищают UX, а какие проверяют случайный DOM.
-- [ ] **Провести доменный inventory.** Найти текущие места дублирования фактов:
+- [x] **Провести доменный inventory.** Найти текущие места дублирования фактов:
   текст/hotkeys, enemy cards, reward summaries, script diagnostics, visual ids,
   storage keys, combat calculations/view-models.
 - [ ] **Составить migration roadmap.** Разбить миграцию на независимые slices,
@@ -81,22 +81,22 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 2. Domain inventory
 
-- [ ] Для каждого домена из [`domain-map`](architecture/domain-map.md) заполнить таблицу:
+- [x] Для каждого домена из [`domain-map`](architecture/domain-map.md) заполнить таблицу в [`domain-inventory.md`](architecture/domain-inventory.md):
   current files, owner facts, public contracts, duplicate facts, high-risk callers, proposed first extraction.
-- [ ] Отдельно пройти UI-дубли:
+- [x] Отдельно пройти UI-дубли:
   - enemy names/roles/tactics/weaknesses/previews;
   - reward summaries/loot/level-up/unlock wording;
   - script diagnostics/arbitration/debug display;
   - hotkey/action copy;
   - visual ids/portraits/render recipes;
   - localStorage keys/reset behavior.
-- [ ] Отдельно пройти hidden-logic риски:
+- [x] Отдельно пройти hidden-logic риски:
   - damage/heal/status modifiers без trace;
   - progression/unlock flags;
   - reward application vs reward display;
   - script v1/v2/v3 compat и migration preview;
   - replay/endless/sandbox обходы основного flow.
-- [ ] Для каждого найденного дубля указать target owner domain и ближайший contract, не предлагая локальный fix в UI.
+- [x] Для каждого найденного дубля указать target owner domain и ближайший contract, не предлагая локальный fix в UI.
 
 #### 3. Migration roadmap
 
