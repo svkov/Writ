@@ -3,7 +3,7 @@ priority: P1
 epic: pre-show-validation
 tags: [ux, content, editor]
 size: M
-status: ready
+status: done
 ---
 
 # copy-hotkeys-cleanup — Уборка технических текстов и хоткеев перед показом

@@ -290,8 +290,8 @@ export function createRuleArbitrationNote(compact = false, scriptVersion: 2 | 3 
     ? 'padding:9px 10px;border-radius:10px;background:#162233;border:1px solid #324866;color:#d7e5f5;font-size:11px;line-height:1.5;'
     : 'padding:10px 12px;border-radius:8px;background:#182235;border:1px solid #304866;color:#cbd7e8;font-size:12px;line-height:1.5;';
   note.textContent = scriptVersion === 3
-    ? 'За один тик герой выполняет одно действие. В v3 все карточки проверяются независимо, затем resolver выбирает одно действие и показывает причины отклонения остальных.'
-    : 'Compat v2: за тик срабатывает первая подходящая карточка в списке; цель уже выбрана приоритетами P1/P2.';
+    ? 'За один тик герой выполняет одно действие. Все карточки проверяются независимо, затем выбирается одно действие и показываются причины отклонения остальных.'
+    : 'Старый формат: за тик срабатывает первая подходящая карточка в списке; цель уже выбрана приоритетами P1, P2...';
   return note;
 }
 

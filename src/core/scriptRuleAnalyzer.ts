@@ -195,7 +195,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
   if (isV3 && rule.action.type === 'switch_target') {
     warnings.push({
       id: 'v3-switch-target',
-      message: 'В v3 цель выбирают P1/P2, а не действие "Сменить цель". Это правило останется compat-only.',
+      message: 'Цель выбирают приоритеты (P1, P2...), а не действие «Сменить цель». Это правило останется для старых скриптов.',
       severity: 'warning',
     });
   }
@@ -203,7 +203,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
   if (isV3 && actionSkillId && hasSkill(skills, actionSkillId) && !includesReadyCondition(rule, actionSkillId)) {
     warnings.push({
       id: `v3-use-skill-without-ready-${actionSkillId}`,
-      message: `${getSkillDisplayName(actionSkillId, context.charId)} может проиграть arbitration из-за кулдауна. Добавь условие "скилл готов".`,
+      message: `${getSkillDisplayName(actionSkillId, context.charId)} может уступить другому действию, пока скилл на кулдауне. Добавь условие «скилл готов».`,
       severity: 'warning',
     });
   }
@@ -297,7 +297,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
     if (rule.id === enabledRules[0]?.id && !hasFallbackAttack) {
       warnings.push({
         id: 'v3-missing-attack-fallback',
-        message: 'Нет fallback-атаки на живого врага. Кулдаун скилла может оставить героя без действия.',
+        message: 'Нет запасной атаки на живого врага. Кулдаун скилла может оставить героя без действия.',
         severity: 'warning',
         applyLabel: 'Атаковать любого врага',
         applyAction: {
@@ -313,7 +313,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
     if (rule.action.type === 'wait' && enabledRules.some(isConcreteAction)) {
       warnings.push({
         id: 'v3-wait-with-concrete-actions',
-        message: 'wait в v3 сработает только если нет исполнимой атаки или скилла.',
+        message: 'Ожидание сработает, только если нет исполнимой атаки или приёма.',
         severity: 'warning',
       });
     }
@@ -327,7 +327,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
       if (sameConditionConcreteRules.length > 0) {
         warnings.push({
           id: 'v3-parallel-action-conflict',
-          message: 'Несколько v3-правил с тем же условием хотят активное действие в один тик. Resolver выберет одно и покажет причину.',
+          message: 'Несколько правил с тем же условием хотят активное действие в один тик. Выберется одно, причина показана в бою.',
           severity: 'warning',
         });
       }

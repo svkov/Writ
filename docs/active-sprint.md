@@ -51,19 +51,19 @@
 
 **Цель:** убрать технические термины и stale hotkey copy перед внешним показом.
 
-**Design-doc:** [copy-hotkeys-cleanup](design/active/copy-hotkeys-cleanup.md) — `needs-architecture`
+**Design-doc:** [copy-hotkeys-cleanup](design/reference/copy-hotkeys-cleanup.md) — `done`
 
-- [ ] **51.1: Analyzer/flow copy — убрать жаргон (F-81, F-83)** — «arbitration»/«resolver»/«v3» → понятные русские объяснения в `scriptRuleAnalyzer.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`.
-- [ ] **51.2: Hotkey copy audit (F-67, F-68, F-69)** — `index.html:#battle-hotkey-hint` placeholder вместо статичного text; `syncHotkeyCopy` расширить на все hotkey-hint элементы; аудит через grep.
-- [ ] **51.3: Стат/термин consistency — минимальный проход (F-4)** — `ATK`/`DEF`/`HP`/`CD` → `Урон`/`Защита`/`Здоровье`/`восстановление` в player-facing descriptions. Полный registry — отдельный спринт.
-- [ ] **51.4: E2E assertions** — добавить проверки отсутствия `arbitration`/`v3`/`resolver` в player-facing text.
+- [x] **51.1: Analyzer/flow copy — убрать жаргон (F-81, F-83)** — «arbitration»/«resolver»/«v3» → понятные русские объяснения в `scriptRuleAnalyzer.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`.
+- [x] **51.2: Hotkey copy audit (F-67, F-68, F-69)** — `index.html:#battle-hotkey-hint` placeholder вместо статичного text; `syncHotkeyCopy` расширить на все hotkey-hint элементы; аудит через grep.
+- [x] **51.3: Стат/термин consistency — минимальный проход (F-4)** — `ATK`/`DEF`/`HP`/`CD` → `Урон`/`Защита`/`Здоровье`/`восстановление` в player-facing descriptions. Полный registry — отдельный спринт.
+- [x] **51.4: E2E assertions** — добавить проверки отсутствия `arbitration`/`v3`/`resolver` в player-facing text.
 
 ### Тест-кейсы Sprint 51
 
-- [ ] В player-facing UI нет «arbitration», «resolver», «v3» (кроме compat migration banner).
-- [ ] Analyzer warning про fallback читается по-русски.
-- [ ] `#battle-hotkey-hint` при первой загрузке показывает актуальные клавиши из registry.
-- [ ] E2E `sprint48` copy checks зелёные; новый assertion на отсутствие жаргона зелёный.
+- [x] В player-facing UI нет «arbitration», «resolver», «v3» (кроме compat migration banner).
+- [x] Analyzer warning про fallback читается по-русски.
+- [x] `#battle-hotkey-hint` при первой загрузке показывает актуальные клавиши из registry.
+- [x] E2E `sprint48` copy checks зелёные; новый assertion на отсутствие жаргона зелёный.
 
 ---
 
