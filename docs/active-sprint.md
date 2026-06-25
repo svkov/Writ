@@ -15,9 +15,9 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Следующий пакет после Sprint 49 прошёл
-architect planning gate и готов к tech-lead handoff ниже, но dev-агенты ещё не
-стартовали.
+Нет активного разработческого спринта. Завершённые migration slices
+перенесены в [`completed-phases.md`](completed-phases.md).
+Следующие migration slices запускать только из отдельного worktree/ветки.
 
 ## Архитектурное планирование: миграция на доменную схему
 
@@ -118,15 +118,16 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 #### 4. Design-doc backlog для migration slices
 
-- [x] Создать design-doc [`docs/design/active/domain-test-baseline.md`](design/active/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта.
-- [x] Создать design-doc [`docs/design/active/text-input-domain.md`](design/active/text-input-domain.md).
-- [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
-- [x] Создать design-doc [`docs/design/active/content-enemy-view-model.md`](design/active/content-enemy-view-model.md).
-- [x] Создать design-doc [`docs/design/active/combat-trace-battle-summary.md`](design/active/combat-trace-battle-summary.md).
-- [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
-- [x] Создать design-doc [`docs/design/backlog/persistence-registry.md`](design/backlog/persistence-registry.md), если storage slice не войдёт в первый пакет.
-- [x] Создать design-doc [`docs/design/backlog/presentation-view-model-guardrails.md`](design/backlog/presentation-view-model-guardrails.md), если guardrails будут идти отдельным пакетом.
-- [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки; D1 после readiness переведён в `ready`.
+- [x] Создать design-doc [`docs/design/reference/domain-test-baseline.md`](design/reference/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта; D1 закрыт.
+- [x] Создать design-doc [`docs/design/reference/text-input-domain.md`](design/reference/text-input-domain.md); D2 закрыт.
+- [x] Создать design-doc [`docs/design/reference/graphics-visual-catalog-gallery.md`](design/reference/graphics-visual-catalog-gallery.md); D4 закрыт.
+- [x] Создать design-doc [`docs/design/reference/content-enemy-view-model.md`](design/reference/content-enemy-view-model.md); D3 закрыт.
+- [x] Создать design-doc [`docs/design/reference/combat-trace-battle-summary.md`](design/reference/combat-trace-battle-summary.md); D5a закрыт.
+- [x] Создать design-doc [`docs/design/reference/rewards-postbattle-view-model.md`](design/reference/rewards-postbattle-view-model.md); slice G закрыт.
+- [x] Создать design-doc [`docs/design/reference/persistence-registry.md`](design/reference/persistence-registry.md); slice H закрыт.
+- [x] Создать design-doc [`docs/design/reference/application-shell-adapters.md`](design/reference/application-shell-adapters.md); slice J закрыт.
+- [x] Создать design-doc [`docs/design/reference/presentation-view-model-guardrails.md`](design/reference/presentation-view-model-guardrails.md); slice K import-boundary enforcement закрыт.
+- [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки; D1 после реализации перенесён в `reference` со статусом `done`.
 
 #### 5. Guardrails и критерии готовности к dev
 
@@ -157,62 +158,19 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
   - не удалять deprecated path без deletion criteria из design-doc.
 - [x] Подготовить ручной QA-чеклист для владельца игры после каждого 1-2 dev-спринтов.
 
-### Tech-lead handoff: Sprint D1 — Domain baseline guardrails
-
-**Статус:** ready for tech-lead launch, dev not started.
-
-**Цель:** добавить первые characterization/guardrail checks из
-[domain-test-baseline](design/active/domain-test-baseline.md) без изменения
-runtime behavior.
-
-**Branch/worktree:** создать отдельный worktree и ветку
-`codex/domain-baseline-guardrails`. Main checkout остаётся для PM/приёмки и
-финального merge.
-
-**Ready tasks:**
-
-- Реализовать hardcoded hotkey/action copy scanner с production allowlist.
-- Добавить read-only storage registry report по ключам из
-  [domain-map](architecture/domain-map.md#persistence).
-- Добавить informational `core -> ui` import-boundary report.
-- Добавить golden fixtures для enemy cards, которые нужны перед
-  [content-enemy-view-model](design/active/content-enemy-view-model.md).
-- Обновить `npm run lint:process` или отдельные scripts только если false
-  positives достаточно контролируемы.
-
-**Не делать в D1:**
-
-- Не переносить level definitions, reward logic, renderer recipes или storage
-  payloads.
-- Не менять hotkeys, save keys, combat numbers, enemy names или reward amounts.
-- Не включать жёсткий import-boundary enforcement, пока текущие исключения не
-  мигрированы.
-
-**Verification:**
-
-- `npm test`.
-- `npm run lint:docs`.
-- `npm run lint:process`.
-- `npm run lint:exports`.
-- Новый scanner/report commands.
-- Если E2E helpers менялись: fresh Vite + targeted E2E smoke.
-
-**Manual QA после D1:** не требуется полный проход, если runtime code не менялся.
-Если менялись E2E helpers или production helper exports, пройти title → L1 manual
-smoke.
-
 ### Предварительные migration slices
 
 | Slice | Цель | Предварительный статус |
 |-------|------|------------------------|
 | Test baseline / characterization | Защитить текущее поведение до миграции | roadmap-ready, needs-design |
 | Text / Copy / Input Language | Убрать строки с hotkey literals и ввести token/action-id контракт | roadmap-ready, needs-design |
-| Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | roadmap-ready, needs-design |
+| Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | done |
 | Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
-| Combat trace / BattleSummary | Объяснимые расчёты урона/лечения/status modifiers и summary для потребителей | roadmap-ready, needs-design |
-| Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | needs-design |
-| Persistence registry | Owner/version/reset/migration policy для localStorage keys | needs-design |
-| Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |
+| Combat trace / BattleSummary | D5a DamageCalculationTrace и D5b BattleSummary contract закрыты: downstream result/replay/reward entrypoints получают immutable battle summary без переноса reward math в Combat | done |
+| Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | done: [design/reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md) |
+| Persistence registry | Owner/version/reset/migration policy для localStorage keys | done |
+| Application shell adapters | Убрать UI imports из core orchestration через shell callbacks | done: [design/reference/application-shell-adapters.md](design/reference/application-shell-adapters.md) |
+| Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | done: [design/reference/presentation-view-model-guardrails.md](design/reference/presentation-view-model-guardrails.md) |
 
 ### Контекст уже закрытого gate
 
@@ -221,6 +179,10 @@ smoke.
 
 - [x] [post-sprint47-ui-onboarding-cleanup](design/reference/post-sprint47-ui-onboarding-cleanup.md) — P1, `done`: Sprint 48 реализован; hotkey registry, guided overlay, right panel simplification, editor sync и combat log docking закрыты без изменения runtime semantics.
 - [x] [parallel-default-rule-semantics](design/reference/parallel-default-rule-semantics.md) — P1, `done`: Sprint 49 реализован; новые/default scripts используют `version: 3`, runtime оценивает правила независимо и выбирает максимум одно действие через arbitration/debug contract; v1/v2 остаются compat без silent migration.
+- [x] [text-input-domain](design/reference/text-input-domain.md) — P1, `done`: Sprint D2 реализован; active production hotkey/action copy идёт через `src/core/hotkeys.ts`, scanner allowlist сузился до deprecated `preparationScreen`, runtime `e.code` routing не менялся.
+- [x] [graphics-visual-catalog-gallery](design/reference/graphics-visual-catalog-gallery.md) — P1, `done`: Sprint D4 реализован; `VisualAssetDefinition` catalog покрывает production visual ids, production preview/renderer path резолвит catalog через adapter, `?gallery=visuals` показывает assets и variants без gameplay flow.
+- [x] [application-shell-adapters](design/reference/application-shell-adapters.md) — P1, `done`: Sprint J реализован; result/replay/stats/endless/dialogue/tooltip presentation side effects идут через shell callbacks, `src/core` больше не импортирует `src/ui`.
+- [x] [presentation-view-model-guardrails](design/reference/presentation-view-model-guardrails.md) — P2, `done`: Sprint K реализован; `domain:import-boundary` enforce-mode подключён к `lint:process`.
 
 ## Roadmap
 

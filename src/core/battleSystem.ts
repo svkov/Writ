@@ -26,6 +26,13 @@ import {
 import { scriptEngine, ScriptAction, getRuleLabel, getSkillDisplayName } from './scriptEngine';
 import { combatLog } from './combatLog';
 import { combatStats } from './combatStats';
+import {
+  calculateDamageTrace,
+  calculateHealTrace,
+  DamageCalculationSource,
+  DamageCalculationTrace,
+  DamageModifierInput,
+} from './combatTrace';
 import { isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
 import { roster } from './roster';
 import type { EquipmentItem } from './equipment';
@@ -70,6 +77,7 @@ export class BattleSystem {
   public pendingEvents: DamageEvent[] = [];
   public pendingAnimations: AnimationEvent[] = [];
   public pendingShieldImpacts: string[] = [];
+  private damageCalculationTraces: DamageCalculationTrace[] = [];
   public onVictory?: () => void;
   public onDefeat?: () => void;
   public onAllyDefeated?: () => void;
@@ -84,6 +92,7 @@ export class BattleSystem {
     this.pendingEvents = [];
     this.pendingAnimations = [];
     this.pendingShieldImpacts = [];
+    this.damageCalculationTraces = [];
     this.onVictory = undefined;
     this.onDefeat = undefined;
     this.onAllEnemiesDefeated = undefined;
@@ -112,6 +121,22 @@ export class BattleSystem {
       manualInputUsed: this.manualInputUsed,
       wonWithoutInput: this.wonWithoutInput,
     };
+  }
+
+  getDamageCalculationTraces(): DamageCalculationTrace[] {
+    return this.damageCalculationTraces.map(trace => ({
+      ...trace,
+      defense: trace.defense ? { ...trace.defense } : undefined,
+      modifiers: trace.modifiers.map(modifier => ({ ...modifier })),
+      cap: trace.cap ? { ...trace.cap } : undefined,
+      shield: trace.shield ? { ...trace.shield } : undefined,
+    }));
+  }
+
+  consumeDamageCalculationTraces(): DamageCalculationTrace[] {
+    const traces = this.getDamageCalculationTraces();
+    this.damageCalculationTraces = [];
+    return traces;
   }
 
   update(deltaTime: number, currentTime: number) {
@@ -200,17 +225,28 @@ export class BattleSystem {
         if (eff.type === 'regeneration') {
           const heal = Math.max(0, Math.floor(eff.power ?? 1));
           if (heal <= 0 || health.current >= health.max) continue;
-          const actualHeal = Math.min(heal, health.max - health.current);
-          health.current += actualHeal;
-          this.emitDamage(entity, actualHeal, 'heal');
+          const trace = this.createHealTrace(entity, entity, heal, {
+            source: 'status_tick',
+            statusType: eff.type,
+          });
+          health.current += trace.finalAmount;
+          this.emitDamage(entity, trace.appliedAmount, 'heal');
           continue;
         }
         if (eff.type !== 'burn' && eff.type !== 'poison') continue;
         const dmg = eff.power ?? (eff.type === 'burn' ? 8 : 5);
-        health.current = Math.max(0, health.current - dmg);
+        const trace = this.createDamageTrace(entity, entity, {
+          source: 'status_tick',
+          statusType: eff.type,
+          originalAmount: dmg,
+          includeModifiers: false,
+          includeCap: false,
+          includeShield: false,
+        });
+        health.current = Math.max(0, health.current - trace.finalAmount);
         const icon = eff.type === 'burn' ? '🔥' : '☠️';
-        console.log(`${icon} [${name}] получает ${dmg} от ${eff.type}`);
-        this.emitDamage(entity, dmg, 'damage');
+        console.log(`${icon} [${name}] получает ${trace.appliedAmount} от ${eff.type}`);
+        this.emitDamage(entity, trace.appliedAmount, 'damage');
         if (health.current <= 0) { dotDefeated.push(entity); break; }
       }
     }
@@ -318,10 +354,13 @@ export class BattleSystem {
       const skillName = this.getEntitySkillDisplayName(caster, skill.id);
 
       if (targetHealth && targetStats) {
-        let damage = Math.floor((skill.value * 100) / (100 + targetStats.def));
-        damage = this.applyDamageModifiers(caster, actualTarget, damage);
-        damage = this.applyDamageCap(actualTarget, damage);
-        damage = this.applyShieldAbsorb(actualTarget, damage);
+        const trace = this.createDamageTrace(caster, actualTarget, {
+          source: 'skill',
+          skillId: skill.id,
+          originalAmount: skill.value,
+          defense: targetStats.def,
+        });
+        const damage = trace.appliedAmount;
         this.recordSkillEvent(caster, skill.id, actualTarget);
 
         if (damage > 0) {
@@ -376,15 +415,20 @@ export class BattleSystem {
         const targetName = ecs.getComponent<NameComponent>(healTarget, 'name')?.name || 'Unknown';
 
         if (targetHealth) {
-          const actualHeal = Math.floor(skill.value * targetHealth.max);
-          targetHealth.current = Math.min(targetHealth.max, targetHealth.current + actualHeal);
+          const requestedHeal = Math.floor(skill.value * targetHealth.max);
+          const trace = this.createHealTrace(caster, healTarget, requestedHeal, {
+            source: 'skill',
+            skillId: skill.id,
+            appliedAmount: requestedHeal,
+          });
+          targetHealth.current = Math.min(targetHealth.max, targetHealth.current + trace.finalAmount);
 
-          console.log(`💚 [${casterName}] лечит [${targetName}]: +${actualHeal} HP`);
-          combatLog.add('skill', `${casterName} лечит ${targetName}: +${actualHeal} HP`);
+          console.log(`💚 [${casterName}] лечит [${targetName}]: +${trace.appliedAmount} HP`);
+          combatLog.add('skill', `${casterName} лечит ${targetName}: +${trace.appliedAmount} HP`);
           this.recordSkillEvent(caster, skill.id, healTarget);
-          this.emitDamage(healTarget, actualHeal, 'heal');
+          this.emitDamage(healTarget, trace.appliedAmount, 'heal');
           combatStats.recordHeal(faction?.side ?? 'enemy');
-          combatStats.recordHealingDone(caster.id, actualHeal);
+          combatStats.recordHealingDone(caster.id, trace.appliedAmount);
           if (this.hasSkillUnlock(caster, SKILL_UNLOCK_KEYS.healerRegenerationCondition)) {
             this.applyStatus(healTarget, { type: 'regeneration', duration: 3, power: 1 });
           }
@@ -456,22 +500,88 @@ export class BattleSystem {
     }
   }
 
-  private applyShieldAbsorb(target: Entity, damage: number): number {
+  private createDamageTrace(
+    sourceEntity: Entity,
+    target: Entity,
+    input: {
+      source: DamageCalculationSource;
+      originalAmount: number;
+      defense?: number;
+      skillId?: string;
+      statusType?: StatusEffect;
+      includeModifiers?: boolean;
+      includeCap?: boolean;
+      includeShield?: boolean;
+    },
+  ): DamageCalculationTrace {
+    const trace = calculateDamageTrace({
+      sourceEntityId: sourceEntity.id,
+      targetEntityId: target.id,
+      source: input.source,
+      skillId: input.skillId,
+      statusType: input.statusType,
+      originalAmount: input.originalAmount,
+      defense: input.defense,
+      modifiers: input.includeModifiers === false ? [] : this.getDamageModifiers(sourceEntity, target),
+      cap: input.includeCap === false ? undefined : this.getIncomingDamageCap(target),
+      shieldCapacity: input.includeShield === false ? undefined : this.getShieldCapacity(target),
+    });
+    this.applyShieldTrace(target, trace);
+    this.damageCalculationTraces.push(trace);
+    return trace;
+  }
+
+  private createHealTrace(
+    sourceEntity: Entity,
+    target: Entity,
+    originalAmount: number,
+    input: {
+      source: DamageCalculationSource;
+      skillId?: string;
+      statusType?: StatusEffect;
+      appliedAmount?: number;
+    },
+  ): DamageCalculationTrace {
+    const health = ecs.getComponent<HealthComponent>(target, 'health');
+    const trace = calculateHealTrace({
+      sourceEntityId: sourceEntity.id,
+      targetEntityId: target.id,
+      source: input.source,
+      skillId: input.skillId,
+      statusType: input.statusType,
+      originalAmount,
+      currentHp: health?.current ?? 0,
+      maxHp: health?.max ?? 0,
+      appliedAmount: input.appliedAmount,
+    });
+    this.damageCalculationTraces.push(trace);
+    return trace;
+  }
+
+  private getShieldCapacity(target: Entity): number | null | undefined {
     const statusEffects = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
-    if (!statusEffects) return damage;
+    if (!statusEffects) return undefined;
     const shield = statusEffects.effects.find(e => e.type === 'shield');
-    if (!shield) return damage;
-    const absorbCapacity = shield.power ?? damage;
-    const absorb = Math.min(damage, absorbCapacity);
-    if (absorb > 0) this.pendingShieldImpacts.push(target.id);
-    const shieldConsumed = shield.power === undefined || absorbCapacity - absorb <= 0;
-    shield.power = shieldConsumed ? 0 : absorbCapacity - absorb;
-    if (shieldConsumed) {
+    if (!shield) return undefined;
+    return shield.power ?? null;
+  }
+
+  private applyShieldTrace(target: Entity, trace: DamageCalculationTrace) {
+    const shieldTrace = trace.shield;
+    if (!shieldTrace || shieldTrace.absorbedAmount <= 0) return;
+    const statusEffects = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
+    const shield = statusEffects?.effects.find(e => e.type === 'shield');
+    if (!statusEffects || !shield) return;
+
+    this.pendingShieldImpacts.push(target.id);
+    if (shieldTrace.consumed) {
+      shield.power = 0;
       statusEffects.effects = statusEffects.effects.filter(e => e !== shield);
       const name = ecs.getComponent<NameComponent>(target, 'name')?.name ?? '?';
       console.log(`🛡️ [${name}] щит разрушен`);
+    } else {
+      shield.power = shieldTrace.capacityAfter ?? 0;
     }
-    return damage - absorb;
   }
 
   private updateBossPhase(entity: Entity) {
@@ -608,7 +718,11 @@ export class BattleSystem {
     if (charId === 'kaios' && casterHealth) {
       const hpRatio = casterHealth.current / casterHealth.max;
       if (skillId === 'frenzy_strike' || skillId === 'blood_cleave' || hpRatio <= 0.35) {
-        this.healEntity(caster, Math.max(4, Math.floor(damage * 0.25)));
+        this.healEntity(caster, Math.max(4, Math.floor(damage * 0.25)), {
+          source: skillId === 'basic_attack' ? 'basic_attack' : 'skill',
+          sourceEntity: caster,
+          skillId,
+        });
       }
     }
 
@@ -627,22 +741,34 @@ export class BattleSystem {
     return charId ? roster.getEquippedItems(charId) : [];
   }
 
-  private applyDamageCap(target: Entity, damage: number): number {
-    if (damage <= 0) return damage;
+  private getIncomingDamageCap(target: Entity): number | undefined {
     const caps = this.getEquipmentItems(target)
       .map(item => item.maxIncomingDamage)
       .filter((cap): cap is number => typeof cap === 'number' && cap > 0);
-    return caps.length > 0 ? Math.min(damage, ...caps) : damage;
+    return caps.length > 0 ? Math.min(...caps) : undefined;
   }
 
-  private healEntity(entity: Entity, amount: number) {
+  private healEntity(
+    entity: Entity,
+    amount: number,
+    traceSource: {
+      source: DamageCalculationSource;
+      sourceEntity?: Entity;
+      skillId?: string;
+      statusType?: StatusEffect;
+    } = { source: 'equipment' },
+  ) {
     if (amount <= 0) return;
     const health = ecs.getComponent<HealthComponent>(entity, 'health');
     if (!health || health.current <= 0) return;
-    const actualHeal = Math.min(amount, health.max - health.current);
-    if (actualHeal <= 0) return;
-    health.current += actualHeal;
-    this.emitDamage(entity, actualHeal, 'heal');
+    const trace = this.createHealTrace(traceSource.sourceEntity ?? entity, entity, amount, {
+      source: traceSource.source,
+      skillId: traceSource.skillId,
+      statusType: traceSource.statusType,
+    });
+    if (trace.finalAmount <= 0) return;
+    health.current += trace.finalAmount;
+    this.emitDamage(entity, trace.appliedAmount, 'heal');
   }
 
   private applyOnHitEquipmentEffects(attacker: Entity, target: Entity, damage: number) {
@@ -659,7 +785,7 @@ export class BattleSystem {
   private applySkillUseEquipmentEffects(entity: Entity) {
     for (const item of this.getEquipmentItems(entity)) {
       const healAmount = item.relicEffect?.selfHealOnSkillUse;
-      if (healAmount) this.healEntity(entity, healAmount);
+      if (healAmount) this.healEntity(entity, healAmount, { source: 'equipment', sourceEntity: entity });
     }
   }
 
@@ -667,14 +793,12 @@ export class BattleSystem {
     if (!entity) return;
     for (const item of this.getEquipmentItems(entity)) {
       const healAmount = item.relicEffect?.killHeal;
-      if (healAmount) this.healEntity(entity, healAmount);
+      if (healAmount) this.healEntity(entity, healAmount, { source: 'equipment', sourceEntity: entity });
     }
   }
 
-  private applyDamageModifiers(attacker: Entity, target: Entity, damage: number): number {
-    if (damage <= 0) return damage;
-
-    let multiplier = 1;
+  private getDamageModifiers(attacker: Entity, target: Entity): DamageModifierInput[] {
+    const modifiers: DamageModifierInput[] = [];
     const attackerFaction = ecs.getComponent<FactionComponent>(attacker, 'faction')?.side;
     const targetFaction = ecs.getComponent<FactionComponent>(target, 'faction')?.side;
     const attackerAttackType = ecs.getComponent<CharacterClassComponent>(attacker, 'characterClass')?.attackType;
@@ -687,25 +811,28 @@ export class BattleSystem {
       targetFaction === 'enemy' &&
       targetEffects?.effects.some(effect => effect.type === 'marked')
     ) {
-      multiplier *= 1.15;
+      modifiers.push({ reason: 'marked', multiplier: 1.15 });
     }
 
     if (attackerEffects?.effects.some(effect => effect.type === 'rallied')) {
-      multiplier *= 1.1;
+      modifiers.push({ reason: 'rallied', multiplier: 1.1 });
     }
 
     if (attackerEffects?.effects.some(effect => effect.type === 'weakened')) {
-      multiplier *= 0.85;
+      modifiers.push({ reason: 'attacker_weakened', multiplier: 0.85 });
     }
 
     if (targetEffects?.effects.some(effect => effect.type === 'weakened')) {
-      multiplier *= 1.15;
+      modifiers.push({ reason: 'target_weakened', multiplier: 1.15 });
     }
 
     if (affinity && attackerAttackType) {
-      multiplier *= affinity.vulnerableTo === attackerAttackType
+      modifiers.push({
+        reason: 'damage_affinity',
+        multiplier: affinity.vulnerableTo === attackerAttackType
         ? affinity.multiplier
-        : (affinity.fallbackMultiplier ?? 1);
+        : (affinity.fallbackMultiplier ?? 1),
+      });
     }
 
     for (const item of this.getEquipmentItems(attacker)) {
@@ -714,11 +841,11 @@ export class BattleSystem {
         bonus &&
         targetEffects?.effects.some(effect => bonus.statuses.includes(effect.type))
       ) {
-        multiplier *= bonus.multiplier;
+        modifiers.push({ reason: 'equipment_bonus', multiplier: bonus.multiplier, sourceId: item.id });
       }
     }
 
-    return Math.floor(damage * multiplier);
+    return modifiers;
   }
 
   private resolveGuardedTarget(target: Entity): Entity {
@@ -846,10 +973,12 @@ export class BattleSystem {
           damageMultiplier = 1 + pendingHits * 0.05;
         }
 
-        let damage = Math.floor(stats.atk * damageMultiplier * 100 / (100 + targetStats.def));
-        damage = this.applyDamageModifiers(attacker, actualTarget, damage);
-        damage = this.applyDamageCap(actualTarget, damage);
-        damage = this.applyShieldAbsorb(actualTarget, damage);
+        const trace = this.createDamageTrace(attacker, actualTarget, {
+          source: 'basic_attack',
+          originalAmount: stats.atk * damageMultiplier,
+          defense: targetStats.def,
+        });
+        const damage = trace.appliedAmount;
 
         if (damage > 0) {
           if (attackerCharId === 'archer' && passiveState) {
@@ -892,12 +1021,12 @@ export class BattleSystem {
     const attackerHealth = ecs.getComponent<HealthComponent>(attacker, 'health');
     if (!paladinStats || !attackerStats || !attackerHealth || attackerHealth.current <= 0) return;
 
-    const counterDmg = this.applyDamageModifiers(
-      paladin,
-      attacker,
-      Math.floor(paladinStats.atk * 100 / (100 + attackerStats.def)),
-    );
-    const finalCounterDmg = this.applyShieldAbsorb(attacker, this.applyDamageCap(attacker, counterDmg));
+    const trace = this.createDamageTrace(paladin, attacker, {
+      source: 'counterattack',
+      originalAmount: paladinStats.atk,
+      defense: attackerStats.def,
+    });
+    const finalCounterDmg = trace.appliedAmount;
     attackerHealth.current = Math.max(0, attackerHealth.current - finalCounterDmg);
     const paladinName = ecs.getComponent<NameComponent>(paladin, 'name')?.name ?? 'Эйтан';
     const attackerName = ecs.getComponent<NameComponent>(attacker, 'name')?.name ?? 'Враг';
@@ -1028,10 +1157,13 @@ export class BattleSystem {
       if (!targetHealth || !targetStats) return false;
 
       const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
-      let damage = Math.floor(2.5 * stats.atk * 100 / (100 + targetStats.def));
-      damage = this.applyDamageModifiers(player, actualTarget, damage);
-      damage = this.applyDamageCap(actualTarget, damage);
-      damage = this.applyShieldAbsorb(actualTarget, damage);
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: 2.5 * stats.atk,
+        defense: targetStats.def,
+      });
+      const damage = trace.appliedAmount;
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1071,10 +1203,13 @@ export class BattleSystem {
         const actualTargetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
         if (!actualTargetHealth || !actualTargetStats) continue;
 
-        let damage = Math.floor(0.8 * stats.atk * 100 / (100 + actualTargetStats.def));
-        damage = this.applyDamageModifiers(player, actualTarget, damage);
-        damage = this.applyDamageCap(actualTarget, damage);
-        damage = this.applyShieldAbsorb(actualTarget, damage);
+        const trace = this.createDamageTrace(player, actualTarget, {
+          source: 'active_skill',
+          skillId: skill.id,
+          originalAmount: 0.8 * stats.atk,
+          defense: actualTargetStats.def,
+        });
+        const damage = trace.appliedAmount;
         if (damage > 0) {
           actualTargetHealth.current = Math.max(0, actualTargetHealth.current - damage);
           console.log(`💥 [${playerName}] Залп → [${actualTargetName}]: ${damage} урона`);
@@ -1129,10 +1264,13 @@ export class BattleSystem {
       if (!targetHealth || !targetStats) return false;
 
       const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
-      let damage = Math.floor(1.2 * stats.atk * 100 / (100 + targetStats.def));
-      damage = this.applyDamageModifiers(player, actualTarget, damage);
-      damage = this.applyDamageCap(actualTarget, damage);
-      damage = this.applyShieldAbsorb(actualTarget, damage);
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: 1.2 * stats.atk,
+        defense: targetStats.def,
+      });
+      const damage = trace.appliedAmount;
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1193,10 +1331,13 @@ export class BattleSystem {
         const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
         const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
         if (!targetHealth || !targetStats) continue;
-        let damage = Math.floor(0.7 * stats.atk * 100 / (100 + targetStats.def));
-        damage = this.applyDamageModifiers(player, actualTarget, damage);
-        damage = this.applyDamageCap(actualTarget, damage);
-        damage = this.applyShieldAbsorb(actualTarget, damage);
+        const trace = this.createDamageTrace(player, actualTarget, {
+          source: 'active_skill',
+          skillId: skill.id,
+          originalAmount: 0.7 * stats.atk,
+          defense: targetStats.def,
+        });
+        const damage = trace.appliedAmount;
         if (damage > 0) {
           targetHealth.current = Math.max(0, targetHealth.current - damage);
           this.emitDamage(actualTarget, damage, 'damage');
@@ -1224,10 +1365,13 @@ export class BattleSystem {
       const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
       const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
       if (!targetHealth || !targetStats) return false;
-      let damage = Math.floor(1.5 * stats.atk * 100 / (100 + targetStats.def));
-      damage = this.applyDamageModifiers(player, actualTarget, damage);
-      damage = this.applyDamageCap(actualTarget, damage);
-      damage = this.applyShieldAbsorb(actualTarget, damage);
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: 1.5 * stats.atk,
+        defense: targetStats.def,
+      });
+      const damage = trace.appliedAmount;
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);

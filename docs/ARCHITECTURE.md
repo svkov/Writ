@@ -13,10 +13,20 @@ src/
     battleSystem.ts     # логика боя: урон, кулдауны, скиллы, авто-цель при смерти врага;
                         #   интеграция scriptEngine; onAllyDefeated callback;
                         #   статусные/пассивные эффекты снаряжения
+                        #   getDamageCalculationTraces()/consumeDamageCalculationTraces()
+                        #   как read-only trace API для combat calculation tests/debug
                         #   manualInputUsed / wonWithoutInput для первой авто-победы
                         #   механики врагов Главы 2 (buff / summon / boss phases)
                         #   и hooks записи replay / endless wave clear
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
+    combatTrace.ts      # pure contract DamageCalculationTrace для одного damage/heal
+                        #   calculation event: source/target ids, defense,
+                        #   modifiers, cap, shield absorb, final/applied/prevented
+                        #   amounts без второго combat runtime
+    battleSummary.ts    # immutable BattleSummary contract для завершённого боя:
+                        #   outcome/context, party HP, manual-input flags,
+                        #   objective statuses, entity stats, replay metadata
+                        #   и cloned D5a traces для downstream result/replay/rewards
     endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
@@ -24,11 +34,20 @@ src/
     inputSystem.ts      # ввод: active battle entity, Tab — цель выбранного героя,
                         #   Space + KeyQ…KeyT — manual actions, Digit1…Digit5 — выбор героев,
                         #   клик мышью по Canvas
+    enemyViewModel.ts   # чистый Content Catalog contract для enemy display facts:
+                        #   EnemyViewModel / EncounterViewModel, summary, duplicate-name
+                        #   aggregation и per-entity fallback без DOM/runtime ECS
+    prepViewModel.ts    # чистый Planning / Preparation contract:
+                        #   PrepSessionState reducer, PrepViewModel builder,
+                        #   party-card state, focus/selection/mode/start eligibility
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
+                        #   BattleSummary adapter для result/replay/reward entrypoints,
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
                         #   праздник первой авто-победы и auto-grant single-loot
-    postBattleRewards.ts # чистый helper post-battle лута: auto-grant single drop vs real choice
+    postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
+                         #   RewardApplicationResult, RewardSummaryViewModel
+                         #   и shared auto-grant single drop vs real choice
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов: v1/v2 compat + v3 independent rules,
@@ -37,6 +56,8 @@ src/
     scriptRuleAnalyzer.ts # чистый pre-battle analyzer правил: suggestions,
                         #   warnings/impossible reasons по script data + skill metadata,
                         #   без DOM и live ECS evaluation
+    storageRegistry.ts # typed Persistence registry/constants: localStorage keys,
+                        #   ownerDomain, version, reset/migration policy, scope
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
@@ -49,6 +70,8 @@ src/
     damageNumbers.ts    # всплывающие числа урона/лечения
     renderSystem.ts     # Pixi.js: синхронизация ECS → Graphics, фон, контактные тени, HP-бары, имена
     sceneLayout.ts      # чистые константы и геометрия сцены: земля, горизонт, тени под ногами
+    visualCatalog.ts    # Graphics / Visual Assets contract: visualId/renderKind,
+                        #   preview variants и gallery inventory для production renderer path
   ui/
     endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
     endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
@@ -74,7 +97,6 @@ src/
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
     objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
     replayScreen.ts     # таймлайн последнего боя: play/pause/seek, события, flow-вид правила
-    levelUpScreen.ts    # форматтеры и summary level-up внутри post-battle overlay
     scriptEditorControls.ts # общий DOM-слой редактора скриптов: priority rows,
                         #   condition/action controls и read-only priority contract
     prepSharedControls.ts # общие builders для экранов подготовки к бою:
@@ -87,7 +109,8 @@ src/
                         #   переведён на arenaPrepScreen. Файл оставлен как testing
                         #   entrypoint для E2E (target-priority-and-actions.spec.ts).
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
-    unlockScreen.ts     # форматтеры summary разблокировки нового персонажа
+    visualGalleryScreen.ts # dev-gallery `?gallery=visuals`: все visual catalog
+                        #   entries/variants через production CharacterRenderer/EntityStatusLayer path
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
@@ -272,6 +295,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 |------|-----------------|
 | `ecs.test.ts` | Создание/удаление сущностей, компоненты, `reset` |
 | `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
+| `battleSummary.test.ts` | Immutable BattleSummary contract: clone/freeze, runtime adapter flags/objectives/stats/party HP/D5a traces |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
 | `endlessModeManager.test.ts` | Генерация волн Натиска и localStorage-рекорды |
@@ -283,6 +307,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
+| `visualCatalog.test.ts` | Полнота Graphics catalog: герои, story enemy `charKind`, summon visual ids и gallery inventory |
 | `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
 | `postBattleRewards.test.ts` | Чистая логика post-battle лута: auto-grant single drop vs выбор |
 | `funnelHooks.test.ts` | Локальный event-bus funnel-событий (`editor_opened`, `first_auto_win`, `chapter1_complete`) |

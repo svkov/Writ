@@ -6,6 +6,550 @@
 
 ---
 
+## Sprint J — Application shell adapters
+
+**Тема:** core orchestration больше не импортирует UI screens напрямую:
+post-battle, replay, stats, endless-result, tooltip and dialogue presentation
+side effects перешли в `main.ts` через explicit shell callbacks.
+
+- [x] **LevelManager shell callbacks** — `LevelManagerCallbacks` получил
+  adapter callbacks для post-battle overlay, replay, battle stats, endless
+  result and tooltip; `levelManager` сохраняет ownership battle/reward facts,
+  но больше не импортирует `src/ui/*`.
+- [x] **Narrative presentation adapter** — `narrativeManager` остаётся владельцем
+  story lines, а dialogue rendering получает явным `presentDialogue` callback
+  из application shell.
+- [x] **Boundary report clean** — `domain:import-boundary-report` показывает
+  `no core -> ui imports found`, что разблокировало enforcement slice K.
+- [x] **Док-гигиена J** — design-doc перенесён в
+  [reference/application-shell-adapters.md](design/reference/application-shell-adapters.md).
+
+### Тест-кейсы Sprint J
+
+- [x] Story result flow still renders reward summary, loot choice and replay
+  action through shell adapters.
+- [x] Endless defeat still shows battle stats, endless result and replay loop.
+- [x] Narrative before-level dialogue is still presented by the shell.
+- [x] `src/core` has no direct `../ui/*` imports.
+
+**Проверки:** `npm test` 357/357 PASS · `npm run build` PASS ·
+`npm run lint:docs` PASS · `npm run lint:process` PASS ·
+`npm run lint:exports` PASS · `npm run domain:import-boundary-report` PASS.
+
+**Отклонения от дока:** sandbox fallback result overlay remains DOM
+compatibility inside `levelManager`; it is not a `core -> ui` module import and
+full level-session split stays separate backlog work.
+
+→ [reference/application-shell-adapters.md](design/reference/application-shell-adapters.md)
+
+---
+
+## Sprint K — Import-boundary enforcement
+
+**Тема:** informational `core -> ui` report стал enforceable process guardrail
+после удаления текущих исключений в Sprint J.
+
+- [x] **Enforce mode** — `scripts/domain-import-boundary-report.mjs --enforce`
+  fails on any `src/core` import from `src/ui`.
+- [x] **NPM command** — добавлен `domain:import-boundary`; report-only command
+  `domain:import-boundary-report` сохранён для ручного handoff-а.
+- [x] **Process gate** — `lint:process` запускает existing process guardrails
+  and import-boundary enforcement.
+- [x] **Док-гигиена K** — guardrail design-doc перенесён в
+  [reference/presentation-view-model-guardrails.md](design/reference/presentation-view-model-guardrails.md).
+
+### Тест-кейсы Sprint K
+
+- [x] `npm run domain:import-boundary-report` prints no current exceptions.
+- [x] `npm run domain:import-boundary` passes on the clean tree and would fail
+  on a new `src/core -> src/ui` import.
+- [x] `npm run lint:process` includes the enforce command.
+
+**Проверки:** `npm run domain:import-boundary-report` PASS ·
+`npm run domain:import-boundary` PASS · `npm run lint:process` PASS.
+
+**Отклонения от дока:** no allowlist remains after J, so enforcement currently
+blocks every `core -> ui` import rather than preserving accepted exceptions.
+
+→ [reference/presentation-view-model-guardrails.md](design/reference/presentation-view-model-guardrails.md)
+
+---
+
+## Sprint D4 — Graphics visual catalog gallery
+
+**Тема:** Graphics / Visual Assets получили typed catalog и dev-gallery:
+production `visualId`/`charKind` перечислены в одном `VisualAssetDefinition`
+contract-е, а viewer показывает те же Pixi render recipes без gameplay flow.
+
+- [x] **Visual catalog contract** — добавлен `src/render/visualCatalog.ts`:
+  `visualId`, `renderKind`, side/group, supported animation states, preview
+  metadata и equipment/status preview variants.
+- [x] **Production adapter** — `CharacterRenderer`, `RenderSystem` и
+  `characterPreview` резолвят production `charId` через catalog; старый
+  `hasProceduralRenderer` остался compatibility API без второй таблицы.
+- [x] **Gallery route** — `?gallery=visuals` / `/visual-gallery` открывает
+  `visualGalleryScreen`, который рендерит assets и variants через
+  один Pixi canvas с production `CharacterRenderer` + `EntityStatusLayer`, без
+  отдельного renderer path и без запуска карты/боя.
+- [x] **Regression coverage** — `visualCatalog.test.ts` проверяет uniqueness,
+  roster heroes, story enemy `charKind`, summon visual ids и gallery inventory;
+  `visual-gallery.spec.ts` проверяет nonblank gallery canvases и один
+  production battle canvas smoke.
+- [x] **Док-гигиена D4** — `visualCatalog.ts` и `visualGalleryScreen.ts`
+  добавлены в `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/graphics-visual-catalog-gallery.md](design/reference/graphics-visual-catalog-gallery.md).
+
+### Тест-кейсы Sprint D4
+
+- [x] Gallery открывается по `?gallery=visuals` без title/world-map/gameplay flow.
+- [x] Все catalog entries и equipment/status variants имеют видимый canvas.
+- [x] Gallery не использует fallback preview для известных production visual ids.
+- [x] Story enemy `charKind` уровней 1-10 и summon ids покрыты catalog entry.
+- [x] Один обычный prep/battle smoke по-прежнему рендерит production battle canvas.
+- [ ] Manual QA: визуально пройти heroes, enemies, summon и variants в gallery,
+  затем проверить один prep/battle flow человеком.
+
+**Проверки:** см. коммит Sprint D4; автоматические проверки включали unit
+catalog completeness, gallery E2E smoke, lint/build/process guardrails.
+
+**Отклонения от дока:** нет. Combat/content/progression/rewards/save schema не
+менялись; gallery идёт через production `CharacterRenderer` preview path.
+
+→ [reference/graphics-visual-catalog-gallery.md](design/reference/graphics-visual-catalog-gallery.md)
+
+---
+
+## Sprint H — Persistence registry
+
+**Тема:** у каждого production `localStorage` key появился typed registry entry
+с ownerDomain, version, resetPolicy, migrationPolicy и scope без смены key names,
+payload schema, save timing или player-visible reset behavior.
+
+- [x] **Storage registry contract** — добавлен `src/core/storageRegistry.ts` с
+  exact keys/prefix constants и metadata для roster, world map, script library,
+  player settings, endless records, analytics keys, `__noTrack` и
+  `tip_seen_<id>`.
+- [x] **Owner constants migration** — storage owner modules используют registry
+  constants, сохраняя текущие публичные exports вроде `WORLDMAP_STORAGE_KEY` и
+  свои payload/corrupt fallback правила.
+- [x] **Registry-backed report** — `domain:storage-report` читает
+  `STORAGE_REGISTRY` из source, печатает owner/version/reset/migration metadata
+  и ловит unknown storage literals; stale `automate_rpg_world_v1` оставлен
+  narrow E2E allowlist-ом с owner/removal reason.
+- [x] **Regression coverage** — `storageRegistry.test.ts` проверяет полноту
+  exact keys, prefix `tip_seen_<id>`, metadata и отсутствие регистрации stale
+  pre-worldMap key.
+- [x] **Reset/reload E2E coverage** — `sprint32.spec.ts` использует registry
+  constants для storage-specific seeds и проверяет, что New Game очищает
+  profile-scoped keys, но сохраняет analytics/no-track keys по текущей политике.
+- [x] **Док-гигиена H** — новый `src/core/storageRegistry.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/persistence-registry.md](design/reference/persistence-registry.md).
+
+### Тест-кейсы Sprint H
+
+- [x] Storage registry completeness covers all exact production keys and
+  `tip_seen_<id>` prefix.
+- [x] `npm run domain:storage-report` uses registry source and lists all known
+  keys with metadata.
+- [x] Existing save/load/corrupt fallback tests stay green for owner modules.
+- [x] New Game reset + reload E2E smoke keeps documented reset semantics:
+  scripts/settings/endless clear, analytics/no-track keys remain.
+- [x] E2E stale `automate_rpg_world_v1` is explicitly allowlisted as legacy test
+  fixture, not production key.
+
+**Проверки:** `npm test` 330/330 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:storage-report` PASS with one documented legacy E2E
+allowlist · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://127.0.0.1:5174/` · targeted New Game reset/reload E2E PASS.
+
+**Отклонения от дока:** direct E2E seeds were not broadly rewritten; only
+storage-specific Sprint 32 reset/reload seeds moved to registry constants.
+Existing helpers/navigation were not rewritten.
+
+→ [reference/persistence-registry.md](design/reference/persistence-registry.md)
+
+---
+
+## Sprint G — Rewards / Post-Battle view-model
+
+**Тема:** post-battle UI больше не пересчитывает reward facts локально:
+Rewards/Post-Battle contract строит `PostBattleRewardPlan`,
+`RewardApplicationResult` и `RewardSummaryViewModel` из D5b `BattleSummary`,
+level reward definition и profile snapshot.
+
+- [x] **Reward contract** — `src/core/postBattleRewards.ts` расширен до owner
+  contract-а для reward plan, application result and summary view-model; старый
+  `resolvePostBattleLoot()` остался shared policy для single-loot auto-grant vs
+  real choice.
+- [x] **Reward application path** — `levelManager` остаётся orchestrator-ом, но
+  XP/essence totals, objective bonuses, auto-granted loot, level-up,
+  automation unlock, character unlock and defeat zero rewards проходят через
+  reward pipeline + adapter поверх existing `roster` APIs.
+- [x] **Overlay migration** — `showPostBattleOverlay()` принимает
+  `RewardSummaryViewModel`; `lootScreen` рендерит `viewModel.loot.choiceItems`
+  and selected id, stable selectors (`#result-overlay`, `#result-btn`,
+  `[data-postbattle-card]`, `[data-loot-card]`) сохранены.
+- [x] **Dead formatter cleanup** — устаревшие `src/ui/levelUpScreen.ts` and
+  `src/ui/unlockScreen.ts` удалены после переноса summary formatting в reward
+  view-model owner; `ARCHITECTURE.md` обновлён.
+- [x] **Док-гигиена G** — design-doc перенесён в
+  [reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md),
+  `active-sprint.md` отмечает slice G как done и не запускает следующий slice.
+
+### Тест-кейсы Sprint G
+
+- [x] Objective XP/essence bonus считается из `BattleSummary.objectives` +
+  level reward definition.
+- [x] Single loot auto-grant проходит через plan/result path and renders as
+  granted, not as a choice.
+- [x] Two-or-more loot candidates produce a real choice with first item as safe
+  default.
+- [x] Level-up, automation unlock and new-character unlock summaries come from
+  `RewardApplicationResult`.
+- [x] Defeat creates zero rewards and retry CTA without mutating profile.
+- [x] `post-battle-summary`, loot-choice/auto-grant and Chapter 1 result smoke
+  E2E stay green.
+- [ ] Manual QA: story victory with objective bonus and loot choice; story
+  victory with single auto-granted loot; level-up/unlock summary; story
+  defeat/retry; first-auto-win celebration; replay button from result.
+
+**Проверки:** `npm test` 341/341 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://localhost:5173/` · targeted E2E
+`post-battle-summary.spec.ts` + `sprint32.spec.ts` + `chapter1-smoke.spec.ts`
+9/9 PASS.
+
+**Отклонения от дока:** новых `src/core/*Reward*` modules не добавлено:
+контракт расширен в существующем `src/core/postBattleRewards.ts`. Старые
+`levelUpScreen`/`unlockScreen` formatter modules не оставлены compatibility
+helpers, потому после миграции стали неиспользуемыми exports; их форматирование
+перенесено в `RewardSummaryViewModel`. Reward amounts, XP/essence math,
+objective bonuses, loot tables, level definitions, unlock rules, save schema,
+single-loot policy and result overlay layout/copy/CTA semantics не менялись.
+
+→ [reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md)
+
+---
+
+## Sprint D5b — BattleSummary contract
+
+**Тема:** Combat Runtime получил immutable `BattleSummary` output для
+downstream result/replay/reward entrypoints без изменения reward math, reward
+amounts, loot policy, replay event schema, level definitions или result UI
+behavior.
+
+- [x] **BattleSummary contract** — добавлен `src/core/battleSummary.ts` с
+  typed `BattleSummary`: outcome/context, elapsed time, party HP, manual-input
+  flags, objective statuses, entity stats, replay metadata and cloned D5a
+  `DamageCalculationTrace[]`.
+- [x] **Clone/freeze guardrails** — `buildBattleSummary()` возвращает
+  immutable clone nested arrays/objects; source trace/stat/objective mutations
+  after build не меняют summary.
+- [x] **Runtime adapter** — `buildBattleSummaryFromRuntime()` является
+  документированным compatibility boundary для direct reads из
+  `battleSystem.getBattleResultFlags()`, `combatStats.getStates()`,
+  `combatStats.getEntityBattleStats()` and D5a traces.
+- [x] **Result flow migration** — `levelManager.handleVictory`,
+  story defeat and endless defeat сначала строят summary, затем собирают
+  существующие overlay/reward/replay payloads из summary + existing
+  level/reward/profile data.
+- [x] **Reward/replay compatibility** — objective bonuses считаются из
+  `summary.objectives + LevelDef` на стороне current Rewards/Post-Battle path;
+  replay получает only existing `resultLabel`, event schema не менялся.
+- [x] **Док-гигиена D5b** — новый `src/core/battleSummary.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/battle-summary-contract.md](design/reference/battle-summary-contract.md).
+
+### Тест-кейсы Sprint D5b
+
+- [x] BattleSummary builder returns immutable clone and preserves outcome,
+  elapsed, party HP, flags, objective ids/statuses, entity stats and D5a traces.
+- [x] Runtime adapter snapshots victory flags/objectives/stats/party HP/traces
+  without recalculating damage.
+- [x] Victory result flow uses `summary.wonWithoutInput` for first-auto-win
+  context instead of direct scattered flag reads.
+- [x] Defeat result flow keeps zero reward payload while reward math remains
+  outside Combat Runtime.
+- [x] Story result replay and endless result replay remain available through
+  existing replay schema/result label.
+- [ ] Manual QA story victory with objective bonus and loot choice, story
+  defeat/retry, first-auto-win celebration, replay scrub and endless defeat
+  result.
+
+**Проверки:** `npm test` 335/335 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://127.0.0.1:5173/` · targeted E2E
+`post-battle-summary.spec.ts` + `chapter1-smoke.spec.ts` +
+`sprint22.spec.ts` 6/6 PASS.
+
+**Отклонения от дока:** `RewardSummaryViewModel`, reward definitions, reward
+amounts, loot tables, level definitions, replay event schema and result overlay
+layout/copy/CTA/keyboard behavior не менялись. `getPartyHpSummary()` остаётся
+только для live endless HUD compatibility, не для result/replay/reward
+entrypoints.
+
+→ [reference/battle-summary-contract.md](design/reference/battle-summary-contract.md)
+
+---
+
+## Sprint D5a — DamageCalculationTrace
+
+**Тема:** Combat Runtime получил первый explainability contract для одного
+damage/heal calculation event без изменения боевых чисел, tick timing, target
+selection, cooldowns, status semantics, replay schema, rewards или result flow.
+
+- [x] **Pure trace contract** — добавлен `src/core/combatTrace.ts` с public
+  `DamageCalculationTrace`: source/target ids, calculation source, optional
+  skill/status ids, original/base amount, defense step, modifier steps,
+  incoming cap, shield absorb, final/applied/prevented amounts.
+- [x] **BattleSystem wiring** — `battleSystem.ts` остаётся orchestrator-ом
+  HP/cooldowns/events/stats/replay; damage paths используют единый trace helper
+  для basic attack, `SkillComponent` attack/heal, active skills
+  `precise_shot`/`volley`/`shrapnel`/`firestorm`/`blood_cleave`,
+  Paladin counterattack, burn/poison/regeneration ticks and internal
+  `healEntity` callers.
+- [x] **Read-only trace API** —
+  `getDamageCalculationTraces()`/`consumeDamageCalculationTraces()` доступны для
+  tests/debug projection; UI, rewards, replay event schema and BattleSummary не
+  менялись.
+- [x] **Regression coverage** — `combatTrace.test.ts` покрывает order
+  defense -> modifiers -> cap -> shield, modifier reasons, cap, shield absorb,
+  heal clamp, DoT/regeneration ticks, active-skill paths and stack regression
+  final HP/emitted amount; existing `battleSystem.test.ts` остался зелёным.
+- [x] **Док-гигиена D5a** — новый `src/core/combatTrace.ts` и trace API
+  добавлены в `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/combat-trace-battle-summary.md](design/reference/combat-trace-battle-summary.md).
+
+### Тест-кейсы Sprint D5a
+
+- [x] Golden trace показывает порядок defense -> modifiers -> cap -> shield и
+  итоговые final/applied/prevented amounts.
+- [x] Modifier reasons перечисляют `marked`, `rallied`, attacker/target
+  `weakened`, `damage_affinity` и equipment bonus.
+- [x] Shield/cap stack сохраняет прежние final HP and emitted damage amount.
+- [x] Heal clamp trace фиксирует prevented overheal while preserving legacy
+  emitted heal amount for `SkillComponent` heal.
+- [x] Burn/poison and regeneration status ticks create traces without adding
+  shield/cap semantics.
+- [x] Story battle/post-battle and active skill targeted E2E smoke остаются
+  зелёными.
+
+**Проверки:** `npm test` 333/333 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite `http://localhost:5174/`
+(`5173` занят D4 graphics worktree) · targeted `chapter1-smoke` + `sprint43`
+E2E PASS.
+
+**Отклонения от дока:** `BattleSummary` не вводился намеренно и остаётся D5b.
+Rewards, level progression, loot, XP, essence, unlocks, analytics,
+post-battle UI payloads, replay schema and combat balance не менялись. Для
+старого `SkillComponent` heal сохранён legacy emitted heal amount; trace
+дополнительно показывает clamped final amount and prevented overheal.
+
+→ [reference/combat-trace-battle-summary.md](design/reference/combat-trace-battle-summary.md)
+
+---
+
+## Sprint I — Planning / Preparation view-model
+
+**Тема:** prep business state отделён от layout: production
+`arenaPrepScreen` рендерит selection/focus/mode/start eligibility and party-card
+state из чистого `PrepViewModel`, сохраняя текущий arena-prep UI, selectors,
+script editor and preview reload flow.
+
+- [x] **Prep view-model contract** — добавлен `src/core/prepViewModel.ts` с
+  `PrepSessionState`, reducer commands, `PrepViewModel`, party-card builder,
+  focus/selection/mode/start eligibility and workshop refresh normalization.
+- [x] **Production adapter migration** — `arenaPrepScreen` использует новый
+  reducer/builder для `#tab-party` cards, focus/toggle behavior, start result and
+  automation lock mode, но не заменяет `#battle-script-panel.planning-mode`,
+  `nodeEditor`, `scriptEditorControls` или threat-card builder.
+- [x] **Shell boundary preserved** — `main.ts` остался owner-ом preview reload,
+  story/endless transition, script persistence and workshop round-trip wiring;
+  после возврата из Мастерской prep adapter refresh-ит state and forces preview
+  reload through existing callback.
+- [x] **Deprecated prep path** — `src/ui/preparationScreen.ts` не удалялся и не
+  развивался как второй production path; он остаётся documented testing-only /
+  compatibility-only entrypoint до выполнения deletion criteria.
+- [x] **Regression coverage** — `prepViewModel.test.ts` покрывает initial state,
+  selection toggle, locked heroes ignored, no empty party, focus
+  preservation/fallback and automation locked manual mode with lock reason.
+- [x] **Док-гигиена Sprint I** — новый `src/core/prepViewModel.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/prep-view-model.md](design/reference/prep-view-model.md).
+
+### Тест-кейсы Sprint I
+
+- [x] Unit: initial prep state selects unlocked party, sets valid focus and
+  derives party cards without DOM.
+- [x] Unit: toggling a selected hero removes it only when at least one selected
+  hero remains; locked heroes are ignored.
+- [x] Unit: focus survives roster/workshop refresh when the character is still
+  unlocked/selected; otherwise it falls back deterministically.
+- [x] Unit: automation locked state forces `autoMode=false` and exposes lock
+  reason without touching script runtime.
+- [x] E2E targeted: arena prep party tab stable selectors, party toggle/focus,
+  enemy hover/click, first automation lesson and battle start covered by
+  `arena-battle-prep`.
+- [ ] Manual QA: open prep from map, change party/focus, hover enemies, open
+  workshop and return, start manual and auto battle.
+
+**Проверки:** см. commit/финальный отчёт Sprint I.
+
+**Отклонения от дока:** deprecated `preparationScreen.ts` выбран как unchanged
+documented compatibility-only/testing-only path. Combat, content, rewards,
+storage, world-map, automation runtime and hotkey behavior не менялись.
+
+→ [reference/prep-view-model.md](design/reference/prep-view-model.md)
+
+---
+
+## Sprint D3 — Content enemy view-model
+
+**Тема:** enemy display facts собираются одним Content Catalog contract-ом:
+`EnemyViewModel` / `EncounterViewModel` строят summary, aggregate preview,
+duplicate-name lookup и per-entity runtime cards без изменения enemy content или
+UI selectors.
+
+- [x] **Enemy view-model contract** — добавлен `src/core/enemyViewModel.ts` с
+  pure builders `buildEnemyViewModel` / `buildEncounterViewModel`, clone-ом
+  `tactics`/`weaknesses`, fallback role/summary и duplicate-name aggregation.
+- [x] **Thin levelManager wrappers** — `getLevelEnemyCards`,
+  `getLevelEnemyCardByName`, `getLevelEnemySummary` и runtime
+  `entityId -> EnemyViewModel` mapping используют общий builder; старый
+  `LevelEnemyCard` оставлен compatibility alias-ом.
+- [x] **UI migration** — world map, arena prep, shared threat card и deprecated
+  `preparationScreen` принимают готовые `EnemyViewModel`/`EncounterViewModel`
+  данные без локальной сборки facts.
+- [x] **Regression coverage** — `enemyViewModel.test.ts` держит L2 healer, L4
+  duplicates, Chapter 2 boss и clone immutability; `levelManager.test.ts`
+  оставляет spawn mapping regression.
+- [x] **Док-гигиена D3** — новый `src/core/enemyViewModel.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/content-enemy-view-model.md](design/reference/content-enemy-view-model.md).
+
+### Тест-кейсы Sprint D3
+
+- [x] L2 preview показывает Лекаря с прежними roleLabel, summary, focusHint,
+  stats и tactics.
+- [x] L4 aggregate preview остаётся `Лекарь ×2`, а runtime hover-card по
+  entityId остаётся per-entity (`Лекарь`, `Лекарь 2`, `Громила`, `Громила 2`).
+- [x] Chapter 2 boss card сохраняет прежние boss facts, tactics и weaknesses.
+- [x] World-map и arena-prep получают одну `EncounterViewModel`/`EnemyViewModel`
+  shape; DOM selectors не менялись.
+- [x] Fresh Vite targeted E2E `arena-battle-prep` и world-map/prep smoke:
+  `arena-battle-prep` + `chapter1-smoke` прошли 22/22.
+- [ ] Manual QA world-map preview, prep hover card, battle/replay target names:
+  требует проверки человеком.
+
+**Проверки:** `npm test` 325/325 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · `npm run domain:import-boundary-report`
+PASS · fresh Vite `http://localhost:5173/` · targeted `arena-battle-prep` +
+`chapter1-smoke` E2E 22/22 PASS · `git diff --check` PASS.
+
+**Отклонения от дока:** нет. Runtime/content facts, encounters, stats, rewards
+и UI selectors не менялись; D3 ограничен contract extraction.
+
+→ [reference/content-enemy-view-model.md](design/reference/content-enemy-view-model.md)
+
+---
+
+## Sprint D2 — Text/Input domain
+
+**Тема:** active production UI больше не хранит player-facing truth о кнопках:
+горячие клавиши и action hints строятся через минимальный `src/core/hotkeys.ts`
+contract поверх текущего `inputSystem` routing.
+
+- [x] **Action/hotkey contract** — `hotkeys.ts` расширен action ids,
+  binding labels, short labels и helper-ами для battle hints, onboarding tooltip
+  и post-battle confirm copy без отдельного i18n registry.
+- [x] **Active UI migration** — `main.ts`, `uiManager` и `postBattleOverlay`
+  получают key/action copy через `hotkeys.ts`; skill slots и basic attack slots
+  больше не держат локальный `Space`/`Q-T` truth.
+- [x] **Scanner cleanup** — `domain:hotkey-copy` игнорирует только технические
+  `event.code` comparisons, active production allowlist очищен, остался один
+  documented deprecated exception для `preparationScreen`.
+- [x] **Regression coverage** — `hotkeys.test.ts` покрывает action labels,
+  bindings, slot labels, onboarding/result copy и stale-label guards.
+- [x] **Док-гигиена D2** — design-doc перенесён в
+  [reference/text-input-domain.md](design/reference/text-input-domain.md).
+
+### Тест-кейсы Sprint D2
+
+- [x] Battle top-right hint показывает актуальные `Space`, `Tab / клик`, `1-5`,
+  `Q-T` из helper-ов.
+- [x] Первый manual tooltip показывает реальный skill-slot ввод `Q/W`, а не
+  устаревшее `1/2`.
+- [x] Skill slots для active hero сохраняют прежние `data-skill-hotkey` values:
+  basic attack `Space`, первый skill `Q`, последующие skills `W/E/...`.
+- [x] Manual controls E2E подтверждает, что `Digit1/Digit2`, `Space` и skill
+  slots работают по прежнему routing.
+- [x] Deprecated `preparationScreen` остаётся compatibility exception до
+  отдельного prep-domain slice.
+
+**Проверки:** `npm test` 323/323 PASS · `npm run lint:process` PASS ·
+`npm run domain:hotkey-copy` PASS, 62 production files, 1 allowlist entry ·
+`npm run lint:exports` PASS · `npm run lint:docs` PASS · fresh Vite
+`http://localhost:5173/` · targeted `sprint43`/`sprint48` E2E PASS.
+
+**Отклонения от дока:** вместо сохранения stale first-battle copy `[1][2]`
+tooltip теперь подставляет реальные skill-slot keys `[Q][W]` через helper.
+Runtime behavior и `e.code` routing не менялись.
+
+→ [reference/text-input-domain.md](design/reference/text-input-domain.md)
+
+---
+
+## Sprint D1 — Domain baseline guardrails
+
+**Тема:** перед доменной миграцией добавлены первые machine-checkable guardrails
+и characterization fixtures без изменения runtime behavior.
+
+- [x] **Hardcoded hotkey/action copy scanner** — `domain:hotkey-copy` сканирует
+  production TS-файлы, пропускает текущий baseline через production allowlist и
+  подключён к `lint:process`.
+- [x] **Read-only storage registry report** — `domain:storage-report`
+  перечисляет owner-ы и текущие references для ключей из `domain-map`, включая
+  `__noTrack` test-mode key.
+- [x] **Informational core -> ui boundary report** —
+  `domain:import-boundary-report` показывает текущие `core -> ui` imports и
+  причины allowlist без enforcement.
+- [x] **Enemy-card golden fixtures** — `levelManager.test.ts` фиксирует L2
+  healer preview, L4 aggregate/per-entity duplicate cards и Chapter 2 boss card
+  перед будущим `content-enemy-view-model`.
+- [x] **Док-гигиена D1** — design-doc перенесён в
+  [reference/domain-test-baseline.md](design/reference/domain-test-baseline.md),
+  `active-sprint.md` больше не держит завершённый D1 как текущую работу.
+
+### Тест-кейсы Sprint D1
+
+- [x] `npm test` — 321/321 PASS.
+- [x] `npm run lint:docs` — PASS.
+- [x] `npm run lint:process` — PASS, включая hotkey/action copy scanner.
+- [x] `npm run lint:exports` — PASS.
+- [x] `npm run domain:hotkey-copy` — PASS, 62 production files, 5 allowlist entries.
+- [x] `npm run domain:storage-report` — PASS, все ключи из D1 registry найдены.
+- [x] `npm run domain:import-boundary-report` — PASS, report-only текущих исключений.
+- [x] `npm run build` — PASS.
+- [x] E2E не запускался: runtime code и E2E helpers не менялись, D1 manual QA не требует полного прохода.
+
+**Проверки:** `npm test` 321/321 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS ·
+`npm run domain:hotkey-copy` PASS · `npm run domain:storage-report` PASS ·
+`npm run domain:import-boundary-report` PASS · `npm run build` PASS.
+
+**Отклонения от дока:** нет. Storage/import boundary checks оставлены
+read-only/informational; import-boundary enforcement не включался.
+
+→ [reference/domain-test-baseline.md](design/reference/domain-test-baseline.md)
+
+---
+
 ## Спринт 49 — Parallel default rule semantics
 
 **Тема:** новые скрипты `version: 3` исполняются как независимые `если -> то` правила: все условия оцениваются каждый тик, но герой выполняет максимум одно действие через понятный action arbitration/debug contract.

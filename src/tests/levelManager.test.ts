@@ -186,6 +186,22 @@ describe('levelManager sprint 40 enemy card mapping', () => {
     expect(card1!.hp).toBe(150);
     expect(card2!.hp).toBe(145);
 
+    const healer1 = byName.get('Лекарь');
+    const healer2 = byName.get('Лекарь 2');
+    expect(healer1 && healer2).toBeTruthy();
+    expect(healer1 ? levelManager.getEnemyCardByEntityId(healer1.id) : null).toMatchObject({
+      name: 'Лекарь',
+      count: 1,
+      hp: 88,
+      roleLabel: 'Лечит',
+    });
+    expect(healer2 ? levelManager.getEnemyCardByEntityId(healer2.id) : null).toMatchObject({
+      name: 'Лекарь 2',
+      count: 1,
+      hp: 88,
+      roleLabel: 'Лечит',
+    });
+
     expect(levelManager.getEnemyCardByEntityId('nonexistent-id')).toBeNull();
   });
 

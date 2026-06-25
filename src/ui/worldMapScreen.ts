@@ -1,5 +1,5 @@
 import { worldMap, WorldNode, NodeState, NodeType, NODE_ICONS, NODE_TYPE_LABELS } from '../core/worldMap';
-import { getLevelEnemyCards, getLevelEnemySummary } from '../core/levelManager';
+import { getLevelEncounterViewModel } from '../core/levelManager';
 
 const TYPE_COLORS: Record<NodeType, string> = {
   story: '#3498db',
@@ -153,10 +153,11 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       detailPanel.appendChild(eLabel);
       const eEl = document.createElement('div');
       eEl.style.cssText = 'color:#ccc;font-size:13px;margin-bottom:20px;';
-      eEl.textContent = node.levelId === 999 ? node.enemies : getLevelEnemySummary(node.levelId);
+      const encounter = getLevelEncounterViewModel(node.levelId);
+      eEl.textContent = node.levelId === 999 ? node.enemies : encounter.summary;
       detailPanel.appendChild(eEl);
 
-      const enemyCards = getLevelEnemyCards(node.levelId);
+      const enemyCards = encounter.enemies;
       if (enemyCards.length > 0) {
         const threatList = document.createElement('div');
         threatList.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:20px;';

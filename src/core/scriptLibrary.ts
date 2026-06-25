@@ -1,4 +1,5 @@
 import { CharacterScript, CharacterScriptInput, cloneCharacterScript, normalizeCharacterScript } from './scriptEngine';
+import { SCRIPT_LIBRARY_STORAGE_KEY } from './storageRegistry';
 
 interface ScriptPreset {
   id: string;
@@ -19,7 +20,7 @@ interface StorageLike {
   removeItem?(key: string): void;
 }
 
-const STORAGE_KEY = 'automate_rpg_script_library_v1';
+const STORAGE_KEY = SCRIPT_LIBRARY_STORAGE_KEY;
 
 export class ScriptLibrary {
   private data: ScriptLibraryData = {};

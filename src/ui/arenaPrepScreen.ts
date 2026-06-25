@@ -1,7 +1,7 @@
 import { ecs } from '../core/ecs';
 import { FactionComponent, NameComponent, TransformComponent } from '../core/components';
 import { CHARACTER_DEFS, roster } from '../core/roster';
-import type { LevelEnemyCard } from '../core/levelManager';
+import type { EnemyViewModel } from '../core/enemyViewModel';
 import type { LevelObjective } from '../core/combatStats';
 import {
   normalizeCharacterScript,
@@ -11,9 +11,16 @@ import type {
   CharacterScriptInput,
 } from '../core/scriptEngine';
 import { createThreatCard } from './prepSharedControls';
-import type { PrepPartyCard } from './uiManager';
 import { uiManager } from './uiManager';
 import { isSkillReadyUseSkillRule } from '../core/scriptRuleAnalyzer';
+import {
+  buildPrepViewModel,
+  createPrepSession,
+  hasPrepSelectionChanged,
+  reducePrepSession,
+  type PrepCharacterSnapshot,
+  type PrepSessionState,
+} from '../core/prepViewModel';
 
 export const ARENA_PREP_FOCUS_CHARACTER_EVENT = 'auto-rpg:arena-prep-focus-character';
 
@@ -32,13 +39,13 @@ interface ArenaPrepScreenOptions {
   levelId: number;
   missionName?: string;
   missionEnemies?: string;
-  enemyCards?: LevelEnemyCard[];
+  enemyCards?: EnemyViewModel[];
   objectives?: LevelObjective[];
   automationUnlocked?: boolean;
   defaultAutoMode?: boolean;
   automationLockReason?: string;
   initialSelectedCharIds?: string[];
-  getEnemyCardForEntity?: (entityId: string) => LevelEnemyCard | null;
+  getEnemyCardForEntity?: (entityId: string) => EnemyViewModel | null;
   onSelectionChanged?: (selectedCharIds: string[]) => void;
   onFocusCharacter?: (charId: string) => void;
   getScriptForChar?: (charId: string) => CharacterScriptInput;
@@ -48,12 +55,6 @@ interface ArenaPrepScreenOptions {
 
 const BTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:10px;font-weight:bold;font-size:12px;padding:9px 12px;${extra}`;
-
-function setsEqual<T>(a: Set<T>, b: Set<T>): boolean {
-  if (a.size !== b.size) return false;
-  for (const item of a) if (!b.has(item)) return false;
-  return true;
-}
 
 function getCanvasPoint(event: MouseEvent, canvas: HTMLCanvasElement) {
   const rect = canvas.getBoundingClientRect();
@@ -95,22 +96,44 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       onSelectionChanged,
       onFocusCharacter,
       getScriptForChar,
+      openWorkshop,
     } = options;
 
     const syncUnlocked = () => roster.getUnlocked();
-    const initialUnlocked = syncUnlocked();
-    const selectedIds = new Set(
-      (initialSelectedCharIds?.length ? initialSelectedCharIds : initialUnlocked.map(char => char.id))
-        .filter(charId => initialUnlocked.some(char => char.id === charId)),
-    );
-    if (selectedIds.size === 0 && initialUnlocked[0]) {
-      selectedIds.add(initialUnlocked[0].id);
-    }
+    const buildCharacterSnapshots = (): PrepCharacterSnapshot[] => {
+      const unlockedStates = syncUnlocked();
+      return CHARACTER_DEFS.map((def) => {
+        const state = roster.getState(def.id);
+        const isUnlocked = unlockedStates.some(char => char.id === def.id);
+        const effectiveStats = isUnlocked ? roster.getEffectiveStats(def.id) : null;
+        const lockedText = def.recruitCost
+          ? `Нанимается в Мастерской за ${def.recruitCost} эсс.`
+          : `Открывается после ур. ${def.unlockAfterLevel}.`;
 
-    let focusedCharId = [...selectedIds][0] ?? initialUnlocked[0]?.id ?? 'archer';
-    let autoMode = automationUnlocked ? defaultAutoMode : false;
+        return {
+          charId: def.id,
+          name: def.name,
+          characterClass: def.characterClass,
+          level: state?.level ?? 1,
+          stats: effectiveStats
+            ? { maxHp: effectiveStats.maxHp, atk: effectiveStats.atk, def: effectiveStats.def }
+            : { maxHp: def.baseHp, atk: def.baseAtk, def: def.baseDef },
+          passiveName: def.passiveName,
+          unlocked: isUnlocked,
+          lockedText: isUnlocked ? undefined : lockedText,
+        };
+      });
+    };
+    let prepState: PrepSessionState = createPrepSession({
+      levelId: options.levelId,
+      characters: buildCharacterSnapshots(),
+      initialSelectedCharIds,
+      automationUnlocked,
+      defaultAutoMode,
+      automationLockReason: options.automationLockReason ?? '',
+    });
+    let lastNotifiedPrepState = prepState;
     let pinnedEnemyId: string | null = null;
-    let prevSelectedIds: Set<string> = new Set(selectedIds);
     let skillLessonOverlay: HTMLElement | null = null;
     let skillLessonTimer: number | null = null;
     let skillLessonRenderedStep: 'tab' | 'add-rule' | 'rule' | null = null;
@@ -189,15 +212,15 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     const notifySelectionChanged = (options: { force?: boolean } = {}) => {
       const { force = false } = options;
-      if (!force && setsEqual(prevSelectedIds, selectedIds)) return;
-      prevSelectedIds = new Set(selectedIds);
+      if (!force && !hasPrepSelectionChanged(lastNotifiedPrepState, prepState)) return;
+      lastNotifiedPrepState = prepState;
       // Состав меняется → levelManager.loadLevel пере-загрузит ECS; старый entityId больше не валиден.
       pinnedEnemyId = null;
-      onSelectionChanged?.([...selectedIds]);
+      onSelectionChanged?.([...prepState.selectedCharIds]);
     };
 
     const hasCompletedSkillLessonRule = () =>
-      [...selectedIds]
+      prepState.selectedCharIds
         .map(charId => normalizeCharacterScript(getScriptForChar?.(charId) ?? []))
         .some(scriptHasSkillAutomationRule);
 
@@ -334,67 +357,18 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       }
     };
 
-    const buildPartyCards = (unlockedStates: ReturnType<typeof syncUnlocked>): PrepPartyCard[] => {
-      const cards: PrepPartyCard[] = [];
-      for (const def of CHARACTER_DEFS) {
-        const state = roster.getState(def.id);
-        const isUnlocked = unlockedStates.some(char => char.id === def.id);
-        const isSelected = selectedIds.has(def.id);
-        const isFocused = focusedCharId === def.id;
-        const effectiveStats = isUnlocked ? roster.getEffectiveStats(def.id) : null;
-        const lockedText = def.recruitCost
-          ? `Нанимается в Мастерской за ${def.recruitCost} эсс.`
-          : `Открывается после ур. ${def.unlockAfterLevel}.`;
-
-        cards.push({
-          charId: def.id,
-          name: def.name,
-          characterClass: def.characterClass,
-          level: state?.level ?? 1,
-          stats: effectiveStats
-            ? { maxHp: effectiveStats.maxHp, atk: effectiveStats.atk, def: effectiveStats.def }
-            : { maxHp: def.baseHp, atk: def.baseAtk, def: def.baseDef },
-          passiveName: def.passiveName,
-          unlocked: isUnlocked,
-          selected: isSelected,
-          focused: isFocused,
-          lockedText: isUnlocked ? undefined : lockedText,
-        });
-      }
-      return cards;
-    };
-
     const handlePartyCardClick = (charId: string, unlocked: boolean) => {
       if (!unlocked) return;
-      // Toggle состава (Sprint 42 C): повторный клик по выбранному герою убирает
-      // его из отряда, если после удаления останется хотя бы один (size > 1).
-      // Клик по невыбранному — добавляет. focusedCharId всегда обновляется на
-      // кликнутого, если он остался в составе; иначе на любого оставшегося.
-      if (selectedIds.has(charId)) {
-        if (selectedIds.size > 1) {
-          selectedIds.delete(charId);
-        }
-      } else {
-        selectedIds.add(charId);
-      }
-      if (selectedIds.has(charId)) {
-        focusedCharId = charId;
-      } else {
-        focusedCharId = [...selectedIds][0] ?? focusedCharId;
-      }
-      onFocusCharacter?.(focusedCharId);
+      prepState = reducePrepSession(prepState, { type: 'togglePartyMember', charId }, buildCharacterSnapshots());
+      if (prepState.focusedCharId) onFocusCharacter?.(prepState.focusedCharId);
       render();
       notifySelectionChanged();
     };
 
     const render = () => {
-      const unlockedStates = syncUnlocked();
-      if (!unlockedStates.some(char => char.id === focusedCharId)) {
-        focusedCharId = [...selectedIds][0] ?? unlockedStates[0]?.id ?? 'archer';
-      }
-      if (!selectedIds.has(focusedCharId)) {
-        focusedCharId = [...selectedIds][0] ?? unlockedStates[0]?.id ?? focusedCharId;
-      }
+      const characters = buildCharacterSnapshots();
+      prepState = reducePrepSession(prepState, { type: 'refreshCharacters' }, characters);
+      const viewModel = buildPrepViewModel(prepState, characters, { enemyCards, objectives });
 
       // Состав отряда — в нижнюю вкладку «Отряд» (через uiManager.fillPartyTabForPrep).
       // Импортируем лениво, чтобы не плодить цикл на старте модуля.
@@ -410,7 +384,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       }
 
       // Состав — в #tab-party.
-      uiManager.fillPartyTabForPrep(buildPartyCards(unlockedStates), {
+      uiManager.fillPartyTabForPrep(viewModel.partyCards, {
         onCardClick: handlePartyCardClick,
       });
 
@@ -427,22 +401,40 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       backBtn.textContent = 'Назад';
       backBtn.dataset.prepBack = 'true';
       backBtn.style.cssText = BTN('background:#1d2531;color:#bdd0e8;border:1px solid #324a66;min-width:92px;');
-      backBtn.addEventListener('click', () => finish({ selectedCharIds: [...selectedIds], autoMode, cancelled: true }));
+      backBtn.addEventListener('click', () => finish({ selectedCharIds: [...prepState.selectedCharIds], autoMode: prepState.autoMode, cancelled: true }));
       topRow.appendChild(backBtn);
+
+      if (openWorkshop) {
+        const workshopBtn = document.createElement('button');
+        workshopBtn.textContent = 'Мастерская';
+        workshopBtn.dataset.prepWorkshop = 'true';
+        workshopBtn.style.cssText = BTN('background:#243448;color:#d7eaff;border:1px solid #42607e;min-width:112px;');
+        workshopBtn.addEventListener('click', async () => {
+          const previousState = prepState;
+          await openWorkshop({
+            initialSection: 'characters',
+            initialCharId: prepState.focusedCharId ?? undefined,
+          });
+          prepState = reducePrepSession(prepState, { type: 'refreshCharacters' }, buildCharacterSnapshots());
+          render();
+          notifySelectionChanged({ force: !hasPrepSelectionChanged(previousState, prepState) });
+        });
+        topRow.appendChild(workshopBtn);
+      }
 
       const startBtn = document.createElement('button');
       startBtn.textContent = 'В бой';
       startBtn.dataset.startBattle = 'true';
       startBtn.style.cssText = BTN('flex:1;background:#27ae60;color:#fff;font-size:14px;padding:11px 13px;');
-      startBtn.disabled = selectedIds.size === 0;
+      startBtn.disabled = !viewModel.startEligibility.canStart;
       startBtn.addEventListener('click', () => {
-        if (autoMode && automationUnlocked && !roster.hasSeenSkillAutomationLesson()) {
-          const hasCompletedSkillRule = [...selectedIds]
+        if (prepState.autoMode && prepState.automationUnlocked && !roster.hasSeenSkillAutomationLesson()) {
+          const hasCompletedSkillRule = prepState.selectedCharIds
             .map(charId => normalizeCharacterScript(getScriptForChar?.(charId) ?? []))
             .some(scriptHasSkillAutomationRule);
           if (hasCompletedSkillRule) roster.markSkillAutomationLessonSeen();
         }
-        finish({ selectedCharIds: [...selectedIds], autoMode });
+        finish({ selectedCharIds: [...prepState.selectedCharIds], autoMode: prepState.autoMode });
       });
       topRow.appendChild(startBtn);
       actions.appendChild(topRow);
@@ -453,7 +445,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       // canvas-hover (inspectCard / createThreatCard scene mode) остаётся единственным
       // источником карточек врагов.
 
-      if (objectives.length > 0) {
+      if (viewModel.objectives.length > 0) {
         const objectivesSection = document.createElement('section');
         objectivesSection.dataset.prepObjectives = 'true';
         objectivesSection.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
@@ -464,7 +456,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
         const objectiveList = document.createElement('div');
         objectiveList.style.cssText = 'display:flex;flex-direction:column;gap:5px;';
-        objectives.forEach((objective) => {
+        viewModel.objectives.forEach((objective) => {
           const row = document.createElement('div');
           row.dataset.objectiveId = objective.id;
           row.style.cssText = 'padding:7px 9px;border-radius:9px;background:#121924;border:1px solid #243244;font-size:11px;color:#d7e5f5;line-height:1.45;';
@@ -486,18 +478,13 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     const handleExternalFocus = (event: Event) => {
       const charId = (event as CustomEvent<{ charId?: string }>).detail?.charId;
       if (!charId) return;
-      const isUnlocked = roster.getUnlocked().some(char => char.id === charId);
-      if (!isUnlocked) return;
-      const wasSelected = selectedIds.has(charId);
-      const wasFocused = focusedCharId === charId;
-      focusedCharId = charId;
-      selectedIds.add(charId);
+      const previousState = prepState;
+      prepState = reducePrepSession(prepState, { type: 'focusCharacter', charId }, buildCharacterSnapshots());
       // Всегда re-render: после loadLevel (#onPartyCreated → exitPlanningMode clears
       // #tab-party) нужно заново заполнить prep-карточки и inspector. wasFocused-оптимизация
       // пропускала этот путь, оставляя #tab-party с battle HP-картами.
-      void wasFocused;
       render();
-      if (!wasSelected) notifySelectionChanged();
+      if (hasPrepSelectionChanged(previousState, prepState)) notifySelectionChanged();
     };
     window.addEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus);
     cleanupSceneListeners.push(() => window.removeEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus));

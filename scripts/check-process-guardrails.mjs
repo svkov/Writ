@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { exit } from "node:process";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
@@ -169,8 +170,19 @@ function checkCodebaseAuditor() {
   }
 }
 
+function checkDomainHotkeyCopyScanner() {
+  const result = spawnSync("node", ["scripts/domain-hotkey-copy-scan.mjs"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.status === 0) return;
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+  errors.push(`domain hotkey/action copy scanner failed:\n${output}`);
+}
+
 checkArchitectureGate();
 checkCodebaseAuditor();
+checkDomainHotkeyCopyScanner();
 
 if (errors.length > 0) {
   console.error("Process guardrails check failed:");

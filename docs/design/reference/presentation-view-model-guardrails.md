@@ -2,7 +2,7 @@
 priority: P2
 tags: [architecture, ui, guardrails]
 size: M
-status: needs-architecture
+status: done
 ---
 
 # presentation-view-model-guardrails — Guardrails против повторной сборки facts в UI
@@ -37,7 +37,16 @@ reward summaries или debug state локально, даже если для �
 
 ## Проверка
 
-- [ ] `npm run lint:process` запускает актуальные guardrails.
-- [ ] Existing known exceptions allowlisted with owner/reason.
-- [ ] Новый запрещённый import или duplicated fact fixture ловится тестом после
+- [x] `npm run lint:process` запускает актуальные guardrails.
+- [x] Existing known exceptions removed or covered by an explicit clean report.
+- [x] Новый запрещённый import или duplicated fact fixture ловится тестом после
       включения соответствующего enforcement.
+
+## Исход:
+
+Сработало для текущего migration package. Enemy facts and reward facts защищены
+contract/golden tests после `EnemyViewModel` and `RewardSummaryViewModel`.
+После `application-shell-adapters` `domain:import-boundary-report` стал clean,
+а новый `domain:import-boundary` enforce-режим подключён к `lint:process` и
+падает при любом новом `src/core -> src/ui` import. Тяжёлый UI fact scanner не
+добавлялся: owner contracts уже покрывают текущие migrated duplicate classes.

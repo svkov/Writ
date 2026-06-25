@@ -1,3 +1,5 @@
+import { PLAYER_SETTINGS_STORAGE_KEY } from './storageRegistry';
+
 export type BattleSpeed = 0 | 1 | 2 | 4 | 8;
 
 export const PREP_RIGHT_PANEL_WIDTH_DEFAULT = 380;
@@ -10,7 +12,7 @@ interface StorageLike {
   removeItem?(key: string): void;
 }
 
-const STORAGE_KEY = 'automate_rpg_player_settings_v1';
+const STORAGE_KEY = PLAYER_SETTINGS_STORAGE_KEY;
 const VALID_BATTLE_SPEEDS = new Set<BattleSpeed>([0, 1, 2, 4, 8]);
 
 interface PlayerSettingsData {

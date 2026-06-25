@@ -1,52 +1,10 @@
-import type { EntityBattleStats } from '../core/combatStats';
-import type { EquipmentItem } from '../core/equipment';
-import type { CharacterDef } from '../core/roster';
+import { getPostBattleConfirmHintCopy } from '../core/hotkeys';
+import type { RewardSummaryViewModel } from '../core/postBattleRewards';
 import { renderLootChoices } from './lootScreen';
-import { type LevelUpArgs, formatLevelUpSummary } from './levelUpScreen';
-import { formatUnlockSummary } from './unlockScreen';
-
-interface PostBattleObjectiveView {
-  id: string;
-  description: string;
-  status: 'pending' | 'completed' | 'failed';
-  xpBonus: number;
-  essenceBonus: number;
-}
-
-interface PostBattleGrowthView {
-  automationUnlocked: boolean;
-  levelUps: LevelUpArgs[];
-  unlockedChars: CharacterDef[];
-}
 
 interface PostBattleOverlayArgs {
-  outcome: 'victory' | 'defeat';
-  battleLabel: string;
-  elapsedSec: number;
-  celebration?: {
-    title: string;
-    body: string;
-  };
-  partyHp?: { current: number; max: number };
-  primaryLabel: string;
-  summaryLines: string[];
-  objectives: PostBattleObjectiveView[];
-  rewards: {
-    xp: number;
-    xpBonus: number;
-    essence: number;
-    essenceBonus: number;
-  };
-  stats: EntityBattleStats[];
-  grantedLootItems?: EquipmentItem[];
-  lootItems?: EquipmentItem[];
-  growth?: PostBattleGrowthView;
-  nextStep?: {
-    label: string;
-    description: string;
-  };
+  viewModel: RewardSummaryViewModel;
   onPrimary?: (result: PostBattleOverlayResult) => Promise<void>;
-  replayAvailable?: boolean;
   onReplay?: () => Promise<void>;
 }
 
@@ -62,6 +20,7 @@ const CARD_TITLE_STYLE = 'font-size:11px;font-weight:800;letter-spacing:.08em;co
 
 export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<PostBattleOverlayResult> {
   return new Promise((resolve) => {
+    const viewModel = args.viewModel;
     const overlay = document.getElementById('result-overlay');
     const box = document.getElementById('result-box');
     if (!overlay || !box) {
@@ -72,8 +31,8 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     const boxEl = box;
 
     let activeDetail: DetailKey = 'summary';
-    let stage: OverlayStage = args.celebration ? 'celebration' : 'result';
-    let lootChoice: string | null = args.lootItems?.[0]?.id ?? null;
+    let stage: OverlayStage = viewModel.celebration ? 'celebration' : 'result';
+    let lootChoice: string | null = viewModel.loot.selectedItemId;
     let keyboardConfirmUnlockedAt = 0;
 
     const cleanup = () => {
@@ -133,47 +92,45 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
 
     function buildGrowthCard(): HTMLElement {
-      const card = createCard(args.outcome === 'victory' ? 'LEVEL UP / XP' : 'ИТОГ БОЯ', 'growth');
+      const card = createCard(viewModel.outcome === 'victory' ? 'LEVEL UP / XP' : 'ИТОГ БОЯ', 'growth');
 
       const rewardLine = document.createElement('div');
       rewardLine.style.cssText = 'font-size:14px;color:#eef5ff;line-height:1.6;';
-      rewardLine.textContent = `XP: ${args.rewards.xp}${args.rewards.xpBonus > 0 ? ` (+${args.rewards.xpBonus} за задачи)` : ''}`;
+      rewardLine.textContent = viewModel.rewards.xpLine;
       card.appendChild(rewardLine);
 
       const essenceLine = document.createElement('div');
       essenceLine.style.cssText = 'font-size:14px;color:#eef5ff;line-height:1.6;';
-      essenceLine.textContent = `Эссенция: ${args.rewards.essence}${args.rewards.essenceBonus > 0 ? ` (+${args.rewards.essenceBonus} за задачи)` : ''}`;
+      essenceLine.textContent = viewModel.rewards.essenceLine;
       card.appendChild(essenceLine);
 
-      const growth = args.growth;
-      if (!growth || (growth.levelUps.length === 0 && growth.unlockedChars.length === 0 && !growth.automationUnlocked)) {
+      const growth = viewModel.growth;
+      if (!growth.hasEntries) {
         const empty = document.createElement('div');
         empty.style.cssText = 'font-size:13px;color:#9fb2c9;line-height:1.55;';
-        empty.textContent = args.outcome === 'victory'
-          ? 'Новых уровней или открытий после боя не было.'
-          : 'Сфокусируйся на задачах и трофеях, чтобы зайти в бой сильнее.';
+        empty.textContent = growth.emptyText;
         card.appendChild(empty);
         return card;
       }
 
-      if (growth.automationUnlocked) {
+      if (growth.automationUnlockedText) {
         const unlock = document.createElement('div');
         unlock.style.cssText = 'font-size:13px;color:#9fd0ff;line-height:1.55;';
-        unlock.textContent = 'Автоматизация открыта: на следующем бою доступны скрипты и авто-режим.';
+        unlock.textContent = growth.automationUnlockedText;
         card.appendChild(unlock);
       }
 
-      growth.levelUps.forEach((levelUp) => {
+      growth.levelUpLines.forEach((line) => {
         const row = document.createElement('div');
         row.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.55;';
-        row.textContent = `${levelUp.characterName}: ${formatLevelUpSummary(levelUp)}`;
+        row.textContent = line;
         card.appendChild(row);
       });
 
-      growth.unlockedChars.forEach((charDef) => {
+      growth.unlockedCharLines.forEach((line) => {
         const row = document.createElement('div');
         row.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.55;';
-        row.textContent = formatUnlockSummary(charDef);
+        row.textContent = line;
         card.appendChild(row);
       });
 
@@ -183,19 +140,19 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     function buildLootCard(): HTMLElement {
       const card = createCard('ТРОФЕЙ / НАГРАДА', 'loot');
 
-      if (args.grantedLootItems?.length) {
+      if (viewModel.loot.mode === 'auto_granted') {
         const line = document.createElement('div');
         line.style.cssText = 'font-size:14px;color:#eef5ff;line-height:1.6;';
-        line.textContent = args.grantedLootItems.map((item) => item.name).join(', ');
+        line.textContent = viewModel.loot.grantedItems.map((item) => item.name).join(', ');
         card.appendChild(line);
-      } else if (args.lootItems?.length) {
+      } else if (viewModel.loot.mode === 'choice') {
         const hint = document.createElement('div');
         hint.style.cssText = 'font-size:13px;color:#cfd8e6;line-height:1.55;';
-        hint.textContent = 'Выбери трофей здесь. По умолчанию отмечен первый вариант.';
+        hint.textContent = viewModel.loot.choiceHint;
         card.appendChild(hint);
 
         const grid = document.createElement('div');
-        renderLootChoices(grid, args.lootItems, lootChoice, (itemId) => {
+        renderLootChoices(grid, viewModel.loot.choiceItems, lootChoice, (itemId) => {
           lootChoice = itemId;
           render();
         });
@@ -203,7 +160,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       } else {
         const empty = document.createElement('div');
         empty.style.cssText = 'font-size:13px;color:#9fb2c9;line-height:1.55;';
-        empty.textContent = 'В этом бою трофея не было.';
+        empty.textContent = viewModel.loot.emptyText;
         card.appendChild(empty);
       }
 
@@ -213,15 +170,15 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     function buildObjectivesCard(): HTMLElement {
       const card = createCard('ЗАДАЧИ УРОВНЯ', 'objectives');
 
-      if (args.objectives.length === 0) {
+      if (viewModel.objectives.rows.length === 0) {
         const empty = document.createElement('div');
         empty.style.cssText = 'font-size:13px;color:#9fb2c9;line-height:1.55;';
-        empty.textContent = 'Дополнительных задач на этом уровне не было.';
+        empty.textContent = viewModel.objectives.emptyText;
         card.appendChild(empty);
         return card;
       }
 
-      args.objectives.forEach((objective) => {
+      viewModel.objectives.rows.forEach((objective) => {
         const row = document.createElement('div');
         row.dataset.objectiveId = objective.id;
         row.style.cssText = 'display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);';
@@ -233,10 +190,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
         const reward = document.createElement('div');
         reward.style.cssText = 'font-size:12px;color:#f1c40f;white-space:nowrap;';
-        const rewardBits = [];
-        if (objective.xpBonus > 0) rewardBits.push(`+${objective.xpBonus} XP`);
-        if (objective.essenceBonus > 0) rewardBits.push(`+${objective.essenceBonus} эсс.`);
-        reward.textContent = rewardBits.join(' · ') || '—';
+        reward.textContent = objective.rewardText;
 
         row.append(left, reward);
         card.appendChild(row);
@@ -249,20 +203,17 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const card = createCard('СЛЕДУЮЩИЙ ШАГ', 'next-step');
       const label = document.createElement('div');
       label.style.cssText = 'font-size:18px;font-weight:800;color:#eef6ff;';
-      label.textContent = args.nextStep?.label ?? args.primaryLabel;
+      label.textContent = viewModel.nextStep.label;
       card.appendChild(label);
 
       const body = document.createElement('div');
       body.style.cssText = 'font-size:13px;color:#d7e1ef;line-height:1.6;';
-      body.textContent = args.nextStep?.description
-        ?? (args.outcome === 'victory'
-          ? 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.'
-          : 'Разбери статистику, скорректируй план и попробуй ещё раз.');
+      body.textContent = viewModel.nextStep.description;
       card.appendChild(body);
 
       const cta = document.createElement('div');
       cta.style.cssText = 'margin-top:auto;padding:10px 12px;border-radius:12px;background:rgba(47,140,255,0.14);border:1px solid rgba(111,180,255,0.34);font-size:12px;font-weight:700;color:#9fd0ff;';
-      cta.textContent = `Primary CTA: ${args.primaryLabel}`;
+      cta.textContent = viewModel.nextStep.ctaText;
       card.appendChild(cta);
       return card;
     }
@@ -271,9 +222,9 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const meta = document.createElement('div');
       meta.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;';
       const chips = [
-        args.outcome === 'victory' ? 'Исход: победа' : 'Исход: поражение',
-        `Время: ${formatDuration(args.elapsedSec)}`,
-        args.partyHp ? `HP отряда: ${args.partyHp.current}/${args.partyHp.max}` : null,
+        viewModel.outcome === 'victory' ? 'Исход: победа' : 'Исход: поражение',
+        `Время: ${formatDuration(viewModel.elapsedSec)}`,
+        viewModel.partyHp ? `HP отряда: ${viewModel.partyHp.current}/${viewModel.partyHp.max}` : null,
       ].filter(Boolean);
       chips.forEach((chipText) => {
         const chip = document.createElement('div');
@@ -283,10 +234,10 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       });
       container.appendChild(meta);
 
-      if (args.summaryLines.length > 0) {
+      if (viewModel.summaryLines.length > 0) {
         const noteList = document.createElement('div');
         noteList.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:14px;';
-        args.summaryLines.forEach((line) => {
+        viewModel.summaryLines.forEach((line) => {
           const lineEl = document.createElement('div');
           lineEl.style.cssText = 'font-size:13px;line-height:1.55;color:#d7e1ef;';
           lineEl.textContent = line;
@@ -322,7 +273,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         </thead>
       `;
       const body = document.createElement('tbody');
-      args.stats.forEach((entry) => {
+      viewModel.stats.forEach((entry) => {
         const row = document.createElement('tr');
         const scriptInfo = entry.scriptFirings > 0 || entry.scriptSilences > 0
           ? `${entry.scriptFirings}/${entry.scriptSilences}`
@@ -348,7 +299,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       boxEl.style.background = '';
       boxEl.innerHTML = '';
 
-      if (stage === 'celebration' && args.celebration) {
+      if (stage === 'celebration' && viewModel.celebration) {
         boxEl.style.background = 'linear-gradient(180deg, rgba(23,41,67,0.98) 0%, rgba(12,18,28,0.98) 100%)';
 
         const badge = document.createElement('div');
@@ -359,17 +310,17 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         const title = document.createElement('div');
         title.id = 'result-title';
         title.style.cssText = 'font-size:34px;line-height:1.1;font-weight:900;color:#eef6ff;margin-bottom:14px;';
-        title.textContent = args.celebration.title;
+        title.textContent = viewModel.celebration.title;
         boxEl.appendChild(title);
 
         const body = document.createElement('div');
         body.style.cssText = 'font-size:17px;line-height:1.6;color:#d7e6f8;max-width:540px;margin-bottom:22px;';
-        body.textContent = args.celebration.body;
+        body.textContent = viewModel.celebration.body;
         boxEl.appendChild(body);
 
         const footnote = document.createElement('div');
         footnote.style.cssText = 'font-size:12px;color:#8fb2d9;margin-bottom:24px;';
-        footnote.textContent = 'Пауза на вдох. Нажми Space / Enter, если хочешь сразу посмотреть итоги.';
+        footnote.textContent = getPostBattleConfirmHintCopy();
         boxEl.appendChild(footnote);
 
         const primaryButton = document.createElement('button');
@@ -387,15 +338,15 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
       const title = document.createElement('div');
       title.id = 'result-title';
-      title.className = `result-title ${args.outcome}`;
+      title.className = `result-title ${viewModel.outcome}`;
       title.style.marginBottom = '10px';
-      title.textContent = args.outcome === 'victory' ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
+      title.textContent = viewModel.outcome === 'victory' ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
       boxEl.appendChild(title);
 
       const subtitle = document.createElement('div');
       subtitle.id = 'result-subtitle';
       subtitle.style.marginBottom = '18px';
-      subtitle.textContent = args.battleLabel;
+      subtitle.textContent = viewModel.battleLabel;
       boxEl.appendChild(subtitle);
 
       const detailContainer = document.createElement('div');
@@ -439,10 +390,10 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         'border-radius:8px',
         'font-size:14px',
         'font-weight:700',
-        `cursor:${args.replayAvailable && args.onReplay ? 'pointer' : 'default'}`,
-        `opacity:${args.replayAvailable && args.onReplay ? '1' : '0.45'}`,
+        `cursor:${viewModel.replayAvailable && args.onReplay ? 'pointer' : 'default'}`,
+        `opacity:${viewModel.replayAvailable && args.onReplay ? '1' : '0.45'}`,
       ].join(';');
-      replayButton.disabled = !args.replayAvailable || !args.onReplay;
+      replayButton.disabled = !viewModel.replayAvailable || !args.onReplay;
       replayButton.addEventListener('click', async () => {
         if (!args.onReplay) return;
         overlayEl.style.display = 'none';
@@ -454,7 +405,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
       const primaryButton = document.createElement('button');
       primaryButton.id = 'result-btn';
-      primaryButton.textContent = args.primaryLabel;
+      primaryButton.textContent = viewModel.primaryLabel;
       primaryButton.style.cssText = 'background:#3498db;color:#fff;border:none;padding:13px 24px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;';
       primaryButton.addEventListener('click', () => {
         void finishPrimary();

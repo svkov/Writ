@@ -1,34 +1,20 @@
 import { Container, Graphics } from 'pixi.js';
 import { getAttackAnimationPose, GUARD_SWORD_IDLE_ROTATION } from './characterAnimation';
 import type { EquipmentVisualComponent } from '../core/components';
+import { resolveCharacterRenderKind, VISUAL_RENDER_KINDS, type CharacterRenderKind } from './visualCatalog';
 
 type AnimState = 'idle' | 'attack' | 'spell';
 
-export const SUPPORTED_CHAR_TYPES = [
-  'archer',
-  'healer',
-  'paladin',
-  'zara',
-  'kaios',
-  'grim',
-  'thug',
-  'guard',
-  'enemy_healer',
-  'warlock',
-  'swamp_shaman',
-  'cave_summoner',
-  'armor_breaker',
-  'shield_bearer',
-  'chapter2_boss',
-  'cave_minion',
-  'bone_guard_minion',
-  'default',
-] as const;
+export const SUPPORTED_CHAR_TYPES = VISUAL_RENDER_KINDS;
 
-export type CharType = (typeof SUPPORTED_CHAR_TYPES)[number];
+export type CharType = CharacterRenderKind;
 
 export function hasProceduralRenderer(charType: string): charType is CharType {
-  return (SUPPORTED_CHAR_TYPES as readonly string[]).includes(charType);
+  return (VISUAL_RENDER_KINDS as readonly string[]).includes(charType);
+}
+
+export function resolveProceduralRendererKind(visualId: string | null | undefined): CharType {
+  return resolveCharacterRenderKind(visualId);
 }
 
 export function shouldDrawArcherBaseRifle(equipmentVisual?: EquipmentVisualComponent): boolean {

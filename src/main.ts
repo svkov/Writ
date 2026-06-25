@@ -7,10 +7,10 @@ import { RenderSystem } from './render/renderSystem';
 import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import {
+  getLevelEncounterViewModel,
   getLevelEnemyCards,
   getLevelEnemyNames,
   getLevelObjectives,
-  getLevelEnemySummary,
   isAutomationTutorialLocked,
   levelManager,
 } from './core/levelManager';
@@ -38,7 +38,18 @@ import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
 import type { CharacterScriptInput } from './core/scriptEngine';
-import { getHeroSelectionHintCopy } from './core/hotkeys';
+import { isVisualGalleryRoute, showVisualGalleryScreen } from './ui/visualGalleryScreen';
+import { showDialogue } from './ui/dialogueBox';
+import { showBattleStatsScreen } from './ui/battleStatsScreen';
+import { showEndlessResultScreen } from './ui/endlessResultScreen';
+import { showPostBattleOverlay } from './ui/postBattleOverlay';
+import { showReplayScreen } from './ui/replayScreen';
+import {
+  getFirstBattleHotkeyTooltipCopy,
+  getHealerTargetingTooltipCopy,
+  getHeroSelectionHintCopy,
+  getManualControlDebugCopy,
+} from './core/hotkeys';
 
 const app = new Application();
 
@@ -61,6 +72,7 @@ function focusPartyMember(charId: string) {
   uiManager.switchToCharacter(member.charId, member.entityId);
 
   if (planningPreviewActive) {
+    planningFocusedCharId = member.charId;
     window.dispatchEvent(new CustomEvent(ARENA_PREP_FOCUS_CHARACTER_EVENT, { detail: { charId: member.charId } }));
     // Sprint 41: inspector героя в planning-режиме рендерится в `#battle-script-flow`
     // самим `arenaPrepScreen` (через `onFocusCharacter` callback → `render()`).
@@ -87,6 +99,12 @@ function getAutomationLockReason(levelId: number): string {
 }
 
 async function init() {
+  if (isVisualGalleryRoute()) {
+    await showVisualGalleryScreen();
+    (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ = true;
+    return;
+  }
+
   await app.init({
     resizeTo: window,
     backgroundColor: 0x222222,
@@ -276,12 +294,13 @@ async function init() {
     uiManager.setTimeScale(0, false);
     nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
     levelManager.loadLevel(node.levelId, initialSelectedCharIds, node.name, nodeId, { startBattle: false });
+    const encounter = getLevelEncounterViewModel(node.levelId);
 
     const result = await showArenaPrepScreen({
       levelId: node.levelId,
       missionName: node.name,
-      missionEnemies: getLevelEnemySummary(node.levelId),
-      enemyCards: getLevelEnemyCards(node.levelId),
+      missionEnemies: encounter.summary,
+      enemyCards: encounter.enemies,
       objectives: getLevelObjectives(node.levelId),
       automationUnlocked: planningAutomationUnlocked,
       defaultAutoMode: roster.isAutomationUnlocked(),
@@ -332,7 +351,7 @@ async function init() {
       scriptLibrary.updateActiveRules(charId, rules);
     }
     pendingAutoMode = result.autoMode;
-    await narrativeManager.playEvent(nodeId, 'before_level');
+    await narrativeManager.playEvent(nodeId, 'before_level', showDialogue);
     inputSystem.setManualActionsEnabled(true);
     uiManager.setTimeScale(resumeBattleSpeed, false);
     levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
@@ -374,6 +393,11 @@ async function init() {
   // Инициализируем менеджер уровней
   levelManager.init({
     onSetBackground: (biome, seed) => renderSystem.setBackground(biome, seed),
+    onShowTooltip: (id, message) => tooltipSystem.show(id, message),
+    onShowPostBattle: (args) => showPostBattleOverlay(args),
+    onShowReplay: (replay) => showReplayScreen(replay),
+    onShowBattleStats: (args) => showBattleStatsScreen(args),
+    onShowEndlessResult: (data, replayAvailable) => showEndlessResultScreen(data, replayAvailable),
     onBeforeLoad: () => {
       renderSystem.reset();
       uiManager.resetAllCooldowns();
@@ -494,12 +518,12 @@ async function init() {
       if (levelManager.currentLevel === 1 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'first_battle',
-          'Нажми [Пробел] для атаки. [Tab] — сменить цель, [1][2] — скиллы.',
+          getFirstBattleHotkeyTooltipCopy(),
         );
       } else if (levelManager.currentLevel === 2 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'healer_unlock',
-          `Нажми Tab или кликни по Лекарю, чтобы выбранный герой бил нужную цель. ${getHeroSelectionHintCopy()}.`,
+          getHealerTargetingTooltipCopy(),
         );
       }
     },
@@ -596,7 +620,7 @@ async function init() {
     await goToWorldMap();
   }
 
-  console.log('💡 Tab / клик — цель | клик по союзнику — выбор | 1 — Точный выстрел | 2 — Залп');
+  console.log(`💡 ${getManualControlDebugCopy()}`);
 }
 
 function updatePartyTab() {
@@ -656,9 +680,9 @@ init().catch(console.error);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     void analyticsTracker.trackSessionEnd();
-    app.ticker.stop();
+    app.ticker?.stop();
   } else {
-    app.ticker.start();
+    app.ticker?.start();
   }
 });
 

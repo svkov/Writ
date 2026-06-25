@@ -1,6 +1,9 @@
-import { showDialogue, DialogueLine } from '../ui/dialogueBox';
-
 type Trigger = 'before_level' | 'after_win' | 'after_loss';
+
+type DialogueLine = {
+  speaker: 'narrator' | 'archer' | 'healer' | 'paladin';
+  text: string;
+};
 
 const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueLine[]>>> = {
   s1: {
@@ -96,10 +99,14 @@ class NarrativeManager {
     return [...(NARRATIVES[nodeId]?.[trigger] ?? [])];
   }
 
-  async playEvent(nodeId: string, trigger: Trigger): Promise<void> {
+  async playEvent(
+    nodeId: string,
+    trigger: Trigger,
+    presentDialogue: (lines: DialogueLine[]) => Promise<void>,
+  ): Promise<void> {
     const lines = this.getEventLines(nodeId, trigger);
     if (!lines || lines.length === 0) return;
-    await showDialogue(lines);
+    await presentDialogue(lines);
   }
 }
 
