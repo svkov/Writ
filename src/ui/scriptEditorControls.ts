@@ -165,6 +165,7 @@ export function createEditablePriorityList(options: {
     typeSelect.addEventListener('change', () => {
       priority.selector = getDefaultTargetPrioritySelector(typeSelect.value as TargetPrioritySelectorType);
       priority.label = undefined;
+      preview.textContent = getTargetPriorityLabel(priority, index, enemyNames);
       onChange();
     });
     controls.appendChild(typeSelect);
@@ -178,6 +179,7 @@ export function createEditablePriorityList(options: {
     valueSelect.addEventListener('change', () => {
       priority.selector = { ...priority.selector, value: valueSelect.value } as TargetPriorityRule['selector'];
       priority.label = undefined;
+      preview.textContent = getTargetPriorityLabel(priority, index, enemyNames);
       onChange();
     });
     controls.appendChild(valueSelect);

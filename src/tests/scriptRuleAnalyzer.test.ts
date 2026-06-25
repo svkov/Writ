@@ -170,6 +170,21 @@ describe('scriptRuleAnalyzer', () => {
     expect(analysis.warnings.map(warning => warning.id)).not.toContain('v3-missing-attack-fallback');
   });
 
+  it('suggests replacing occupied use_skill action when condition targets a different skill', () => {
+    const tested = rule({
+      condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: 'volley' } },
+      action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+    });
+
+    const analysis = analyzeRule(tested, { charId: 'archer' });
+    const suggestion = analysis.suggestions.find(item => item.kind === 'set_use_skill_action');
+
+    expect(suggestion?.id).toBe('use-ready-skill-volley');
+    expect(suggestion?.applyLabel).toBe('Использовать Залп');
+    applyRuleSuggestion(tested, suggestion!);
+    expect(tested.action).toEqual({ type: 'use_skill', param: { type: 'skill_id', value: 'volley' } });
+  });
+
   it('warns when any_enemy condition tries to drive action target without P1/P2', () => {
     const tested = rule({
       condition: { subject: 'any_enemy', predicate: 'has_class', param: { type: 'enemy_class', value: 'support' } },
