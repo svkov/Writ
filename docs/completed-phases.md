@@ -6,6 +6,50 @@
 
 ---
 
+## Sprint D4 — Graphics visual catalog gallery
+
+**Тема:** Graphics / Visual Assets получили typed catalog и dev-gallery:
+production `visualId`/`charKind` перечислены в одном `VisualAssetDefinition`
+contract-е, а viewer показывает те же Pixi render recipes без gameplay flow.
+
+- [x] **Visual catalog contract** — добавлен `src/render/visualCatalog.ts`:
+  `visualId`, `renderKind`, side/group, supported animation states, preview
+  metadata и equipment/status preview variants.
+- [x] **Production adapter** — `CharacterRenderer`, `RenderSystem` и
+  `characterPreview` резолвят production `charId` через catalog; старый
+  `hasProceduralRenderer` остался compatibility API без второй таблицы.
+- [x] **Gallery route** — `?gallery=visuals` / `/visual-gallery` открывает
+  `visualGalleryScreen`, который рендерит assets и variants через
+  один Pixi canvas с production `CharacterRenderer` + `EntityStatusLayer`, без
+  отдельного renderer path и без запуска карты/боя.
+- [x] **Regression coverage** — `visualCatalog.test.ts` проверяет uniqueness,
+  roster heroes, story enemy `charKind`, summon visual ids и gallery inventory;
+  `visual-gallery.spec.ts` проверяет nonblank gallery canvases и один
+  production battle canvas smoke.
+- [x] **Док-гигиена D4** — `visualCatalog.ts` и `visualGalleryScreen.ts`
+  добавлены в `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/graphics-visual-catalog-gallery.md](design/reference/graphics-visual-catalog-gallery.md).
+
+### Тест-кейсы Sprint D4
+
+- [x] Gallery открывается по `?gallery=visuals` без title/world-map/gameplay flow.
+- [x] Все catalog entries и equipment/status variants имеют видимый canvas.
+- [x] Gallery не использует fallback preview для известных production visual ids.
+- [x] Story enemy `charKind` уровней 1-10 и summon ids покрыты catalog entry.
+- [x] Один обычный prep/battle smoke по-прежнему рендерит production battle canvas.
+- [ ] Manual QA: визуально пройти heroes, enemies, summon и variants в gallery,
+  затем проверить один prep/battle flow человеком.
+
+**Проверки:** см. коммит Sprint D4; автоматические проверки включали unit
+catalog completeness, gallery E2E smoke, lint/build/process guardrails.
+
+**Отклонения от дока:** нет. Combat/content/progression/rewards/save schema не
+менялись; gallery идёт через production `CharacterRenderer` preview path.
+
+→ [reference/graphics-visual-catalog-gallery.md](design/reference/graphics-visual-catalog-gallery.md)
+
+---
+
 ## Sprint D3 — Content enemy view-model
 
 **Тема:** enemy display facts собираются одним Content Catalog contract-ом:

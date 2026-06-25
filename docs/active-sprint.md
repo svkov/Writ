@@ -15,7 +15,10 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D3 — Content enemy view-model
+Нет активного разработческого спринта. Sprint D4 — Graphics visual catalog gallery
+реализован в отдельном worktree и перенесён в
+[`completed-phases.md`](completed-phases.md#sprint-d4--graphics-visual-catalog-gallery).
+До этого Sprint D3 — Content enemy view-model
 реализован в отдельном worktree и перенесён в
 [`completed-phases.md`](completed-phases.md#sprint-d3--content-enemy-view-model).
 Следующие migration slices не запускать без отдельного решения.
@@ -121,7 +124,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 - [x] Создать design-doc [`docs/design/reference/domain-test-baseline.md`](design/reference/domain-test-baseline.md) или backlog-doc, если scope окажется шире одного dev-спринта; D1 закрыт.
 - [x] Создать design-doc [`docs/design/reference/text-input-domain.md`](design/reference/text-input-domain.md); D2 закрыт.
-- [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
+- [x] Создать design-doc [`docs/design/reference/graphics-visual-catalog-gallery.md`](design/reference/graphics-visual-catalog-gallery.md); D4 закрыт.
 - [x] Создать design-doc [`docs/design/reference/content-enemy-view-model.md`](design/reference/content-enemy-view-model.md); D3 закрыт.
 - [x] Создать design-doc [`docs/design/active/combat-trace-battle-summary.md`](design/active/combat-trace-battle-summary.md).
 - [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
@@ -164,7 +167,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 |-------|------|------------------------|
 | Test baseline / characterization | Защитить текущее поведение до миграции | roadmap-ready, needs-design |
 | Text / Copy / Input Language | Убрать строки с hotkey literals и ввести token/action-id контракт | roadmap-ready, needs-design |
-| Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | roadmap-ready, needs-design |
+| Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | done |
 | Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
 | Combat trace / BattleSummary | Объяснимые расчёты урона/лечения/status modifiers и summary для потребителей | roadmap-ready, needs-design |
 | Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | needs-design |
@@ -179,6 +182,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] [post-sprint47-ui-onboarding-cleanup](design/reference/post-sprint47-ui-onboarding-cleanup.md) — P1, `done`: Sprint 48 реализован; hotkey registry, guided overlay, right panel simplification, editor sync и combat log docking закрыты без изменения runtime semantics.
 - [x] [parallel-default-rule-semantics](design/reference/parallel-default-rule-semantics.md) — P1, `done`: Sprint 49 реализован; новые/default scripts используют `version: 3`, runtime оценивает правила независимо и выбирает максимум одно действие через arbitration/debug contract; v1/v2 остаются compat без silent migration.
 - [x] [text-input-domain](design/reference/text-input-domain.md) — P1, `done`: Sprint D2 реализован; active production hotkey/action copy идёт через `src/core/hotkeys.ts`, scanner allowlist сузился до deprecated `preparationScreen`, runtime `e.code` routing не менялся.
+- [x] [graphics-visual-catalog-gallery](design/reference/graphics-visual-catalog-gallery.md) — P1, `done`: Sprint D4 реализован; `VisualAssetDefinition` catalog покрывает production visual ids, production preview/renderer path резолвит catalog через adapter, `?gallery=visuals` показывает assets и variants без gameplay flow.
 
 ## Roadmap
 
