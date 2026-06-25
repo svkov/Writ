@@ -15,9 +15,91 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Завершённые migration slices
-перенесены в [`completed-phases.md`](completed-phases.md).
-Следующие migration slices запускать только из отдельного worktree/ветки.
+Доменная миграция (slices A-K) завершена. Следующий пакет — продуктовые ворота перед внешним показом: три спринта по открытым 🔴/🟡 пунктам фидбека, сгруппированным по кластерам ступени воронки. Источник приоритизации — [feedback-log](feedback-log.md) (перечитан целиком) + [launch-plan](launch-plan.md) (ворота валидации хука).
+
+Спринты идут строго последовательно: Sprint 51 правит copy, который Sprint 50 делает видимым; Sprint 52 правит баланс/progression, который зависит от стабильного editor. Каждый — отдельный worktree.
+
+### Sprint 50 — Editor/automation trust
+
+**Цель:** убрать главный разрыв на `→редактор → авто-победа`: игрок видит работу скрипта и доверяет ему.
+
+**Design-doc:** [editor-automation-trust](design/active/editor-automation-trust.md) — `needs-architecture`
+
+- [ ] **50.1: Стабильный battle flow panel (F-78)** — `#battle-script-panel` шире 250px; reject note в зарезервированной зоне, не меняет высоту row; `tickBattleScriptHighlights` не прыгает каждый тик. Затронутые файлы: `index.html`, `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts`.
+- [ ] **50.2: Рабочий first automation overlay (F-79)** — `scrollIntoView` для target перед показом рамки; убрать двойное затемнение; временное расширение `#bottom-bar` на время lesson. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `index.html`.
+- [ ] **50.3: Analyzer quick-fix и fallback consistency (F-80)** — default rule `any_enemy exists → attack` (вместо `current_enemy`); warning «нет fallback» с кнопкой quick-fix «Атаковать любого врага». Затронутые файлы: `src/core/scriptRuleAnalyzer.ts`, `src/core/ruleTemplates.ts`, `src/ui/scriptEditorControls.ts`.
+- [ ] **50.4: Диагностика «почему правило не сработало» (F-57/F-28)** — в explanation panel список rejected candidates с reason label; reject reason рядом с правилом в flow view; статическая диагностика «этот герой не владеет скиллом X». Затронутые файлы: `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts`, `src/core/scriptRuleAnalyzer.ts`.
+- [ ] **50.5: Priority label + editor ergonomics (F-71, F-74, F-75)** — priority label обновляется инкрементально при смене selector; autogrow suggestion chip для занятого action; suggestion chips content-width. Затронутые файлы: `src/ui/scriptEditorControls.ts`.
+- [ ] **50.6: Action наследует цель из условия (F-41)** — `createActionCandidate` для `attack`/`use_skill` использует target из condition match, не из `TargetComponent`. Проверить, что не ломает parallel-default-rule-semantics (Sprint 49). Затронутые файлы: `src/core/scriptEngine.ts`, `src/core/battleSystem.ts`.
+- [ ] **50.7: Подтвердить закрытые F-76, F-77** — проверить E2E `sprint48` на script-tab highlight sync и combat log attached/collapsed; если проходят — отметить пункты проверено в feedback-log.
+
+### Тест-кейсы Sprint 50
+
+- [ ] Во время боя flow panel не прыгает: reject note в зарезервированной зоне.
+- [ ] `#battle-script-panel` шире 250px, переносов строк меньше.
+- [ ] First automation overlay: target виден без скролла, нет двойного затемнения, скролл не лагает.
+- [ ] Analyzer warning «нет fallback» предлагает quick-fix; после применения warning снимается.
+- [ ] Default rule снимает warning без ручных действий.
+- [ ] Если правило matched, но action rejected — в explanation panel видна понятная причина.
+- [ ] Priority label обновляется сразу при смене selector.
+- [ ] Suggestion chips по ширине контента, «Применить» рядом.
+- [ ] Условие `враг класса маг существует → атаковать` направляет атаку в мага (если не ломает Sprint 49).
+
+---
+
+### Sprint 51 — Copy & hotkeys cleanup
+
+**Цель:** убрать технические термины и stale hotkey copy перед внешним показом.
+
+**Design-doc:** [copy-hotkeys-cleanup](design/active/copy-hotkeys-cleanup.md) — `needs-architecture`
+
+- [ ] **51.1: Analyzer/flow copy — убрать жаргон (F-81, F-83)** — «arbitration»/«resolver»/«v3» → понятные русские объяснения в `scriptRuleAnalyzer.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`.
+- [ ] **51.2: Hotkey copy audit (F-67, F-68, F-69)** — `index.html:#battle-hotkey-hint` placeholder вместо статичного text; `syncHotkeyCopy` расширить на все hotkey-hint элементы; аудит через grep.
+- [ ] **51.3: Стат/термин consistency — минимальный проход (F-4)** — `ATK`/`DEF`/`HP`/`CD` → `Урон`/`Защита`/`Здоровье`/`восстановление` в player-facing descriptions. Полный registry — отдельный спринт.
+- [ ] **51.4: E2E assertions** — добавить проверки отсутствия `arbitration`/`v3`/`resolver` в player-facing text.
+
+### Тест-кейсы Sprint 51
+
+- [ ] В player-facing UI нет «arbitration», «resolver», «v3» (кроме compat migration banner).
+- [ ] Analyzer warning про fallback читается по-русски.
+- [ ] `#battle-hotkey-hint` при первой загрузке показывает актуальные клавиши из registry.
+- [ ] E2E `sprint48` copy checks зелёные; новый assertion на отсутствие жаргона зелёный.
+
+---
+
+### Sprint 52 — Balance & progression gate
+
+**Цель:** сгладить стену сложности и направить игрока к усилению.
+
+**Design-doc:** [balance-progression-gate](design/active/balance-progression-gate.md) — `needs-architecture`
+
+- [ ] **52.1: Смягчить L2 (F-27)** — снизить Лекарь heal или кулдаун; свериться с `chapter1-l2-onboarding-balance.md`. Затронутые файлы: `src/core/levelManager.ts`.
+- [ ] **52.2: Progression gate перед Крепостью (F-53, F-32)** — `defeatHint` Крепости упоминает Мастерскую/Арену; narrative подсказка перед первым сложным уровнем; `primaryLabel` «В мастерскую» при 2+ проигрышах. Затронутые файлы: `src/core/levelManager.ts`, `src/core/postBattleRewards.ts`, `src/core/narrativeManager.ts`.
+- [ ] **52.3: Primary CTA после боя (F-54)** — `primaryButton` визуально доминантный; secondary кнопки secondary styling; подсказка под «К следующему бою» про Мастерскую/Арену. Затронутые файлы: `src/ui/postBattleOverlay.ts`.
+- [ ] **52.4: Старт боя без скролла prep (F-55)** — `startBtn` sticky/всегда виден; проверить, что устаревшая «Запустить» убрана. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `index.html`.
+- [ ] **52.5: Стабилизация скролла prep (F-11)** — сохранять/восстанавливать `scrollTop` при `render()`/смене персонажа; видимый scrollbar styling. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `src/ui/nodeEditor.ts`, `index.html`.
+
+### Тест-кейсы Sprint 52
+
+- [ ] L2: новичок проходит без обязательного приоритета.
+- [ ] Перед Крепостью — подсказка про Мастерскую/Арену.
+- [ ] При 2+ проигрышах — primary CTA «В мастерскую».
+- [ ] После боя primary CTA визуально доминирует.
+- [ ] Кнопка «В бой» в prep всегда видна без скролла.
+- [ ] Смена персонажа в prep не сбрасывает скролл.
+- [ ] Scrollbar виден в prep-панелях.
+
+---
+
+### Порядок и зависимости
+
+| Спринт | Зависит от | Общие файлы | Worktree |
+|--------|-----------|-------------|----------|
+| 50 | — | `uiManager.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`, `scriptEngine.ts`, `index.html` | `feat/sprint-50` |
+| 51 | 50 | `scriptRuleAnalyzer.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`, `hotkeys.ts`, `index.html` | `feat/sprint-51` (ребейз на 50) |
+| 52 | 51 | `levelManager.ts`, `postBattleOverlay.ts`, `arenaPrepScreen.ts`, `index.html` | `feat/sprint-52` (ребейз на 51) |
+
+Строго последовательно: 51 правит copy, который 50 делает видимым; 52 правит баланс/progression, который зависит от стабильного editor. Финальное сведение — в `feat/sprints-50-52`.
 
 ## Архитектурное планирование: миграция на доменную схему
 
@@ -186,9 +268,9 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 
 ## Roadmap
 
-Ближайший блок [Core loop 2.0](design/epics/core-loop-2.md), стабилизационные спринты 38–42 и follow-up Sprint 43–49 закрыты функционально. Следующий большой технический пакет — доменная миграция, чтобы дальнейшие фичи не плодили вторые источники правды в UI, логике, текстах, графике и persistence.
+Доменная миграция (slices A-K) завершена. Ближайший пакет — продуктовые ворота перед внешним показом (Sprint 50-52): editor trust → copy cleanup → balance/progression gate. После — dogfooding 10-15 мин и внешний показ ~20 RU-игрокам по воронке launch-plan.
 
-Следующий пакет после Sprint 49 должен пройти PM/architect gate перед разработкой.
+Следующий пакет после Sprint 52 должен пройти PM/architect gate перед разработкой.
 
 Технический ускоряющий бэклог остаётся важным, но уступает этому продуктово подтверждённому P1-разрыву до повторной проверки хука.
 

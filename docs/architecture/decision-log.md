@@ -8,6 +8,24 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-25 — Condition-matched target overrides action target without second default resolution
+
+- **Статус:** accepted
+- **Контекст:** Sprint 50 / F-41 требует, чтобы `attack`/enemy-target `use_skill` могли наследовать target из condition match (например `any_enemy has_class mage exists → attack` направляет атаку в mage), а не всегда брать canonical target из `TargetComponent`. Риск — сломать Sprint 49 arbitration contract (parallel-default-rule-semantics), создав вторую систему target resolution.
+- **Решение:** `resolvePriorityTarget` остаётся единственным механизмом выбора default enemy target; он пишет canonical target в `TargetComponent.targetId` и `ScriptEvaluationDebug.selectedTargetId`. F-41 добавляет condition-matched target как **override только для исполняемого action конкретного rule**, не как новый default для entity. `checkConditionDetailed` для `any_enemy` с `has_class`/`has_skill_tag`/`applies_status`/`has_status`/`has_attack_type`/`hp_below` возвращает matched entity; `createActionCandidate` использует её как `targetId` для этого action (priority: conditionTargetId > TargetComponent.targetId > null). `ScriptAction` несёт optional `targetId`; `battleSystem.executeScriptAction` использует его, если present. `TargetComponent.targetId` НЕ мутируется condition match.
+- **Инвариант:** condition-matched target — override для target исполняемого action, не второй default target resolution. `resolvePriorityTarget` остаётся canonical; `TargetComponent.targetId` не мутируется condition match. Arbitration budget (one-action-per-tick), resolver rank и `same_rank_tie_by_rule_order` (Sprint 49) не меняются. Параллельные rules видят canonical priority target, не condition-matched target друг друга.
+- **Затронутые системы:** `src/core/scriptEngine.ts` (`checkConditionDetailed`/`createActionCandidate`/`evaluateActionRules`), `src/core/battleSystem.ts` (`executeScriptAction` target plumbing), `src/tests/scriptEngine.test.ts` (regression на Sprint 49 arbitration + F-41 contract), `docs/ARCHITECTURE.md` ScriptEngine section.
+- **Ссылки:** [editor-automation-trust](../design/active/editor-automation-trust.md) (F-41), [parallel-default-rule-semantics](../design/reference/parallel-default-rule-semantics.md)
+
+## 2026-06-25 — Consecutive loss-streak is Progression/Profile domain state
+
+- **Статус:** accepted
+- **Контекст:** Sprint 52 / F-54 требует менять `primaryLabel` на «В мастерскую» при 2+ проигрышах на одном уровне, даже если `getNextWorkshopActionable()` возвращает null. Сейчас нет отслеживания consecutive losses — нужно новое persist-поле.
+- **Решение:** `consecutiveLossesByLevel: Record<number, number>` (или эквивалент) — Progression/Profile domain state. Инкрементируется при проигрыше на уровне, сбрасывается при победе на нём. Persistится в `automate_rpg_roster_v1` (owner: Progression/Profile). `levelManager` читает его при построении post-battle flow и меняет `primaryLabel`/`nextStep` при 2+ loss-streak. `postBattleRewards.ts` (Rewards domain) и `postBattleOverlay.ts` (Presentation) НЕ владеют этим состоянием — только потребляют.
+- **Инвариант:** loss-streak — Progression/Profile domain state, persistится в `automate_rpg_roster_v1`, не в Rewards/Presentation/Persistence-отдельно. Не вводит mandatory grind gate (decision-log 2026-06-22 «Chapter 1 main path is linear» остаётся в силе): меняет CTA hint, не блокирует main path.
+- **Затронутые системы:** `src/core/roster.ts` или `src/core/levelManager.ts` (state owner), `src/core/levelManager.ts` (flow consumer), `src/core/postBattleRewards.ts` (view-model consumer, не owner), `docs/ARCHITECTURE.md` «Ростер персонажей», `docs/architecture/domain-map.md` Persistence/Progression sections.
+- **Ссылки:** [balance-progression-gate](../design/active/balance-progression-gate.md) (F-54)
+
 ## 2026-06-24 — Domain map owns cross-system fact boundaries
 
 - **Статус:** accepted
