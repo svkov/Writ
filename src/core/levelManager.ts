@@ -227,7 +227,7 @@ const LEVELS: LevelDef[] = [
         hp: 145, atk: 17, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
       { name: 'Лекарь', x: 560, y: 300, width: 100, height: 100, color: 0x9b59b6,
         hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
-        heal: { value: 0.22, cooldown: 3.6 }, charKind: 'enemy_healer',
+        heal: { value: 0.17, cooldown: 4.5 }, charKind: 'enemy_healer',
         preview: {
           roleLabel: 'Лечит',
           summary: 'Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.',

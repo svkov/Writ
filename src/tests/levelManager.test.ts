@@ -231,6 +231,23 @@ describe('chapter 1 challenge curve', () => {
     expect(getLevelEnemySummary(6)).toContain('Колдун');
   });
 
+  it('смягчает Лекаря на L2: heal ≤ 0.18, cooldown ≥ 4.5 (F-27)', () => {
+    levelManager.loadLevel(2, ['archer'], 'Тест', 'l2-balance');
+    const enemies = ecs.getEntities().filter(entity =>
+      ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'enemy',
+    );
+    const healer = enemies.find(entity =>
+      ecs.getComponent<NameComponent>(entity, 'name')?.name === 'Лекарь',
+    );
+    expect(healer).toBeTruthy();
+    const skill = healer ? ecs.getComponent<SkillComponent>(healer, 'skill') : null;
+    expect(skill).toBeTruthy();
+    expect(skill!.type).toBe('heal');
+    expect(skill!.value).toBeLessThanOrEqual(0.18);
+    expect(skill!.cooldown).toBeGreaterThanOrEqual(4.5);
+    ecs.reset();
+  });
+
   it('держит tutorial-lock до конца L4 и снимает его перед L5', () => {
     expect(isAutomationTutorialLocked(1, false)).toBe(true);
     expect(isAutomationTutorialLocked(2, false)).toBe(true);
