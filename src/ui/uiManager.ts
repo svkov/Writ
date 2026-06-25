@@ -17,6 +17,7 @@ import {
   getHeroSelectHotkeyLabel,
   getSkillSlotHotkeyLabels,
 } from '../core/hotkeys';
+import type { PrepPartyCardViewModel } from '../core/prepViewModel';
 
 export type TimeScale = BattleSpeed;
 
@@ -58,18 +59,7 @@ export interface PartyMemberInfo {
   name: string;
 }
 
-export interface PrepPartyCard {
-  charId: string;
-  name: string;
-  characterClass: string;
-  level: number;
-  stats: { maxHp: number; atk: number; def: number };
-  passiveName: string;
-  unlocked: boolean;
-  selected: boolean;
-  focused: boolean;
-  lockedText?: string;
-}
+export type PrepPartyCard = PrepPartyCardViewModel;
 
 export interface PrepPartyTabCallbacks {
   onCardClick: (charId: string, unlocked: boolean) => void;

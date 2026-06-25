@@ -285,6 +285,60 @@ post-battle UI payloads, replay schema and combat balance не менялись.
 
 ---
 
+## Sprint I — Planning / Preparation view-model
+
+**Тема:** prep business state отделён от layout: production
+`arenaPrepScreen` рендерит selection/focus/mode/start eligibility and party-card
+state из чистого `PrepViewModel`, сохраняя текущий arena-prep UI, selectors,
+script editor and preview reload flow.
+
+- [x] **Prep view-model contract** — добавлен `src/core/prepViewModel.ts` с
+  `PrepSessionState`, reducer commands, `PrepViewModel`, party-card builder,
+  focus/selection/mode/start eligibility and workshop refresh normalization.
+- [x] **Production adapter migration** — `arenaPrepScreen` использует новый
+  reducer/builder для `#tab-party` cards, focus/toggle behavior, start result and
+  automation lock mode, но не заменяет `#battle-script-panel.planning-mode`,
+  `nodeEditor`, `scriptEditorControls` или threat-card builder.
+- [x] **Shell boundary preserved** — `main.ts` остался owner-ом preview reload,
+  story/endless transition, script persistence and workshop round-trip wiring;
+  после возврата из Мастерской prep adapter refresh-ит state and forces preview
+  reload through existing callback.
+- [x] **Deprecated prep path** — `src/ui/preparationScreen.ts` не удалялся и не
+  развивался как второй production path; он остаётся documented testing-only /
+  compatibility-only entrypoint до выполнения deletion criteria.
+- [x] **Regression coverage** — `prepViewModel.test.ts` покрывает initial state,
+  selection toggle, locked heroes ignored, no empty party, focus
+  preservation/fallback and automation locked manual mode with lock reason.
+- [x] **Док-гигиена Sprint I** — новый `src/core/prepViewModel.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/prep-view-model.md](design/reference/prep-view-model.md).
+
+### Тест-кейсы Sprint I
+
+- [x] Unit: initial prep state selects unlocked party, sets valid focus and
+  derives party cards without DOM.
+- [x] Unit: toggling a selected hero removes it only when at least one selected
+  hero remains; locked heroes are ignored.
+- [x] Unit: focus survives roster/workshop refresh when the character is still
+  unlocked/selected; otherwise it falls back deterministically.
+- [x] Unit: automation locked state forces `autoMode=false` and exposes lock
+  reason without touching script runtime.
+- [x] E2E targeted: arena prep party tab stable selectors, party toggle/focus,
+  enemy hover/click, first automation lesson and battle start covered by
+  `arena-battle-prep`.
+- [ ] Manual QA: open prep from map, change party/focus, hover enemies, open
+  workshop and return, start manual and auto battle.
+
+**Проверки:** см. commit/финальный отчёт Sprint I.
+
+**Отклонения от дока:** deprecated `preparationScreen.ts` выбран как unchanged
+documented compatibility-only/testing-only path. Combat, content, rewards,
+storage, world-map, automation runtime and hotkey behavior не менялись.
+
+→ [reference/prep-view-model.md](design/reference/prep-view-model.md)
+
+---
+
 ## Sprint D3 — Content enemy view-model
 
 **Тема:** enemy display facts собираются одним Content Catalog contract-ом:

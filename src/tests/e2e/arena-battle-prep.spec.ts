@@ -483,6 +483,46 @@ test.describe('arena battle prep', () => {
     expect(countAfter).toBe(countBefore);
   });
 
+  test('workshop round-trip возвращает в тот же prep context и reload-ит preview', async ({ page }) => {
+    await page.addInitScript((saveData) => {
+      const save = structuredClone(saveData);
+      save.states = save.states.map((state) =>
+        state.id === 'healer' ? { ...state, unlocked: true } : state,
+      );
+      localStorage.clear();
+      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
+    }, unlockedProfileSave);
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+
+    const healerCard = page.locator('#tab-party [data-prep-char="healer"]');
+    await clickSceneEntity(page, 'Фрея');
+    await expect(healerCard).toHaveAttribute('data-focused', 'true');
+
+    const countBefore = await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { levelManager } = await import('/src/core/levelManager.ts');
+      return levelManager.getLoadLevelCount();
+    });
+
+    await page.locator('[data-prep-workshop="true"]').click();
+    await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
+    await page.getByRole('button', { name: '← К арене' }).click();
+
+    await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
+    await expect(healerCard).toHaveAttribute('data-focused', 'true');
+    await expect(healerCard.locator('[data-prep-toggle="healer"]')).toHaveText('✓');
+    await expect(page.locator('#tab-party [data-prep-char="archer"] [data-prep-toggle="archer"]')).toHaveText('✓');
+
+    await expect.poll(async () => page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { levelManager } = await import('/src/core/levelManager.ts');
+      return levelManager.getLoadLevelCount();
+    })).toBeGreaterThan(countBefore);
+  });
+
   test('per-entity карточка угрозы для двух Громил на L4 показывает разные статы', async ({ page }) => {
     await page.addInitScript((saveData) => {
       localStorage.clear();

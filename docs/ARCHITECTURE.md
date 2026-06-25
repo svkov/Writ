@@ -37,6 +37,9 @@ src/
     enemyViewModel.ts   # чистый Content Catalog contract для enemy display facts:
                         #   EnemyViewModel / EncounterViewModel, summary, duplicate-name
                         #   aggregation и per-entity fallback без DOM/runtime ECS
+    prepViewModel.ts    # чистый Planning / Preparation contract:
+                        #   PrepSessionState reducer, PrepViewModel builder,
+                        #   party-card state, focus/selection/mode/start eligibility
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
                         #   BattleSummary adapter для result/replay/reward entrypoints,

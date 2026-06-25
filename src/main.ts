@@ -67,6 +67,7 @@ function focusPartyMember(charId: string) {
   uiManager.switchToCharacter(member.charId, member.entityId);
 
   if (planningPreviewActive) {
+    planningFocusedCharId = member.charId;
     window.dispatchEvent(new CustomEvent(ARENA_PREP_FOCUS_CHARACTER_EVENT, { detail: { charId: member.charId } }));
     // Sprint 41: inspector героя в planning-режиме рендерится в `#battle-script-flow`
     // самим `arenaPrepScreen` (через `onFocusCharacter` callback → `render()`).
