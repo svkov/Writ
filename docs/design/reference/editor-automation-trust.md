@@ -3,7 +3,7 @@ priority: P1
 epic: pre-show-validation
 tags: [ui, editor, combat]
 size: L
-status: ready
+status: done
 ---
 
 # editor-automation-trust — Доверие к скрипту и стабильность editor/flow

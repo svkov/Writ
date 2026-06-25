@@ -30,20 +30,20 @@
 - [x] **50.3: Analyzer quick-fix и fallback consistency (F-80)** — default rule `any_enemy exists → attack` (вместо `current_enemy`); warning «нет fallback» с кнопкой quick-fix «Атаковать любого врага». Затронутые файлы: `src/core/scriptRuleAnalyzer.ts`, `src/core/ruleTemplates.ts`, `src/ui/scriptEditorControls.ts`.
 - [x] **50.4: Диагностика «почему правило не сработало» (F-57/F-28)** — в explanation panel список rejected candidates с reason label; reject reason рядом с правилом в flow view; статическая диагностика «этот герой не владеет скиллом X». Затронутые файлы: `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts`, `src/core/scriptRuleAnalyzer.ts`.
 - [x] **50.5: Priority label + editor ergonomics (F-71, F-74, F-75)** — priority label обновляется инкрементально при смене selector; autogrow suggestion chip для занятого action; suggestion chips content-width. Затронутые файлы: `src/ui/scriptEditorControls.ts`.
-- [ ] **50.6: Action наследует цель из условия (F-41)** — `createActionCandidate` для `attack`/`use_skill` использует target из condition match, не из `TargetComponent`. Проверить, что не ломает parallel-default-rule-semantics (Sprint 49). Затронутые файлы: `src/core/scriptEngine.ts`, `src/core/battleSystem.ts`.
-- [ ] **50.7: Подтвердить закрытые F-76, F-77** — проверить E2E `sprint48` на script-tab highlight sync и combat log attached/collapsed; если проходят — отметить пункты проверено в feedback-log.
+- [x] **50.6: Action наследует цель из условия (F-41)** — `createActionCandidate` для `attack`/`use_skill` использует target из condition match, не из `TargetComponent`. Проверить, что не ломает parallel-default-rule-semantics (Sprint 49). Затронутые файлы: `src/core/scriptEngine.ts`, `src/core/battleSystem.ts`.
+- [x] **50.7: Подтвердить закрытые F-76, F-77** — проверить E2E `sprint48` на script-tab highlight sync и combat log attached/collapsed; если проходят — отметить пункты проверено в feedback-log.
 
 ### Тест-кейсы Sprint 50
 
-- [ ] Во время боя flow panel не прыгает: reject note в зарезервированной зоне.
-- [ ] `#battle-script-panel` шире 250px, переносов строк меньше.
-- [ ] First automation overlay: target виден без скролла, нет двойного затемнения, скролл не лагает.
-- [ ] Analyzer warning «нет fallback» предлагает quick-fix; после применения warning снимается.
-- [ ] Default rule снимает warning без ручных действий.
-- [ ] Если правило matched, но action rejected — в explanation panel видна понятная причина.
-- [ ] Priority label обновляется сразу при смене selector.
-- [ ] Suggestion chips по ширине контента, «Применить» рядом.
-- [ ] Условие `враг класса маг существует → атаковать` направляет атаку в мага (если не ломает Sprint 49).
+- [x] Во время боя flow panel не прыгает: reject note в зарезервированной зоне.
+- [x] `#battle-script-panel` шире 250px, переносов строк меньше.
+- [x] First automation overlay: target виден без скролла, нет двойного затемнения, скролл не лагает.
+- [x] Analyzer warning «нет fallback» предлагает quick-fix; после применения warning снимается.
+- [x] Default rule снимает warning без ручных действий.
+- [x] Если правило matched, но action rejected — в explanation panel видна понятная причина.
+- [x] Priority label обновляется сразу при смене selector.
+- [x] Suggestion chips по ширине контента, «Применить» рядом.
+- [x] Условие `враг класса маг существует → атаковать` направляет атаку в мага (если не ломает Sprint 49).
 
 ---
 
