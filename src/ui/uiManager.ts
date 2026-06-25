@@ -36,19 +36,19 @@ const BASIC_ATTACK_SKILL: SkillDef = {
 const SKILL_SLOT_KEYS = getSkillSlotHotkeyLabels();
 
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
-  healer: { id: 'passive_healer', key: SKILL_SLOT_KEYS[0], icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. HP на 20% · КД 4с' },
-  paladin: { id: 'passive_paladin', key: SKILL_SLOT_KEYS[0], icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · КД 6с' },
-  zara: { id: 'passive_zara', key: SKILL_SLOT_KEYS[0], icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · КД 5с' },
-  kaios: { id: 'passive_kaios', key: SKILL_SLOT_KEYS[0], icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком HP · КД 5с' },
-  grim: { id: 'passive_grim', key: SKILL_SLOT_KEYS[0], icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · КД 9с' },
+  healer: { id: 'passive_healer', key: SKILL_SLOT_KEYS[0], icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. Здоровьем на 20% · перезарядка 4с' },
+  paladin: { id: 'passive_paladin', key: SKILL_SLOT_KEYS[0], icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · перезарядка 6с' },
+  zara: { id: 'passive_zara', key: SKILL_SLOT_KEYS[0], icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · перезарядка 5с' },
+  kaios: { id: 'passive_kaios', key: SKILL_SLOT_KEYS[0], icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком Здоровье · перезарядка 5с' },
+  grim: { id: 'passive_grim', key: SKILL_SLOT_KEYS[0], icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · перезарядка 9с' },
 };
 
 const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
-  healer:  { id: 'basic_attack_healer', key: getBasicAttackHotkeyLabel(), icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · КД 2.0с' },
-  paladin: { id: 'basic_attack_paladin', key: getBasicAttackHotkeyLabel(), icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · КД 1.8с' },
-  zara:    { id: 'basic_attack_zara', key: getBasicAttackHotkeyLabel(), icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · КД 1.9с' },
-  kaios:   { id: 'basic_attack_kaios', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · КД 1.4с' },
-  grim:    { id: 'basic_attack_grim', key: getBasicAttackHotkeyLabel(), icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · КД 1.8с' },
+  healer:  { id: 'basic_attack_healer', key: getBasicAttackHotkeyLabel(), icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · перезарядка 2.0с' },
+  paladin: { id: 'basic_attack_paladin', key: getBasicAttackHotkeyLabel(), icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · перезарядка 1.8с' },
+  zara:    { id: 'basic_attack_zara', key: getBasicAttackHotkeyLabel(), icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · перезарядка 1.9с' },
+  kaios:   { id: 'basic_attack_kaios', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · перезарядка 1.4с' },
+  grim:    { id: 'basic_attack_grim', key: getBasicAttackHotkeyLabel(), icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · перезарядка 1.8с' },
 };
 
 const PASSIVE_SKILL_IDS = new Set(['ally_heal', 'taunt', 'ember_bolt', 'frenzy_strike', 'bone_guard']);
@@ -292,6 +292,9 @@ export class UIManager {
   private syncHotkeyCopy() {
     const hint = document.getElementById('battle-hotkey-hint');
     if (hint) hint.textContent = getBattleHotkeyHintCopy();
+    document.querySelectorAll<HTMLElement>('[data-hotkey-placeholder="true"]').forEach(el => {
+      if (el.id !== 'battle-hotkey-hint') el.textContent = getBattleHotkeyHintCopy();
+    });
   }
 
   public switchTab(tabId: string) {
