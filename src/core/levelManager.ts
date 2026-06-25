@@ -11,19 +11,15 @@ import { scriptEngine } from './scriptEngine';
 import { inputSystem } from './inputSystem';
 import { roster, CharacterState, CHARACTER_DEFS } from './roster';
 import { narrativeManager } from './narrativeManager';
-import { tooltipSystem } from '../ui/tooltipSystem';
 import { combatStats } from './combatStats';
-import type { LevelObjective } from './combatStats';
-import { showBattleStatsScreen } from '../ui/battleStatsScreen';
+import type { EntityBattleStats, LevelObjective } from './combatStats';
 import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
 import { rollLootItems } from './equipment';
 import { worldMap } from './worldMap';
 import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
-import { showEndlessResultScreen } from '../ui/endlessResultScreen';
-import { showReplayScreen } from '../ui/replayScreen';
-import { showPostBattleOverlay } from '../ui/postBattleOverlay';
+import type { ReplayData } from './replayRecorder';
 import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
 import {
   applyPostBattleRewardPlan,
@@ -33,6 +29,7 @@ import {
   type PostBattleRewardPlan,
   type RewardApplicationResult,
   type RewardApplicationAdapter,
+  type RewardSummaryViewModel,
 } from './postBattleRewards';
 import { shouldCelebrateFirstAutoWin } from './firstAutoWin';
 import { buildBattleSummaryFromRuntime } from './battleSummary';
@@ -664,6 +661,25 @@ interface LevelManagerCallbacks {
   onNextLevel?: (levelId: number) => void;
   onRetry?: (levelId: number) => void;
   onSetBackground?: (biome: BiomeId, seed: number) => void;
+  onShowTooltip?: (id: string, message: string) => void;
+  onShowPostBattle?: (args: {
+    viewModel: RewardSummaryViewModel;
+    onPrimary?: (result: { lootChoice: string | null }) => Promise<void>;
+    onReplay?: () => Promise<void>;
+  }) => Promise<{ lootChoice: string | null }>;
+  onShowReplay?: (replay?: ReplayData | null) => Promise<void>;
+  onShowBattleStats?: (args: { elapsedSec: number; stats: EntityBattleStats[] }) => Promise<void>;
+  onShowEndlessResult?: (data: {
+    wavesCleared: number;
+    currentWave: number;
+    elapsedSec: number;
+    partyLabel: string;
+    personalBestWave: number;
+    partyBestWave: number;
+    isNewPersonalBest: boolean;
+    isNewPartyBest: boolean;
+    topPerformer: { name: string; damage: number } | null;
+  }, replayAvailable: boolean) => Promise<'map' | 'replay'>;
 }
 
 class LevelManager {
@@ -1380,7 +1396,7 @@ class LevelManager {
     const rewardResult: RewardApplicationResult = applyPostBattleRewardPlan(rewardPlan, this.createRewardApplicationAdapter());
 
     if (levelId === AUTOMATION_UNLOCK_LEVEL_ID && !scriptEngine.isRunning()) {
-      tooltipSystem.show(
+      this.callbacks?.onShowTooltip?.(
         'first_win',
         'Победа! Теперь ты уже управлял несколькими героями руками. На экране подготовки откроется автоматизация.',
       );
@@ -1436,7 +1452,7 @@ class LevelManager {
         body: 'Пати победила по твоему скрипту, без единого ручного действия.',
       } : undefined,
     });
-    const pickedItem = await showPostBattleOverlay({
+    const pickedItem = (await this.callbacks?.onShowPostBattle?.({
       viewModel: rewardViewModel,
       onPrimary: nextWorkshopAction
         ? async ({ lootChoice }) => {
@@ -1450,9 +1466,9 @@ class LevelManager {
         }
         : undefined,
       onReplay: async () => {
-        await showReplayScreen();
+        await this.callbacks?.onShowReplay?.();
       },
-    });
+    })) ?? { lootChoice: null };
     if (pickedItem.lootChoice) {
       roster.addItem(pickedItem.lootChoice);
     }
@@ -1497,7 +1513,7 @@ class LevelManager {
     }
     if (this.runMode === 'endless' && this.endlessRun) {
       replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
-      await showBattleStatsScreen({ elapsedSec: summary.elapsedSec, stats: [...summary.entityStats] });
+      await this.callbacks?.onShowBattleStats?.({ elapsedSec: summary.elapsedSec, stats: [...summary.entityStats] });
 
       const topPerformer = [...summary.entityStats]
         .sort((left, right) => right.damageDealt - left.damageDealt)[0];
@@ -1508,7 +1524,7 @@ class LevelManager {
       );
 
       while (true) {
-        const action = await showEndlessResultScreen({
+        const action = await this.callbacks?.onShowEndlessResult?.({
           wavesCleared: this.endlessRun.clearedWaves,
           currentWave: this.endlessRun.wave,
           elapsedSec: summary.elapsedSec,
@@ -1518,9 +1534,9 @@ class LevelManager {
           isNewPersonalBest: recordResult.isNewPersonalBest,
           isNewPartyBest: recordResult.isNewPartyBest,
           topPerformer: topPerformer ? { name: topPerformer.displayName, damage: topPerformer.damageDealt } : null,
-        }, summary.replayAvailable);
+        }, summary.replayAvailable) ?? 'map';
         if (action === 'replay') {
-          await showReplayScreen();
+          await this.callbacks?.onShowReplay?.();
           continue;
         }
         this.callbacks?.onNextLevel?.(ENDLESS_LEVEL_ID);
@@ -1547,10 +1563,10 @@ class LevelManager {
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_loss').map((line) => line.text),
       ],
     });
-    await showPostBattleOverlay({
+    await this.callbacks?.onShowPostBattle?.({
       viewModel: rewardViewModel,
       onReplay: async () => {
-        await showReplayScreen();
+        await this.callbacks?.onShowReplay?.();
       },
     });
     this.callbacks?.onRetry?.(this.currentLevel);
@@ -1658,7 +1674,7 @@ class LevelManager {
     replayBtn.style.display = 'inline-flex';
     replayBtn.onclick = async () => {
       overlay.style.display = 'none';
-      await showReplayScreen(replay);
+      await this.callbacks?.onShowReplay?.(replay);
       overlay.style.display = 'flex';
     };
   }

@@ -125,7 +125,8 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] Создать design-doc [`docs/design/reference/combat-trace-battle-summary.md`](design/reference/combat-trace-battle-summary.md); D5a закрыт.
 - [x] Создать design-doc [`docs/design/reference/rewards-postbattle-view-model.md`](design/reference/rewards-postbattle-view-model.md); slice G закрыт.
 - [x] Создать design-doc [`docs/design/reference/persistence-registry.md`](design/reference/persistence-registry.md); slice H закрыт.
-- [x] Создать design-doc [`docs/design/backlog/presentation-view-model-guardrails.md`](design/backlog/presentation-view-model-guardrails.md), если guardrails будут идти отдельным пакетом.
+- [x] Создать design-doc [`docs/design/reference/application-shell-adapters.md`](design/reference/application-shell-adapters.md); slice J закрыт.
+- [x] Создать design-doc [`docs/design/reference/presentation-view-model-guardrails.md`](design/reference/presentation-view-model-guardrails.md); slice K import-boundary enforcement закрыт.
 - [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки; D1 после реализации перенесён в `reference` со статусом `done`.
 
 #### 5. Guardrails и критерии готовности к dev
@@ -168,7 +169,8 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 | Combat trace / BattleSummary | D5a DamageCalculationTrace и D5b BattleSummary contract закрыты: downstream result/replay/reward entrypoints получают immutable battle summary без переноса reward math в Combat | done |
 | Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | done: [design/reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md) |
 | Persistence registry | Owner/version/reset/migration policy для localStorage keys | done |
-| Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |
+| Application shell adapters | Убрать UI imports из core orchestration через shell callbacks | done: [design/reference/application-shell-adapters.md](design/reference/application-shell-adapters.md) |
+| Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | done: [design/reference/presentation-view-model-guardrails.md](design/reference/presentation-view-model-guardrails.md) |
 
 ### Контекст уже закрытого gate
 
@@ -179,6 +181,8 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] [parallel-default-rule-semantics](design/reference/parallel-default-rule-semantics.md) — P1, `done`: Sprint 49 реализован; новые/default scripts используют `version: 3`, runtime оценивает правила независимо и выбирает максимум одно действие через arbitration/debug contract; v1/v2 остаются compat без silent migration.
 - [x] [text-input-domain](design/reference/text-input-domain.md) — P1, `done`: Sprint D2 реализован; active production hotkey/action copy идёт через `src/core/hotkeys.ts`, scanner allowlist сузился до deprecated `preparationScreen`, runtime `e.code` routing не менялся.
 - [x] [graphics-visual-catalog-gallery](design/reference/graphics-visual-catalog-gallery.md) — P1, `done`: Sprint D4 реализован; `VisualAssetDefinition` catalog покрывает production visual ids, production preview/renderer path резолвит catalog через adapter, `?gallery=visuals` показывает assets и variants без gameplay flow.
+- [x] [application-shell-adapters](design/reference/application-shell-adapters.md) — P1, `done`: Sprint J реализован; result/replay/stats/endless/dialogue/tooltip presentation side effects идут через shell callbacks, `src/core` больше не импортирует `src/ui`.
+- [x] [presentation-view-model-guardrails](design/reference/presentation-view-model-guardrails.md) — P2, `done`: Sprint K реализован; `domain:import-boundary` enforce-mode подключён к `lint:process`.
 
 ## Roadmap
 

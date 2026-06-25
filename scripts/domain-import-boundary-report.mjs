@@ -3,11 +3,9 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const enforce = process.argv.includes("--enforce");
 
-const allowlist = new Map([
-  ["src/core/levelManager.ts", "Application shell still routes battle results/replay/tooltips through UI screens before shell-adapter slice."],
-  ["src/core/narrativeManager.ts", "Narrative dialogue is still rendered directly before application-shell adapters."],
-]);
+const allowlist = new Map([]);
 
 function walk(path) {
   const fullPath = resolve(root, path);
@@ -39,7 +37,7 @@ for (const file of walk("src/core")) {
   }
 }
 
-console.log("Core -> UI import-boundary report (informational):");
+console.log(`Core -> UI import-boundary ${enforce ? "guardrail" : "report (informational)"}:`);
 if (findings.length === 0) {
   console.log("- no core -> ui imports found");
 } else {
@@ -47,4 +45,9 @@ if (findings.length === 0) {
     const reason = finding.allowlisted ? `allowlisted: ${allowlist.get(finding.file)}` : "not allowlisted";
     console.log(`- ${finding.file}:${finding.line} imports ${finding.specifier} | ${reason}`);
   }
+}
+
+if (enforce && findings.length > 0) {
+  console.error("\nImport boundary violation: src/core must not import src/ui. Move presentation side effects to application-shell adapters.");
+  process.exitCode = 1;
 }

@@ -1,4 +1,4 @@
-export type DialogueLine = {
+type DialogueLine = {
   speaker: string;
   text: string;
 };

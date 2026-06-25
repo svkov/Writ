@@ -6,6 +6,75 @@
 
 ---
 
+## Sprint J — Application shell adapters
+
+**Тема:** core orchestration больше не импортирует UI screens напрямую:
+post-battle, replay, stats, endless-result, tooltip and dialogue presentation
+side effects перешли в `main.ts` через explicit shell callbacks.
+
+- [x] **LevelManager shell callbacks** — `LevelManagerCallbacks` получил
+  adapter callbacks для post-battle overlay, replay, battle stats, endless
+  result and tooltip; `levelManager` сохраняет ownership battle/reward facts,
+  но больше не импортирует `src/ui/*`.
+- [x] **Narrative presentation adapter** — `narrativeManager` остаётся владельцем
+  story lines, а dialogue rendering получает явным `presentDialogue` callback
+  из application shell.
+- [x] **Boundary report clean** — `domain:import-boundary-report` показывает
+  `no core -> ui imports found`, что разблокировало enforcement slice K.
+- [x] **Док-гигиена J** — design-doc перенесён в
+  [reference/application-shell-adapters.md](design/reference/application-shell-adapters.md).
+
+### Тест-кейсы Sprint J
+
+- [x] Story result flow still renders reward summary, loot choice and replay
+  action through shell adapters.
+- [x] Endless defeat still shows battle stats, endless result and replay loop.
+- [x] Narrative before-level dialogue is still presented by the shell.
+- [x] `src/core` has no direct `../ui/*` imports.
+
+**Проверки:** `npm test` 357/357 PASS · `npm run build` PASS ·
+`npm run lint:docs` PASS · `npm run lint:process` PASS ·
+`npm run lint:exports` PASS · `npm run domain:import-boundary-report` PASS.
+
+**Отклонения от дока:** sandbox fallback result overlay remains DOM
+compatibility inside `levelManager`; it is not a `core -> ui` module import and
+full level-session split stays separate backlog work.
+
+→ [reference/application-shell-adapters.md](design/reference/application-shell-adapters.md)
+
+---
+
+## Sprint K — Import-boundary enforcement
+
+**Тема:** informational `core -> ui` report стал enforceable process guardrail
+после удаления текущих исключений в Sprint J.
+
+- [x] **Enforce mode** — `scripts/domain-import-boundary-report.mjs --enforce`
+  fails on any `src/core` import from `src/ui`.
+- [x] **NPM command** — добавлен `domain:import-boundary`; report-only command
+  `domain:import-boundary-report` сохранён для ручного handoff-а.
+- [x] **Process gate** — `lint:process` запускает existing process guardrails
+  and import-boundary enforcement.
+- [x] **Док-гигиена K** — guardrail design-doc перенесён в
+  [reference/presentation-view-model-guardrails.md](design/reference/presentation-view-model-guardrails.md).
+
+### Тест-кейсы Sprint K
+
+- [x] `npm run domain:import-boundary-report` prints no current exceptions.
+- [x] `npm run domain:import-boundary` passes on the clean tree and would fail
+  on a new `src/core -> src/ui` import.
+- [x] `npm run lint:process` includes the enforce command.
+
+**Проверки:** `npm run domain:import-boundary-report` PASS ·
+`npm run domain:import-boundary` PASS · `npm run lint:process` PASS.
+
+**Отклонения от дока:** no allowlist remains after J, so enforcement currently
+blocks every `core -> ui` import rather than preserving accepted exceptions.
+
+→ [reference/presentation-view-model-guardrails.md](design/reference/presentation-view-model-guardrails.md)
+
+---
+
 ## Sprint D4 — Graphics visual catalog gallery
 
 **Тема:** Graphics / Visual Assets получили typed catalog и dev-gallery:

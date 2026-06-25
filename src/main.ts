@@ -39,6 +39,11 @@ import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
 import type { CharacterScriptInput } from './core/scriptEngine';
 import { isVisualGalleryRoute, showVisualGalleryScreen } from './ui/visualGalleryScreen';
+import { showDialogue } from './ui/dialogueBox';
+import { showBattleStatsScreen } from './ui/battleStatsScreen';
+import { showEndlessResultScreen } from './ui/endlessResultScreen';
+import { showPostBattleOverlay } from './ui/postBattleOverlay';
+import { showReplayScreen } from './ui/replayScreen';
 import {
   getFirstBattleHotkeyTooltipCopy,
   getHealerTargetingTooltipCopy,
@@ -346,7 +351,7 @@ async function init() {
       scriptLibrary.updateActiveRules(charId, rules);
     }
     pendingAutoMode = result.autoMode;
-    await narrativeManager.playEvent(nodeId, 'before_level');
+    await narrativeManager.playEvent(nodeId, 'before_level', showDialogue);
     inputSystem.setManualActionsEnabled(true);
     uiManager.setTimeScale(resumeBattleSpeed, false);
     levelManager.loadLevel(node.levelId, result.selectedCharIds, node.name, nodeId);
@@ -388,6 +393,11 @@ async function init() {
   // Инициализируем менеджер уровней
   levelManager.init({
     onSetBackground: (biome, seed) => renderSystem.setBackground(biome, seed),
+    onShowTooltip: (id, message) => tooltipSystem.show(id, message),
+    onShowPostBattle: (args) => showPostBattleOverlay(args),
+    onShowReplay: (replay) => showReplayScreen(replay),
+    onShowBattleStats: (args) => showBattleStatsScreen(args),
+    onShowEndlessResult: (data, replayAvailable) => showEndlessResultScreen(data, replayAvailable),
     onBeforeLoad: () => {
       renderSystem.reset();
       uiManager.resetAllCooldowns();
