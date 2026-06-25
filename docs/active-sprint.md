@@ -15,10 +15,13 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D5a — DamageCalculationTrace и
-follow-up D5b — BattleSummary contract реализованы в отдельных worktree и
-перенесены в [`completed-phases.md`](completed-phases.md). D5b reference:
+Нет активного разработческого спринта. Sprint D5a — DamageCalculationTrace,
+follow-up D5b — BattleSummary contract и slice G — Rewards / Post-Battle
+view-model реализованы в отдельных worktree и перенесены в
+[`completed-phases.md`](completed-phases.md). D5b reference:
 [`docs/design/reference/battle-summary-contract.md`](design/reference/battle-summary-contract.md).
+Slice G reference:
+[`docs/design/reference/rewards-postbattle-view-model.md`](design/reference/rewards-postbattle-view-model.md).
 Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему
@@ -168,7 +171,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 | Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | roadmap-ready, needs-design |
 | Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
 | Combat trace / BattleSummary | D5a DamageCalculationTrace и D5b BattleSummary contract закрыты: downstream result/replay/reward entrypoints получают immutable battle summary без переноса reward math в Combat | done |
-| Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | ready: [design/active/rewards-postbattle-view-model.md](design/active/rewards-postbattle-view-model.md) |
+| Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | done: [design/reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md) |
 | Persistence registry | Owner/version/reset/migration policy для localStorage keys | needs-design |
 | Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |
 

@@ -6,6 +6,68 @@
 
 ---
 
+## Sprint G — Rewards / Post-Battle view-model
+
+**Тема:** post-battle UI больше не пересчитывает reward facts локально:
+Rewards/Post-Battle contract строит `PostBattleRewardPlan`,
+`RewardApplicationResult` и `RewardSummaryViewModel` из D5b `BattleSummary`,
+level reward definition и profile snapshot.
+
+- [x] **Reward contract** — `src/core/postBattleRewards.ts` расширен до owner
+  contract-а для reward plan, application result and summary view-model; старый
+  `resolvePostBattleLoot()` остался shared policy для single-loot auto-grant vs
+  real choice.
+- [x] **Reward application path** — `levelManager` остаётся orchestrator-ом, но
+  XP/essence totals, objective bonuses, auto-granted loot, level-up,
+  automation unlock, character unlock and defeat zero rewards проходят через
+  reward pipeline + adapter поверх existing `roster` APIs.
+- [x] **Overlay migration** — `showPostBattleOverlay()` принимает
+  `RewardSummaryViewModel`; `lootScreen` рендерит `viewModel.loot.choiceItems`
+  and selected id, stable selectors (`#result-overlay`, `#result-btn`,
+  `[data-postbattle-card]`, `[data-loot-card]`) сохранены.
+- [x] **Dead formatter cleanup** — устаревшие `src/ui/levelUpScreen.ts` and
+  `src/ui/unlockScreen.ts` удалены после переноса summary formatting в reward
+  view-model owner; `ARCHITECTURE.md` обновлён.
+- [x] **Док-гигиена G** — design-doc перенесён в
+  [reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md),
+  `active-sprint.md` отмечает slice G как done и не запускает следующий slice.
+
+### Тест-кейсы Sprint G
+
+- [x] Objective XP/essence bonus считается из `BattleSummary.objectives` +
+  level reward definition.
+- [x] Single loot auto-grant проходит через plan/result path and renders as
+  granted, not as a choice.
+- [x] Two-or-more loot candidates produce a real choice with first item as safe
+  default.
+- [x] Level-up, automation unlock and new-character unlock summaries come from
+  `RewardApplicationResult`.
+- [x] Defeat creates zero rewards and retry CTA without mutating profile.
+- [x] `post-battle-summary`, loot-choice/auto-grant and Chapter 1 result smoke
+  E2E stay green.
+- [ ] Manual QA: story victory with objective bonus and loot choice; story
+  victory with single auto-granted loot; level-up/unlock summary; story
+  defeat/retry; first-auto-win celebration; replay button from result.
+
+**Проверки:** `npm test` 341/341 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://localhost:5173/` · targeted E2E
+`post-battle-summary.spec.ts` + `sprint32.spec.ts` + `chapter1-smoke.spec.ts`
+9/9 PASS.
+
+**Отклонения от дока:** новых `src/core/*Reward*` modules не добавлено:
+контракт расширен в существующем `src/core/postBattleRewards.ts`. Старые
+`levelUpScreen`/`unlockScreen` formatter modules не оставлены compatibility
+helpers, потому после миграции стали неиспользуемыми exports; их форматирование
+перенесено в `RewardSummaryViewModel`. Reward amounts, XP/essence math,
+objective bonuses, loot tables, level definitions, unlock rules, save schema,
+single-loot policy and result overlay layout/copy/CTA semantics не менялись.
+
+→ [reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md)
+
+---
+
 ## Sprint D5b — BattleSummary contract
 
 **Тема:** Combat Runtime получил immutable `BattleSummary` output для

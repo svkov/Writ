@@ -42,7 +42,9 @@ src/
                         #   BattleSummary adapter для result/replay/reward entrypoints,
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
                         #   праздник первой авто-победы и auto-grant single-loot
-    postBattleRewards.ts # чистый helper post-battle лута: auto-grant single drop vs real choice
+    postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
+                         #   RewardApplicationResult, RewardSummaryViewModel
+                         #   и shared auto-grant single drop vs real choice
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов: v1/v2 compat + v3 independent rules,
@@ -88,7 +90,6 @@ src/
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
     objectiveTracker.ts # живой DOM-трекер необязательных задач уровня
     replayScreen.ts     # таймлайн последнего боя: play/pause/seek, события, flow-вид правила
-    levelUpScreen.ts    # форматтеры и summary level-up внутри post-battle overlay
     scriptEditorControls.ts # общий DOM-слой редактора скриптов: priority rows,
                         #   condition/action controls и read-only priority contract
     prepSharedControls.ts # общие builders для экранов подготовки к бою:
@@ -101,7 +102,6 @@ src/
                         #   переведён на arenaPrepScreen. Файл оставлен как testing
                         #   entrypoint для E2E (target-priority-and-actions.spec.ts).
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
-    unlockScreen.ts     # форматтеры summary разблокировки нового персонажа
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)

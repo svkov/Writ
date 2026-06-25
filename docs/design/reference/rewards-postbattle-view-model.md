@@ -2,7 +2,7 @@
 priority: P2
 tags: [architecture, rewards, ui]
 size: L
-status: ready
+status: done
 ---
 
 # rewards-postbattle-view-model — Reward plan вместо локального пересчёта UI
@@ -34,6 +34,19 @@ Success: reward amounts, loot choice/default, objective bonuses,
 level-up/unlock summary and defeat zero-reward state имеют один owner contract,
 а `postBattleOverlay`, `lootScreen` и `levelUpScreen` не пересчитывают reward
 facts из raw level/profile/combat data.
+
+Исход: сработало. `src/core/postBattleRewards.ts` стал Rewards/Post-Battle
+contract owner для `PostBattleRewardPlan`, `RewardApplicationResult` и
+`RewardSummaryViewModel`. Production result flow строит plan из D5b
+`BattleSummary` + level reward definition + profile snapshot, применяет rewards
+через один adapter поверх existing roster APIs, а `postBattleOverlay` получает
+готовый view-model. Reward amounts, objective bonuses, loot policy, level
+definitions, unlock rules, save schema, result layout/copy/CTA semantics and
+stable selectors не менялись. `src/ui/levelUpScreen.ts` and
+`src/ui/unlockScreen.ts` удалены намеренно: после переноса строк level-up and
+unlock summary в `RewardSummaryViewModel` они стали неиспользуемыми
+formatter-only modules без callers; stale imports отсутствуют, `lint:exports`
+зелёный.
 
 ## Решение
 
@@ -172,23 +185,23 @@ facts из raw level/profile/combat data.
 
 ## Проверка
 
-- [ ] Unit: `RewardSummaryViewModel` golden for objective XP/essence bonus.
-- [ ] Unit: single loot is auto-granted through the plan/result path and is
+- [x] Unit: `RewardSummaryViewModel` golden for objective XP/essence bonus.
+- [x] Unit: single loot is auto-granted through the plan/result path and is
       shown as granted, not as a choice.
-- [ ] Unit: two-or-more loot candidates produce a real choice with the first
+- [x] Unit: two-or-more loot candidates produce a real choice with the first
       item as safe default.
-- [ ] Unit: level-up, automation unlock and new-character unlock summaries come
+- [x] Unit: level-up, automation unlock and new-character unlock summaries come
       from `RewardApplicationResult`.
-- [ ] Unit: defeat creates zero rewards and retry CTA without mutating profile.
-- [ ] Unit/contract: reward pipeline consumes D5b `BattleSummary` objectives,
+- [x] Unit: defeat creates zero rewards and retry CTA without mutating profile.
+- [x] Unit/contract: reward pipeline consumes D5b `BattleSummary` objectives,
       outcome and battle metadata; it does not read scattered combat state.
-- [ ] E2E: `src/tests/e2e/post-battle-summary.spec.ts` stays green.
-- [ ] E2E: existing loot-choice/auto-grant coverage stays green or is replaced
+- [x] E2E: `src/tests/e2e/post-battle-summary.spec.ts` stays green.
+- [x] E2E: existing loot-choice/auto-grant coverage stays green or is replaced
       by equivalent post-battle contract coverage.
 - [ ] Manual QA: story victory with objective bonus and loot choice; story
       victory with single auto-granted loot; level-up/unlock summary; story
       defeat/retry; first-auto-win celebration; replay button from result.
-- [ ] `npm test`, `npm run lint:docs`, `npm run lint:process`, `npm run build`
+- [x] `npm test`, `npm run lint:docs`, `npm run lint:process`, `npm run build`
       pass before implementation is accepted.
 
 ## Открытые вопросы
