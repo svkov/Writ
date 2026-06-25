@@ -23,11 +23,19 @@ import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import { showEndlessResultScreen } from '../ui/endlessResultScreen';
 import { showReplayScreen } from '../ui/replayScreen';
-import { type LevelUpArgs } from '../ui/levelUpScreen';
 import { showPostBattleOverlay } from '../ui/postBattleOverlay';
 import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
-import { resolvePostBattleLoot } from './postBattleRewards';
+import {
+  applyPostBattleRewardPlan,
+  buildPostBattleRewardPlan,
+  buildRewardSummaryViewModel,
+  type LevelRewardDefinition,
+  type PostBattleRewardPlan,
+  type RewardApplicationResult,
+  type RewardApplicationAdapter,
+} from './postBattleRewards';
 import { shouldCelebrateFirstAutoWin } from './firstAutoWin';
+import { buildBattleSummaryFromRuntime } from './battleSummary';
 import {
   buildEncounterViewModel,
   buildEnemyViewModel,
@@ -1331,16 +1339,26 @@ class LevelManager {
 
     const levelId = this.currentLevel;
     const timeSec = Math.round((performance.now() - this.startTime) / 1000);
+    const summary = buildBattleSummaryFromRuntime({
+      outcome: 'victory',
+      runMode: this.runMode,
+      levelId,
+      nodeId: this.currentNodeId,
+      battleLabel: this.currentNodeName,
+      skipped: this.currentBattleSkipped,
+      elapsedSec: timeSec,
+      heroEntityIds: this.heroIds,
+      resultLabel: 'Победа',
+      replayAvailable: replayRecorder.isRecording(),
+    });
     const def = LEVELS.find(l => l.id === levelId)!;
 
     if (this.sandboxMode) {
       if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
-      else this.showVictoryOverlay(levelId, timeSec, this.getPartyHpSummary(), 'Тестовый бой: прогресс не изменён.');
+      else this.showVictoryOverlay(levelId, summary.elapsedSec, summary.partyHp, 'Тестовый бой: прогресс не изменён.');
       return;
     }
 
-    // Собираем HP всех героев для статистики
-    const heroStats = this.getPartyHpSummary();
     const nodeType = this.currentNodeId ? worldMap.getNodeById(this.currentNodeId)?.type : undefined;
     const lootItems = this.shouldShowLootInCurrentRun()
       ? rollLootItems({
@@ -1350,18 +1368,16 @@ class LevelManager {
         rosterClasses: CHARACTER_DEFS.map(charDef => charDef.characterClass),
       })
       : [];
-    const lootResolution = resolvePostBattleLoot(lootItems);
-    lootResolution.autoGrantedItems.forEach((item) => roster.addItem(item.id));
-
-    // Прогрессия: XP, level-up, unlock — всё до показа оверлея победы
-    const objectiveStates = combatStats.getStates();
-    const objectiveBonus = combatStats.getEarnedXpBonus();
-    const objectiveEssenceBonus = combatStats.getEarnedEssenceBonus();
-    const growth = this.processVictoryProgression(
-      levelId,
-      def.xpReward + objectiveBonus,
-      def.essenceReward + objectiveEssenceBonus,
-    );
+    const rewardPlan: PostBattleRewardPlan = buildPostBattleRewardPlan({
+      battleSummary: summary,
+      levelReward: this.getLevelRewardDefinition(def),
+      profileSnapshot: {
+        participantCharIds: this.getParticipantCharIds(),
+        automationUnlockedBefore: roster.isAutomationUnlocked(),
+      },
+      lootCandidates: lootItems,
+    });
+    const rewardResult: RewardApplicationResult = applyPostBattleRewardPlan(rewardPlan, this.createRewardApplicationAdapter());
 
     if (levelId === AUTOMATION_UNLOCK_LEVEL_ID && !scriptEngine.isRunning()) {
       tooltipSystem.show(
@@ -1370,16 +1386,15 @@ class LevelManager {
       );
     }
 
-    const battleResultFlags = battleSystem.getBattleResultFlags();
     const celebrateFirstAutoWin = shouldCelebrateFirstAutoWin({
       automationUnlocked: roster.isAutomationUnlocked(),
       firstAutoWinShown: roster.hasSeenFirstAutoWin(),
     }, {
-      runMode: this.runMode,
-      levelId,
-      wonWithoutInput: battleResultFlags.wonWithoutInput,
+      runMode: summary.runMode,
+      levelId: summary.levelId,
+      wonWithoutInput: summary.wonWithoutInput,
       scriptRunning: scriptEngine.isRunning(),
-      skipped: this.currentBattleSkipped,
+      skipped: summary.skipped,
     });
     if (celebrateFirstAutoWin && roster.markFirstAutoWinShown()) {
       emitFirstAutoWin(levelId);
@@ -1388,8 +1403,8 @@ class LevelManager {
       emitChapter1Complete();
     }
 
-    replayRecorder.finishRecording({ resultLabel: 'Победа' });
-    const completedObjectives = objectiveStates.filter(state => state.status === 'completed').length;
+    replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
+    const completedObjectives = rewardPlan.objectives.filter(objective => objective.status === 'completed').length;
     const nextWorkshopAction = roster.getNextWorkshopActionable();
     const nextMainPathNode = this.currentNodeId
       ? worldMap.getSuggestedMainPathNode(this.currentNodeId)
@@ -1397,35 +1412,14 @@ class LevelManager {
     const nextBattleDescription = nextMainPathNode
       ? `Следующий основной бой: «${nextMainPathNode.name}». Необязательные ветки можно оставить на потом.`
       : 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай доступный основной бой.';
-    const pickedItem = await showPostBattleOverlay({
-      outcome: 'victory',
-      battleLabel: this.currentNodeName,
-      elapsedSec: timeSec,
-      partyHp: heroStats,
+    const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
       primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'К следующему бою',
       summaryLines: [
         ...this.consumePendingResultNotes(),
-        `Задачи выполнены: ${completedObjectives}/${objectiveStates.length}`,
+        `Задачи выполнены: ${completedObjectives}/${rewardPlan.objectives.length}`,
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
         ...(def.victoryHint ? [def.victoryHint] : []),
       ],
-      objectives: objectiveStates.map((state) => ({
-        id: state.objective.id,
-        description: state.objective.description,
-        status: state.status,
-        xpBonus: state.objective.reward.xpBonus ?? 0,
-        essenceBonus: state.objective.reward.essence ?? 0,
-      })),
-      rewards: {
-        xp: def.xpReward,
-        xpBonus: objectiveBonus,
-        essence: def.essenceReward,
-        essenceBonus: objectiveEssenceBonus,
-      },
-      stats: combatStats.getEntityBattleStats(),
-      grantedLootItems: lootResolution.autoGrantedItems,
-      lootItems: lootResolution.choiceItems,
-      growth,
       nextStep: nextWorkshopAction
         ? {
           label: 'Быстрый апгрейд готов',
@@ -1441,6 +1435,9 @@ class LevelManager {
         title: 'Ты автоматизировал бой!',
         body: 'Пати победила по твоему скрипту, без единого ручного действия.',
       } : undefined,
+    });
+    const pickedItem = await showPostBattleOverlay({
+      viewModel: rewardViewModel,
       onPrimary: nextWorkshopAction
         ? async ({ lootChoice }) => {
           if (lootChoice) {
@@ -1452,7 +1449,6 @@ class LevelManager {
           });
         }
         : undefined,
-      replayAvailable: !!replayRecorder.getLastBattle(),
       onReplay: async () => {
         await showReplayScreen();
       },
@@ -1461,48 +1457,6 @@ class LevelManager {
       roster.addItem(pickedItem.lootChoice);
     }
     this.callbacks?.onNextLevel?.(levelId);
-  }
-
-  private processVictoryProgression(levelId: number, xpReward: number, essenceReward: number) {
-    roster.addEssence(essenceReward);
-
-    // Начисляем XP всем участникам боя
-    const leveledUpIds: string[] = [];
-    for (const entityId of this.heroIds) {
-      const charId = this.heroCharMap.get(entityId);
-      if (charId && roster.addXp(charId, xpReward)) {
-        leveledUpIds.push(charId);
-      }
-    }
-
-    // Показываем экраны level-up последовательно
-    const levelUps: LevelUpArgs[] = [];
-    for (const charId of leveledUpIds) {
-      const result = roster.levelUp(charId);
-      if (!result) continue;
-      const charDef = roster.getDef(charId)!;
-      levelUps.push({
-        characterName: charDef.name,
-        newLevel: result.newLevel,
-        hpGain: Math.round(result.hpGain * 10) / 10,
-        atkGain: Math.round(result.atkGain * 10) / 10,
-        defGain: Math.round(result.defGain * 10) / 10,
-      });
-    }
-
-    const automationUnlocked = levelId === AUTOMATION_UNLOCK_LEVEL_ID && roster.unlockAutomation();
-
-    // Разблокировка новых персонажей
-    const toUnlock = roster.getToUnlock(levelId);
-    for (const charDef of toUnlock) {
-      roster.unlock(charDef.id);
-    }
-
-    return {
-      automationUnlocked,
-      levelUps,
-      unlockedChars: toUnlock,
-    };
   }
 
   private getPartyHpSummary(): { current: number; max: number } {
@@ -1519,17 +1473,33 @@ class LevelManager {
   private async handleDefeat() {
     if (this._battleEnded) return;
     this._battleEnded = true;
+    const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
+    const resultLabel = this.runMode === 'endless' && this.endlessRun
+      ? `Натиск · поражение на волне ${this.endlessRun.wave}`
+      : 'Поражение';
+    const summary = buildBattleSummaryFromRuntime({
+      outcome: 'defeat',
+      runMode: this.runMode,
+      levelId: this.currentLevel,
+      nodeId: this.currentNodeId,
+      battleLabel: this.currentNodeName,
+      skipped: this.currentBattleSkipped,
+      elapsedSec: defeatTimeSec,
+      heroEntityIds: this.heroIds,
+      resultLabel,
+      replayAvailable: replayRecorder.isRecording(),
+    });
+
     if (this.sandboxMode) {
       if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
       else this.showDefeatOverlay(this.currentLevel, 'Тестовый бой: прогресс не изменён.');
       return;
     }
     if (this.runMode === 'endless' && this.endlessRun) {
-      const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
-      replayRecorder.finishRecording({ resultLabel: `Натиск · поражение на волне ${this.endlessRun.wave}` });
-      await showBattleStatsScreen({ elapsedSec: defeatTimeSec, stats: combatStats.getEntityBattleStats() });
+      replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
+      await showBattleStatsScreen({ elapsedSec: summary.elapsedSec, stats: [...summary.entityStats] });
 
-      const topPerformer = combatStats.getEntityBattleStats()
+      const topPerformer = [...summary.entityStats]
         .sort((left, right) => right.damageDealt - left.damageDealt)[0];
       const recordResult = endlessModeManager.recordRun(
         this.currentSelectedCharIds,
@@ -1541,14 +1511,14 @@ class LevelManager {
         const action = await showEndlessResultScreen({
           wavesCleared: this.endlessRun.clearedWaves,
           currentWave: this.endlessRun.wave,
-          elapsedSec: defeatTimeSec,
+          elapsedSec: summary.elapsedSec,
           partyLabel: this.endlessRun.partyLabel,
           personalBestWave: recordResult.personalBestWave,
           partyBestWave: recordResult.partyBestWave,
           isNewPersonalBest: recordResult.isNewPersonalBest,
           isNewPartyBest: recordResult.isNewPartyBest,
           topPerformer: topPerformer ? { name: topPerformer.displayName, damage: topPerformer.damageDealt } : null,
-        }, !!replayRecorder.getLastBattle());
+        }, summary.replayAvailable);
         if (action === 'replay') {
           await showReplayScreen();
           continue;
@@ -1557,35 +1527,28 @@ class LevelManager {
         return;
       }
     }
-    const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
     const def = LEVELS.find(l => l.id === this.currentLevel);
-    replayRecorder.finishRecording({ resultLabel: 'Поражение' });
-    await showPostBattleOverlay({
-      outcome: 'defeat',
-      battleLabel: this.currentNodeName,
-      elapsedSec: defeatTimeSec,
-      partyHp: this.getPartyHpSummary(),
+    replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
+    const rewardPlan: PostBattleRewardPlan = buildPostBattleRewardPlan({
+      battleSummary: summary,
+      levelReward: this.getLevelRewardDefinition(def),
+      profileSnapshot: {
+        participantCharIds: this.getParticipantCharIds(),
+        automationUnlockedBefore: roster.isAutomationUnlocked(),
+      },
+      lootCandidates: [],
+    });
+    const rewardResult: RewardApplicationResult = applyPostBattleRewardPlan(rewardPlan, this.createRewardApplicationAdapter());
+    const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
       primaryLabel: 'Попробовать снова',
       summaryLines: [
         ...this.consumePendingResultNotes(),
         ...(def?.defeatHint ? [`Подсказка: ${def.defeatHint}`] : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_loss').map((line) => line.text),
       ],
-      objectives: combatStats.getStates().map((state) => ({
-        id: state.objective.id,
-        description: state.objective.description,
-        status: state.status,
-        xpBonus: state.objective.reward.xpBonus ?? 0,
-        essenceBonus: state.objective.reward.essence ?? 0,
-      })),
-      rewards: {
-        xp: 0,
-        xpBonus: 0,
-        essence: 0,
-        essenceBonus: 0,
-      },
-      stats: combatStats.getEntityBattleStats(),
-      replayAvailable: !!replayRecorder.getLastBattle(),
+    });
+    await showPostBattleOverlay({
+      viewModel: rewardViewModel,
       onReplay: async () => {
         await showReplayScreen();
       },
@@ -1597,6 +1560,35 @@ class LevelManager {
     const notes = [...this.pendingResultNotes];
     this.pendingResultNotes = [];
     return notes;
+  }
+
+  private getLevelRewardDefinition(level?: LevelDef): LevelRewardDefinition {
+    return {
+      levelId: level?.id ?? this.currentLevel,
+      xpReward: level?.xpReward ?? 0,
+      essenceReward: level?.essenceReward ?? 0,
+      objectives: level?.objectives ?? [],
+      automationUnlockLevelId: AUTOMATION_UNLOCK_LEVEL_ID,
+    };
+  }
+
+  private getParticipantCharIds(): string[] {
+    return this.heroIds
+      .map(entityId => this.heroCharMap.get(entityId))
+      .filter((charId): charId is string => Boolean(charId));
+  }
+
+  private createRewardApplicationAdapter(): RewardApplicationAdapter {
+    return {
+      addEssence: (amount) => { roster.addEssence(amount); },
+      addXp: (charId, amount) => roster.addXp(charId, amount),
+      levelUp: (charId) => roster.levelUp(charId),
+      getCharacterDef: (charId) => roster.getDef(charId) ?? null,
+      unlockAutomation: () => roster.unlockAutomation(),
+      getToUnlock: (levelId) => roster.getToUnlock(levelId),
+      unlockCharacter: (charId) => { roster.unlock(charId); },
+      addItem: (itemId) => roster.addItem(itemId),
+    };
   }
 
   private updateLevelDisplay(name: string) {

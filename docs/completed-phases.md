@@ -103,6 +103,188 @@ Existing helpers/navigation were not rewritten.
 
 ---
 
+## Sprint G — Rewards / Post-Battle view-model
+
+**Тема:** post-battle UI больше не пересчитывает reward facts локально:
+Rewards/Post-Battle contract строит `PostBattleRewardPlan`,
+`RewardApplicationResult` и `RewardSummaryViewModel` из D5b `BattleSummary`,
+level reward definition и profile snapshot.
+
+- [x] **Reward contract** — `src/core/postBattleRewards.ts` расширен до owner
+  contract-а для reward plan, application result and summary view-model; старый
+  `resolvePostBattleLoot()` остался shared policy для single-loot auto-grant vs
+  real choice.
+- [x] **Reward application path** — `levelManager` остаётся orchestrator-ом, но
+  XP/essence totals, objective bonuses, auto-granted loot, level-up,
+  automation unlock, character unlock and defeat zero rewards проходят через
+  reward pipeline + adapter поверх existing `roster` APIs.
+- [x] **Overlay migration** — `showPostBattleOverlay()` принимает
+  `RewardSummaryViewModel`; `lootScreen` рендерит `viewModel.loot.choiceItems`
+  and selected id, stable selectors (`#result-overlay`, `#result-btn`,
+  `[data-postbattle-card]`, `[data-loot-card]`) сохранены.
+- [x] **Dead formatter cleanup** — устаревшие `src/ui/levelUpScreen.ts` and
+  `src/ui/unlockScreen.ts` удалены после переноса summary formatting в reward
+  view-model owner; `ARCHITECTURE.md` обновлён.
+- [x] **Док-гигиена G** — design-doc перенесён в
+  [reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md),
+  `active-sprint.md` отмечает slice G как done и не запускает следующий slice.
+
+### Тест-кейсы Sprint G
+
+- [x] Objective XP/essence bonus считается из `BattleSummary.objectives` +
+  level reward definition.
+- [x] Single loot auto-grant проходит через plan/result path and renders as
+  granted, not as a choice.
+- [x] Two-or-more loot candidates produce a real choice with first item as safe
+  default.
+- [x] Level-up, automation unlock and new-character unlock summaries come from
+  `RewardApplicationResult`.
+- [x] Defeat creates zero rewards and retry CTA without mutating profile.
+- [x] `post-battle-summary`, loot-choice/auto-grant and Chapter 1 result smoke
+  E2E stay green.
+- [ ] Manual QA: story victory with objective bonus and loot choice; story
+  victory with single auto-granted loot; level-up/unlock summary; story
+  defeat/retry; first-auto-win celebration; replay button from result.
+
+**Проверки:** `npm test` 341/341 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://localhost:5173/` · targeted E2E
+`post-battle-summary.spec.ts` + `sprint32.spec.ts` + `chapter1-smoke.spec.ts`
+9/9 PASS.
+
+**Отклонения от дока:** новых `src/core/*Reward*` modules не добавлено:
+контракт расширен в существующем `src/core/postBattleRewards.ts`. Старые
+`levelUpScreen`/`unlockScreen` formatter modules не оставлены compatibility
+helpers, потому после миграции стали неиспользуемыми exports; их форматирование
+перенесено в `RewardSummaryViewModel`. Reward amounts, XP/essence math,
+objective bonuses, loot tables, level definitions, unlock rules, save schema,
+single-loot policy and result overlay layout/copy/CTA semantics не менялись.
+
+→ [reference/rewards-postbattle-view-model.md](design/reference/rewards-postbattle-view-model.md)
+
+---
+
+## Sprint D5b — BattleSummary contract
+
+**Тема:** Combat Runtime получил immutable `BattleSummary` output для
+downstream result/replay/reward entrypoints без изменения reward math, reward
+amounts, loot policy, replay event schema, level definitions или result UI
+behavior.
+
+- [x] **BattleSummary contract** — добавлен `src/core/battleSummary.ts` с
+  typed `BattleSummary`: outcome/context, elapsed time, party HP, manual-input
+  flags, objective statuses, entity stats, replay metadata and cloned D5a
+  `DamageCalculationTrace[]`.
+- [x] **Clone/freeze guardrails** — `buildBattleSummary()` возвращает
+  immutable clone nested arrays/objects; source trace/stat/objective mutations
+  after build не меняют summary.
+- [x] **Runtime adapter** — `buildBattleSummaryFromRuntime()` является
+  документированным compatibility boundary для direct reads из
+  `battleSystem.getBattleResultFlags()`, `combatStats.getStates()`,
+  `combatStats.getEntityBattleStats()` and D5a traces.
+- [x] **Result flow migration** — `levelManager.handleVictory`,
+  story defeat and endless defeat сначала строят summary, затем собирают
+  существующие overlay/reward/replay payloads из summary + existing
+  level/reward/profile data.
+- [x] **Reward/replay compatibility** — objective bonuses считаются из
+  `summary.objectives + LevelDef` на стороне current Rewards/Post-Battle path;
+  replay получает only existing `resultLabel`, event schema не менялся.
+- [x] **Док-гигиена D5b** — новый `src/core/battleSummary.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/battle-summary-contract.md](design/reference/battle-summary-contract.md).
+
+### Тест-кейсы Sprint D5b
+
+- [x] BattleSummary builder returns immutable clone and preserves outcome,
+  elapsed, party HP, flags, objective ids/statuses, entity stats and D5a traces.
+- [x] Runtime adapter snapshots victory flags/objectives/stats/party HP/traces
+  without recalculating damage.
+- [x] Victory result flow uses `summary.wonWithoutInput` for first-auto-win
+  context instead of direct scattered flag reads.
+- [x] Defeat result flow keeps zero reward payload while reward math remains
+  outside Combat Runtime.
+- [x] Story result replay and endless result replay remain available through
+  existing replay schema/result label.
+- [ ] Manual QA story victory with objective bonus and loot choice, story
+  defeat/retry, first-auto-win celebration, replay scrub and endless defeat
+  result.
+
+**Проверки:** `npm test` 335/335 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://127.0.0.1:5173/` · targeted E2E
+`post-battle-summary.spec.ts` + `chapter1-smoke.spec.ts` +
+`sprint22.spec.ts` 6/6 PASS.
+
+**Отклонения от дока:** `RewardSummaryViewModel`, reward definitions, reward
+amounts, loot tables, level definitions, replay event schema and result overlay
+layout/copy/CTA/keyboard behavior не менялись. `getPartyHpSummary()` остаётся
+только для live endless HUD compatibility, не для result/replay/reward
+entrypoints.
+
+→ [reference/battle-summary-contract.md](design/reference/battle-summary-contract.md)
+
+---
+
+## Sprint D5a — DamageCalculationTrace
+
+**Тема:** Combat Runtime получил первый explainability contract для одного
+damage/heal calculation event без изменения боевых чисел, tick timing, target
+selection, cooldowns, status semantics, replay schema, rewards или result flow.
+
+- [x] **Pure trace contract** — добавлен `src/core/combatTrace.ts` с public
+  `DamageCalculationTrace`: source/target ids, calculation source, optional
+  skill/status ids, original/base amount, defense step, modifier steps,
+  incoming cap, shield absorb, final/applied/prevented amounts.
+- [x] **BattleSystem wiring** — `battleSystem.ts` остаётся orchestrator-ом
+  HP/cooldowns/events/stats/replay; damage paths используют единый trace helper
+  для basic attack, `SkillComponent` attack/heal, active skills
+  `precise_shot`/`volley`/`shrapnel`/`firestorm`/`blood_cleave`,
+  Paladin counterattack, burn/poison/regeneration ticks and internal
+  `healEntity` callers.
+- [x] **Read-only trace API** —
+  `getDamageCalculationTraces()`/`consumeDamageCalculationTraces()` доступны для
+  tests/debug projection; UI, rewards, replay event schema and BattleSummary не
+  менялись.
+- [x] **Regression coverage** — `combatTrace.test.ts` покрывает order
+  defense -> modifiers -> cap -> shield, modifier reasons, cap, shield absorb,
+  heal clamp, DoT/regeneration ticks, active-skill paths and stack regression
+  final HP/emitted amount; existing `battleSystem.test.ts` остался зелёным.
+- [x] **Док-гигиена D5a** — новый `src/core/combatTrace.ts` и trace API
+  добавлены в `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/combat-trace-battle-summary.md](design/reference/combat-trace-battle-summary.md).
+
+### Тест-кейсы Sprint D5a
+
+- [x] Golden trace показывает порядок defense -> modifiers -> cap -> shield и
+  итоговые final/applied/prevented amounts.
+- [x] Modifier reasons перечисляют `marked`, `rallied`, attacker/target
+  `weakened`, `damage_affinity` и equipment bonus.
+- [x] Shield/cap stack сохраняет прежние final HP and emitted damage amount.
+- [x] Heal clamp trace фиксирует prevented overheal while preserving legacy
+  emitted heal amount for `SkillComponent` heal.
+- [x] Burn/poison and regeneration status ticks create traces without adding
+  shield/cap semantics.
+- [x] Story battle/post-battle and active skill targeted E2E smoke остаются
+  зелёными.
+
+**Проверки:** `npm test` 333/333 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite `http://localhost:5174/`
+(`5173` занят D4 graphics worktree) · targeted `chapter1-smoke` + `sprint43`
+E2E PASS.
+
+**Отклонения от дока:** `BattleSummary` не вводился намеренно и остаётся D5b.
+Rewards, level progression, loot, XP, essence, unlocks, analytics,
+post-battle UI payloads, replay schema and combat balance не менялись. Для
+старого `SkillComponent` heal сохранён legacy emitted heal amount; trace
+дополнительно показывает clamped final amount and prevented overheal.
+
+→ [reference/combat-trace-battle-summary.md](design/reference/combat-trace-battle-summary.md)
+
+---
+
 ## Sprint D3 — Content enemy view-model
 
 **Тема:** enemy display facts собираются одним Content Catalog contract-ом:

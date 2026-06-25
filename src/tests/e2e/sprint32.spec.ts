@@ -124,15 +124,44 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
         import('/src/core/equipment.ts'),
       ]);
       void showPostBattleOverlay({
-        outcome: 'victory',
-        battleLabel: 'Трофейный бой',
-        elapsedSec: 42,
-        primaryLabel: 'Дальше →',
-        summaryLines: ['Проверка выбора трофея'],
-        objectives: [],
-        rewards: { xp: 10, xpBonus: 0, essence: 0, essenceBonus: 0 },
-        stats: [],
-        lootItems: [getEquipmentItem('hunter_bow'), getEquipmentItem('leather_jerkin')].filter(Boolean),
+        viewModel: {
+          outcome: 'victory',
+          battleLabel: 'Трофейный бой',
+          elapsedSec: 42,
+          partyHp: { current: 100, max: 100 },
+          primaryLabel: 'Дальше →',
+          summaryLines: ['Проверка выбора трофея'],
+          replayAvailable: false,
+          rewards: {
+            xpLine: 'XP: 10',
+            essenceLine: 'Эссенция: 0',
+          },
+          stats: [],
+          growth: {
+            hasEntries: false,
+            emptyText: 'Новых уровней или открытий после боя не было.',
+            automationUnlockedText: null,
+            levelUpLines: [],
+            unlockedCharLines: [],
+          },
+          loot: {
+            mode: 'choice',
+            grantedItems: [],
+            choiceItems: [getEquipmentItem('hunter_bow'), getEquipmentItem('leather_jerkin')].filter(Boolean),
+            selectedItemId: 'hunter_bow',
+            emptyText: 'В этом бою трофея не было.',
+            choiceHint: 'Выбери трофей здесь. По умолчанию отмечен первый вариант.',
+          },
+          objectives: {
+            rows: [],
+            emptyText: 'Дополнительных задач на этом уровне не было.',
+          },
+          nextStep: {
+            label: 'Дальше →',
+            description: 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.',
+            ctaText: 'Primary CTA: Дальше →',
+          },
+        },
       }).then((result: { lootChoice: string | null }) => {
         (window as Window & { __S32_LOOT_CHOICE__?: unknown }).__S32_LOOT_CHOICE__ = result;
       });
