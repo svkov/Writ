@@ -15,9 +15,9 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D3 — Content enemy view-model
+Нет активного разработческого спринта. Sprint H — Persistence registry
 реализован в отдельном worktree и перенесён в
-[`completed-phases.md`](completed-phases.md#sprint-d3--content-enemy-view-model).
+[`completed-phases.md`](completed-phases.md#sprint-h--persistence-registry).
 Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему
@@ -168,7 +168,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 | Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
 | Combat trace / BattleSummary | Объяснимые расчёты урона/лечения/status modifiers и summary для потребителей | roadmap-ready, needs-design |
 | Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | needs-design |
-| Persistence registry | Owner/version/reset/migration policy для localStorage keys | ready |
+| Persistence registry | Owner/version/reset/migration policy для localStorage keys | done |
 | Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |
 
 ### Контекст уже закрытого gate

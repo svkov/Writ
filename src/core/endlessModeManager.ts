@@ -1,4 +1,5 @@
 import type { BiomeId } from '../render/battleBackground';
+import { ENDLESS_RECORDS_STORAGE_KEY } from './storageRegistry';
 
 export type EndlessArchetypeId =
   | 'thug'
@@ -42,7 +43,7 @@ interface StorageLike {
   removeItem?(key: string): void;
 }
 
-const STORAGE_KEY = 'automate_rpg_endless_records_v1';
+const STORAGE_KEY = ENDLESS_RECORDS_STORAGE_KEY;
 const BIOME_SEQUENCE: BiomeId[] = ['meadow', 'dark_forest', 'ruins', 'fortress', 'swamp', 'cave', 'volcano'];
 
 function sortPartyIds(charIds: string[]): string[] {

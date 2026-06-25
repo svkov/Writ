@@ -1,3 +1,5 @@
+import { WORLD_MAP_STORAGE_KEY } from './storageRegistry';
+
 export type NodeType = 'story' | 'side' | 'boss' | 'farm';
 export type NodeState = 'locked' | 'available' | 'completed' | 'failed';
 export type UnlockCondition =
@@ -141,7 +143,7 @@ interface StorageLike {
   removeItem(key: string): void;
 }
 
-export const WORLDMAP_STORAGE_KEY = 'automate_rpg_worldmap_v1';
+export const WORLDMAP_STORAGE_KEY = WORLD_MAP_STORAGE_KEY;
 
 export class WorldMapManager {
   private nodeStates = new Map<string, NodeState>();

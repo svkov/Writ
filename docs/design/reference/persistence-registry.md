@@ -2,7 +2,7 @@
 priority: P2
 tags: [architecture, persistence, testing]
 size: M
-status: ready
+status: done
 ---
 
 # persistence-registry — Owner/version/reset для localStorage keys
@@ -111,15 +111,15 @@ payload schema или player-visible reset semantics.
 
 ## Проверка
 
-- [ ] Storage registry completeness test covers all exact keys and
+- [x] Storage registry completeness test covers all exact keys and
       `tip_seen_<id>` prefix.
-- [ ] `npm run domain:storage-report` uses the registry and lists all known keys.
-- [ ] Existing save/load/corrupt fallback tests stay green:
+- [x] `npm run domain:storage-report` uses the registry and lists all known keys.
+- [x] Existing save/load/corrupt fallback tests stay green:
       `roster`, `worldMap`, `scriptLibrary`, `playerSettings`,
       `endlessModeManager`, `track`.
-- [ ] New Game reset + reload E2E/manual smoke proves profile-scoped keys reset
+- [x] New Game reset + reload E2E/manual smoke proves profile-scoped keys reset
       and analytics/test keys keep their documented behavior.
-- [ ] E2E direct key seeds either use registry constants/helpers or are
+- [x] E2E direct key seeds either use registry constants/helpers or are
       explicitly allowlisted with owner/removal reason.
 
 ## Открытые вопросы
@@ -127,3 +127,8 @@ payload schema или player-visible reset semantics.
 - Should `automate_rpg_anon_id_v1` and `automate_rpg_track_buffer_v1` stay
   outside profile reset permanently, or only until analytics/privacy policy is
   revisited? For this slice, preserve current behavior.
+
+**Исход:** сработало. Registry стал owner metadata source for production
+storage keys/prefixes and report/tests now enforce coverage without changing key
+names, payload schema, save timing, reset behavior, analytics no-track behavior
+or script compat.
