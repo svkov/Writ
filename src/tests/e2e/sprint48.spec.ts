@@ -62,6 +62,9 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
     expect(visibleText).not.toContain('Q —');
     expect(visibleText).not.toContain('W —');
     expect(visibleText).not.toContain('E —');
+    expect(visibleText).not.toMatch(/arbitration/i);
+    expect(visibleText).not.toMatch(/resolver/i);
+    expect(visibleText).not.toMatch(/\bv3\b/i);
   });
 
   test('first automation overlay guides to script tab and completes on real skill rule', async ({ page }) => {
