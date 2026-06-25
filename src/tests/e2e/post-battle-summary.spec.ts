@@ -46,7 +46,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
             hasEntries: true,
             emptyText: 'Новых уровней или открытий после боя не было.',
             automationUnlockedText: null,
-            levelUpLines: ['Фрея: Ур. 2 · +8 HP · +0.5 ATK · +0.5 DEF · +1 очко скиллов'],
+            levelUpLines: ['Фрея: Ур. 2 · +8 Здоровье · +0.5 Урон · +0.5 Защита · +1 очко скиллов'],
             unlockedCharLines: [],
           },
           loot: {

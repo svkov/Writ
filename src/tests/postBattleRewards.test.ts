@@ -223,7 +223,7 @@ describe('RewardSummaryViewModel pipeline', () => {
 
     expect(result.levelUps).toHaveLength(1);
     expect(viewModel.growth.levelUpLines).toEqual([
-      'Лира: Ур. 2 · +15 HP · +1.5 ATK · +0.5 DEF · +1 очко скиллов',
+      'Лира: Ур. 2 · +15 Здоровье · +1.5 Урон · +0.5 Защита · +1 очко скиллов',
     ]);
   });
 

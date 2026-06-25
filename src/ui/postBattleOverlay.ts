@@ -224,7 +224,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const chips = [
         viewModel.outcome === 'victory' ? 'Исход: победа' : 'Исход: поражение',
         `Время: ${formatDuration(viewModel.elapsedSec)}`,
-        viewModel.partyHp ? `HP отряда: ${viewModel.partyHp.current}/${viewModel.partyHp.max}` : null,
+        viewModel.partyHp ? `Здоровье отряда: ${viewModel.partyHp.current}/${viewModel.partyHp.max}` : null,
       ].filter(Boolean);
       chips.forEach((chipText) => {
         const chip = document.createElement('div');

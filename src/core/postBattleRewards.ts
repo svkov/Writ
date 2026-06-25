@@ -174,7 +174,7 @@ function formatObjectiveReward(xpBonus: number, essenceBonus: number): string {
 }
 
 function formatLevelUpText(levelUp: Omit<RewardLevelUpSummary, 'text'>): string {
-  return `Ур. ${levelUp.newLevel} · +${levelUp.hpGain} HP · +${levelUp.atkGain} ATK · +${levelUp.defGain} DEF · +1 очко скиллов`;
+  return `Ур. ${levelUp.newLevel} · +${levelUp.hpGain} Здоровье · +${levelUp.atkGain} Урон · +${levelUp.defGain} Защита · +1 очко скиллов`;
 }
 
 function formatUnlockText(def: CharacterDef): string {

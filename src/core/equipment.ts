@@ -95,7 +95,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     allowedClasses: ['archer'],
     stats: { atk: 4 },
     weaponVisual: 'bow',
-    description: ['+4 ATK'],
+    description: ['+4 Урон'],
   },
   {
     id: 'pathfinder_bow',
@@ -105,7 +105,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     allowedClasses: ['archer'],
     stats: { atk: 5, attackCooldownDelta: -0.1 },
     weaponVisual: 'crossbow',
-    description: ['+5 ATK', '-0.1с КД атаки'],
+    description: ['+5 Урон', '-0.1с восстановление атаки'],
   },
   {
     id: 'demon_hunter_bow',
@@ -117,7 +117,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     weaponVisual: 'bow',
     onHitStatus: { type: 'marked', duration: 4 },
     conditionUnlocks: [{ key: 'condition:marked', scope: 'self' }],
-    description: ['+6 ATK', 'Атаки накладывают marked на 4с'],
+    description: ['+6 Урон', 'Атаки накладывают marked на 4с'],
   },
   {
     id: 'restoration_wand',
@@ -127,7 +127,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     allowedClasses: ['support'],
     stats: { atk: 3, attackCooldownDelta: -0.1 },
     weaponVisual: 'wand',
-    description: ['+3 ATK', '-0.1с КД атаки'],
+    description: ['+3 Урон', '-0.1с восстановление атаки'],
   },
   {
     id: 'wasteland_shield',
@@ -139,7 +139,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     weaponVisual: 'shield_blade',
     startStatus: { target: 'self', type: 'shield', duration: 30, power: 9999 },
     conditionUnlocks: [{ key: 'condition:shielded_ally', scope: 'party' }],
-    description: ['+4 ATK', '+15 DEF', 'Старт боя: shield на носителе'],
+    description: ['+4 Урон', '+15 Защита', 'Старт боя: щит на носителе'],
   },
   {
     id: 'leather_jerkin',
@@ -149,7 +149,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     allowedClasses: [...LIGHT_CLASSES],
     armorWeight: 'light',
     stats: { hp: 15, def: 2, attackCooldownDelta: -0.1 },
-    description: ['+15 HP', '+2 DEF', '-0.1с КД атаки'],
+    description: ['+15 Здоровье', '+2 Защита', '-0.1с восстановление атаки'],
   },
   {
     id: 'scale_mail',
@@ -160,7 +160,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     armorWeight: 'medium',
     stats: { hp: 25, def: 6 },
     maxIncomingDamage: 15,
-    description: ['+25 HP', '+6 DEF', 'Макс. 15 урона за удар'],
+    description: ['+25 Здоровье', '+6 Защита', 'Макс. 15 урона за удар'],
   },
   {
     id: 'sage_cloak',
@@ -171,7 +171,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     armorWeight: 'light',
     stats: { hp: 20, def: 4 },
     relicEffect: { selfHealOnSkillUse: 5 },
-    description: ['+20 HP', '+4 DEF', 'Применение скилла лечит носителя на 5 HP'],
+    description: ['+20 Здоровье', '+4 Защита', 'Применение скилла лечит носителя на 5 Здоровья'],
   },
   {
     id: 'bloodstone',
@@ -181,7 +181,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     allowedClasses: [...ALL_CLASSES],
     stats: {},
     relicEffect: { killHeal: 10 },
-    description: ['Убийство лечит носителя на 10 HP'],
+    description: ['Убийство лечит носителя на 10 Здоровья'],
   },
   {
     id: 'speed_rune',
@@ -191,7 +191,7 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     allowedClasses: [...ALL_CLASSES],
     stats: {},
     skillCooldownDelta: -1,
-    description: ['КД скиллов -1с (минимум 1с)'],
+    description: ['Восстановление скиллов -1с (минимум 1с)'],
   },
   {
     id: 'hunter_sigil',
