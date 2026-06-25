@@ -1,13 +1,32 @@
 import { expect, test } from 'playwright/test';
+import {
+  ANALYTICS_ANON_ID_STORAGE_KEY,
+  ANALYTICS_NO_TRACK_STORAGE_KEY,
+  ANALYTICS_TRACK_BUFFER_STORAGE_KEY,
+  ENDLESS_RECORDS_STORAGE_KEY,
+  PLAYER_SETTINGS_STORAGE_KEY,
+  ROSTER_STORAGE_KEY,
+  SCRIPT_LIBRARY_STORAGE_KEY,
+} from '../../core/storageRegistry';
 import { dismissTitleScreen, fastGoto, unlockedProfileSave } from './helpers';
+
+const storageKeys = {
+  anonId: ANALYTICS_ANON_ID_STORAGE_KEY,
+  buffer: ANALYTICS_TRACK_BUFFER_STORAGE_KEY,
+  noTrack: ANALYTICS_NO_TRACK_STORAGE_KEY,
+  roster: ROSTER_STORAGE_KEY,
+  scripts: SCRIPT_LIBRARY_STORAGE_KEY,
+  settings: PLAYER_SETTINGS_STORAGE_KEY,
+  endless: ENDLESS_RECORDS_STORAGE_KEY,
+};
 
 test.describe('Спринт 32 — профиль, трофеи и визуальная консистентность', () => {
   test('reload восстанавливает script library и выбранную скорость боя', async ({ page }) => {
-    await page.addInitScript((saveData) => {
+    await page.addInitScript(({ saveData, keys }) => {
       localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-      localStorage.setItem('automate_rpg_script_library_v1', JSON.stringify({
+      localStorage.setItem(keys.noTrack, '1');
+      localStorage.setItem(keys.roster, JSON.stringify(saveData));
+      localStorage.setItem(keys.scripts, JSON.stringify({
         archer: {
           active: 'focus',
           presets: [{
@@ -22,8 +41,8 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
           }],
         },
       }));
-      localStorage.setItem('automate_rpg_player_settings_v1', JSON.stringify({ battleSpeed: 4 }));
-    }, unlockedProfileSave);
+      localStorage.setItem(keys.settings, JSON.stringify({ battleSpeed: 4 }));
+    }, { saveData: unlockedProfileSave, keys: storageKeys });
 
     await fastGoto(page);
     await dismissTitleScreen(page);
@@ -46,27 +65,51 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
   });
 
   test('Новая игра очищает profile-scoped данные, включая рекорды Натиска', async ({ page }) => {
-    await page.addInitScript((saveData) => {
+    await page.addInitScript(({ saveData, keys }) => {
       localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+      localStorage.setItem(keys.noTrack, '1');
+      localStorage.setItem(keys.anonId, 'anon-s32');
+      localStorage.setItem(keys.buffer, JSON.stringify([{
+        id: 'event-s32',
+        kind: 'event',
+        url: '/e',
+        payload: { type: 'session_start' },
+        keepalive: false,
+      }]));
+      localStorage.setItem(keys.roster, JSON.stringify(saveData));
       localStorage.setItem('automate_rpg_world_v1', JSON.stringify({ nodes: { s1: 'completed', endless1: 'available' } }));
-      localStorage.setItem('automate_rpg_script_library_v1', JSON.stringify({ archer: { active: 'default', presets: [] } }));
-      localStorage.setItem('automate_rpg_player_settings_v1', JSON.stringify({ battleSpeed: 8 }));
-      localStorage.setItem('automate_rpg_endless_records_v1', JSON.stringify({
+      localStorage.setItem(keys.scripts, JSON.stringify({ archer: { active: 'default', presets: [] } }));
+      localStorage.setItem(keys.settings, JSON.stringify({ battleSpeed: 8 }));
+      localStorage.setItem(keys.endless, JSON.stringify({
         personalBestWave: 21,
         byParty: [{ key: 'archer+healer', label: 'Лира + Фрея', bestWave: 21 }],
       }));
-    }, unlockedProfileSave);
+    }, { saveData: unlockedProfileSave, keys: storageKeys });
 
     await fastGoto(page);
     await dismissTitleScreen(page, 'new');
 
-    await expect.poll(async () => page.evaluate(() => ({
-      scripts: localStorage.getItem('automate_rpg_script_library_v1'),
-      settings: localStorage.getItem('automate_rpg_player_settings_v1'),
-      endless: localStorage.getItem('automate_rpg_endless_records_v1'),
-    }))).toEqual({ scripts: null, settings: null, endless: null });
+    await expect.poll(async () => page.evaluate((keys) => ({
+      scripts: localStorage.getItem(keys.scripts),
+      settings: localStorage.getItem(keys.settings),
+      endless: localStorage.getItem(keys.endless),
+      noTrack: localStorage.getItem(keys.noTrack),
+      anonId: localStorage.getItem(keys.anonId),
+      buffer: localStorage.getItem(keys.buffer),
+    }), storageKeys)).toEqual({
+      scripts: null,
+      settings: null,
+      endless: null,
+      noTrack: '1',
+      anonId: 'anon-s32',
+      buffer: JSON.stringify([{
+        id: 'event-s32',
+        kind: 'event',
+        url: '/e',
+        payload: { type: 'session_start' },
+        keepalive: false,
+      }]),
+    });
   });
 
   test('выбор трофея находится на result overlay и default подтверждается кнопкой Дальше', async ({ page }) => {
@@ -108,10 +151,10 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
   });
 
   test('титул не показывает старые SVG-портреты и HUD-подложку', async ({ page }) => {
-    await page.addInitScript(() => {
+    await page.addInitScript((noTrackKey) => {
       localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-    });
+      localStorage.setItem(noTrackKey, '1');
+    }, ANALYTICS_NO_TRACK_STORAGE_KEY);
 
     await fastGoto(page);
 

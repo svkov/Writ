@@ -40,6 +40,8 @@ src/
     scriptRuleAnalyzer.ts # чистый pre-battle analyzer правил: suggestions,
                         #   warnings/impossible reasons по script data + skill metadata,
                         #   без DOM и live ECS evaluation
+    storageRegistry.ts # typed Persistence registry/constants: localStorage keys,
+                        #   ownerDomain, version, reset/migration policy, scope
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,

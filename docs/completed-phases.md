@@ -50,6 +50,59 @@ catalog completeness, gallery E2E smoke, lint/build/process guardrails.
 
 ---
 
+## Sprint H — Persistence registry
+
+**Тема:** у каждого production `localStorage` key появился typed registry entry
+с ownerDomain, version, resetPolicy, migrationPolicy и scope без смены key names,
+payload schema, save timing или player-visible reset behavior.
+
+- [x] **Storage registry contract** — добавлен `src/core/storageRegistry.ts` с
+  exact keys/prefix constants и metadata для roster, world map, script library,
+  player settings, endless records, analytics keys, `__noTrack` и
+  `tip_seen_<id>`.
+- [x] **Owner constants migration** — storage owner modules используют registry
+  constants, сохраняя текущие публичные exports вроде `WORLDMAP_STORAGE_KEY` и
+  свои payload/corrupt fallback правила.
+- [x] **Registry-backed report** — `domain:storage-report` читает
+  `STORAGE_REGISTRY` из source, печатает owner/version/reset/migration metadata
+  и ловит unknown storage literals; stale `automate_rpg_world_v1` оставлен
+  narrow E2E allowlist-ом с owner/removal reason.
+- [x] **Regression coverage** — `storageRegistry.test.ts` проверяет полноту
+  exact keys, prefix `tip_seen_<id>`, metadata и отсутствие регистрации stale
+  pre-worldMap key.
+- [x] **Reset/reload E2E coverage** — `sprint32.spec.ts` использует registry
+  constants для storage-specific seeds и проверяет, что New Game очищает
+  profile-scoped keys, но сохраняет analytics/no-track keys по текущей политике.
+- [x] **Док-гигиена H** — новый `src/core/storageRegistry.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/persistence-registry.md](design/reference/persistence-registry.md).
+
+### Тест-кейсы Sprint H
+
+- [x] Storage registry completeness covers all exact production keys and
+  `tip_seen_<id>` prefix.
+- [x] `npm run domain:storage-report` uses registry source and lists all known
+  keys with metadata.
+- [x] Existing save/load/corrupt fallback tests stay green for owner modules.
+- [x] New Game reset + reload E2E smoke keeps documented reset semantics:
+  scripts/settings/endless clear, analytics/no-track keys remain.
+- [x] E2E stale `automate_rpg_world_v1` is explicitly allowlisted as legacy test
+  fixture, not production key.
+
+**Проверки:** `npm test` 330/330 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:storage-report` PASS with one documented legacy E2E
+allowlist · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://127.0.0.1:5174/` · targeted New Game reset/reload E2E PASS.
+
+**Отклонения от дока:** direct E2E seeds were not broadly rewritten; only
+storage-specific Sprint 32 reset/reload seeds moved to registry constants.
+Existing helpers/navigation were not rewritten.
+
+→ [reference/persistence-registry.md](design/reference/persistence-registry.md)
+
+---
+
 ## Sprint D3 — Content enemy view-model
 
 **Тема:** enemy display facts собираются одним Content Catalog contract-ом:

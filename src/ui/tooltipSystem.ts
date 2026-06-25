@@ -1,3 +1,5 @@
+import { TOOLTIP_SEEN_STORAGE_PREFIX } from '../core/storageRegistry';
+
 const DISMISS_MS = 6000;
 
 class TooltipSystem {
@@ -74,18 +76,18 @@ class TooltipSystem {
   }
 
   markSeen(id: string): void {
-    localStorage.setItem(`tip_seen_${id}`, '1');
+    localStorage.setItem(`${TOOLTIP_SEEN_STORAGE_PREFIX}${id}`, '1');
   }
 
   isSeen(id: string): boolean {
-    return localStorage.getItem(`tip_seen_${id}`) === '1';
+    return localStorage.getItem(`${TOOLTIP_SEEN_STORAGE_PREFIX}${id}`) === '1';
   }
 
   resetSeen(): void {
     const keysToRemove: string[] = [];
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index);
-      if (key?.startsWith('tip_seen_')) keysToRemove.push(key);
+      if (key?.startsWith(TOOLTIP_SEEN_STORAGE_PREFIX)) keysToRemove.push(key);
     }
     keysToRemove.forEach(key => localStorage.removeItem(key));
   }

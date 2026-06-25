@@ -1,3 +1,9 @@
+import {
+  ANALYTICS_ANON_ID_STORAGE_KEY,
+  ANALYTICS_NO_TRACK_STORAGE_KEY,
+  ANALYTICS_TRACK_BUFFER_STORAGE_KEY,
+} from '../core/storageRegistry';
+
 type FunnelEventName =
   | 'session_start'
   | 'editor_opened'
@@ -46,9 +52,9 @@ export interface QueueResult {
   delivered: boolean;
 }
 
-const ANON_ID_KEY = 'automate_rpg_anon_id_v1';
-const BUFFER_KEY = 'automate_rpg_track_buffer_v1';
-const NO_TRACK_KEY = '__noTrack';
+const ANON_ID_KEY = ANALYTICS_ANON_ID_STORAGE_KEY;
+const BUFFER_KEY = ANALYTICS_TRACK_BUFFER_STORAGE_KEY;
+const NO_TRACK_KEY = ANALYTICS_NO_TRACK_STORAGE_KEY;
 
 function defaultNow() {
   return Date.now();

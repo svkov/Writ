@@ -12,6 +12,7 @@ import {
   getEquipmentItem,
   getEquipmentItems,
 } from './equipment';
+import { ROSTER_STORAGE_KEY } from './storageRegistry';
 
 export interface CharacterDef {
   id: string;
@@ -92,7 +93,7 @@ export interface WorkshopActionableState {
   itemName?: string;
 }
 
-const STORAGE_KEY = 'automate_rpg_roster_v1';
+const STORAGE_KEY = ROSTER_STORAGE_KEY;
 const CLASS_LABELS: Record<CharacterClass, string> = {
   archer: 'Стрелок',
   support: 'Поддержка',
