@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, combat, rewards, ui]
 size: L
-status: ready
+status: done
 ---
 
 # battle-summary-contract — D5b BattleSummary contract
@@ -30,6 +30,14 @@ level definitions или текущее поведение result UI.
 Success: после D5b result/rewards/replay entrypoints получают один snapshot
 итога боя, а Rewards/Post-Battle остаётся владельцем reward plan/math и
 использует `BattleSummary` только как вход.
+
+Исход: сработало. Добавлен `src/core/battleSummary.ts` с immutable
+`BattleSummary` contract, clone/freeze helper path и runtime adapter поверх
+`battleSystem`/`combatStats`/D5a traces. `levelManager` production victory,
+story defeat and endless defeat result flows сначала строят summary snapshot,
+затем собирают существующие overlay/reward/replay payloads из summary +
+level/reward/profile data. Reward amounts, reward definitions, loot policy,
+replay event schema and result UI contract не менялись.
 
 ## Решение
 
@@ -150,23 +158,23 @@ Success: после D5b result/rewards/replay entrypoints получают од�
 
 ## Проверка
 
-- [ ] Unit: `BattleSummary` builder returns an immutable clone and preserves
+- [x] Unit: `BattleSummary` builder returns an immutable clone and preserves
       outcome, elapsed, party HP, flags, objective ids/statuses and entity stats.
-- [ ] Unit: D5a traces or trace-derived aggregate are copied from existing
+- [x] Unit: D5a traces or trace-derived aggregate are copied from existing
       `DamageCalculationTrace` output without recalculating damage.
-- [ ] Unit: victory summary drives first-auto-win context from
+- [x] Unit: victory summary drives first-auto-win context from
       `wonWithoutInput` without direct scattered flag reads.
-- [ ] Unit: defeat summary has zero rewards at adapter level while reward math
+- [x] Unit: defeat summary has zero rewards at adapter level while reward math
       remains outside Combat Runtime.
-- [ ] Unit: replay fixture/result label continues to match existing
+- [x] Unit: replay fixture/result label continues to match existing
       `ReplayData` schema.
-- [ ] E2E: `post-battle-summary.spec.ts` remains green.
-- [ ] E2E: Chapter 1 smoke still reaches victory/result/replay entrypoints.
-- [ ] E2E or targeted smoke: open replay from story result and endless result.
+- [x] E2E: `post-battle-summary.spec.ts` remains green.
+- [x] E2E: Chapter 1 smoke still reaches victory/result/replay entrypoints.
+- [x] E2E or targeted smoke: open replay from story result and endless result.
 - [ ] Manual QA: story victory with objective bonus and loot choice, story
       defeat/retry, first-auto-win celebration, replay scrub, endless defeat
       result.
-- [ ] `npm test`, `npm run lint:docs`, `npm run lint:process`, `npm run build`
+- [x] `npm test`, `npm run lint:docs`, `npm run lint:process`, `npm run build`
       pass before implementation is accepted.
 
 ## Открытые вопросы

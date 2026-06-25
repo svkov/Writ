@@ -15,13 +15,11 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D5a — DamageCalculationTrace
-реализован в отдельном worktree и перенесён в
-[`completed-phases.md`](completed-phases.md#sprint-d5a--damagecalculationtrace).
-Follow-up D5b — BattleSummary contract подготовлен как architecture gate:
-[`docs/design/active/battle-summary-contract.md`](design/active/battle-summary-contract.md)
-имеет `status: ready`, но dev-спринт по нему не запускать без отдельного
-решения. Следующие migration slices не запускать без отдельного решения.
+Нет активного разработческого спринта. Sprint D5a — DamageCalculationTrace и
+follow-up D5b — BattleSummary contract реализованы в отдельных worktree и
+перенесены в [`completed-phases.md`](completed-phases.md). D5b reference:
+[`docs/design/reference/battle-summary-contract.md`](design/reference/battle-summary-contract.md).
+Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему
 
@@ -169,7 +167,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 | Text / Copy / Input Language | Убрать строки с hotkey literals и ввести token/action-id контракт | roadmap-ready, needs-design |
 | Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | roadmap-ready, needs-design |
 | Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
-| Combat trace / BattleSummary | D5a DamageCalculationTrace закрыт; D5b BattleSummary contract готовит single downstream result payload без переноса reward math в Combat | D5a done, D5b design-ready |
+| Combat trace / BattleSummary | D5a DamageCalculationTrace и D5b BattleSummary contract закрыты: downstream result/replay/reward entrypoints получают immutable battle summary без переноса reward math в Combat | done |
 | Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | needs-design |
 | Persistence registry | Owner/version/reset/migration policy для localStorage keys | needs-design |
 | Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |

@@ -23,6 +23,10 @@ src/
                         #   calculation event: source/target ids, defense,
                         #   modifiers, cap, shield absorb, final/applied/prevented
                         #   amounts без второго combat runtime
+    battleSummary.ts    # immutable BattleSummary contract для завершённого боя:
+                        #   outcome/context, party HP, manual-input flags,
+                        #   objective statuses, entity stats, replay metadata
+                        #   и cloned D5a traces для downstream result/replay/rewards
     endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
@@ -35,6 +39,7 @@ src/
                         #   aggregation и per-entity fallback без DOM/runtime ECS
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
+                        #   BattleSummary adapter для result/replay/reward entrypoints,
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
                         #   праздник первой авто-победы и auto-grant single-loot
     postBattleRewards.ts # чистый helper post-battle лута: auto-grant single drop vs real choice
@@ -281,6 +286,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 |------|-----------------|
 | `ecs.test.ts` | Создание/удаление сущностей, компоненты, `reset` |
 | `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
+| `battleSummary.test.ts` | Immutable BattleSummary contract: clone/freeze, runtime adapter flags/objectives/stats/party HP/D5a traces |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
 | `endlessModeManager.test.ts` | Генерация волн Натиска и localStorage-рекорды |

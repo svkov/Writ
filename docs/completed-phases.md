@@ -6,6 +6,68 @@
 
 ---
 
+## Sprint D5b — BattleSummary contract
+
+**Тема:** Combat Runtime получил immutable `BattleSummary` output для
+downstream result/replay/reward entrypoints без изменения reward math, reward
+amounts, loot policy, replay event schema, level definitions или result UI
+behavior.
+
+- [x] **BattleSummary contract** — добавлен `src/core/battleSummary.ts` с
+  typed `BattleSummary`: outcome/context, elapsed time, party HP, manual-input
+  flags, objective statuses, entity stats, replay metadata and cloned D5a
+  `DamageCalculationTrace[]`.
+- [x] **Clone/freeze guardrails** — `buildBattleSummary()` возвращает
+  immutable clone nested arrays/objects; source trace/stat/objective mutations
+  after build не меняют summary.
+- [x] **Runtime adapter** — `buildBattleSummaryFromRuntime()` является
+  документированным compatibility boundary для direct reads из
+  `battleSystem.getBattleResultFlags()`, `combatStats.getStates()`,
+  `combatStats.getEntityBattleStats()` and D5a traces.
+- [x] **Result flow migration** — `levelManager.handleVictory`,
+  story defeat and endless defeat сначала строят summary, затем собирают
+  существующие overlay/reward/replay payloads из summary + existing
+  level/reward/profile data.
+- [x] **Reward/replay compatibility** — objective bonuses считаются из
+  `summary.objectives + LevelDef` на стороне current Rewards/Post-Battle path;
+  replay получает only existing `resultLabel`, event schema не менялся.
+- [x] **Док-гигиена D5b** — новый `src/core/battleSummary.ts` добавлен в
+  `ARCHITECTURE.md`, design-doc перенесён в
+  [reference/battle-summary-contract.md](design/reference/battle-summary-contract.md).
+
+### Тест-кейсы Sprint D5b
+
+- [x] BattleSummary builder returns immutable clone and preserves outcome,
+  elapsed, party HP, flags, objective ids/statuses, entity stats and D5a traces.
+- [x] Runtime adapter snapshots victory flags/objectives/stats/party HP/traces
+  without recalculating damage.
+- [x] Victory result flow uses `summary.wonWithoutInput` for first-auto-win
+  context instead of direct scattered flag reads.
+- [x] Defeat result flow keeps zero reward payload while reward math remains
+  outside Combat Runtime.
+- [x] Story result replay and endless result replay remain available through
+  existing replay schema/result label.
+- [ ] Manual QA story victory with objective bonus and loot choice, story
+  defeat/retry, first-auto-win celebration, replay scrub and endless defeat
+  result.
+
+**Проверки:** `npm test` 335/335 PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · `npm run build`
+PASS · `npm run domain:hotkey-copy` PASS · fresh Vite
+`http://127.0.0.1:5173/` · targeted E2E
+`post-battle-summary.spec.ts` + `chapter1-smoke.spec.ts` +
+`sprint22.spec.ts` 6/6 PASS.
+
+**Отклонения от дока:** `RewardSummaryViewModel`, reward definitions, reward
+amounts, loot tables, level definitions, replay event schema and result overlay
+layout/copy/CTA/keyboard behavior не менялись. `getPartyHpSummary()` остаётся
+только для live endless HUD compatibility, не для result/replay/reward
+entrypoints.
+
+→ [reference/battle-summary-contract.md](design/reference/battle-summary-contract.md)
+
+---
+
 ## Sprint D5a — DamageCalculationTrace
 
 **Тема:** Combat Runtime получил первый explainability contract для одного
