@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeRule,
   applyRuleSuggestion,
+  applyRuleWarning,
   isSkillReadyUseSkillRule,
 } from '../core/scriptRuleAnalyzer';
 import type { Rule, SkillDef } from '../core/scriptEngine';
@@ -117,6 +118,56 @@ describe('scriptRuleAnalyzer', () => {
     const analysis = analyzeRule(tested, { charId: 'archer', scriptVersion: 3, allRules: [tested] });
 
     expect(analysis.warnings.map(warning => warning.id)).toContain('v3-missing-attack-fallback');
+  });
+
+  it('v3-missing-attack-fallback warning carries applyLabel and applyAction', () => {
+    const tested = rule({
+      action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+    });
+
+    const analysis = analyzeRule(tested, { charId: 'archer', scriptVersion: 3, allRules: [tested] });
+
+    const warning = analysis.warnings.find(item => item.id === 'v3-missing-attack-fallback');
+    expect(warning?.applyLabel).toBe('Атаковать любого врага');
+    expect(warning?.applyAction?.addRule).toEqual({
+      enabled: true,
+      condition: { subject: 'any_enemy', predicate: 'exists', param: null },
+      action: { type: 'attack', param: null },
+    });
+  });
+
+  it('applyRuleWarning adds fallback rule to allRules', () => {
+    const tested = rule({
+      action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+    });
+    const allRules = [tested];
+
+    const analysis = analyzeRule(tested, { charId: 'archer', scriptVersion: 3, allRules });
+    const warning = analysis.warnings.find(item => item.id === 'v3-missing-attack-fallback')!;
+
+    applyRuleWarning(allRules, warning);
+    expect(allRules).toHaveLength(2);
+    const added = allRules[1];
+    expect(added.enabled).toBe(true);
+    expect(added.condition).toEqual({ subject: 'any_enemy', predicate: 'exists', param: null });
+    expect(added.action).toEqual({ type: 'attack', param: null });
+  });
+
+  it('default rule any_enemy exists -> attack suppresses v3-missing-attack-fallback', () => {
+    const skillRule = rule({
+      id: 'r1',
+      action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
+    });
+    const fallbackRule = rule({
+      id: 'r2',
+      condition: { subject: 'any_enemy', predicate: 'exists', param: null },
+      action: { type: 'attack', param: null },
+    });
+    const allRules = [skillRule, fallbackRule];
+
+    const analysis = analyzeRule(skillRule, { charId: 'archer', scriptVersion: 3, allRules });
+
+    expect(analysis.warnings.map(warning => warning.id)).not.toContain('v3-missing-attack-fallback');
   });
 
   it('warns when any_enemy condition tries to drive action target without P1/P2', () => {

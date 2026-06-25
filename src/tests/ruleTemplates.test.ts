@@ -14,6 +14,7 @@ describe('rule templates', () => {
     expect(script.version).toBe(3);
     expect(script.rules).toHaveLength(1);
     expect(script.rules[0].action).toEqual({ type: 'attack', param: null });
+    expect(script.rules[0].condition).toEqual({ subject: 'any_enemy', predicate: 'exists', param: null });
     expect(script.rules.some(rule => rule.action.type === 'use_skill')).toBe(false);
   });
 

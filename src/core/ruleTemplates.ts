@@ -50,9 +50,9 @@ export function createBasicAttackScript(
   }], [{
     id: makeId(),
     enabled: true,
-    condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+    condition: { subject: 'any_enemy', predicate: 'exists', param: null },
     action: { type: 'attack', param: null },
-  }]);
+   }]);
 }
 
 export function createTemplateScript(

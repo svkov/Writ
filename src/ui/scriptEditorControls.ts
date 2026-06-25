@@ -21,6 +21,7 @@ import {
 import {
   analyzeRule,
   applyRuleSuggestion,
+  applyRuleWarning,
 } from '../core/scriptRuleAnalyzer';
 import type {
   ActionParam,
@@ -673,8 +674,24 @@ export function appendRuleAnalyzerFeedback(
   analysis.warnings.forEach((warning) => {
     const row = document.createElement('div');
     row.dataset.ruleWarning = warning.id;
-    row.style.cssText = 'padding:6px 8px;border-radius:7px;background:#331c1c;border:1px solid #7a3838;color:#ffd6d6;';
-    row.textContent = warning.message;
+    row.style.cssText = 'display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;width:fit-content;max-width:100%;padding:6px 8px;border-radius:7px;background:#331c1c;border:1px solid #7a3838;color:#ffd6d6;';
+
+    const text = document.createElement('span');
+    text.style.cssText = 'flex:0 1 auto;min-width:0;';
+    text.textContent = warning.message;
+    row.appendChild(text);
+
+    if (warning.applyLabel && allRules) {
+      const button = document.createElement('button');
+      button.dataset.ruleWarningApply = warning.id;
+      button.textContent = warning.applyLabel;
+      button.style.cssText = 'border:none;cursor:pointer;border-radius:7px;font-weight:bold;font-size:11px;padding:5px 8px;background:#7a2d2d;color:#fff;';
+      button.addEventListener('click', () => {
+        applyRuleWarning(allRules, warning);
+        onChange({ rerender: true });
+      });
+      row.appendChild(button);
+    }
     panel.appendChild(row);
   });
 

@@ -32,6 +32,16 @@ interface ScriptRuleWarning {
   id: string;
   message: string;
   severity: 'warning' | 'error';
+  applyLabel?: string;
+  applyAction?: ScriptRuleApplyAction;
+}
+
+interface ScriptRuleApplyAction {
+  addRule?: {
+    enabled: true;
+    condition: ConditionBlock;
+    action: ActionBlock;
+  };
 }
 
 interface ScriptRuleAnalysis {
@@ -289,6 +299,14 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
         id: 'v3-missing-attack-fallback',
         message: 'Нет fallback-атаки на живого врага. Кулдаун скилла может оставить героя без действия.',
         severity: 'warning',
+        applyLabel: 'Атаковать любого врага',
+        applyAction: {
+          addRule: {
+            enabled: true,
+            condition: { subject: 'any_enemy', predicate: 'exists', param: null },
+            action: { type: 'attack', param: null },
+          },
+        },
       });
     }
 
@@ -331,4 +349,15 @@ export function applyRuleSuggestion(rule: Rule, suggestion: ScriptRuleSuggestion
     rule.condition = nextConditions[0];
     rule.conditions = nextConditions.length > 1 ? nextConditions : undefined;
   }
+}
+
+export function applyRuleWarning(allRules: Rule[], warning: ScriptRuleWarning): void {
+  if (!warning.applyAction?.addRule) return;
+  const newRule = warning.applyAction.addRule;
+  allRules.push({
+    id: `aw_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    enabled: newRule.enabled,
+    condition: cloneCondition(newRule.condition),
+    action: cloneAction(newRule.action),
+  });
 }
