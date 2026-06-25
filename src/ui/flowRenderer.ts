@@ -88,7 +88,7 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | 
 
     const rejectNote = document.createElement('div');
     rejectNote.className = 'flow-reject-note';
-    rejectNote.style.cssText = 'grid-column:1 / -1;display:none;margin-top:4px;padding:5px 7px;border-radius:6px;background:#2a2415;border:1px solid #6b5524;color:#f2d38b;font-size:10px;line-height:1.35;';
+    rejectNote.style.cssText = 'grid-column:1 / -1;min-height:0;margin-top:4px;padding:0 7px;border-radius:6px;background:transparent;border:1px solid transparent;color:#f2d38b;font-size:10px;line-height:1.35;opacity:0;transition:opacity .12s;';
     ruleRow.appendChild(rejectNote);
 
     if (!independent && idx < rules.length - 1) {

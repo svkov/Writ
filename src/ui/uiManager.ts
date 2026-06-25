@@ -503,7 +503,7 @@ export class UIManager {
       if (condEl) { condEl.style.borderColor = '#2c3e50'; condEl.style.background = '#1a2233'; }
       if (actEl)  { actEl.style.borderColor  = '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
       if (yesEl)  yesEl.style.color = '#444';
-      if (noteEl) { noteEl.style.display = 'none'; noteEl.textContent = ''; }
+      if (noteEl) { noteEl.style.opacity = '0'; noteEl.style.minHeight = '0'; noteEl.style.padding = '0 7px'; noteEl.style.background = 'transparent'; noteEl.style.borderColor = 'transparent'; noteEl.textContent = ''; }
     });
     this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
       el.style.color = '#333';
@@ -550,7 +550,11 @@ export class UIManager {
           if (actEl) { actEl.style.borderColor = '#c6922b'; actEl.style.background = 'rgba(198,146,43,0.10)'; }
           const note = ruleRow.querySelector<HTMLElement>('.flow-reject-note');
           if (note) {
-            note.style.display = '';
+            note.style.opacity = '1';
+            note.style.minHeight = '18px';
+            note.style.padding = '5px 7px';
+            note.style.background = '#2a2415';
+            note.style.borderColor = '#6b5524';
             note.textContent = getArbitrationReasonLabel(rejected.reason);
           }
         }
