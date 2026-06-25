@@ -214,4 +214,23 @@ export function updateFlowExecutionExplanation(
         : 'Действие: ни одна карточка пока не подошла.';
     }
   }
+
+  const existingRejected = panel.querySelector<HTMLElement>('[data-flow-rejected-list]');
+  if (existingRejected) existingRejected.remove();
+
+  const rejectedCandidates = details.rejectedCandidates ?? [];
+  if (rejectedCandidates.length > 0 && details.running) {
+    const list = document.createElement('div');
+    list.dataset.flowRejectedList = 'true';
+    list.style.cssText = 'margin-top:4px;display:flex;flex-direction:column;gap:2px;font-size:10px;color:#f2d38b;line-height:1.35;';
+    list.innerHTML = '<div style="font-weight:bold;color:#c6922b;letter-spacing:.04em;margin-bottom:2px;">Отклонённые кандидаты:</div>';
+    rejectedCandidates.forEach(candidate => {
+      const ruleLabelEl = container.querySelector<HTMLElement>(`.flow-rule[data-rule-id="${candidate.ruleId}"]`);
+      const ruleLabel = ruleLabelEl?.dataset.ruleLabel ?? candidate.ruleId;
+      const item = document.createElement('div');
+      item.textContent = `«${ruleLabel}»: ${getArbitrationReasonLabel(candidate.reason)}`;
+      list.appendChild(item);
+    });
+    panel.appendChild(list);
+  }
 }
