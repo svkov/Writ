@@ -15,9 +15,9 @@
 
 ## Текущий спринт
 
-Нет активного разработческого спринта. Sprint D3 — Content enemy view-model
+Нет активного разработческого спринта. Sprint I — Planning / Preparation view-model
 реализован в отдельном worktree и перенесён в
-[`completed-phases.md`](completed-phases.md#sprint-d3--content-enemy-view-model).
+[`completed-phases.md`](completed-phases.md#sprint-i--planning--preparation-view-model).
 Следующие migration slices не запускать без отдельного решения.
 
 ## Архитектурное планирование: миграция на доменную схему

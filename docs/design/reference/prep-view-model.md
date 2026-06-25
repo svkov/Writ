@@ -2,7 +2,7 @@
 priority: P1
 tags: [architecture, ui, combat, editor]
 size: L
-status: ready
+status: done
 ---
 
 # prep-view-model — Planning / Preparation view-model
@@ -183,3 +183,16 @@ transition, `pendingAutoMode`, `planningPreviewActive`, script persistence and
 Нет блокирующих вопросов для старта dev. Единственный выбор для dev — сохранить
 deprecated `preparationScreen` как compatibility-only adapter или удалить его
 после выполнения deletion criteria; оба пути описаны выше.
+
+## Исход:
+
+Сработало на уровне Planning / Preparation contract extraction:
+`src/core/prepViewModel.ts` стал pure reducer/builder для `PrepSessionState`,
+`PrepViewModel`, party-card state, focus/selection/mode/start eligibility и
+workshop refresh. `arenaPrepScreen` остался production UI adapter поверх
+`#battle-script-panel.planning-mode`, `#tab-party`, `nodeEditor` и
+`scriptEditorControls`; stable selectors сохранены. `main.ts` не превращался в
+новый shell-layer и продолжает владеть preview reload, story/endless transition,
+script persistence and workshop round-trip wiring. Deprecated
+`preparationScreen.ts` оставлен unchanged как documented testing-only /
+compatibility-only path до выполнения deletion criteria.
