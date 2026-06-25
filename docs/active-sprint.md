@@ -125,7 +125,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 - [x] Создать design-doc [`docs/design/active/graphics-visual-catalog-gallery.md`](design/active/graphics-visual-catalog-gallery.md).
 - [x] Создать design-doc [`docs/design/reference/content-enemy-view-model.md`](design/reference/content-enemy-view-model.md); D3 закрыт.
 - [x] Создать design-doc [`docs/design/reference/combat-trace-battle-summary.md`](design/reference/combat-trace-battle-summary.md); D5a закрыт.
-- [x] Создать design-doc [`docs/design/backlog/rewards-postbattle-view-model.md`](design/backlog/rewards-postbattle-view-model.md), если reward slice не войдёт в первый пакет.
+- [x] Создать design-doc [`docs/design/active/rewards-postbattle-view-model.md`](design/active/rewards-postbattle-view-model.md); slice G прошёл architecture gate после D5b.
 - [x] Создать design-doc [`docs/design/backlog/persistence-registry.md`](design/backlog/persistence-registry.md), если storage slice не войдёт в первый пакет.
 - [x] Создать design-doc [`docs/design/backlog/presentation-view-model-guardrails.md`](design/backlog/presentation-view-model-guardrails.md), если guardrails будут идти отдельным пакетом.
 - [x] В каждом design-doc добавить обязательный раздел «Архитектурный план» и оставить status `needs-architecture` до финальной проверки; D1 после реализации перенесён в `reference` со статусом `done`.
@@ -168,7 +168,7 @@ test coverage audit, migration roadmap, design-doc каждого slice и кр�
 | Graphics / Visual Assets + gallery | Ввести visual catalog и viewer для art-приёмки без прохождения игры | roadmap-ready, needs-design |
 | Content Catalog / Enemy ViewModel | Один владелец enemy names/roles/tactics/weaknesses для prep/battle/replay | roadmap-ready, needs-design |
 | Combat trace / BattleSummary | D5a DamageCalculationTrace и D5b BattleSummary contract закрыты: downstream result/replay/reward entrypoints получают immutable battle summary без переноса reward math в Combat | done |
-| Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | needs-design |
+| Rewards / Post-Battle ViewModel | UI рисует reward plan, не пересчитывает награды/summary локально | ready: [design/active/rewards-postbattle-view-model.md](design/active/rewards-postbattle-view-model.md) |
 | Persistence registry | Owner/version/reset/migration policy для localStorage keys | needs-design |
 | Presentation/shared view-model guardrails | Защитить UI от повторного локального собирания cards/controls/facts | needs-design |
 

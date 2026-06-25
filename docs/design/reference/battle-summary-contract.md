@@ -152,7 +152,7 @@ replay event schema and result UI contract не менялись.
 - Не меняем replay event schema or replay UI behavior.
 - Не меняем result overlay layout, copy, CTA policy or keyboard behavior.
 - Не вводим `RewardSummaryViewModel`; это отдельный
-  [Rewards/Post-Battle slice](../backlog/rewards-postbattle-view-model.md).
+  [Rewards/Post-Battle slice](../active/rewards-postbattle-view-model.md).
 - Не переносим reward math в Combat Runtime.
 - Не переписываем `levelManager`/application shell шире result summary adapter.
 
