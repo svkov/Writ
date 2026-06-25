@@ -260,11 +260,34 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       return document.querySelector<HTMLElement>('#tab-script .rule-row');
     };
 
+    const LESSON_BOTTOM_BAR_HEIGHT = '260px';
+    let lessonBottomBarExpanded = false;
+    const expandBottomBarForLesson = () => {
+      if (lessonBottomBarExpanded) return;
+      const bar = document.getElementById('bottom-bar');
+      if (!bar) return;
+      bar.dataset.lessonPrevHeight = bar.style.height || '';
+      bar.style.height = LESSON_BOTTOM_BAR_HEIGHT;
+      window.dispatchEvent(new CustomEvent('auto-rpg:panel-layout-changed'));
+      lessonBottomBarExpanded = true;
+    };
+    const restoreBottomBar = () => {
+      if (!lessonBottomBarExpanded) return;
+      const bar = document.getElementById('bottom-bar');
+      if (bar) {
+        bar.style.height = bar.dataset.lessonPrevHeight || '';
+        delete bar.dataset.lessonPrevHeight;
+      }
+      window.dispatchEvent(new CustomEvent('auto-rpg:panel-layout-changed'));
+      lessonBottomBarExpanded = false;
+    };
+
     const syncSkillAutomationLesson = () => {
       if (!automationUnlocked || roster.hasSeenSkillAutomationLesson()) {
         skillLessonOverlay?.remove();
         skillLessonOverlay = null;
         skillLessonRenderedStep = null;
+        restoreBottomBar();
         return;
       }
 
@@ -273,6 +296,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         skillLessonOverlay?.remove();
         skillLessonOverlay = null;
         skillLessonRenderedStep = null;
+        restoreBottomBar();
         showCompletionHint();
         return;
       }
@@ -281,6 +305,9 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       const hasRule = document.querySelectorAll('#tab-script .rule-row').length > 0;
       const step: 'tab' | 'add-rule' | 'rule' = !scriptTabActive ? 'tab' : (hasRule ? 'rule' : 'add-rule');
       const target = getLessonTarget(step);
+
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
       const rect = target?.getBoundingClientRect();
 
       if (!skillLessonOverlay) {
@@ -295,10 +322,11 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         ].join(';');
         skillLessonOverlay.innerHTML = `
           <div data-lesson-dim style="position:absolute;inset:0;background:rgba(0,0,0,0.58);"></div>
-          <div data-lesson-pointer style="position:absolute;border:2px solid #8fd3ff;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,0.12),0 0 24px rgba(143,211,255,0.7);"></div>
+          <div data-lesson-pointer style="position:absolute;border:2px solid #8fd3ff;border-radius:10px;box-shadow:0 0 24px rgba(143,211,255,0.7);"></div>
           <div data-lesson-card style="position:absolute;max-width:340px;padding:13px 15px;border-radius:13px;background:#101722;border:1px solid #4f92d5;color:#d7eaff;box-shadow:0 18px 52px rgba(0,0,0,0.48);font-size:13px;line-height:1.45;pointer-events:auto;"></div>
         `;
         document.body.appendChild(skillLessonOverlay);
+        expandBottomBarForLesson();
       }
 
       const pointer = skillLessonOverlay.querySelector<HTMLElement>('[data-lesson-pointer]');
