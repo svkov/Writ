@@ -303,32 +303,42 @@ export class BattleSystem {
     faction: FactionComponent | undefined
   ) {
     this.recordRuleFired(entity, action.ruleId);
-    switch (action.type) {
-      case 'attack':
-        this.processBasicAttack(entity, entityName, faction);
-        break;
+    const targetComp = ecs.getComponent<TargetComponent>(entity, 'target');
+    const savedTargetId = targetComp?.targetId ?? null;
+    const overrideTarget = action.targetId && action.targetId !== savedTargetId
+      ? action.targetId
+      : null;
+    if (targetComp && overrideTarget) targetComp.targetId = overrideTarget;
+    try {
+      switch (action.type) {
+        case 'attack':
+          this.processBasicAttack(entity, entityName, faction);
+          break;
 
-      case 'use_skill': {
-        const skillId = action.param?.type === 'skill_id' ? action.param.value : null;
-        if (!skillId) { console.warn('[script] use_skill: skill_id param is missing'); break; }
-        const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
-        if (activeSkills) {
-          const idx = activeSkills.skills.findIndex(s => s.id === skillId);
-          if (idx !== -1) this.activateSkill(entity.id, idx, 'script');
-          else {
+        case 'use_skill': {
+          const skillId = action.param?.type === 'skill_id' ? action.param.value : null;
+          if (!skillId) { console.warn('[script] use_skill: skill_id param is missing'); break; }
+          const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
+          if (activeSkills) {
+            const idx = activeSkills.skills.findIndex(s => s.id === skillId);
+            if (idx !== -1) this.activateSkill(entity.id, idx, 'script');
+            else {
+              const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
+              if (skill?.id === skillId && skill.currentCd <= 0) this.useSkill(entity, skill, entityName, faction);
+            }
+          } else {
             const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
             if (skill?.id === skillId && skill.currentCd <= 0) this.useSkill(entity, skill, entityName, faction);
           }
-        } else {
-          const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
-          if (skill?.id === skillId && skill.currentCd <= 0) this.useSkill(entity, skill, entityName, faction);
+          break;
         }
-        break;
-      }
 
-      case 'wait':
-      case 'switch_target':
-        break;
+        case 'wait':
+        case 'switch_target':
+          break;
+      }
+    } finally {
+      if (targetComp && overrideTarget) targetComp.targetId = savedTargetId;
     }
   }
 

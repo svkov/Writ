@@ -112,6 +112,7 @@ export interface ScriptAction {
   type: ActionType;
   param: ActionParam;
   ruleId: string;
+  targetId?: string | null;
 }
 
 export interface EvalStep {
@@ -913,11 +914,11 @@ class ScriptEngine {
 
     for (const rule of script.rules) {
       if (!rule.enabled) continue;
-      const { met, reason } = this.checkRuleConditionsDetailed(entityId, rule);
+      const { met, reason, matchedEnemyId } = this.checkRuleConditionsWithMatch(entityId, rule);
       ruleSteps.push({ ruleId: rule.id, conditionMet: met, failReason: met ? null : reason });
       if (!met) continue;
       matchedRuleIds.push(rule.id);
-      candidateActions.push(this.createActionCandidate(entityId, rule));
+      candidateActions.push(this.createActionCandidate(entityId, rule, matchedEnemyId));
     }
 
     const executableCandidates = candidateActions.filter(candidate => candidate.executable);
@@ -987,10 +988,11 @@ class ScriptEngine {
       type: selectedAction.action.type,
       param: selectedAction.action.param,
       ruleId: selectedAction.ruleId,
+      targetId: selectedAction.targetId ?? null,
     };
   }
 
-  private createActionCandidate(entityId: string, rule: Rule): ActionCandidateDebug {
+  private createActionCandidate(entityId: string, rule: Rule, conditionTargetId: string | null = null): ActionCandidateDebug {
     const entity = ecs.getEntity(entityId);
     const fallback = (reason: ActionArbitrationReason, rank: ActionRank = 'offense_skill'): ActionCandidateDebug => ({
       ruleId: rule.id,
@@ -1003,14 +1005,24 @@ class ScriptEngine {
     if (!entity) return fallback('no_valid_target');
 
     const rank = getActionRank(entity, rule.action);
-    const targetId = ecs.getComponent<TargetComponent>(entity, 'target')?.targetId ?? null;
+    const canonicalTargetId = ecs.getComponent<TargetComponent>(entity, 'target')?.targetId ?? null;
+
+    const resolveConditionTarget = (): string | null => {
+      if (!conditionTargetId) return null;
+      const condTarget = ecs.getEntity(conditionTargetId);
+      if (!condTarget) return null;
+      const hp = ecs.getComponent<HealthComponent>(condTarget, 'health');
+      if (!hp || hp.current <= 0) return null;
+      return conditionTargetId;
+    };
 
     if (rule.action.type === 'switch_target') return fallback('switch_target_unsupported_v3', rank);
     if (rule.action.type === 'wait') {
       return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId: null };
     }
     if (rule.action.type === 'attack') {
-      if (!hasLivingTarget(entity)) return fallback('no_valid_target', rank);
+      const targetId = resolveConditionTarget() ?? canonicalTargetId;
+      if (!targetId) return fallback('no_valid_target', rank);
       const cooldown = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
       if (!cooldown || cooldown.current > 0) return fallback('basic_attack_on_cooldown', rank);
       return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId };
@@ -1023,18 +1035,24 @@ class ScriptEngine {
     if (skillCooldown.currentCd > 0) return fallback('skill_on_cooldown', rank);
 
     const skill = getEntitySkillComponent(entity, skillId);
+    const isEnemyTargetSkill = !skill || skill.targetType === 'enemy' || skill.targetType === 'all_enemies';
+    if (isEnemyTargetSkill) {
+      const targetId = resolveConditionTarget() ?? canonicalTargetId;
+      if (!targetId) return fallback('no_valid_target', rank);
+      return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId };
+    }
     if (skill) {
-      if ((skill.targetType === 'enemy' || skill.targetType === 'all_enemies') && !hasLivingTarget(entity)) {
-        return fallback('no_valid_target', rank);
-      }
-      if ((skill.targetType === 'ally' || skill.targetType === 'lowest_hp_ally') && !hasLivingAlly(entity, skill.targetType !== 'ally')) {
-        return fallback('no_valid_target', rank);
+      if (skill.targetType === 'ally' || skill.targetType === 'lowest_hp_ally') {
+        if (!hasLivingAlly(entity, skill.targetType !== 'ally')) {
+          return fallback('no_valid_target', rank);
+        }
+        return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId: canonicalTargetId };
       }
     } else if (!hasLivingTarget(entity)) {
       return fallback('no_valid_target', rank);
     }
 
-    return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId };
+    return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId: canonicalTargetId };
   }
 
   private evaluatePriorityScript(entityId: string, script: PriorityCharacterScript): ScriptAction | null {
@@ -1223,6 +1241,16 @@ class ScriptEngine {
     return { met: true, reason: null };
   }
 
+  private checkRuleConditionsWithMatch(entityId: string, rule: Rule): { met: boolean; reason: string | null; matchedEnemyId: string | null } {
+    let matchedEnemyId: string | null = null;
+    for (const condition of getRuleConditions(rule)) {
+      const result = this.checkConditionWithMatchDetailed(entityId, condition);
+      if (!result.met) return { met: false, reason: result.reason, matchedEnemyId: null };
+      if (result.matchedEntityId && !matchedEnemyId) matchedEnemyId = result.matchedEntityId;
+    }
+    return { met: true, reason: null, matchedEnemyId };
+  }
+
   private applyTargetSwitch(entityId: string, action: ActionBlock) {
     const entity = ecs.getEntity(entityId);
     if (!entity) return;
@@ -1236,6 +1264,51 @@ class ScriptEngine {
 
   checkCondition(entityId: string, cond: ConditionBlock): boolean {
     return this.checkConditionDetailed(entityId, cond).met;
+  }
+
+  private checkConditionWithMatchDetailed(entityId: string, cond: ConditionBlock): { met: boolean; reason: string | null; matchedEntityId: string | null } {
+    if (cond.subject !== 'any_enemy') {
+      const result = this.checkConditionDetailed(entityId, cond);
+      return { met: result.met, reason: result.reason, matchedEntityId: null };
+    }
+    const matched = this.findAnyEnemyMatch(cond);
+    if (!matched) {
+      const reason = this.anyEnemyFailReason(cond);
+      return { met: false, reason, matchedEntityId: null };
+    }
+    return { met: true, reason: null, matchedEntityId: matched };
+  }
+
+  private findAnyEnemyMatch(cond: ConditionBlock): string | null {
+    const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
+    const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+    const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
+    const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
+    const attackTypeVal = cond.param?.type === 'attack_type' ? cond.param.value : null;
+    for (const e of ecs.getEntities()) {
+      const f = ecs.getComponent<FactionComponent>(e, 'faction');
+      const h = ecs.getComponent<HealthComponent>(e, 'health');
+      if (f?.side !== 'enemy' || !h || h.current <= 0) continue;
+      if (cond.predicate === 'has_class') { const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass'); if (cc?.characterClass === cls) return e.id; continue; }
+      if (cond.predicate === 'hp_below') { if ((h.current / h.max) * 100 < pct) return e.id; continue; }
+      if (cond.predicate === 'has_skill_tag') { const skill = ecs.getComponent<SkillComponent>(e, 'skill'); if (skill?.tags?.includes(tag as SkillTag) ?? false) return e.id; continue; }
+      if (cond.predicate === 'applies_status') { const skill = ecs.getComponent<SkillComponent>(e, 'skill'); if (enemyAppliesStatus(skill, statusVal)) return e.id; continue; }
+      if (cond.predicate === 'has_status') { const se = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects'); if (enemyHasStatus(se, statusVal)) return e.id; continue; }
+      if (cond.predicate === 'has_attack_type') { const cc = ecs.getComponent<CharacterClassComponent>(e, 'characterClass'); if (cc?.attackType === attackTypeVal) return e.id; continue; }
+      if (cond.predicate === 'exists') return e.id;
+    }
+    return null;
+  }
+
+  private anyEnemyFailReason(cond: ConditionBlock): string {
+    if (cond.predicate === 'exists') return 'нет живых врагов';
+    if (cond.predicate === 'hp_below') { const pct = cond.param?.type === 'percentage' ? cond.param.value : 50; return `нет с HP < ${pct}%`; }
+    if (cond.predicate === 'has_class') return 'нет нужного класса';
+    if (cond.predicate === 'has_skill_tag') return 'нет с таким умением';
+    if (cond.predicate === 'applies_status') return 'нет с таким эффектом';
+    if (cond.predicate === 'has_status') return 'нет под эффектом';
+    if (cond.predicate === 'has_attack_type') return 'нет с таким типом';
+    return 'условие не выполнено';
   }
 
   private checkConditionDetailed(entityId: string, cond: ConditionBlock): { met: boolean; reason: string | null } {

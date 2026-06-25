@@ -1172,3 +1172,148 @@ describe('ScriptEngine — EvalStep.failReason', () => {
     expect(switchStep?.failReason).toBeTruthy();
   });
 });
+
+// ── F-41: Action наследует цель из условия ─────────────────────────────────────
+
+describe('ScriptEngine — F-41 condition-matched target inheritance', () => {
+  beforeEach(() => {
+    ecs.reset();
+    scriptEngine.stop();
+  });
+
+  it('condition any_enemy has_class mage → attack направляет targetId в mage', () => {
+    const p = makePlayer();
+    const warrior = makeEnemy('Воин', 120, 'warrior');
+    const mage = makeEnemy('Маг', 80, 'mage');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = warrior.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('any_enemy', 'has_class', { type: 'enemy_class', value: 'mage' }), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    const debug = scriptEngine.getLastEvaluationDebug(p.id);
+
+    expect(action?.ruleId).toBe('r1');
+    expect(action?.targetId).toBe(mage.id);
+    expect(debug?.selectedAction?.targetId).toBe(mage.id);
+  });
+
+  it('condition-matched target не меняет canonical TargetComponent.targetId', () => {
+    const p = makePlayer();
+    const warrior = makeEnemy('Воин', 120, 'warrior');
+    makeEnemy('Маг', 80, 'mage');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = warrior.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('any_enemy', 'has_class', { type: 'enemy_class', value: 'mage' }), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    scriptEngine.evaluateScript(p.id);
+
+    const canonicalTarget = ecs.getComponent<TargetComponent>(p, 'target')?.targetId;
+    expect(canonicalTarget).toBe(warrior.id);
+  });
+
+  it('без condition match — fallback на canonical TargetComponent.targetId', () => {
+    const p = makePlayer();
+    const warrior = makeEnemy('Воин', 120, 'warrior');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = warrior.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    expect(action?.ruleId).toBe('r1');
+    expect(action?.targetId).toBe(warrior.id);
+  });
+
+  it('condition-matched target для use_skill с enemy-target скиллом', () => {
+    const p = makePlayer();
+    const warrior = makeEnemy('Воин', 120, 'warrior');
+    const mage = makeEnemy('Маг', 80, 'mage');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = warrior.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('any_enemy', 'has_class', { type: 'enemy_class', value: 'mage' }), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    expect(action?.ruleId).toBe('r1');
+    expect(action?.targetId).toBe(mage.id);
+  });
+
+  it('condition-matched мёртвый враг → fallback на canonical target', () => {
+    const p = makePlayer();
+    const warrior = makeEnemy('Воин', 120, 'warrior');
+    const deadMage = makeEnemy('Мертвый маг', 0, 'mage');
+    ecs.getComponent<HealthComponent>(deadMage, 'health')!.current = 0;
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = warrior.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('any_enemy', 'has_class', { type: 'enemy_class', value: 'mage' }), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    expect(action).toBeNull();
+  });
+});
+
+// ── Sprint 49 arbitration regression (F-41 не ломает) ──────────────────────────
+
+describe('ScriptEngine — Sprint 49 arbitration regression under F-41', () => {
+  beforeEach(() => {
+    ecs.reset();
+    scriptEngine.stop();
+  });
+
+  it('resolver rank сохраняется: offense_skill > basic_attack', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('attack', cond('current_enemy', 'exists'), act('attack')),
+      rule('skill', cond('current_enemy', 'exists'), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    const debug = scriptEngine.getLastEvaluationDebug(p.id);
+
+    expect(action?.ruleId).toBe('skill');
+    expect(debug?.rejectedCandidates).toEqual([{ ruleId: 'attack', reason: 'higher_priority_action' }]);
+  });
+
+  it('same_rank_tie_by_rule_order сохраняется', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('current_enemy', 'exists'), act('attack')),
+      rule('r2', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    const debug = scriptEngine.getLastEvaluationDebug(p.id);
+
+    expect(action?.ruleId).toBe('r1');
+    expect(debug?.rejectedCandidates).toEqual([{ ruleId: 'r2', reason: 'same_rank_tie_by_rule_order' }]);
+  });
+
+  it('one-action-per-tick budget сохраняется', () => {
+    const p = makePlayer();
+    const enemy = makeEnemy('Громила');
+    ecs.getComponent<TargetComponent>(p, 'target')!.targetId = enemy.id;
+    scriptEngine.setEntityRules(p.id, createParallelScript([], [
+      rule('r1', cond('current_enemy', 'exists'), act('attack')),
+      rule('r2', cond('current_enemy', 'exists'), act('use_skill', { type: 'skill_id', value: 'precise_shot' })),
+    ]));
+    scriptEngine.start();
+
+    const action = scriptEngine.evaluateScript(p.id);
+    expect(action).not.toBeNull();
+    expect(action?.ruleId).toBe('r2');
+  });
+});

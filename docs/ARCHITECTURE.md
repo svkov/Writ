@@ -249,6 +249,8 @@ const y = (e.clientY - rect.top) * scaleY;
 
 **v3 action arbitration:** active-action budget остаётся один `ScriptAction` на entity tick. `battleSystem` не получает очередь действий и не исполняет `skill+attack` в один тик героя. Resolver ranks: `urgent_support` > `defense_control` > `offense_skill` > `basic_attack` > `wait`; внутри одного rank tie-breaker — порядок rules с debug reason `same_rank_tie_by_rule_order`. Неисполнимые candidates не блокируют fallback: причины `skill_on_cooldown`, `skill_unavailable`, `no_valid_target`, `basic_attack_on_cooldown`, `switch_target_unsupported_v3`.
 
+**v3 condition-matched target (F-41):** `createActionCandidate` для `attack`/enemy-target `use_skill` использует target из condition match (`any_enemy has_class/...`), если condition вернул matched entity. Приоритет target: `conditionTargetId` (если жив) > `TargetComponent.targetId` (canonical) > null. `ScriptAction` несёт optional `targetId`; `battleSystem.executeScriptAction` временно подставляет его в `TargetComponent` на время исполнения action, затем восстанавливает canonical. `TargetComponent.targetId` НЕ мутируется condition match — только временный override на время исполняемого action. `resolvePriorityTarget` остаётся canonical механизмом выбора default target.
+
 Debug contract: `scriptEngine.getLastEvaluationDebug(entityId)` возвращает `selectedPriorityId`, `selectedTargetId/name`, `prioritySteps`, `ruleSteps`, `matchedRuleIds`, `candidateActions`, `selectedAction`, `arbitrationReason`, `rejectedCandidates`. Старые getters (`getLastEvaluatedPath`, `getActiveRuleId`, `getSelectedPriorityId`) остаются совместимыми projections для UI и v1/v2.
 
 **CHAR_SKILL_DEFS**: `Record<string, SkillDef[]>` по charId — используется в UI до создания ECS-сущностей.
