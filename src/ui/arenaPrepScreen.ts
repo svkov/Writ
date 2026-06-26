@@ -423,7 +423,10 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
       const actions = document.createElement('section');
       actions.dataset.prepActionsPanel = 'true';
-      actions.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.42);';
+      // Sprint 52.4 (F-55): sticky positioning, чтобы «В бой» всегда была видна
+      // при скролле #battle-script-flow. z-index выше контента, фон непрозрачный,
+      // чтобы контент не просвечивал при прокрутке под кнопками.
+      actions.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.96);border:1px solid rgba(91,141,184,0.42);position:sticky;top:0;z-index:10;';
 
       const topRow = document.createElement('div');
       topRow.style.cssText = 'display:flex;gap:8px;align-items:stretch;';
