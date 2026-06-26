@@ -401,6 +401,9 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       // Состав отряда — в нижнюю вкладку «Отряд» (через uiManager.fillPartyTabForPrep).
       // Импортируем лениво, чтобы не плодить цикл на старте модуля.
       const flow = getRightFlow();
+      // Sprint 52.5 (F-11): сохраняем scrollTop перед пересозданием DOM, иначе
+      // innerHTML='' сбрасывает скролл правой панели при каждом render().
+      const savedScroll = flow ? flow.scrollTop : 0;
       if (flow) {
         flow.innerHTML = '';
         // Sprint 42 D: sentinel data-prep-threats="true" живёт на самом #battle-script-flow
@@ -494,6 +497,9 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         objectivesSection.appendChild(objectiveList);
         flow.appendChild(objectivesSection);
       }
+      // Sprint 52.5 (F-11): восстанавливаем scrollTop после пересоздания DOM,
+      // чтобы смена состава/фокуса не сбрасывала позицию скролла правой панели.
+      if (flow) flow.scrollTop = savedScroll;
     };
 
     document.body.appendChild(overlay);

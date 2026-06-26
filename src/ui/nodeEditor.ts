@@ -186,8 +186,13 @@ class NodeEditor {
     this.selectedCharId = charId;
     this.loadSelectedScript(this.charScripts.get(charId) ?? normalizeCharacterScript([]));
     this.syncAllToEngine();
+    // Sprint 52.5 (F-11): сохраняем scrollTop #tab-script перед пересозданием DOM,
+    // иначе смена персонажа сбрасывает позицию скролла редактора.
+    const scriptTab = document.getElementById('tab-script');
+    const savedScroll = scriptTab ? scriptTab.scrollTop : 0;
     this.renderCharTabs();
     this.renderCurrentView();
+    if (scriptTab) scriptTab.scrollTop = savedScroll;
     if (notify) {
       const member = this.party.find(p => p.charId === charId);
       if (member) this.onCharacterSelected?.(member.entityId);

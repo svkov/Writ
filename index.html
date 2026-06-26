@@ -447,6 +447,37 @@
       flex-direction: column;
       gap: 0;
     }
+    /* Sprint 52.5 (F-11): видимый scrollbar для prep-панелей, чтобы игрок
+       видел, что есть скролл. WebKit/Blink (Chrome, Safari, Edge). */
+    #battle-script-flow::-webkit-scrollbar,
+    #tab-script::-webkit-scrollbar,
+    #tab-party::-webkit-scrollbar {
+      width: 8px;
+    }
+    #battle-script-flow::-webkit-scrollbar-track,
+    #tab-script::-webkit-scrollbar-track,
+    #tab-party::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 4px;
+    }
+    #battle-script-flow::-webkit-scrollbar-thumb,
+    #tab-script::-webkit-scrollbar-thumb,
+    #tab-party::-webkit-scrollbar-thumb {
+      background: rgba(91, 141, 184, 0.55);
+      border-radius: 4px;
+    }
+    #battle-script-flow::-webkit-scrollbar-thumb:hover,
+    #tab-script::-webkit-scrollbar-thumb:hover,
+    #tab-party::-webkit-scrollbar-thumb:hover {
+      background: rgba(91, 141, 184, 0.8);
+    }
+    /* Firefox */
+    #battle-script-flow,
+    #tab-script,
+    #tab-party {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(91, 141, 184, 0.55) rgba(0, 0, 0, 0.25);
+    }
     /* Planning-mode: правая панель аренa-prep расширяется и отступает от #bottom-bar.
        Width управляется через inline style (initRightPanelResizeHandle persist-ит его
        в playerSettings.prepRightPanelWidth). Sprint 42 A: bottom обновляется через
