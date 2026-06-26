@@ -15,6 +15,7 @@ import {
   getBasicAttackHotkeyLabel,
   getBattleHotkeyHintCopy,
   getHeroSelectHotkeyLabel,
+  getSpeedHotkeysLessonCopy,
   getSkillSlotHotkeyLabels,
 } from '../core/hotkeys';
 import type { PrepPartyCardViewModel } from '../core/prepViewModel';
@@ -95,6 +96,8 @@ export class UIManager {
   private battleScriptTitleEl: HTMLElement | null = null;
   private currentScreen: UIScreenId = 'boot';
   private currentLevelId: number | null = null;
+  private speedHotkeysLessonOverlay: HTMLElement | null = null;
+  private onSpeedHotkeysLessonComplete: (() => void) | null = null;
 
   constructor() {
     this.createTooltip();
@@ -319,10 +322,79 @@ export class UIManager {
     return this.currentLevelId;
   }
 
+  public showSpeedHotkeysLesson(onComplete: () => void): boolean {
+    const target = document.querySelector<HTMLElement>('.speed-controls');
+    if (!target) return false;
+
+    this.onSpeedHotkeysLessonComplete = onComplete;
+    if (!this.speedHotkeysLessonOverlay) {
+      const copy = getSpeedHotkeysLessonCopy();
+      const controlsHtml = copy.controls.split('\n').join('<br>');
+      const overlay = document.createElement('div');
+      overlay.dataset.speedHotkeysLesson = 'true';
+      overlay.style.cssText = [
+        'position:fixed',
+        'inset:0',
+        'z-index:1200',
+        'pointer-events:none',
+      ].join(';');
+      overlay.innerHTML = `
+        <div data-speed-lesson-dim="true" style="position:absolute;inset:0;background:rgba(0,0,0,0.42);pointer-events:none;"></div>
+        <div data-speed-lesson-pointer="true" style="position:absolute;border:2px solid #8fd3ff;border-radius:10px;box-shadow:0 0 0 4px rgba(143,211,255,0.18),0 0 24px rgba(143,211,255,0.45);pointer-events:none;"></div>
+        <button data-speed-lesson-card="true" type="button" style="position:absolute;max-width:310px;text-align:left;border:1px solid #42698e;border-radius:10px;background:#101724;color:#eaf4ff;padding:14px 16px;font-family:inherit;box-shadow:0 14px 34px rgba(0,0,0,0.45);pointer-events:auto;cursor:pointer;">
+          <div style="font-size:15px;font-weight:800;margin-bottom:8px;">${copy.title}</div>
+          <div style="font-size:13px;line-height:1.45;color:#cfe2f7;">${controlsHtml}</div>
+          <div style="font-size:12px;line-height:1.45;color:#91a9c5;margin-top:10px;">${copy.body}</div>
+        </button>
+      `;
+      overlay.querySelector<HTMLElement>('[data-speed-lesson-card]')?.addEventListener('click', () => {
+        this.completeSpeedHotkeysLesson();
+      });
+      document.body.appendChild(overlay);
+      this.speedHotkeysLessonOverlay = overlay;
+    }
+
+    this.positionSpeedHotkeysLesson(target);
+    return true;
+  }
+
+  public completeSpeedHotkeysLesson() {
+    if (!this.speedHotkeysLessonOverlay) return;
+    const onComplete = this.onSpeedHotkeysLessonComplete;
+    this.hideSpeedHotkeysLesson();
+    onComplete?.();
+  }
+
+  private hideSpeedHotkeysLesson() {
+    this.speedHotkeysLessonOverlay?.remove();
+    this.speedHotkeysLessonOverlay = null;
+    this.onSpeedHotkeysLessonComplete = null;
+  }
+
+  private positionSpeedHotkeysLesson(target: HTMLElement) {
+    if (!this.speedHotkeysLessonOverlay) return;
+    const rect = target.getBoundingClientRect();
+    const pointer = this.speedHotkeysLessonOverlay.querySelector<HTMLElement>('[data-speed-lesson-pointer]');
+    const card = this.speedHotkeysLessonOverlay.querySelector<HTMLElement>('[data-speed-lesson-card]');
+    if (!pointer || !card) return;
+
+    const pad = 8;
+    pointer.style.left = `${Math.max(4, rect.left - pad)}px`;
+    pointer.style.top = `${Math.max(4, rect.top - pad)}px`;
+    pointer.style.width = `${rect.width + pad * 2}px`;
+    pointer.style.height = `${rect.height + pad * 2}px`;
+
+    const cardWidth = 310;
+    const left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, rect.right - cardWidth));
+    card.style.left = `${left}px`;
+    card.style.top = `${Math.min(window.innerHeight - 160, rect.bottom + 14)}px`;
+  }
+
   // ── Режим боя ─────────────────────────────────────────────────────────
 
   public enterBattleMode(onBack: () => void, onRestart: () => void, onSkip?: (() => void) | null) {
     this.inBattleMode = true;
+    this.inPlanningMode = false;
     this.battleScriptFlow = document.getElementById('battle-script-flow');
     this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
 
@@ -445,6 +517,7 @@ export class UIManager {
 
   public exitBattleMode() {
     this.inBattleMode = false;
+    this.hideSpeedHotkeysLesson();
 
     const bottomBar = document.getElementById('bottom-bar');
     bottomBar?.classList.remove('battle-mode');

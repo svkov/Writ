@@ -147,6 +147,17 @@ export function getBattleHotkeyHintCopy(): string {
   ].join(' | ');
 }
 
+export function getSpeedHotkeysLessonCopy(): { title: string; controls: string; body: string } {
+  return {
+    title: 'Пауза и скорость боя',
+    controls: [
+      `${getHotkeyActionBindingLabel('battle.pause')} — пауза/продолжить на прежней скорости.`,
+      `${getHotkeyActionBindingLabel('battle.slowdown')} — ${getHotkeyActionShortLabel('battle.slowdown')}, ${getHotkeyActionBindingLabel('battle.speedup')} — ${getHotkeyActionShortLabel('battle.speedup')}.`,
+    ].join('\n'),
+    body: 'Удобно пересматривать, как работает твой скрипт.',
+  };
+}
+
 export function getHeroSelectionHintCopy(): string {
   return `${getHeroSelectHotkeyRangeLabel()} — переключить героя, ${getHotkeyActionHintFragment('battle.basic_attack')}, ${getSkillSlotHotkeyRangeLabel(2)} — навыки`;
 }

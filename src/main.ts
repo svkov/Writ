@@ -160,13 +160,14 @@ async function init() {
 
   inputSystem.onSpeedControl = (action) => {
     const SPEEDS: BattleSpeed[] = [0, 1, 2, 4, 8];
+    uiManager.setPlanningModeActive(false);
     const current = uiManager.timeScale;
     if (action === 'pause') {
       if (current === 0) {
         const saved = playerSettings.getBattleSpeed();
         uiManager.setTimeScale(saved === 0 ? 1 : saved);
       } else {
-        uiManager.setTimeScale(0);
+        uiManager.setTimeScale(0, false);
       }
     } else if (action === 'slowdown') {
       const idx = SPEEDS.indexOf(current);
@@ -177,6 +178,7 @@ async function init() {
       const next = idx >= 0 && idx < SPEEDS.length - 1 ? SPEEDS[idx + 1] : current;
       if (next !== current) uiManager.setTimeScale(next);
     }
+    uiManager.completeSpeedHotkeysLesson();
   };
 
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
@@ -524,6 +526,12 @@ async function init() {
           }
           : null,
       );
+
+      if (levelManager.currentLevel === 3 && !roster.hasSeenSpeedHotkeysLesson()) {
+        uiManager.showSpeedHotkeysLesson(() => {
+          roster.markSpeedHotkeysLessonSeen();
+        });
+      }
 
       if (primary) {
         if (battleAutomationLocked) {

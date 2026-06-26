@@ -12,6 +12,7 @@ import {
   getPostBattleConfirmHintCopy,
   getSkillSlotHotkeyLabel,
   getSkillSlotHotkeyLabels,
+  getSpeedHotkeysLessonCopy,
 } from '../core/hotkeys';
 import { getArbitrationReasonLabel } from '../ui/flowRenderer';
 import { analyzeRule } from '../core/scriptRuleAnalyzer';
@@ -46,6 +47,14 @@ describe('hotkey text registry', () => {
     expect(getHeroSelectionHintCopy()).toContain('1-5 — переключить героя');
     expect(getHeroSelectionHintCopy()).not.toContain('Z');
     expect(getBattleHotkeyHintCopy()).not.toContain('Q/W/E');
+  });
+
+  it('builds speed hotkeys lesson copy from action bindings', () => {
+    const copy = getSpeedHotkeysLessonCopy();
+    expect(copy.title).toBe('Пауза и скорость боя');
+    expect(copy.controls).toContain('Z — пауза/продолжить');
+    expect(copy.controls).toContain('X — медленнее, C — быстрее');
+    expect(copy.body).toContain('пересматривать');
   });
 
   it('builds onboarding and confirmation copy from action bindings', () => {
