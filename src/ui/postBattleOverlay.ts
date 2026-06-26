@@ -363,7 +363,9 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
       const actions = document.createElement('div');
       actions.id = 'result-actions';
-      actions.style.cssText = 'display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;';
+      // Sprint 52.3 (F-54): primary CTA на отдельной строке, визуально доминантный.
+      // Secondary кнопки (stats/replay) — сверху, прозрачный фон + border.
+      actions.style.cssText = 'display:flex;flex-direction:column;gap:12px;align-items:stretch;';
 
       const leftActions = document.createElement('div');
       leftActions.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;';
@@ -371,7 +373,8 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const statsButton = document.createElement('button');
       statsButton.type = 'button';
       statsButton.textContent = activeDetail === 'stats' ? 'К награде' : 'Статистика';
-      statsButton.style.cssText = 'display:inline-flex;background:#1d2a3b;color:#eef5ff;border:1px solid rgba(123, 188, 255, 0.32);padding:11px 16px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;';
+      // Sprint 52.3 (F-54): secondary styling — прозрачный фон, border, менее жирный.
+      statsButton.style.cssText = 'display:inline-flex;background:transparent;color:#aeb9cf;border:1px solid rgba(123, 188, 255, 0.28);padding:9px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;';
       statsButton.addEventListener('click', () => {
         activeDetail = activeDetail === 'stats' ? 'summary' : 'stats';
         render();
@@ -383,13 +386,13 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       replayButton.textContent = 'Повтор боя';
       replayButton.style.cssText = [
         'display:inline-flex',
-        'background:#1d2a3b',
-        'color:#eef5ff',
-        'border:1px solid rgba(123, 188, 255, 0.32)',
-        'padding:11px 16px',
+        'background:transparent',
+        'color:#aeb9cf',
+        'border:1px solid rgba(123, 188, 255, 0.28)',
+        'padding:9px 14px',
         'border-radius:8px',
-        'font-size:14px',
-        'font-weight:700',
+        'font-size:13px',
+        'font-weight:600',
         `cursor:${viewModel.replayAvailable && args.onReplay ? 'pointer' : 'default'}`,
         `opacity:${viewModel.replayAvailable && args.onReplay ? '1' : '0.45'}`,
       ].join(';');
@@ -406,11 +409,22 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const primaryButton = document.createElement('button');
       primaryButton.id = 'result-btn';
       primaryButton.textContent = viewModel.primaryLabel;
-      primaryButton.style.cssText = 'background:#3498db;color:#fff;border:none;padding:13px 24px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;';
+      // Sprint 52.3 (F-54): primary CTA визуально доминантный — больше padding,
+      // min-width, контрастный фон, полная ширина строки, крупнее шрифт.
+      primaryButton.style.cssText = 'background:#27ae60;color:#fff;border:none;padding:14px 24px;border-radius:10px;font-size:16px;font-weight:800;cursor:pointer;min-width:220px;align-self:stretch;';
       primaryButton.addEventListener('click', () => {
         void finishPrimary();
       });
       actions.appendChild(primaryButton);
+
+      // Sprint 52.3 (F-54): подсказка под primary CTA про Мастерскую/Арену,
+      // когда следующий шаг — следующий бой (нет явного actionable апгрейда).
+      if (viewModel.primaryLabel === 'К следующему бою') {
+        const hint = document.createElement('div');
+        hint.style.cssText = 'font-size:12px;color:#8fb2d9;line-height:1.4;text-align:center;margin-top:-4px;';
+        hint.textContent = 'Не забывай: Мастерская и Арена помогают усилиться';
+        actions.appendChild(hint);
+      }
 
       boxEl.appendChild(actions);
       overlayEl.style.display = 'flex';
