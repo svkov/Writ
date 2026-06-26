@@ -128,7 +128,7 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await expect(page.locator('[data-owner-badge="bloodstone"]')).toContainText('На Лире');
     await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Реликвия');
     await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Необычный');
-    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Убийство лечит носителя на 10 HP');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Убийство лечит носителя на 10 Здоровья');
 
     await page.locator('[data-inventory-filter="equippable"]').click();
     await expect(page.locator('[data-item-card="restoration_wand"]')).toBeVisible();
