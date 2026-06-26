@@ -10,6 +10,7 @@ import {
   TransformComponent, BattlePositionComponent,
 } from '../core/components';
 import { roster } from '../core/roster';
+import { scriptEngine } from '../core/scriptEngine';
 
 // Вспомогательная функция: создать бойца с базовым набором компонентов
 function makeUnit(opts: {
@@ -317,6 +318,46 @@ describe('BattleSystem — conversion moment flags', () => {
       manualInputUsed: true,
       wonWithoutInput: false,
     });
+  });
+});
+
+describe('BattleSystem — герой без скрипта пассивен в авто-режиме', () => {
+  it('герой с charId без правил не атакует и не использует скилл, когда скрипт запущен', () => {
+    const hero = makeUnit({ name: 'Лира', side: 'player', hp: 200, atk: 50, def: 0 });
+    ecs.addComponent<CharIdComponent>(hero, 'charId', { charId: 'archer' });
+    ecs.addComponent<ActiveSkillsComponent>(hero, 'activeSkills', {
+      skills: [{ id: 'precise_shot', name: 'Точный выстрел', icon: '', cooldown: 8, currentCd: 0 }]
+    });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 100, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+    ecs.getComponent<TargetComponent>(enemy, 'target')!.targetId = hero.id;
+
+    scriptEngine.clearAll();
+    scriptEngine.setEntityRules(hero.id, []);
+    scriptEngine.start();
+    battleSystem.beginBattle();
+    battleSystem.update(1, 1);
+
+    const enemyHp = ecs.getComponent<HealthComponent>(enemy, 'health')!.current;
+    expect(enemyHp).toBe(100);
+    const skill = ecs.getComponent<ActiveSkillsComponent>(hero, 'activeSkills')!;
+    expect(skill.skills[0].currentCd).toBe(0);
+    scriptEngine.stop();
+  });
+
+  it('герой с charId без правил пассивен и в ручном режиме (скрипт остановлен)', () => {
+    const hero = makeUnit({ name: 'Лира', side: 'player', hp: 200, atk: 50, def: 0 });
+    ecs.addComponent<CharIdComponent>(hero, 'charId', { charId: 'archer' });
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 100, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = enemy.id;
+    ecs.getComponent<TargetComponent>(enemy, 'target')!.targetId = hero.id;
+
+    scriptEngine.clearAll();
+    battleSystem.beginBattle();
+    battleSystem.update(1, 1);
+
+    const enemyHp = ecs.getComponent<HealthComponent>(enemy, 'health')!.current;
+    expect(enemyHp).toBe(100);
   });
 });
 

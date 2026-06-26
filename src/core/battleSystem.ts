@@ -275,10 +275,11 @@ export class BattleSystem {
         continue;
       }
 
-      // В ручном режиме (скрипт не запущен) все игровые герои пассивны.
-      // charId отличает реальных игровых персонажей от тестовых сущностей.
+      // Игровые герои (с charId) пассивны, если ими не управляет скрипт:
+      // в ручном режиме (скрипт остановлен) или в авто-режиме без правил.
+      // charId отличает реальных игровых персонажей от тестовых сущностей и врагов.
       const charId = ecs.getComponent<CharIdComponent>(entity, 'charId');
-      if (faction?.side === 'player' && charId && !scriptEngine.isRunning()) {
+      if (faction?.side === 'player' && charId) {
         continue;
       }
 
