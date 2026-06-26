@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { roster, CHARACTER_DEFS, Roster } from '../core/roster';
 import { canUnlock } from '../core/skillTree';
+import { ROSTER_STORAGE_KEY } from '../core/storageRegistry';
 
 beforeEach(() => {
   roster.reset();
@@ -520,6 +521,7 @@ describe('reset', () => {
     roster.addXp('archer', 150);
     roster.levelUp('archer');
     roster.unlock('healer');
+    roster.markSpeedHotkeysLessonSeen();
     roster.reset();
 
     expect(roster.getState('archer')?.level).toBe(1);
@@ -527,6 +529,52 @@ describe('reset', () => {
     expect(roster.getState('healer')?.unlocked).toBe(false);
     expect(roster.getState('archer')?.skillPoints).toBe(0);
     expect(roster.getState('archer')?.unlockedNodes).toEqual([]);
+    expect(roster.hasSeenSpeedHotkeysLesson()).toBe(false);
+  });
+});
+
+describe('speed hotkeys lesson flag (Sprint 53.3)', () => {
+  it('новый профиль начинает с unseen-флагом', () => {
+    expect(roster.hasSeenSpeedHotkeysLesson()).toBe(false);
+  });
+
+  it('markSpeedHotkeysLessonSeen сохраняет флаг и второй вызов не меняет состояние', () => {
+    const storage = createStorage();
+    const r1 = new Roster(storage);
+
+    expect(r1.hasSeenSpeedHotkeysLesson()).toBe(false);
+    expect(r1.markSpeedHotkeysLessonSeen()).toBe(true);
+    expect(r1.markSpeedHotkeysLessonSeen()).toBe(false);
+
+    const r2 = new Roster(storage);
+    expect(r2.hasSeenSpeedHotkeysLesson()).toBe(true);
+  });
+
+  it('старый save без speedHotkeysLessonSeen мигрирует в seen, чтобы не навязывать урок', () => {
+    const legacySave = {
+      states: CHARACTER_DEFS.map(def => ({
+        id: def.id,
+        level: 1,
+        xp: 0,
+        maxHp: def.baseHp,
+        atk: def.baseAtk,
+        def: def.baseDef,
+        cd: def.baseCd,
+        unlocked: def.unlockAfterLevel === 0,
+        skillPoints: 0,
+        unlockedNodes: [],
+        equipment: { weapon: null, armor: null, relic: null },
+      })),
+      inventory: [],
+      essence: 0,
+    };
+    const storage = createStorage({
+      [ROSTER_STORAGE_KEY]: JSON.stringify(legacySave),
+    });
+
+    const r = new Roster(storage);
+
+    expect(r.hasSeenSpeedHotkeysLesson()).toBe(true);
   });
 });
 

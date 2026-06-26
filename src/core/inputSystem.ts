@@ -8,6 +8,9 @@ export const HERO_SELECT_HOTKEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Dig
 export const SKILL_SLOT_HOTKEYS = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT'] as const;
 export const BASIC_ATTACK_HOTKEY = 'Space' as const;
 export const TARGET_CYCLE_HOTKEY = 'Tab' as const;
+export const PAUSE_HOTKEY = 'KeyZ' as const;
+export const SLOWDOWN_HOTKEY = 'KeyX' as const;
+export const SPEEDUP_HOTKEY = 'KeyC' as const;
 
 export function getHeroSelectHotkeyIndex(code: string): number | null {
   const index = HERO_SELECT_HOTKEYS.findIndex(key => key === code);
@@ -44,6 +47,7 @@ class InputSystem {
   private manualActionsEnabled = true;
   private battleMode = false;
   public onAllySelected: ((entityId: string) => void) | null = null;
+  public onSpeedControl: ((action: 'pause' | 'slowdown' | 'speedup') => void) | null = null;
 
   setPlayer(playerEntityId: string) {
     this.playerEntityId = playerEntityId;
@@ -102,6 +106,12 @@ class InputSystem {
         e.preventDefault();
         if (!this.manualActionsEnabled) return;
         this.triggerBasicAttack();
+      } else if (e.code === PAUSE_HOTKEY || e.code === SLOWDOWN_HOTKEY || e.code === SPEEDUP_HOTKEY) {
+        if (!this.battleMode || isTextEntryTarget(e.target)) return;
+        e.preventDefault();
+        if (e.code === PAUSE_HOTKEY) this.onSpeedControl?.('pause');
+        else if (e.code === SLOWDOWN_HOTKEY) this.onSpeedControl?.('slowdown');
+        else this.onSpeedControl?.('speedup');
       }
     });
 

@@ -3,6 +3,9 @@ import {
   HERO_SELECT_HOTKEYS,
   SKILL_SLOT_HOTKEYS,
   TARGET_CYCLE_HOTKEY,
+  PAUSE_HOTKEY,
+  SLOWDOWN_HOTKEY,
+  SPEEDUP_HOTKEY,
 } from './inputSystem';
 
 type HotkeyLabelStyle = 'display' | 'localized';
@@ -12,6 +15,9 @@ type HotkeyActionId =
   | 'battle.target_cycle'
   | 'battle.target_click'
   | 'battle.ally_click'
+  | 'battle.pause'
+  | 'battle.slowdown'
+  | 'battle.speedup'
   | 'postbattle.confirm';
 
 interface HotkeyActionCopy {
@@ -51,6 +57,21 @@ const HOTKEY_ACTION_COPY: Record<HotkeyActionId, HotkeyActionCopy> = {
     label: 'Выбрать союзника кликом',
     shortLabel: 'выбор',
     bindings: ['клик по союзнику'],
+  },
+  'battle.pause': {
+    label: 'Пауза/продолжить',
+    shortLabel: 'пауза',
+    bindings: [PAUSE_HOTKEY],
+  },
+  'battle.slowdown': {
+    label: 'Медленнее',
+    shortLabel: 'медленнее',
+    bindings: [SLOWDOWN_HOTKEY],
+  },
+  'battle.speedup': {
+    label: 'Быстрее',
+    shortLabel: 'быстрее',
+    bindings: [SPEEDUP_HOTKEY],
   },
   'postbattle.confirm': {
     label: 'Подтвердить',
@@ -120,6 +141,9 @@ export function getBattleHotkeyHintCopy(): string {
     `${getHotkeyActionBindingLabel('battle.target_cycle')} / ${getHotkeyActionBindingLabel('battle.target_click')} — ${getHotkeyActionShortLabel('battle.target_cycle')}`,
     `${getHeroSelectHotkeyRangeLabel()} — герои`,
     `${getSkillSlotHotkeyRangeLabel()} — навыки`,
+    `${getHotkeyActionBindingLabel('battle.pause')} — ${getHotkeyActionShortLabel('battle.pause')}`,
+    `${getHotkeyActionBindingLabel('battle.slowdown')} — ${getHotkeyActionShortLabel('battle.slowdown')}`,
+    `${getHotkeyActionBindingLabel('battle.speedup')} — ${getHotkeyActionShortLabel('battle.speedup')}`,
   ].join(' | ');
 }
 

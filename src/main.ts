@@ -24,7 +24,7 @@ import { combatLog } from './core/combatLog';
 import { combatLogPanel } from './ui/combatLogPanel';
 import { showSandboxScreen } from './ui/sandboxScreen';
 import { scriptLibrary } from './core/scriptLibrary';
-import { playerSettings } from './core/playerSettings';
+import { playerSettings, type BattleSpeed } from './core/playerSettings';
 import { objectiveTracker } from './ui/objectiveTracker';
 import { combatStats } from './core/combatStats';
 import { showWorkshopScreen } from './ui/workshopScreen';
@@ -155,6 +155,27 @@ async function init() {
       // → провалиться в тактику: открыть вкладку скрипта. Inspector справа
       // уже обновлён через ARENA_PREP_FOCUS_CHARACTER_EVENT из focusPartyMember.
       uiManager.switchTab('script');
+    }
+  };
+
+  inputSystem.onSpeedControl = (action) => {
+    const SPEEDS: BattleSpeed[] = [0, 1, 2, 4, 8];
+    const current = uiManager.timeScale;
+    if (action === 'pause') {
+      if (current === 0) {
+        const saved = playerSettings.getBattleSpeed();
+        uiManager.setTimeScale(saved === 0 ? 1 : saved);
+      } else {
+        uiManager.setTimeScale(0);
+      }
+    } else if (action === 'slowdown') {
+      const idx = SPEEDS.indexOf(current);
+      const next = idx > 0 ? SPEEDS[idx - 1] : current;
+      if (next !== current) uiManager.setTimeScale(next);
+    } else {
+      const idx = SPEEDS.indexOf(current);
+      const next = idx >= 0 && idx < SPEEDS.length - 1 ? SPEEDS[idx + 1] : current;
+      if (next !== current) uiManager.setTimeScale(next);
     }
   };
 

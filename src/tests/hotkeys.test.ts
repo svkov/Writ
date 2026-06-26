@@ -24,6 +24,12 @@ describe('hotkey text registry', () => {
     expect(getHotkeyActionBindingLabel('battle.basic_attack', 'localized')).toBe('Пробел');
     expect(getHotkeyActionBindingLabel('battle.target_cycle')).toBe('Tab');
     expect(getHotkeyActionBindingLabel('battle.target_click')).toBe('клик');
+    expect(getHotkeyActionLabel('battle.pause')).toBe('Пауза/продолжить');
+    expect(getHotkeyActionBindingLabel('battle.pause')).toBe('Z');
+    expect(getHotkeyActionLabel('battle.slowdown')).toBe('Медленнее');
+    expect(getHotkeyActionBindingLabel('battle.slowdown')).toBe('X');
+    expect(getHotkeyActionLabel('battle.speedup')).toBe('Быстрее');
+    expect(getHotkeyActionBindingLabel('battle.speedup')).toBe('C');
   });
 
   it('formats hero and skill labels from physical input codes', () => {
@@ -36,7 +42,7 @@ describe('hotkey text registry', () => {
   });
 
   it('does not expose stale hero or tab hints in battle copy', () => {
-    expect(getBattleHotkeyHintCopy()).toBe('Space — атака | Tab / клик — цель | 1-5 — герои | Q-T — навыки');
+    expect(getBattleHotkeyHintCopy()).toBe('Space — атака | Tab / клик — цель | 1-5 — герои | Q-T — навыки | Z — пауза | X — медленнее | C — быстрее');
     expect(getHeroSelectionHintCopy()).toContain('1-5 — переключить героя');
     expect(getHeroSelectionHintCopy()).not.toContain('Z');
     expect(getBattleHotkeyHintCopy()).not.toContain('Q/W/E');

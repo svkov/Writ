@@ -61,6 +61,7 @@ interface RosterSaveData {
   firstAutoWinShown?: boolean;
   firstEditorTutorialSeen?: boolean;
   skillAutomationLessonSeen?: boolean;
+  speedHotkeysLessonSeen?: boolean;
   consecutiveLossesByLevel?: Record<number, number>;
 }
 
@@ -238,6 +239,7 @@ export class Roster {
   private firstAutoWinShown = false;
   private firstEditorTutorialSeen = false;
   private skillAutomationLessonSeen = false;
+  private speedHotkeysLessonSeen = false;
   // Sprint 52.2 (F-53/F-32): consecutive losses per level — Progression/Profile domain
   // state. Инкрементируется при проигрыше на уровне, сбрасывается при победе. Persist-ится
   // в automate_rpg_roster_v1 (owner: Progression/Profile). Не вводит mandatory grind gate —
@@ -257,6 +259,7 @@ export class Roster {
     this.firstAutoWinShown = false;
     this.firstEditorTutorialSeen = false;
     this.skillAutomationLessonSeen = false;
+    this.speedHotkeysLessonSeen = false;
     this.consecutiveLossesByLevel = {};
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
@@ -346,6 +349,17 @@ export class Roster {
     if (this.skillAutomationLessonSeen) return false;
     this.skillAutomationLessonSeen = true;
     this.firstEditorTutorialSeen = true;
+    this.save();
+    return true;
+  }
+
+  hasSeenSpeedHotkeysLesson(): boolean {
+    return this.speedHotkeysLessonSeen;
+  }
+
+  markSpeedHotkeysLessonSeen(): boolean {
+    if (this.speedHotkeysLessonSeen) return false;
+    this.speedHotkeysLessonSeen = true;
     this.save();
     return true;
   }
@@ -704,6 +718,7 @@ export class Roster {
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
       this.skillAutomationLessonSeen = this.resolveSkillAutomationLessonSeen(parsed, restoredStates);
       this.firstEditorTutorialSeen = this.skillAutomationLessonSeen;
+      this.speedHotkeysLessonSeen = typeof parsed.speedHotkeysLessonSeen === 'boolean' ? parsed.speedHotkeysLessonSeen : true;
       this.consecutiveLossesByLevel = this.resolveConsecutiveLossesByLevel(parsed);
     } catch {
       this.reset();
@@ -776,6 +791,7 @@ export class Roster {
       firstAutoWinShown: this.firstAutoWinShown,
       firstEditorTutorialSeen: this.firstEditorTutorialSeen,
       skillAutomationLessonSeen: this.skillAutomationLessonSeen,
+      speedHotkeysLessonSeen: this.speedHotkeysLessonSeen,
       consecutiveLossesByLevel: this.consecutiveLossesByLevel,
     } satisfies RosterSaveData));
   }
