@@ -61,6 +61,7 @@ interface RosterSaveData {
   firstAutoWinShown?: boolean;
   firstEditorTutorialSeen?: boolean;
   skillAutomationLessonSeen?: boolean;
+  consecutiveLossesByLevel?: Record<number, number>;
 }
 
 export interface CharacterCombatStatsView {
@@ -237,6 +238,11 @@ export class Roster {
   private firstAutoWinShown = false;
   private firstEditorTutorialSeen = false;
   private skillAutomationLessonSeen = false;
+  // Sprint 52.2 (F-53/F-32): consecutive losses per level — Progression/Profile domain
+  // state. Инкрементируется при проигрыше на уровне, сбрасывается при победе. Persist-ится
+  // в automate_rpg_roster_v1 (owner: Progression/Profile). Не вводит mandatory grind gate —
+  // только меняет CTA hint при 2+ loss-streak. Decision-log 2026-06-25.
+  private consecutiveLossesByLevel: Record<number, number> = {};
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -251,6 +257,7 @@ export class Roster {
     this.firstAutoWinShown = false;
     this.firstEditorTutorialSeen = false;
     this.skillAutomationLessonSeen = false;
+    this.consecutiveLossesByLevel = {};
     for (const def of CHARACTER_DEFS) {
       this.states.set(def.id, {
         id: def.id,
@@ -348,6 +355,24 @@ export class Roster {
     this.automationUnlocked = true;
     this.save();
     return true;
+  }
+
+  // Sprint 52.2 (F-53/F-32): loss-streak tracking — Progression/Profile domain state.
+  recordLoss(levelId: number): void {
+    const current = this.consecutiveLossesByLevel[levelId] ?? 0;
+    this.consecutiveLossesByLevel[levelId] = current + 1;
+    this.save();
+  }
+
+  recordVictory(levelId: number): void {
+    if (this.consecutiveLossesByLevel[levelId]) {
+      delete this.consecutiveLossesByLevel[levelId];
+      this.save();
+    }
+  }
+
+  getConsecutiveLosses(levelId: number): number {
+    return this.consecutiveLossesByLevel[levelId] ?? 0;
   }
 
   addEssence(amount: number): number {
@@ -679,6 +704,7 @@ export class Roster {
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
       this.skillAutomationLessonSeen = this.resolveSkillAutomationLessonSeen(parsed, restoredStates);
       this.firstEditorTutorialSeen = this.skillAutomationLessonSeen;
+      this.consecutiveLossesByLevel = this.resolveConsecutiveLossesByLevel(parsed);
     } catch {
       this.reset();
     }
@@ -727,6 +753,20 @@ export class Roster {
     return this.resolveAutomationUnlocked(parsed, restoredStates);
   }
 
+  private resolveConsecutiveLossesByLevel(parsed: Partial<RosterSaveData>): Record<number, number> {
+    if (!parsed.consecutiveLossesByLevel || typeof parsed.consecutiveLossesByLevel !== 'object') {
+      return {};
+    }
+    const result: Record<number, number> = {};
+    for (const [key, value] of Object.entries(parsed.consecutiveLossesByLevel)) {
+      const levelId = Number(key);
+      if (Number.isFinite(levelId) && typeof value === 'number' && value > 0) {
+        result[levelId] = value;
+      }
+    }
+    return result;
+  }
+
   private save() {
     this.storage?.setItem(STORAGE_KEY, JSON.stringify({
       states: Array.from(this.states.values()),
@@ -736,6 +776,7 @@ export class Roster {
       firstAutoWinShown: this.firstAutoWinShown,
       firstEditorTutorialSeen: this.firstEditorTutorialSeen,
       skillAutomationLessonSeen: this.skillAutomationLessonSeen,
+      consecutiveLossesByLevel: this.consecutiveLossesByLevel,
     } satisfies RosterSaveData));
   }
 }

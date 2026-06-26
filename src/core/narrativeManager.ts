@@ -69,6 +69,8 @@ const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueLine[]>>> = {
     before_level: [
       { speaker: 'paladin', text: 'Я встану впереди. Никто не пройдёт к вам, пока я стою.' },
       { speaker: 'archer',  text: 'Никто и не спрашивал, Эйтан.' },
+      // Sprint 52.2 (F-53/F-32): подсказка перед первым сложным уровнем после L2.
+      { speaker: 'narrator', text: 'Враги стали сильнее. В Мастерской можно усилить героев, а Арена даёт опыт без риска потерять прогресс.' },
     ],
     after_win: [
       { speaker: 'paladin', text: 'Задание выполнено. Потерь нет. Как и должно быть.' },

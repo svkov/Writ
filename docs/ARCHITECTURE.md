@@ -176,6 +176,9 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 Спринт 27 добавил:
 - `firstAutoWinShown` в профиле — праздник первой авто-победы не повторяется и мигрирует старые сейвы в «уже видено»
 
+Спринт 52 добавил:
+- `consecutiveLossesByLevel: Record<number, number>` в профиле — consecutive losses per level (Progression/Profile domain state). Инкрементируется при проигрыше на уровне (`recordLoss`), сбрасывается при победе на нём (`recordVictory`). Persistится в `automate_rpg_roster_v1`. При 2+ loss-streak `levelManager.handleDefeat` меняет `primaryLabel` на «В мастерскую» (даже без `nextWorkshopAction`), направляя к усилению, но не блокируя main path (decision-log 2026-06-25).
+
 Спринт 22 не меняет ростер во время Натиска:
 - рекорды endless mode живут отдельно в `endlessModeManager`
 - replay хранится только в памяти и очищается при старте следующего боя

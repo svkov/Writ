@@ -88,7 +88,8 @@ scripts, validation, diagnostics, autocomplete, rule evaluation.
 ## Progression / Profile
 
 **Владеет:** герои, уровни, XP, skill points, unlocked nodes, inventory, essence,
-automation/tutorial flags, profile reset.
+automation/tutorial flags, profile reset, `consecutiveLossesByLevel` (loss-streak
+per level — Sprint 52.2, persist в `automate_rpg_roster_v1`).
 
 **Не владеет:** расчётом боя, layout мастерской, текстами описаний, визуальными
 рецептами персонажей.

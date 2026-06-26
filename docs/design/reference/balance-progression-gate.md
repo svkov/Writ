@@ -3,7 +3,7 @@ priority: P1
 epic: pre-show-validation
 tags: [balance, progression, ui]
 size: M
-status: ready
+status: done
 ---
 
 # balance-progression-gate — Сгладить стену сложности и направить к усилению

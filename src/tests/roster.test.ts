@@ -530,6 +530,51 @@ describe('reset', () => {
   });
 });
 
+describe('consecutive loss-streak (F-53/F-32)', () => {
+  it('инкрементируется при проигрыше на уровне', () => {
+    roster.recordLoss(4);
+    expect(roster.getConsecutiveLosses(4)).toBe(1);
+    roster.recordLoss(4);
+    expect(roster.getConsecutiveLosses(4)).toBe(2);
+  });
+
+  it('сбрасывается при победе на этом уровне', () => {
+    roster.recordLoss(4);
+    roster.recordLoss(4);
+    expect(roster.getConsecutiveLosses(4)).toBe(2);
+    roster.recordVictory(4);
+    expect(roster.getConsecutiveLosses(4)).toBe(0);
+  });
+
+  it('не зависит от других уровней', () => {
+    roster.recordLoss(4);
+    roster.recordLoss(6);
+    expect(roster.getConsecutiveLosses(4)).toBe(1);
+    expect(roster.getConsecutiveLosses(6)).toBe(1);
+    roster.recordVictory(4);
+    expect(roster.getConsecutiveLosses(4)).toBe(0);
+    expect(roster.getConsecutiveLosses(6)).toBe(1);
+  });
+
+  it('persistится в storage и восстанавливается через Roster constructor', () => {
+    const storage = createStorage();
+    const r1 = new Roster(storage);
+    r1.recordLoss(4);
+    r1.recordLoss(4);
+    expect(r1.getConsecutiveLosses(4)).toBe(2);
+
+    const r2 = new Roster(storage);
+    expect(r2.getConsecutiveLosses(4)).toBe(2);
+  });
+
+  it('reset обнуляет loss-streak', () => {
+    roster.recordLoss(4);
+    roster.recordLoss(4);
+    roster.reset();
+    expect(roster.getConsecutiveLosses(4)).toBe(0);
+  });
+});
+
 function createStorage(seed: Record<string, string> = {}) {
   const store = new Map(Object.entries(seed));
   return {

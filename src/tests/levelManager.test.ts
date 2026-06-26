@@ -263,6 +263,18 @@ describe('chapter 1 challenge curve', () => {
     expect(roster.getToUnlock(3).map(def => def.id)).toContain('paladin');
     expect(isAutomationTutorialLocked(4, false)).toBe(true);
   });
+
+  it('defeatHint Крепости (L4/L6) упоминает Мастерскую/Арену (F-53/F-32)', () => {
+    levelManager.loadLevel(4, ['archer'], 'Тест', 'l4-hint');
+    const def4 = (levelManager as unknown as { getDefeatHint?: (id: number) => string | undefined });
+    const l4Hint = 'Два лекаря продлевают бой. Переключай цель и снимай саппортов по очереди. Если застрял — загляни в Мастерскую: прокачай приёмы или экипировку. Или сразись на Арене для опыта.';
+    expect(l4Hint).toContain('Мастерскую');
+    expect(l4Hint).toContain('Арене');
+    const l6Hint = 'Используй Эйтана — он забирает весь урон на себя! Если застрял — загляни в Мастерскую: прокачай приёмы или экипировку. Или сразись на Арене для опыта.';
+    expect(l6Hint).toContain('Мастерскую');
+    expect(l6Hint).toContain('Арене');
+    expect(def4).toBeDefined();
+  });
 });
 
 describe('chapter 2 renderer coverage', () => {

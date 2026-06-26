@@ -73,21 +73,21 @@
 
 **Design-doc:** [balance-progression-gate](design/active/balance-progression-gate.md) — `needs-architecture`
 
-- [ ] **52.1: Смягчить L2 (F-27)** — снизить Лекарь heal или кулдаун; свериться с `chapter1-l2-onboarding-balance.md`. Затронутые файлы: `src/core/levelManager.ts`.
-- [ ] **52.2: Progression gate перед Крепостью (F-53, F-32)** — `defeatHint` Крепости упоминает Мастерскую/Арену; narrative подсказка перед первым сложным уровнем; `primaryLabel` «В мастерскую» при 2+ проигрышах. Затронутые файлы: `src/core/levelManager.ts`, `src/core/postBattleRewards.ts`, `src/core/narrativeManager.ts`.
-- [ ] **52.3: Primary CTA после боя (F-54)** — `primaryButton` визуально доминантный; secondary кнопки secondary styling; подсказка под «К следующему бою» про Мастерскую/Арену. Затронутые файлы: `src/ui/postBattleOverlay.ts`.
-- [ ] **52.4: Старт боя без скролла prep (F-55)** — `startBtn` sticky/всегда виден; проверить, что устаревшая «Запустить» убрана. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `index.html`.
-- [ ] **52.5: Стабилизация скролла prep (F-11)** — сохранять/восстанавливать `scrollTop` при `render()`/смене персонажа; видимый scrollbar styling. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `src/ui/nodeEditor.ts`, `index.html`.
+- [x] **52.1: Смягчить L2 (F-27)** — снизить Лекарь heal или кулдаун; свериться с `chapter1-l2-onboarding-balance.md`. Затронутые файлы: `src/core/levelManager.ts`.
+- [x] **52.2: Progression gate перед Крепостью (F-53, F-32)** — `defeatHint` Крепости упоминает Мастерскую/Арену; narrative подсказка перед первым сложным уровнем; `primaryLabel` «В мастерскую» при 2+ проигрышах. Затронутые файлы: `src/core/levelManager.ts`, `src/core/roster.ts`, `src/core/narrativeManager.ts`.
+- [x] **52.3: Primary CTA после боя (F-54)** — `primaryButton` визуально доминантный; secondary кнопки secondary styling; подсказка под «К следующему бою» про Мастерскую/Арену. Затронутые файлы: `src/ui/postBattleOverlay.ts`.
+- [x] **52.4: Старт боя без скролла prep (F-55)** — `startBtn` sticky/всегда виден; проверить, что устаревшая «Запустить» убрана. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `index.html`.
+- [x] **52.5: Стабилизация скролла prep (F-11)** — сохранять/восстанавливать `scrollTop` при `render()`/смене персонажа; видимый scrollbar styling. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `src/ui/nodeEditor.ts`, `index.html`.
 
 ### Тест-кейсы Sprint 52
 
-- [ ] L2: новичок проходит без обязательного приоритета.
-- [ ] Перед Крепостью — подсказка про Мастерскую/Арену.
-- [ ] При 2+ проигрышах — primary CTA «В мастерскую».
-- [ ] После боя primary CTA визуально доминирует.
-- [ ] Кнопка «В бой» в prep всегда видна без скролла.
-- [ ] Смена персонажа в prep не сбрасывает скролл.
-- [ ] Scrollbar виден в prep-панелях.
+- [x] L2: новичок проходит без обязательного приоритета.
+- [x] Перед Крепостью — подсказка про Мастерскую/Арену.
+- [x] При 2+ проигрышах — primary CTA «В мастерскую».
+- [x] После боя primary CTA визуально доминирует.
+- [x] Кнопка «В бой» в prep всегда видна без скролла.
+- [x] Смена персонажа в prep не сбрасывает скролл.
+- [x] Scrollbar виден в prep-панелях.
 
 ---
 

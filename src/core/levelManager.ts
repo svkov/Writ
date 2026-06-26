@@ -296,7 +296,7 @@ const LEVELS: LevelDef[] = [
           focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
         } },
     ],
-    defeatHint: 'Два лекаря продлевают бой. Переключай цель и снимай саппортов по очереди.',
+    defeatHint: 'Два лекаря продлевают бой. Переключай цель и снимай саппортов по очереди. Если застрял — загляни в Мастерскую: прокачай приёмы или экипировку. Или сразись на Арене для опыта.',
     victoryHint: 'Если приоритеты выставлены правильно, громилы остаются без лечения.',
   },
   {
@@ -383,7 +383,7 @@ const LEVELS: LevelDef[] = [
           focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
         } },
     ],
-    defeatHint: 'Используй Эйтана — он забирает весь урон на себя!',
+    defeatHint: 'Используй Эйтана — он забирает весь урон на себя! Если застрял — загляни в Мастерскую: прокачай приёмы или экипировку. Или сразись на Арене для опыта.',
     victoryHint: 'Это был первый бой, где ручной APM уже реально давит. Дальше ставка на хорошие скрипты только растёт.',
   },
   {
@@ -1354,6 +1354,8 @@ class LevelManager {
     if (this.runMode === 'endless') return;
 
     const levelId = this.currentLevel;
+    // Sprint 52.2 (F-53/F-32): сбрасываем loss-streak при победе на уровне.
+    roster.recordVictory(levelId);
     const timeSec = Math.round((performance.now() - this.startTime) / 1000);
     const summary = buildBattleSummaryFromRuntime({
       outcome: 'victory',
@@ -1489,6 +1491,8 @@ class LevelManager {
   private async handleDefeat() {
     if (this._battleEnded) return;
     this._battleEnded = true;
+    // Sprint 52.2 (F-53/F-32): инкрементируем loss-streak при поражении на уровне.
+    roster.recordLoss(this.currentLevel);
     const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
     const resultLabel = this.runMode === 'endless' && this.endlessRun
       ? `Натиск · поражение на волне ${this.endlessRun.wave}`
@@ -1555,16 +1559,41 @@ class LevelManager {
       lootCandidates: [],
     });
     const rewardResult: RewardApplicationResult = applyPostBattleRewardPlan(rewardPlan, this.createRewardApplicationAdapter());
+    // Sprint 52.2 (F-53/F-32): при 2+ consecutive losses на уровне primary CTA —
+    // «В мастерскую», даже без nextWorkshopAction. Направляет к усилению, но не блокирует
+    // main path (decision-log 2026-06-22 «Chapter 1 main path is linear»).
+    const consecutiveLosses = roster.getConsecutiveLosses(this.currentLevel);
+    const suggestWorkshopOnLossStreak = consecutiveLosses >= 2;
+    const nextWorkshopAction = suggestWorkshopOnLossStreak ? roster.getNextWorkshopActionable() : null;
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
-      primaryLabel: 'Попробовать снова',
+      primaryLabel: suggestWorkshopOnLossStreak ? 'В мастерскую' : 'Попробовать снова',
       summaryLines: [
         ...this.consumePendingResultNotes(),
         ...(def?.defeatHint ? [`Подсказка: ${def.defeatHint}`] : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_loss').map((line) => line.text),
       ],
+      ...(suggestWorkshopOnLossStreak ? {
+        nextStep: {
+          label: nextWorkshopAction ? 'Быстрый апгрейд готов' : 'Усилься и возвращайся',
+          description: nextWorkshopAction
+            ? nextWorkshopAction.description
+            : 'Поражения повторяются. Загляни в Мастерскую — прокачай приёмы или экипировку. Или сразись на Арене для опыта.',
+        },
+      } : {}),
     });
     await this.callbacks?.onShowPostBattle?.({
       viewModel: rewardViewModel,
+      onPrimary: nextWorkshopAction
+        ? async ({ lootChoice }) => {
+          if (lootChoice) {
+            roster.addItem(lootChoice);
+          }
+          await this.callbacks?.onOpenWorkshop?.({
+            initialCharId: nextWorkshopAction.charId,
+            initialSection: nextWorkshopAction.section,
+          });
+        }
+        : undefined,
       onReplay: async () => {
         await this.callbacks?.onShowReplay?.();
       },
