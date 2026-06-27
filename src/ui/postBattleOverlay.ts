@@ -1,7 +1,8 @@
 import { getPostBattleConfirmHintCopy } from '../core/hotkeys';
 import type { RewardSummaryViewModel } from '../core/postBattleRewards';
 import { text, textf } from '../content/texts';
-import { renderLootChoices } from './lootScreen';
+import { createCharacterPreview } from './characterPreview';
+import { renderGrantedLootItems, renderLootChoices } from './lootScreen';
 
 interface PostBattleOverlayArgs {
   viewModel: RewardSummaryViewModel;
@@ -14,7 +15,7 @@ interface PostBattleOverlayResult {
 }
 
 type DetailKey = 'summary' | 'stats';
-type OverlayStage = 'celebration' | 'result';
+type OverlayStage = 'celebration' | 'slides';
 
 const CARD_STYLE = 'padding:16px;border-radius:16px;background:#121822;border:1px solid #2e394b;display:flex;flex-direction:column;gap:10px;';
 const CARD_TITLE_STYLE = 'font-size:11px;font-weight:800;letter-spacing:.08em;color:#8fb2d9;';
@@ -30,9 +31,16 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
     const overlayEl = overlay;
     const boxEl = box;
+    if (!document.getElementById('post-battle-slideshow-style')) {
+      const style = document.createElement('style');
+      style.id = 'post-battle-slideshow-style';
+      style.textContent = '@keyframes postBattleXpFill{from{transform:scaleX(.18);opacity:.72}to{transform:scaleX(1);opacity:1}}';
+      document.head.appendChild(style);
+    }
 
     let activeDetail: DetailKey = 'summary';
-    let stage: OverlayStage = viewModel.celebration ? 'celebration' : 'result';
+    let stage: OverlayStage = viewModel.celebration ? 'celebration' : 'slides';
+    let currentSlideIndex = 0;
     let lootChoice: string | null = viewModel.loot.selectedItemId;
     let keyboardConfirmUnlockedAt = 0;
 
@@ -50,8 +58,26 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
     const skipCelebration = () => {
       if (stage !== 'celebration') return;
-      stage = 'result';
+      stage = 'slides';
       render();
+    };
+
+    const currentSlide = () => viewModel.slides[currentSlideIndex] ?? viewModel.slides[0] ?? {
+      id: 'summary' as const,
+      title: viewModel.outcome === 'victory' ? text('result.title.victory') : text('result.title.defeat'),
+      critical: false,
+    };
+
+    const isFinalSlide = () => currentSlideIndex >= viewModel.slides.length - 1;
+
+    const advanceSlideOrFinish = () => {
+      if (!isFinalSlide()) {
+        currentSlideIndex += 1;
+        activeDetail = 'summary';
+        render();
+        return;
+      }
+      void finishPrimary();
     };
 
     const handleKeydown = (event: KeyboardEvent) => {
@@ -70,7 +96,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       }
       if ((event.code === 'Space' || event.code === 'Enter') && performance.now() >= keyboardConfirmUnlockedAt) {
         event.preventDefault();
-        void finishPrimary();
+        advanceSlideOrFinish();
       }
     };
 
@@ -89,6 +115,74 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       title.style.cssText = CARD_TITLE_STYLE;
       title.textContent = titleText;
       card.appendChild(title);
+      return card;
+    }
+
+    function clampProgress(value: number): number {
+      if (!Number.isFinite(value)) return 0;
+      return Math.max(0, Math.min(100, value));
+    }
+
+    function buildHeroGrowthRow(row: RewardSummaryViewModel['growth']['partyRows'][number]): HTMLElement {
+      const card = document.createElement('article');
+      card.dataset.postbattleGrowthHero = row.characterId;
+      card.style.cssText = 'display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;padding:10px;border-radius:12px;background:#0f1724;border:1px solid rgba(111,180,255,0.18);';
+
+      const portrait = document.createElement('div');
+      portrait.style.cssText = 'height:88px;border-radius:10px;overflow:hidden;background:radial-gradient(circle at top, rgba(90,140,190,0.28), rgba(14,22,34,0.96) 65%);display:flex;align-items:center;justify-content:center;';
+      portrait.appendChild(createCharacterPreview({ charId: row.characterId, width: 96, height: 96 }));
+      card.appendChild(portrait);
+
+      const body = document.createElement('div');
+      body.style.cssText = 'display:flex;flex-direction:column;gap:7px;min-width:0;';
+
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;';
+      const name = document.createElement('div');
+      name.style.cssText = 'font-size:15px;font-weight:900;color:#eef6ff;';
+      name.textContent = row.characterName;
+      const level = document.createElement('div');
+      level.style.cssText = 'font-size:12px;color:#9fd0ff;font-weight:800;white-space:nowrap;';
+      level.textContent = textf('result.growth.heroLevel', { level: row.levelAfter });
+      top.append(name, level);
+      body.appendChild(top);
+
+      const xp = document.createElement('div');
+      xp.style.cssText = 'font-size:12px;color:#d7e1ef;display:flex;justify-content:space-between;gap:10px;';
+      const xpGain = document.createElement('span');
+      xpGain.textContent = textf('result.growth.xpAwarded', { xp: row.xpAwarded });
+      const xpProgress = document.createElement('span');
+      xpProgress.textContent = textf('result.growth.xpProgress', { current: row.xpAfter, total: row.xpToNextAfter });
+      xp.append(xpGain, xpProgress);
+      body.appendChild(xp);
+
+      const bar = document.createElement('div');
+      bar.dataset.xpBefore = String(row.xpBefore);
+      bar.dataset.xpAfter = String(row.xpAfter);
+      bar.style.cssText = 'height:9px;border-radius:999px;background:#1b2637;overflow:hidden;border:1px solid rgba(255,255,255,0.06);';
+      const fill = document.createElement('div');
+      const beforePct = clampProgress((row.xpBefore / Math.max(1, row.xpToNextBefore)) * 100);
+      const afterPct = row.levelAfter > row.levelBefore
+        ? 100
+        : clampProgress((row.xpAfter / Math.max(1, row.xpToNextAfter)) * 100);
+      fill.style.cssText = [
+        'height:100%',
+        `width:${Math.max(beforePct, afterPct)}%`,
+        'transform-origin:left center',
+        'animation:postBattleXpFill 520ms ease-out both',
+        'background:linear-gradient(90deg,#5ab3ff,#7de0a2)',
+      ].join(';');
+      bar.appendChild(fill);
+      body.appendChild(bar);
+
+      if (row.levelUpText) {
+        const levelUp = document.createElement('div');
+        levelUp.style.cssText = 'font-size:12px;color:#f0c36a;line-height:1.45;font-weight:800;';
+        levelUp.textContent = row.levelUpText;
+        body.appendChild(levelUp);
+      }
+
+      card.appendChild(body);
       return card;
     }
 
@@ -115,6 +209,13 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         empty.textContent = growth.emptyText;
         card.appendChild(empty);
         return card;
+      }
+
+      if (growth.partyRows.length > 0) {
+        const list = document.createElement('div');
+        list.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;';
+        growth.partyRows.forEach(row => list.appendChild(buildHeroGrowthRow(row)));
+        card.appendChild(list);
       }
 
       if (growth.automationUnlockedText) {
@@ -145,10 +246,13 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const card = createCard(text('result.card.loot'), 'loot');
 
       if (viewModel.loot.mode === 'auto_granted') {
-        const line = document.createElement('div');
-        line.style.cssText = 'font-size:14px;color:#eef5ff;line-height:1.6;';
-        line.textContent = viewModel.loot.grantedItems.map((item) => item.name).join(', ');
-        card.appendChild(line);
+        const label = document.createElement('div');
+        label.style.cssText = 'font-size:13px;color:#9fd0ff;font-weight:800;';
+        label.textContent = text('result.loot.obtained');
+        card.appendChild(label);
+        const grid = document.createElement('div');
+        renderGrantedLootItems(grid, viewModel.loot.grantedItems);
+        card.appendChild(grid);
       } else if (viewModel.loot.mode === 'choice') {
         const hint = document.createElement('div');
         hint.style.cssText = 'font-size:13px;color:#cfd8e6;line-height:1.55;';
@@ -253,14 +357,25 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       }
 
       const grid = document.createElement('div');
-      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start;';
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start;';
       grid.append(
-        buildGrowthCard(),
-        buildLootCard(),
         buildObjectivesCard(),
         buildNextStepCard(),
       );
       container.appendChild(grid);
+    }
+
+    function buildSlideContent(container: HTMLElement) {
+      const slide = currentSlide();
+      if (slide.id === 'growth') {
+        container.appendChild(buildGrowthCard());
+        return;
+      }
+      if (slide.id === 'loot') {
+        container.appendChild(buildLootCard());
+        return;
+      }
+      buildSummaryContent(container);
     }
 
     function buildStatsContent(container: HTMLElement) {
@@ -303,6 +418,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       boxEl.style.padding = '24px 26px';
       boxEl.style.textAlign = 'left';
       boxEl.style.background = '';
+      boxEl.dataset.postbattleSlide = currentSlide().id;
       boxEl.innerHTML = '';
 
       if (stage === 'celebration' && viewModel.celebration) {
@@ -343,21 +459,23 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       }
 
       keyboardConfirmUnlockedAt = performance.now() + 250;
+      const slide = currentSlide();
 
       const title = document.createElement('div');
       title.id = 'result-title';
       title.className = `result-title ${viewModel.outcome}`;
       title.style.marginBottom = '10px';
-      title.textContent = viewModel.outcome === 'victory' ? text('result.title.victory') : text('result.title.defeat');
+      title.textContent = slide.title;
       boxEl.appendChild(title);
 
       const subtitle = document.createElement('div');
       subtitle.id = 'result-subtitle';
       subtitle.style.marginBottom = '18px';
-      subtitle.textContent = viewModel.battleLabel;
+      subtitle.textContent = `${viewModel.battleLabel} · ${textf('result.slideCounter', { current: currentSlideIndex + 1, total: viewModel.slides.length })}`;
       boxEl.appendChild(subtitle);
 
       const detailContainer = document.createElement('div');
+      detailContainer.dataset.postbattleSlide = slide.id;
       detailContainer.id = 'result-detail';
       detailContainer.style.cssText = activeDetail === 'summary'
         ? 'max-height:min(60vh, 560px);overflow:auto;padding-right:4px;margin-bottom:18px;'
@@ -365,7 +483,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       if (activeDetail === 'stats') {
         buildStatsContent(detailContainer);
       } else {
-        buildSummaryContent(detailContainer);
+        buildSlideContent(detailContainer);
       }
       boxEl.appendChild(detailContainer);
 
@@ -378,16 +496,18 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const leftActions = document.createElement('div');
       leftActions.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;';
 
-      const statsButton = document.createElement('button');
-      statsButton.type = 'button';
-      statsButton.textContent = activeDetail === 'stats' ? text('result.action.toReward') : text('result.action.stats');
-      // Sprint 52.3 (F-54): secondary styling — прозрачный фон, border, менее жирный.
-      statsButton.style.cssText = 'display:inline-flex;background:transparent;color:#aeb9cf;border:1px solid rgba(123, 188, 255, 0.28);padding:9px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;';
-      statsButton.addEventListener('click', () => {
-        activeDetail = activeDetail === 'stats' ? 'summary' : 'stats';
-        render();
-      });
-      leftActions.appendChild(statsButton);
+      if (slide.id === 'summary') {
+        const statsButton = document.createElement('button');
+        statsButton.type = 'button';
+        statsButton.textContent = activeDetail === 'stats' ? text('result.action.toReward') : text('result.action.stats');
+        // Sprint 52.3 (F-54): secondary styling — прозрачный фон, border, менее жирный.
+        statsButton.style.cssText = 'display:inline-flex;background:transparent;color:#aeb9cf;border:1px solid rgba(123, 188, 255, 0.28);padding:9px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;';
+        statsButton.addEventListener('click', () => {
+          activeDetail = activeDetail === 'stats' ? 'summary' : 'stats';
+          render();
+        });
+        leftActions.appendChild(statsButton);
+      }
 
       const replayButton = document.createElement('button');
       replayButton.id = 'result-replay-btn';
@@ -417,18 +537,18 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
       const primaryButton = document.createElement('button');
       primaryButton.id = 'result-btn';
-      primaryButton.textContent = viewModel.primaryLabel;
+      primaryButton.textContent = isFinalSlide() ? viewModel.primaryLabel : text('result.action.nextSlide');
       // Sprint 52.3 (F-54): primary CTA визуально доминантный — больше padding,
       // min-width, контрастный фон, полная ширина строки, крупнее шрифт.
       primaryButton.style.cssText = 'background:#27ae60;color:#fff;border:none;padding:14px 24px;border-radius:10px;font-size:16px;font-weight:800;cursor:pointer;min-width:220px;align-self:stretch;';
       primaryButton.addEventListener('click', () => {
-        void finishPrimary();
+        advanceSlideOrFinish();
       });
       actions.appendChild(primaryButton);
 
       // Sprint 52.3 (F-54): подсказка под primary CTA про Мастерскую/Арену,
       // когда следующий шаг — следующий бой (нет явного actionable апгрейда).
-      if (viewModel.primaryLabel === text('result.primary.nextBattle')) {
+      if (isFinalSlide() && viewModel.primaryLabel === text('result.primary.nextBattle')) {
         const hint = document.createElement('div');
         hint.style.cssText = 'font-size:12px;color:#8fb2d9;line-height:1.4;text-align:center;margin-top:-4px;';
         hint.textContent = text('result.nextBattleHint');

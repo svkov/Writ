@@ -1640,6 +1640,15 @@ class LevelManager {
       addXp: (charId, amount) => roster.addXp(charId, amount),
       levelUp: (charId) => roster.levelUp(charId),
       getCharacterDef: (charId) => roster.getDef(charId) ?? null,
+      getCharacterProgress: (charId) => {
+        const state = roster.getState(charId);
+        if (!state) return null;
+        return {
+          level: state.level,
+          xp: state.xp,
+          xpToNext: roster.xpThreshold(state.level),
+        };
+      },
       unlockAutomation: () => roster.unlockAutomation(),
       getToUnlock: (levelId) => roster.getToUnlock(levelId),
       unlockCharacter: (charId) => { roster.unlock(charId); },

@@ -555,6 +555,11 @@ export const TEXTS = {
   'result.card.loot': 'ТРОФЕЙ / НАГРАДА',
   'result.card.objectives': 'ЗАДАЧИ УРОВНЯ',
   'result.card.nextStep': 'СЛЕДУЮЩИЙ ШАГ',
+  'result.slide.growth': 'Рост отряда',
+  'result.slide.defeat': 'Итог боя',
+  'result.slide.lootGranted': 'Получен трофей',
+  'result.slide.lootChoice': 'Выбор трофея',
+  'result.slide.summary': 'Итоги и следующий шаг',
   'result.outcome.victory': 'Исход: победа',
   'result.outcome.defeat': 'Исход: поражение',
   'result.stats.hero': 'Герой',
@@ -564,6 +569,7 @@ export const TEXTS = {
   'result.stats.script': 'Скрипт',
   'result.celebration.badge': 'ПЕРВАЯ АВТО-ПОБЕДА',
   'result.action.showSummary': 'Показать итоги',
+  'result.action.nextSlide': 'Далее',
   'result.title.victory': 'ПОБЕДА',
   'result.title.defeat': 'ПОРАЖЕНИЕ',
   'result.action.toReward': 'К награде',
@@ -575,6 +581,7 @@ export const TEXTS = {
   'result.growth.emptyDefeat': 'Сфокусируйся на задачах и трофеях, чтобы зайти в бой сильнее.',
   'result.growth.automationUnlocked': 'Автоматизация открыта: на следующем бою доступны скрипты и авто-режим.',
   'result.loot.empty': 'В этом бою трофея не было.',
+  'result.loot.obtained': 'Получен предмет',
   'result.loot.choiceHint': 'Выбери трофей здесь. По умолчанию отмечен первый вариант.',
   'result.objectives.empty': 'Дополнительных задач на этом уровне не было.',
   'result.nextStep.victory': 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.',
@@ -1021,6 +1028,14 @@ const TEXT_FORMATTERS = {
   'result.time': ({ time }: { time: string }) => `Время: ${time}`,
   'result.partyHp': ({ current, max }: { current: number; max: number }) =>
     `Здоровье отряда: ${current}/${max}`,
+  'result.slideCounter': ({ current, total }: { current: number; total: number }) =>
+    `${current}/${total}`,
+  'result.growth.heroLevel': ({ level }: { level: number }) => `Ур. ${level}`,
+  'result.growth.xpAwarded': ({ xp }: { xp: number }) => `+${xp} XP`,
+  'result.growth.xpProgress': ({ current, total }: { current: number; total: number }) =>
+    `${current}/${total} XP`,
+  'result.loot.fit': ({ classes }: { classes: string }) => `Подходит: ${classes}`,
+  'result.loot.meta': ({ slot, rarity }: { slot: string; rarity: string }) => `${slot} · ${rarity}`,
   'level.nextBattle.description': ({ name }: { name: string }) =>
     `Следующий основной бой: «${name}». Необязательные ветки можно оставить на потом.`,
   'level.objectives.completed': ({ completed, total }: { completed: number; total: number }) =>

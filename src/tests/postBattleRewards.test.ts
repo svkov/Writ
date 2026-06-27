@@ -77,16 +77,28 @@ function createAdapter(options: {
   const xpAwards: Array<{ charId: string; amount: number }> = [];
   const essenceAwards: number[] = [];
   const levelUpIds = new Set(options.levelUpIds ?? []);
+  const progress = new Map<string, { level: number; xp: number; xpToNext: number }>([
+    ['archer', { level: 1, xp: 10, xpToNext: 100 }],
+    ['healer', { level: 1, xp: 0, xpToNext: 100 }],
+    ['paladin', { level: 1, xp: 0, xpToNext: 100 }],
+  ]);
   const adapter: RewardApplicationAdapter = {
     addEssence: (amount) => { essenceAwards.push(amount); },
     addXp: (charId, amount) => {
       xpAwards.push({ charId, amount });
+      const current = progress.get(charId) ?? { level: 1, xp: 0, xpToNext: 100 };
+      progress.set(charId, { ...current, xp: current.xp + amount });
       return levelUpIds.has(charId);
     },
     levelUp: (charId) => levelUpIds.has(charId)
-      ? { newLevel: 2, hpGain: 15, atkGain: 1.5, defGain: 0.5 }
+      ? (() => {
+        const current = progress.get(charId) ?? { level: 1, xp: 100, xpToNext: 100 };
+        progress.set(charId, { level: 2, xp: Math.max(0, current.xp - current.xpToNext), xpToNext: 282 });
+        return { newLevel: 2, hpGain: 15, atkGain: 1.5, defGain: 0.5 };
+      })()
       : null,
     getCharacterDef: (charId) => CHARACTER_DEFS.find(def => def.id === charId) ?? null,
+    getCharacterProgress: (charId) => progress.get(charId) ?? null,
     unlockAutomation: () => options.unlockAutomation ?? false,
     getToUnlock: () => options.unlockedChars ?? [],
     unlockCharacter: (charId) => { addedItems.push(`unlock:${charId}`); },
@@ -181,6 +193,7 @@ describe('RewardSummaryViewModel pipeline', () => {
     expect(result.autoGrantedLootItems.map(entry => entry.id)).toEqual(['hunter_bow']);
     expect(viewModel.loot.mode).toBe('auto_granted');
     expect(viewModel.loot.grantedItems.map(entry => entry.id)).toEqual(['hunter_bow']);
+    expect(viewModel.slides.map(slide => slide.id)).toEqual(['growth', 'loot', 'summary']);
   });
 
   it('real loot choice keeps the first item as safe default', () => {
@@ -205,6 +218,7 @@ describe('RewardSummaryViewModel pipeline', () => {
     expect(viewModel.loot.mode).toBe('choice');
     expect(viewModel.loot.selectedItemId).toBe('hunter_bow');
     expect(viewModel.loot.choiceItems.map(entry => entry.id)).toEqual(['hunter_bow', 'leather_jerkin']);
+    expect(viewModel.slides.find(slide => slide.id === 'loot')?.critical).toBe(true);
   });
 
   it('level-up summary comes from RewardApplicationResult', () => {
@@ -225,6 +239,17 @@ describe('RewardSummaryViewModel pipeline', () => {
     expect(viewModel.growth.levelUpLines).toEqual([
       'Лира: Ур. 2 · +15 Здоровье · +1.5 Урон · +0.5 Защита · +1 очко умений',
     ]);
+    expect(viewModel.growth.partyRows).toEqual([expect.objectContaining({
+      characterId: 'archer',
+      characterName: 'Лира',
+      xpAwarded: 140,
+      levelBefore: 1,
+      levelAfter: 2,
+      xpBefore: 10,
+      xpAfter: 50,
+      xpToNextBefore: 100,
+      xpToNextAfter: 282,
+    })]);
   });
 
   it('automation and new-character unlock summary comes from RewardApplicationResult', () => {
@@ -277,5 +302,6 @@ describe('RewardSummaryViewModel pipeline', () => {
     expect(viewModel.primaryLabel).toBe('Попробовать снова');
     expect(viewModel.loot.mode).toBe('none');
     expect(viewModel.rewards.xpLine).toBe('XP: 0');
+    expect(viewModel.slides.map(slide => slide.id)).toEqual(['growth', 'summary']);
   });
 });
