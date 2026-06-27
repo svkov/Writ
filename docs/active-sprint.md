@@ -192,27 +192,44 @@ gate после закрытия или явной паузы audit follow-up. �
 RU-показ, пока Text/Copy report scope и deprecated prep/storage follow-up не
 получили хотя бы triage.
 
-### PM/architect handoff — lorwok follow-up 2026-06-27
+### PM prioritization snapshot — post-sprints 58-60 playtest 2026-06-28
 
-**Статус:** PM scope captured, `needs-architecture`. Это не dev-ready sprint:
-архитектор должен заполнить технические планы, проверить shared boundaries и
-только затем переводить отдельные docs в `ready`.
+**Статус:** PM scope captured, not a dev-ready sprint. Это приоритетный снимок
+для следующего продуктового пакета после закрытия или явной паузы audit
+follow-up. Не добавлять задачи в текущий спринт без отдельного решения
+пользователя.
 
-**Источник:** [PT 2026-06-27 lorwok](playtests/2026-06-27-lorwok.md) +
-обновлённые пункты [feedback-log](feedback-log.md) F-3/F-7/F-18/F-43/F-84…F-88.
+**Источник:** [PT 2026-06-27 lorwok](playtests/2026-06-27-lorwok.md),
+[PT 2026-06-28 owner](playtests/2026-06-28-owner-post-sprints58-60.md) и весь
+[feedback-log](feedback-log.md).
+
+#### Порядок проблем
+
+| Приоритет | Пункты | Решение PM |
+|-----------|--------|------------|
+| P1 | F-89, F-92 + старый кластер F-63/F-72/F-46/F-47 | Сначала закрыть editor surface contract: Workshop не должен открывать/вести `Скрипт` раньше unlock, а настройка скриптов в Workshop и prep должна быть одним embeddable UI/logic contract. Нужен новый active design-doc или reopen существующего shared-editor контекста; статус по умолчанию `needs-architecture`. |
+| P1 | F-87, F-86, F-93, F-80, F-57/F-28 | Доверие к автоматизации: target priority должен выбирать ожидаемую цель, marker не должен моргать/дублироваться, analyzer обязан давать рабочий fallback quick-fix. Это важнее нового контента, потому что ломает шаг `→авто-победа`. |
+| P1 | F-3, F-43, F-88, F-90, F-54 | Payoff победы: `post-battle-reward-slideshow` остаётся ближайшим готовым UX-slice. Уточнить scope: трофей auto-grant без fake-choice, XP animation медленнее, предмет с картинкой/rarity/ролью и понятный next step. |
+| P1 | F-79, F-70, F-91, F-67/F-83/F-81 | First automation/readability: overlay должен показывать реальную видимую область, бой ставится на паузу перед tutorial по паузе/ускорению, player-facing copy не содержит stale hotkeys, `v3 script` и `arbitration`. |
+| P2 | F-84, F-1, F-53, F-61, F-27 | Баланс и pacing: Chapter 2 всё ещё слишком лёгкая на full roster, но перед новым broad balance pass надо перепроверить уже доставленные Гл.1/Крепость фиксы и не смешивать с editor-contract работой. |
+| P2 | F-85, F-7, F-44, F-18, F-20 | Мастерская/мета как build hub: важна для удержания после хука, но идёт после trust/payoff. `hero-progression-depth` остаётся XL и не должен попадать в тот же пакет с post-battle/editor UI. |
+| P3 / отложить | F-82, F-25, F-34, F-35, F-45, F-6, F-17, F-24 | Не блокирует текущую валидацию хука. Копить до пост-валидации или брать как мелкий polish только если попадает в тот же touched surface. |
+| Revalidate before reopening | F-8/F-9/F-19/F-22/F-23/F-26/F-33/F-40/F-41/F-42/F-52/F-55/F-56/F-60/F-62/F-66/F-71/F-73/F-74/F-75/F-76/F-77/F-78 | Эти пункты уже имеют reference/done контекст или могли быть затронуты последними спринтами. Перед новой dev-задачей нужен короткий replay/dogfood check; если не воспроизводится, переводить в `проверено`, а не плодить дубли. |
 
 | Док | Приоритет | Зачем |
 |-----|-----------|-------|
 | [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | P1 | Победа как понятная серия payoff-слайдов: XP пати, трофеи, итоги и следующий шаг. |
-| [workshop-build-hub-followup](design/active/workshop-build-hub-followup.md) | P1 | Мастерская как build hub: recruit screen, графика рекрута, вкладка `Скрипт`, полный список действий героя. |
-| [combat-target-feedback-and-priority-regression](design/active/combat-target-feedback-and-priority-regression.md) | P1 | Доверие к target priority: стабильный маркер цели и regression на Эйтана `Лекарь -> минимум HP`. |
-| [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P1 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения. |
+| [editor-surface-contract](design/active/editor-surface-contract.md) | P1 | Один embeddable editor contract для Workshop/prep и unlock gate; architect gate пройден, `ready`. |
+| [combat-target-feedback-and-priority-regression](design/reference/combat-target-feedback-and-priority-regression.md) | P1 | Reopen/follow-up: стабильный marker без двойного выделения и regression на Эйтана `Лекарь -> минимум HP`. |
+| [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
+| [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P2 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения; брать после trust/payoff или отдельным targeted pass. |
 | [hero-progression-depth](design/active/hero-progression-depth.md) | P2 | Ветки до глубины 5 и реальные билдовые решения; системный scope после архитектурного gate. |
 
-**Рекомендуемая резка после архитектора:** сначала P1 trust/payoff pair
-(`combat-target-feedback` + `post-battle`), затем `workshop`, затем Chapter 2
-balance. `hero-progression-depth` не смешивать с post-battle/workshop UI: это
-XL progression/storage/script unlock scope.
+**Рекомендуемая резка после архитектора:** сначала P1 editor-contract + trust
+pair (`editor surface contract` + `combat-target-feedback`), затем
+`post-battle` payoff, затем targeted Chapter 2 balance. Workshop build hub и
+`hero-progression-depth` не смешивать с post-battle/editor UI: это другой
+progression/storage/script unlock scope.
 
 ### Ворота после Core loop 2.0
 

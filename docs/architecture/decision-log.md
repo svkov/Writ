@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-28 — Editable script surfaces use one host contract
+
+- **Статус:** accepted
+- **Контекст:** post-sprints 58-60 playtest снова показал рассинхрон Workshop/prep: вкладка `Скрипт` в Мастерской раскрывает редактор до automation unlock, а Workshop script editor и prep bottom editor могут расходиться по save/unlock/analyzer behavior. Уже принятый shared script editor DOM contract защищает строки правил и приоритетов, но не фиксирует surface-level contract: когда editor доступен, какой state получает host, куда сохраняет и как locked/read-only states совпадают между surfaces.
+- **Решение:** Workshop, prep and future editable script surfaces are host adapters over one explicit editor surface contract. The contract owns normalized `CharacterScript` input/output, immediate commit semantics to the active script path, read-only/locked state, analyzer/quick-fix rendering through shared controls and stable editor DOM hooks. Hosts own only shell/layout/tab routing/return route and locked-state CTA placement. Automation availability is passed from Progression/Profile unlock state (`roster.isAutomationUnlocked()` plus existing tutorial lock adapter); hosts do not derive their own unlock truth.
+- **Инвариант:** editable condition/action/priority controls, analyzer warnings, quick-fixes, script version migration and active script persistence do not live locally in `workshopScreen`, `arenaPrepScreen`, future prep/workshop surfaces or deprecated `preparationScreen`. Durable script writes go through the canonical `scriptLibrary` / `automate_rpg_script_library_v1` active preset path; host-local maps are temporary session buffers only. Pre-unlock Workshop must not expose an editable IF/THEN editor or mutate scripts.
+- **Затронутые системы:** `src/ui/scriptEditorControls.ts`, `src/ui/nodeEditor.ts`, future `src/ui/scriptEditorSurface.ts` or equivalent facade, `src/ui/workshopScreen.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/uiManager.ts`, `src/main.ts`, `src/core/scriptLibrary.ts`, `src/core/roster.ts`, `src/core/scriptRuleAnalyzer.ts`, Text/Copy registry, Workshop/prep E2E and process guardrails.
+- **Ссылки:** [editor-surface-contract](../design/active/editor-surface-contract.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md), [workshop-build-hub-followup](../design/reference/workshop-build-hub-followup.md), [prep-view-model](../design/reference/prep-view-model.md), [domain-map](domain-map.md)
+
 ## 2026-06-27 — Hero actions and skill-tree unlocks share one Progression/Automation contract
 
 - **Статус:** accepted
