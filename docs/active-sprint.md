@@ -15,79 +15,133 @@
 
 ## Текущий спринт
 
-Доменная миграция (slices A-K) завершена. Следующий пакет — продуктовые ворота перед внешним показом: три спринта по открытым 🔴/🟡 пунктам фидбека, сгруппированным по кластерам ступени воронки. Источник приоритизации — [feedback-log](feedback-log.md) (перечитан целиком) + [launch-plan](launch-plan.md) (ворота валидации хука).
+Следующий пакет — полный перенос player-facing copy в Text/Copy domain перед
+широким RU-показом. Предыдущий [text-input-domain](design/reference/text-input-domain.md)
+закрыл только hotkey/action copy; [text-registry-and-plain-language](design/backlog/text-registry-and-plain-language.md)
+остаётся продуктовым контекстом, а архитектурный контракт разработки теперь в
+[text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`.
 
-Спринты идут строго последовательно: Sprint 51 правит copy, который Sprint 50 делает видимым; Sprint 52 правит баланс/progression, который зависит от стабильного editor. Каждый — отдельный worktree.
+Спринты идут строго последовательно: каждый сужает allowlist и переносит один
+класс строк. Один спринт = один worktree и одна dev-ветка.
 
-### Sprint 50 — Editor/automation trust
+### Sprint 54 — Text domain foundation
 
-**Цель:** убрать главный разрыв на `→редактор → авто-победа`: игрок видит работу скрипта и доверяет ему.
+**Цель:** создать Text/Copy domain entrypoint, inventory и report-mode scanner,
+не пытаясь перенести весь runtime одним изменением.
 
-**Design-doc:** [editor-automation-trust](design/active/editor-automation-trust.md) — `needs-architecture`
+**Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
 
-- [x] **50.1: Стабильный battle flow panel (F-78)** — `#battle-script-panel` шире 250px; reject note в зарезервированной зоне, не меняет высоту row; `tickBattleScriptHighlights` не прыгает каждый тик. Затронутые файлы: `index.html`, `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts`.
-- [x] **50.2: Рабочий first automation overlay (F-79)** — `scrollIntoView` для target перед показом рамки; убрать двойное затемнение; временное расширение `#bottom-bar` на время lesson. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `index.html`.
-- [x] **50.3: Analyzer quick-fix и fallback consistency (F-80)** — default rule `any_enemy exists → attack` (вместо `current_enemy`); warning «нет fallback» с кнопкой quick-fix «Атаковать любого врага». Затронутые файлы: `src/core/scriptRuleAnalyzer.ts`, `src/core/ruleTemplates.ts`, `src/ui/scriptEditorControls.ts`.
-- [x] **50.4: Диагностика «почему правило не сработало» (F-57/F-28)** — в explanation panel список rejected candidates с reason label; reject reason рядом с правилом в flow view; статическая диагностика «этот герой не владеет скиллом X». Затронутые файлы: `src/ui/flowRenderer.ts`, `src/ui/uiManager.ts`, `src/core/scriptRuleAnalyzer.ts`.
-- [x] **50.5: Priority label + editor ergonomics (F-71, F-74, F-75)** — priority label обновляется инкрементально при смене selector; autogrow suggestion chip для занятого action; suggestion chips content-width. Затронутые файлы: `src/ui/scriptEditorControls.ts`.
-- [x] **50.6: Action наследует цель из условия (F-41)** — `createActionCandidate` для `attack`/`use_skill` использует target из condition match, не из `TargetComponent`. Проверить, что не ломает parallel-default-rule-semantics (Sprint 49). Затронутые файлы: `src/core/scriptEngine.ts`, `src/core/battleSystem.ts`.
-- [x] **50.7: Подтвердить закрытые F-76, F-77** — проверить E2E `sprint48` на script-tab highlight sync и combat log attached/collapsed; если проходят — отметить пункты проверено в feedback-log.
+- [ ] **54.1: Text registry contract** — завести `src/content/texts.ts` с
+  `TextId`, `text()`, `textf` и unit tests; при новом `src/content/` обновить
+  `docs/ARCHITECTURE.md`.
+- [ ] **54.2: Copy inventory report** — добавить `scripts/domain-text-copy-report.mjs`,
+  который группирует production string literals по зоне: shell/static UI,
+  content dictionaries, editor diagnostics, battle/result copy, narrative,
+  dev/debug exceptions.
+- [ ] **54.3: Report-mode guardrail** — добавить `npm run domain:text-copy-report`
+  без enforce; зафиксировать allowlist categories и первые deletion criteria.
+- [ ] **54.4: Минимальный shell slice** — перенести title/top-level shell/world-map
+  sample strings через registry, чтобы доказать `data-text-id`/selector contract.
+- [ ] **54.5: Тестовые селекторы** — для мигрированного slice заменить хрупкие
+  E2E exact-text checks на `data-text-id` или semantic selectors там, где
+  формулировка не является предметом теста.
 
-### Тест-кейсы Sprint 50
+### Тест-кейсы Sprint 54
 
-- [x] Во время боя flow panel не прыгает: reject note в зарезервированной зоне.
-- [x] `#battle-script-panel` шире 250px, переносов строк меньше.
-- [x] First automation overlay: target виден без скролла, нет двойного затемнения, скролл не лагает.
-- [x] Analyzer warning «нет fallback» предлагает quick-fix; после применения warning снимается.
-- [x] Default rule снимает warning без ручных действий.
-- [x] Если правило matched, но action rejected — в explanation panel видна понятная причина.
-- [x] Priority label обновляется сразу при смене selector.
-- [x] Suggestion chips по ширине контента, «Применить» рядом.
-- [x] Условие `враг класса маг существует → атаковать` направляет атаку в мага (если не ломает Sprint 49).
-
----
-
-### Sprint 51 — Copy & hotkeys cleanup
-
-**Цель:** убрать технические термины и stale hotkey copy перед внешним показом.
-
-**Design-doc:** [copy-hotkeys-cleanup](design/reference/copy-hotkeys-cleanup.md) — `done`
-
-- [x] **51.1: Analyzer/flow copy — убрать жаргон (F-81, F-83)** — «arbitration»/«resolver»/«v3» → понятные русские объяснения в `scriptRuleAnalyzer.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`.
-- [x] **51.2: Hotkey copy audit (F-67, F-68, F-69)** — `index.html:#battle-hotkey-hint` placeholder вместо статичного text; `syncHotkeyCopy` расширить на все hotkey-hint элементы; аудит через grep.
-- [x] **51.3: Стат/термин consistency — минимальный проход (F-4)** — `ATK`/`DEF`/`HP`/`CD` → `Урон`/`Защита`/`Здоровье`/`восстановление` в player-facing descriptions. Полный registry — отдельный спринт.
-- [x] **51.4: E2E assertions** — добавить проверки отсутствия `arbitration`/`v3`/`resolver` в player-facing text.
-
-### Тест-кейсы Sprint 51
-
-- [x] В player-facing UI нет «arbitration», «resolver», «v3» (кроме compat migration banner).
-- [x] Analyzer warning про fallback читается по-русски.
-- [x] `#battle-hotkey-hint` при первой загрузке показывает актуальные клавиши из registry.
-- [x] E2E `sprint48` copy checks зелёные; новый assertion на отсутствие жаргона зелёный.
+- [ ] `text()` типизирует ids и не допускает неизвестный id в TS.
+- [ ] `textf` покрывает хотя бы один параметризованный пример без локального
+      string assembly в UI.
+- [ ] Copy inventory report выводит production файлы и категории без падения.
+- [ ] На title/world-map sample slice видны те же строки, но source теперь
+      registry + `data-text-id` для ключевого copy.
+- [ ] `npm run lint:docs`, `npm run lint:process`, `npm test`, `npm run build`
+      зелёные; targeted E2E по title/world-map зелёный.
 
 ---
 
-### Sprint 52 — Balance & progression gate
+### Sprint 55 — Static UI и content dictionaries
 
-**Цель:** сгладить стену сложности и направить игрока к усилению.
+**Цель:** перенести стабильные словари и статичный shell copy, не трогая runtime
+семантику боя/скриптов.
 
-**Design-doc:** [balance-progression-gate](design/active/balance-progression-gate.md) — `needs-architecture`
+**Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
 
-- [x] **52.1: Смягчить L2 (F-27)** — снизить Лекарь heal или кулдаун; свериться с `chapter1-l2-onboarding-balance.md`. Затронутые файлы: `src/core/levelManager.ts`.
-- [x] **52.2: Progression gate перед Крепостью (F-53, F-32)** — `defeatHint` Крепости упоминает Мастерскую/Арену; narrative подсказка перед первым сложным уровнем; `primaryLabel` «В мастерскую» при 2+ проигрышах. Затронутые файлы: `src/core/levelManager.ts`, `src/core/roster.ts`, `src/core/narrativeManager.ts`.
-- [x] **52.3: Primary CTA после боя (F-54)** — `primaryButton` визуально доминантный; secondary кнопки secondary styling; подсказка под «К следующему бою» про Мастерскую/Арену. Затронутые файлы: `src/ui/postBattleOverlay.ts`.
-- [x] **52.4: Старт боя без скролла prep (F-55)** — `startBtn` sticky/всегда виден; проверить, что устаревшая «Запустить» убрана. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `index.html`.
-- [x] **52.5: Стабилизация скролла prep (F-11)** — сохранять/восстанавливать `scrollTop` при `render()`/смене персонажа; видимый scrollbar styling. Затронутые файлы: `src/ui/arenaPrepScreen.ts`, `src/ui/nodeEditor.ts`, `index.html`.
+- [ ] **55.1: Терминологический словарь** — закрепить `приём`/`умение`,
+  `здоровье`, `урон`, `защита`, `восстановление`, status labels и compact labels.
+- [ ] **55.2: Content dictionaries** — перенести names/descriptions для stats,
+  statuses, skills, equipment, heroes/enemies, world-map nodes и rule templates
+  в Text/Copy registry или token-backed adapter.
+- [ ] **55.3: Static UI surfaces** — перенести `index.html`, title, world map,
+  top/bottom bars, feedback shell и sandbox/endless static labels.
+- [ ] **55.4: Registry coverage tests** — добавить tests, которые проверяют
+  наличие ключевых ids и отсутствие raw technical terms в registry.
 
-### Тест-кейсы Sprint 52
+### Тест-кейсы Sprint 55
 
-- [x] L2: новичок проходит без обязательного приоритета.
-- [x] Перед Крепостью — подсказка про Мастерскую/Арену.
-- [x] При 2+ проигрышах — primary CTA «В мастерскую».
-- [x] После боя primary CTA визуально доминирует.
-- [x] Кнопка «В бой» в prep всегда видна без скролла.
-- [x] Смена персонажа в prep не сбрасывает скролл.
-- [x] Scrollbar виден в prep-панелях.
+- [ ] В migrated static/content surfaces нет локальных player-facing строк вне
+      allowlist.
+- [ ] В registry нет `ATK/DEF/HP/CD`, raw `marked/poison/shield`, "скилл" без
+      выбранного правила.
+- [ ] Names/descriptions не меняют gameplay ids, save schema и balance.
+- [ ] `npm test`, `npm run build`, targeted E2E title/world-map/sandbox зелёные.
+
+---
+
+### Sprint 56 — Editor, automation diagnostics и battle copy
+
+**Цель:** перенести самые рискованные динамические строки без изменения
+ScriptEngine, arbitration/debug contract и ручного input routing.
+
+**Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
+
+- [ ] **56.1: Analyzer/suggestions copy** — `scriptRuleAnalyzer`, rule templates,
+  apply labels и warnings получают text ids/functions.
+- [ ] **56.2: Flow/debug copy** — `flowRenderer`, `scriptEditorControls`,
+  `nodeEditor` и battle explanation labels получают registry-backed copy.
+- [ ] **56.3: Battle/manual hints** — battle hints, tooltip copy, combat log
+  player-facing fragments и hotkey helper copy согласованы с Text/Copy domain;
+  `inputSystem` остаётся owner-ом physical codes.
+- [ ] **56.4: E2E cleanup** — editor/battle tests ищут semantic hooks или
+  intentionally stable text ids вместо случайной фразы.
+
+### Тест-кейсы Sprint 56
+
+- [ ] Analyzer quick-fix/fallback warnings читаются как раньше, но строки идут
+      через registry.
+- [ ] Flow view показывает selected/rejected reasons без raw internal labels.
+- [ ] Manual battle hotkeys продолжают работать по `e.code`; copy не меняет
+      routing.
+- [ ] `sprint43`/`sprint48`/editor targeted E2E зелёные.
+
+---
+
+### Sprint 57 — Prep/result/workshop copy и enforcement
+
+**Цель:** закрыть оставшиеся active UI surfaces, сузить allowlist и сделать
+`lint:texts` обязательным guardrail.
+
+**Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
+
+- [ ] **57.1: Prep/result/workshop surfaces** — `arenaPrepScreen`,
+  `prepSharedControls`, `postBattleOverlay`, `postBattleRewards`,
+  `workshopScreen`, `equipmentScreen`, `skillTreeScreen` переводят copy на
+  Text/Copy registry.
+- [ ] **57.2: Narrative tokens** — `narrativeManager` получает text ids/tokens;
+  редактура реплик остаётся в registry, flow событий не меняется.
+- [ ] **57.3: Enforce scanner** — добавить `scripts/domain-text-copy-scan.mjs`,
+  `npm run lint:texts` и подключить к `lint:process`; allowlist только для
+  dev/debug/test/deprecated paths с owner note.
+- [ ] **57.4: Final QA** — пройти title → world map → prep → battle → editor →
+  post-battle → workshop и проверить отсутствие технического жаргона.
+
+### Тест-кейсы Sprint 57
+
+- [ ] `npm run lint:texts` зелёный и включён в `lint:process`.
+- [ ] Active production UI не содержит player-facing кириллические строки вне
+      Text/Copy registry и narrow allowlist.
+- [ ] Новичковый проход L1-L4 не показывает `v3`, raw statuses, `ATK/DEF/HP/CD`
+      и "скилл" вне выбранного правила.
+- [ ] Полный `npm run test:e2e` зелёный на fresh Vite.
 
 ---
 
@@ -95,11 +149,14 @@
 
 | Спринт | Зависит от | Общие файлы | Worktree |
 |--------|-----------|-------------|----------|
-| 50 | — | `uiManager.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`, `scriptEngine.ts`, `index.html` | `feat/sprint-50` |
-| 51 | 50 | `scriptRuleAnalyzer.ts`, `flowRenderer.ts`, `scriptEditorControls.ts`, `hotkeys.ts`, `index.html` | `feat/sprint-51` (ребейз на 50) |
-| 52 | 51 | `levelManager.ts`, `postBattleOverlay.ts`, `arenaPrepScreen.ts`, `index.html` | `feat/sprint-52` (ребейз на 51) |
+| 54 | — | `package.json`, `scripts/*`, `src/content/*`, `index.html`, `worldMapScreen.ts`, `titleScreen.ts` | `codex/text-domain-foundation` |
+| 55 | 54 | `texts.ts`, `worldMap.ts`, `equipment.ts`, `roster.ts`, `skillTree.ts`, `ruleTemplates.ts`, `index.html` | `codex/text-domain-content-dictionaries` |
+| 56 | 55 | `scriptRuleAnalyzer.ts`, `scriptEditorControls.ts`, `flowRenderer.ts`, `nodeEditor.ts`, `hotkeys.ts`, `inputSystem.ts` | `codex/text-domain-editor-battle-copy` |
+| 57 | 56 | `arenaPrepScreen.ts`, `postBattleRewards.ts`, `postBattleOverlay.ts`, `workshopScreen.ts`, `equipmentScreen.ts`, `skillTreeScreen.ts`, `narrativeManager.ts`, `scripts/*`, `package.json` | `codex/text-domain-enforcement` |
 
-Строго последовательно: 51 правит copy, который 50 делает видимым; 52 правит баланс/progression, который зависит от стабильного editor. Финальное сведение — в `feat/sprints-50-52`.
+Строго последовательно: Sprint 54 создаёт контракт и inventory; Sprint 55
+переносит стабильные словари; Sprint 56 трогает редактор/бой после словаря
+терминов; Sprint 57 включает enforcement только после сокращения allowlist.
 
 ## Архитектурное планирование: миграция на доменную схему
 
