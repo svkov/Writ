@@ -1029,7 +1029,7 @@ class LevelManager {
     this.assignTargetsForWave(enemies);
     replayRecorder.registerParticipants(enemies.map(entity => ({
       entityId: entity.id,
-      name: ecs.getComponent<NameComponent>(entity, 'name')?.name ?? entity.id,
+      name: ecs.getComponent<NameComponent>(entity, 'name')?.name ?? text('battle.log.fallback.target'),
       side: 'enemy' as const,
       maxHp: ecs.getComponent<HealthComponent>(entity, 'health')?.max ?? 0,
       charId: ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId,

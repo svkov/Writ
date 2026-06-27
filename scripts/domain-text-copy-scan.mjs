@@ -6,11 +6,14 @@ import ts from 'typescript';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Owner: Text/Copy domain, Sprint 57 enforcement scope.
-// These are active player-facing prep/result/workshop/narrative surfaces.
+// These are active player-facing shell/prep/result/workshop/narrative/editor surfaces.
 // levelManager is included because it owns active level objectives, enemy
 // display cards, result hints and fallback overlays.
-// The deprecated preparationScreen, tests, dev galleries and debug/report scripts
-// stay out of enforce scope; they are covered by domain:text-copy-report inventory.
+// Sprint 58 expands this only to report-triaged surfaces that have low scanner
+// noise: title/world/sandbox/feedback shell, uiManager and shared editor
+// controls. The deprecated preparationScreen, tests, dev galleries, replay
+// copy and storage metadata stay out of enforce scope; they are covered by
+// domain:text-copy-report owner notes.
 const enforcedFiles = [
   'src/main.ts',
   'src/core/levelManager.ts',
@@ -20,10 +23,17 @@ const enforcedFiles = [
   'src/ui/arenaPrepScreen.ts',
   'src/ui/dialogueBox.ts',
   'src/ui/equipmentScreen.ts',
+  'src/ui/feedbackButton.ts',
+  'src/ui/heroPortraits.ts',
   'src/ui/postBattleOverlay.ts',
   'src/ui/prepSharedControls.ts',
+  'src/ui/sandboxScreen.ts',
+  'src/ui/scriptEditorControls.ts',
   'src/ui/skillTreeScreen.ts',
+  'src/ui/titleScreen.ts',
+  'src/ui/uiManager.ts',
   'src/ui/workshopScreen.ts',
+  'src/ui/worldMapScreen.ts',
 ];
 
 const bannedTokenPattern = /\b(?:ATK|DEF|HP|CD|v3|LEVEL UP)\b/;
@@ -82,6 +92,25 @@ function isTextRegistryId(node) {
   return textRegistryFunctions.has(parent.expression.text);
 }
 
+function isDataTextIdAssignment(node) {
+  if (!/^[a-z][\w]*(?:\.[\w]+)+$/.test(node.text)) return false;
+
+  let current = node.parent;
+  while (current) {
+    if (
+      ts.isBinaryExpression(current) &&
+      current.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(current.left) &&
+      current.left.name.text === 'textId'
+    ) {
+      return true;
+    }
+    if (ts.isStatement(current)) return false;
+    current = current.parent;
+  }
+  return false;
+}
+
 function isConsoleDiagnostic(node) {
   let current = node.parent;
   while (current) {
@@ -111,6 +140,7 @@ function isRuntimeMechanicLiteral(node) {
 function shouldScanLiteral(node) {
   if (isImportSpecifier(node)) return false;
   if (isTextRegistryId(node)) return false;
+  if (isDataTextIdAssignment(node)) return false;
   if (isConsoleDiagnostic(node)) return false;
   if (isRuntimeMechanicLiteral(node)) return false;
   return true;
