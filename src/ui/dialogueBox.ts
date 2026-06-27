@@ -1,3 +1,5 @@
+import { text } from '../content/texts';
+
 type DialogueLine = {
   speaker: string;
   text: string;
@@ -5,9 +7,9 @@ type DialogueLine = {
 
 const SPEAKER_NAMES: Record<string, string> = {
   narrator: '',
-  archer:  'Лира',
-  healer:  'Фрея',
-  paladin: 'Эйтан',
+  archer: text('dialogue.speaker.archer'),
+  healer: text('dialogue.speaker.healer'),
+  paladin: text('dialogue.speaker.paladin'),
 };
 
 export function showDialogue(lines: DialogueLine[]): Promise<void> {
@@ -35,7 +37,7 @@ export function showDialogue(lines: DialogueLine[]): Promise<void> {
       textEl.style.fontStyle = isNarrator ? 'italic' : 'normal';
       textEl.style.color = isNarrator ? '#bbb' : '#eee';
       textEl.textContent = line.text;
-      nextBtn.textContent = index < lines.length - 1 ? 'Далее →' : 'Закрыть';
+      nextBtn.textContent = index < lines.length - 1 ? text('dialogue.next') : text('dialogue.close');
     }
 
     function advance() {

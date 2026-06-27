@@ -2,6 +2,7 @@ import type { EquipmentItem } from './equipment';
 import type { BattleSummary } from './battleSummary';
 import type { EntityBattleStats, LevelObjective, ObjectiveStatus } from './combatStats';
 import type { CharacterDef } from './roster';
+import { text, textf } from '../content/texts';
 
 interface PostBattleLootResolution {
   autoGrantedItems: EquipmentItem[];
@@ -168,13 +169,18 @@ function objectiveStatusById(summary: BattleSummary): Map<string, ObjectiveStatu
 
 function formatObjectiveReward(xpBonus: number, essenceBonus: number): string {
   const rewardBits: string[] = [];
-  if (xpBonus > 0) rewardBits.push(`+${xpBonus} XP`);
-  if (essenceBonus > 0) rewardBits.push(`+${essenceBonus} эсс.`);
+  if (xpBonus > 0) rewardBits.push(textf('result.objectiveReward.xp', { xpBonus }));
+  if (essenceBonus > 0) rewardBits.push(textf('result.objectiveReward.essence', { essenceBonus }));
   return rewardBits.join(' · ') || '—';
 }
 
 function formatLevelUpText(levelUp: Omit<RewardLevelUpSummary, 'text'>): string {
-  return `Ур. ${levelUp.newLevel} · +${levelUp.hpGain} Здоровье · +${levelUp.atkGain} Урон · +${levelUp.defGain} Защита · +1 очко скиллов`;
+  return textf('result.levelUp', {
+    level: levelUp.newLevel,
+    hpGain: levelUp.hpGain,
+    damageGain: levelUp.atkGain,
+    defenseGain: levelUp.defGain,
+  });
 }
 
 function formatUnlockText(def: CharacterDef): string {
@@ -329,18 +335,24 @@ export function buildRewardSummaryViewModel(
     replayAvailable: plan.replayAvailable,
     celebration: flow.celebration ? { ...flow.celebration } : undefined,
     rewards: {
-      xpLine: `XP: ${plan.rewards.xp}${plan.rewards.xpBonus > 0 ? ` (+${plan.rewards.xpBonus} за задачи)` : ''}`,
-      essenceLine: `Эссенция: ${plan.rewards.essence}${plan.rewards.essenceBonus > 0 ? ` (+${plan.rewards.essenceBonus} за задачи)` : ''}`,
+      xpLine: textf('result.xpLine', { xp: plan.rewards.xp, xpBonus: plan.rewards.xpBonus }),
+      essenceLine: textf('result.essenceLine', {
+        essence: plan.rewards.essence,
+        essenceBonus: plan.rewards.essenceBonus,
+      }),
     },
     growth: {
       hasEntries: hasGrowth,
       emptyText: plan.outcome === 'victory'
-        ? 'Новых уровней или открытий после боя не было.'
-        : 'Сфокусируйся на задачах и трофеях, чтобы зайти в бой сильнее.',
+        ? text('result.growth.emptyVictory')
+        : text('result.growth.emptyDefeat'),
       automationUnlockedText: application.automationUnlocked
-        ? 'Автоматизация открыта: на следующем бою доступны скрипты и авто-режим.'
+        ? text('result.growth.automationUnlocked')
         : null,
-      levelUpLines: application.levelUps.map(levelUp => `${levelUp.characterName}: ${levelUp.text}`),
+      levelUpLines: application.levelUps.map(levelUp => textf('result.levelUpLine', {
+        characterName: levelUp.characterName,
+        text: levelUp.text,
+      })),
       unlockedCharLines: application.unlockedChars.map(formatUnlockText),
     },
     loot: {
@@ -348,19 +360,19 @@ export function buildRewardSummaryViewModel(
       grantedItems: [...application.autoGrantedLootItems],
       choiceItems: [...plan.loot.choiceItems],
       selectedItemId: plan.loot.defaultChoiceItemId,
-      emptyText: 'В этом бою трофея не было.',
-      choiceHint: 'Выбери трофей здесь. По умолчанию отмечен первый вариант.',
+      emptyText: text('result.loot.empty'),
+      choiceHint: text('result.loot.choiceHint'),
     },
     objectives: {
       rows: plan.objectives.map(objective => ({ ...objective })),
-      emptyText: 'Дополнительных задач на этом уровне не было.',
+      emptyText: text('result.objectives.empty'),
     },
     nextStep: {
       label: flow.nextStep?.label ?? flow.primaryLabel,
       description: flow.nextStep?.description ?? (plan.outcome === 'victory'
-        ? 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.'
-        : 'Разбери статистику, скорректируй план и попробуй ещё раз.'),
-      ctaText: `Primary CTA: ${flow.primaryLabel}`,
+        ? text('result.nextStep.victory')
+        : text('result.nextStep.defeat')),
+      ctaText: textf('result.primaryCta', { label: flow.primaryLabel }),
     },
   };
 }

@@ -71,7 +71,7 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
       {
         name: 'Маршал бездны',
         roleLabel: 'Фазовый босс',
-        summary: 'Меняет стойку по HP: сначала жжёт, потом уходит в summon+shield, а в финале травит.',
+        summary: 'Меняет стойку по здоровью: сначала жжёт, потом уходит в призыв и щит, а в финале травит.',
         focusHint: 'Смотри на текущую фазу и меняй тип ответа по уязвимости босса.',
         count: 1,
         hp: 430,
@@ -81,7 +81,7 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
         attackType: 'magic',
         rank: 'boss',
         tactics: [
-          'Меняет стойку по HP: burn → summon+shield → poison',
+          'Меняет стойку по здоровью: горение → призыв и щит → яд',
           'В каждой фазе уязвим к своему типу контр-атаки',
         ],
         weaknesses: ['Подстраивать фокус по фазе', 'Срывать щит до бурста'],
@@ -96,14 +96,14 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
 
     const freshBoss = getLevelEncounterViewModel(10).enemies[0];
     expect(freshBoss.tactics).toEqual([
-      'Меняет стойку по HP: burn → summon+shield → poison',
+      'Меняет стойку по здоровью: горение → призыв и щит → яд',
       'В каждой фазе уязвим к своему типу контр-атаки',
     ]);
     expect(freshBoss.weaknesses).toEqual(['Подстраивать фокус по фазе', 'Срывать щит до бурста']);
 
     const fromLookup = encounter.getByDisplayName('Маршал бездны');
     expect(fromLookup?.tactics).toEqual([
-      'Меняет стойку по HP: burn → summon+shield → poison',
+      'Меняет стойку по здоровью: горение → призыв и щит → яд',
       'В каждой фазе уязвим к своему типу контр-атаки',
     ]);
     expect(fromLookup?.weaknesses).toEqual(['Подстраивать фокус по фазе', 'Срывать щит до бурста']);

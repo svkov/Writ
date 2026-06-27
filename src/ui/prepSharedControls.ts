@@ -1,4 +1,5 @@
 import type { EnemyViewModel } from '../core/enemyViewModel';
+import { text, textf } from '../content/texts';
 
 /**
  * Единственный builder карточки угрозы для аренa-prep и sandbox-prep.
@@ -16,7 +17,7 @@ export function createThreatCard(
   options: { displayName?: string } = {},
 ): HTMLElement {
   const { displayName } = options;
-  const heading = mode === 'scene' ? 'УГРОЗА НА АРЕНЕ' : enemy.name;
+  const heading = mode === 'scene' ? text('prep.threat.sceneTitle') : enemy.name;
   const name = displayName ?? enemy.name;
 
   if (mode === 'scene') {
@@ -31,14 +32,14 @@ export function createThreatCard(
         <div style="font-size:11px;font-weight:bold;color:#f0c36a;text-transform:uppercase;letter-spacing:.06em;">${enemy.roleLabel}</div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;">
-        <div style="padding:8px;border-radius:10px;background:#131c29;border:1px solid #243244;"><div style="font-size:10px;color:#7a8ea9;">HP</div><div style="font-size:15px;font-weight:bold;">${enemy.hp}</div></div>
-        <div style="padding:8px;border-radius:10px;background:#131c29;border:1px solid #243244;"><div style="font-size:10px;color:#7a8ea9;">ATK</div><div style="font-size:15px;font-weight:bold;">${enemy.atk}</div></div>
-        <div style="padding:8px;border-radius:10px;background:#131c29;border:1px solid #243244;"><div style="font-size:10px;color:#7a8ea9;">DEF</div><div style="font-size:15px;font-weight:bold;">${enemy.def}</div></div>
+        <div style="padding:8px;border-radius:10px;background:#131c29;border:1px solid #243244;"><div data-text-id="stat.health.compact" style="font-size:10px;color:#7a8ea9;">${text('stat.health.compact')}</div><div style="font-size:15px;font-weight:bold;">${enemy.hp}</div></div>
+        <div style="padding:8px;border-radius:10px;background:#131c29;border:1px solid #243244;"><div data-text-id="stat.damage.compact" style="font-size:10px;color:#7a8ea9;">${text('stat.damage.compact')}</div><div style="font-size:15px;font-weight:bold;">${enemy.atk}</div></div>
+        <div style="padding:8px;border-radius:10px;background:#131c29;border:1px solid #243244;"><div data-text-id="stat.defense.compact" style="font-size:10px;color:#7a8ea9;">${text('stat.defense.compact')}</div><div style="font-size:15px;font-weight:bold;">${enemy.def}</div></div>
       </div>
       <div style="font-size:13px;line-height:1.55;color:#d7e5f5;margin-top:12px;">${enemy.summary}</div>
       ${enemy.focusHint ? `<div style="font-size:12px;font-weight:bold;color:#8fd3ff;margin-top:10px;">${enemy.focusHint}</div>` : ''}
       <div style="margin-top:12px;font-size:11px;color:#92a8c2;line-height:1.55;">
-        ${(enemy.tactics.length > 0 ? `Способности: ${enemy.tactics.join(' · ')}` : '')}
+        ${(enemy.tactics.length > 0 ? textf('prep.threat.tactics', { tactics: enemy.tactics.join(' · ') }) : '')}
       </div>
     `;
     return card;

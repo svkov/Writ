@@ -50,7 +50,7 @@ import {
   getHeroSelectionHintCopy,
   getManualControlDebugCopy,
 } from './core/hotkeys';
-import { syncTextElements, text } from './content/texts';
+import { syncTextElements, text, textf } from './content/texts';
 
 const app = new Application();
 
@@ -91,12 +91,12 @@ function focusPartyMember(charId: string) {
 
 function getAutomationLockReason(levelId: number): string {
   if (levelId === 1) {
-    return 'Сначала честный ручной бой одним героем. После победы к отряду присоединится Фрея, но скрипты ещё останутся закрыты.';
+    return textf('main.automationLock.level1', {});
   }
   if (levelId < 4) {
-    return `Отряд уже больше одного героя: ${getHeroSelectionHintCopy()}. Автоматизация откроется после ещё нескольких ручных боёв.`;
+    return textf('main.automationLock.mid', { hint: getHeroSelectionHintCopy() });
   }
-  return `Последний ручной бой перед автоматизацией: ${getHeroSelectionHintCopy()} и почувствуй, какие решения хочется отдать скриптам. После победы откроется авто-режим.`;
+  return textf('main.automationLock.final', { hint: getHeroSelectionHintCopy() });
 }
 
 async function init() {
@@ -145,7 +145,7 @@ async function init() {
   // Подсказка при первой смерти союзника
   battleSystem.onAllyDefeated = () => tooltipSystem.show(
     'first_death',
-    'Потерял союзника! На экране подготовки можно дать Лекарю скрипт лечения.',
+    text('main.tooltip.firstDeath'),
   );
 
   // Когда кликают по союзнику — переключаем UI на его скрипт и навыки
@@ -278,7 +278,7 @@ async function init() {
         openWorkshop: async (workshopOptions) => {
           uiManager.setScreen('workshop', node.levelId);
           await showWorkshopScreen({
-            closeLabel: '← К арене',
+            closeLabel: text('workshop.close.arena'),
             initialSection: workshopOptions?.initialSection,
             initialCharId: workshopOptions?.initialCharId,
           });
@@ -354,7 +354,7 @@ async function init() {
       openWorkshop: async (workshopOptions) => {
         uiManager.setScreen('workshop', node.levelId);
         await showWorkshopScreen({
-          closeLabel: '← К арене',
+          closeLabel: text('workshop.close.arena'),
           initialSection: workshopOptions?.initialSection,
           initialCharId: workshopOptions?.initialCharId,
         });
@@ -407,7 +407,7 @@ async function init() {
       pendingAutoMode = true;
       uiManager.setTimeScale(config.speed);
       levelManager.configureSandbox(true, config.autoRestart);
-      levelManager.loadLevel(config.enemySetup, config.selectedCharIds, 'Тест-стенд', '');
+      levelManager.loadLevel(config.enemySetup, config.selectedCharIds, text('sandbox.title'), '');
       return;
     }
     await startNodeWithPrep(selection);
@@ -514,13 +514,13 @@ async function init() {
       uiManager.enterBattleMode(
         async () => {
           if (levelManager.battleEnded) return;
-          if (!window.confirm('Выйти из боя? Прогресс не сохранится.')) return;
+          if (!window.confirm(text('main.confirm.exitBattle'))) return;
           levelManager.abortBattle();
           await goToWorldMap();
         },
         () => {
           if (levelManager.battleEnded) return;
-          if (!window.confirm('Начать уровень заново?')) return;
+          if (!window.confirm(text('main.confirm.restartLevel'))) return;
           levelManager.abortBattle();
           levelManager.restartLevel();
         },
@@ -570,7 +570,7 @@ async function init() {
     onOpenWorkshop: async (workshopOptions) => {
       uiManager.setScreen('workshop', levelManager.currentLevel);
       await showWorkshopScreen({
-        closeLabel: '← К следующему бою',
+        closeLabel: text('workshop.close.nextBattle'),
         initialSection: workshopOptions?.initialSection,
         initialCharId: workshopOptions?.initialCharId,
       });

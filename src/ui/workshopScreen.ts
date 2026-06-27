@@ -6,6 +6,7 @@ import { canUnlock, describeSkillNode, getTree, type SkillNode } from '../core/s
 import { createCharacterPreview } from './characterPreview';
 import { createEquipmentPanel, getCharacterEquipmentUpgradeHint } from './equipmentScreen';
 import { renderSkillTree } from './skillTreeScreen';
+import { text, textf } from '../content/texts';
 
 type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'recruits';
 type VisibleWorkshopSection = Exclude<WorkshopSection, 'recruits'>;
@@ -17,16 +18,16 @@ export interface WorkshopScreenOptions {
 }
 
 const SECTION_LABELS: Record<VisibleWorkshopSection, string> = {
-  characters: 'Герой',
-  skills: 'Навыки',
-  equipment: 'Экипировка',
+  characters: text('workshop.section.characters'),
+  skills: text('workshop.section.skills'),
+  equipment: text('workshop.section.equipment'),
 };
 
 const CLASS_LABELS = {
-  archer: 'Стрелок',
-  support: 'Поддержка',
-  mage: 'Маг',
-  warrior: 'Воин',
+  archer: text('workshop.class.archer'),
+  support: text('workshop.class.support'),
+  mage: text('workshop.class.mage'),
+  warrior: text('workshop.class.warrior'),
 } as const;
 
 function toVisibleSection(section: WorkshopSection | undefined): VisibleWorkshopSection {
@@ -37,7 +38,7 @@ function toVisibleSection(section: WorkshopSection | undefined): VisibleWorkshop
 export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
   return new Promise(resolve => {
     const {
-      closeLabel = '← На карту',
+      closeLabel = text('workshop.close.map'),
       initialCharId,
       initialSection = 'characters',
     } = options;
@@ -65,10 +66,12 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     titleWrap.style.cssText = 'display:flex;flex-direction:column;gap:4px;flex:1;';
     const title = document.createElement('div');
     title.style.cssText = 'font-size:22px;font-weight:bold;color:#f1c40f;letter-spacing:.04em;';
-    title.textContent = 'МАСТЕРСКАЯ';
+    title.textContent = text('workshop.title');
+    title.dataset.textId = 'workshop.title';
     const subtitle = document.createElement('div');
     subtitle.style.cssText = 'font-size:12px;color:#7890ac;';
-    subtitle.textContent = 'После боя здесь должен быть один понятный шаг: усилить героя и вернуться в цикл.';
+    subtitle.textContent = text('workshop.subtitle');
+    subtitle.dataset.textId = 'workshop.subtitle';
     titleWrap.append(title, subtitle);
     header.appendChild(titleWrap);
 
@@ -114,7 +117,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     let recruitPanelOpen = initialSection === 'recruits';
 
     function refreshEssence() {
-      essenceBadge.textContent = `Эссенция: ${roster.getEssence()}`;
+      essenceBadge.textContent = textf('workshop.essence', { amount: roster.getEssence() });
     }
 
     function getActionablesByChar() {
@@ -193,25 +196,25 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     function getEquipmentSummary(charId: string): string {
       const equipped = roster.getEquippedItems(charId);
-      if (equipped.length === 0) return 'Без экипировки';
+      if (equipped.length === 0) return text('workshop.emptyEquipment');
       return equipped.map(item => item.name).join(' · ');
     }
 
     function getNodeRequirement(charId: string, node: SkillNode): string {
       const state = roster.getState(charId);
       const tree = getTree(charId);
-      if (!state || !tree) return 'Герой недоступен';
-      if (state.unlockedNodes.includes(node.id)) return 'Уже изучено';
-      if (canUnlock(state, node.id)) return 'Можно изучить сейчас за 1 очко навыка';
-      if (state.skillPoints <= 0) return 'Нужно хотя бы 1 очко навыка';
+      if (!state || !tree) return text('workshop.requirement.heroUnavailable');
+      if (state.unlockedNodes.includes(node.id)) return text('workshop.requirement.learned');
+      if (canUnlock(state, node.id)) return text('workshop.requirement.available');
+      if (state.skillPoints <= 0) return text('workshop.requirement.needPoint');
       if (node.tier === 2) {
         const branch = tree.branches.find(candidate => candidate.id === node.branch);
         const prereq = branch?.nodes.find(candidate => candidate.tier === 1);
         if (prereq && !state.unlockedNodes.includes(prereq.id)) {
-          return `Сначала открой ${prereq.name}`;
+          return textf('workshop.requirement.prereq', { name: prereq.name });
         }
       }
-      return 'Пока недоступно';
+      return text('workshop.requirement.locked');
     }
 
     function renderRoster() {
@@ -222,14 +225,15 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       const label = document.createElement('div');
       label.style.cssText = 'font-size:10px;font-weight:bold;color:#576980;letter-spacing:.08em;padding:0 6px 4px;';
-      label.textContent = 'РОСТЕР';
+      label.textContent = text('workshop.roster.title');
+      label.dataset.textId = 'workshop.roster.title';
       leftPanel.appendChild(label);
 
       const note = document.createElement('div');
       note.style.cssText = 'font-size:12px;color:#8da0ba;line-height:1.5;padding:0 6px 10px;';
       note.textContent = nextActionable
-        ? `Подсвечен следующий шаг: ${nextActionable.label}.`
-        : 'Свободных skill point или очевидных предметов нет.';
+        ? textf('workshop.roster.nextStep', { label: nextActionable.label })
+        : text('workshop.roster.noAction');
       leftPanel.appendChild(note);
 
       for (const state of roster.getUnlocked()) {
@@ -267,7 +271,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
         const level = document.createElement('span');
         level.style.cssText = 'font-size:11px;color:#8da0ba;';
-        level.textContent = `ур. ${state.level}`;
+        level.textContent = textf('workshop.level', { level: state.level });
         top.appendChild(level);
         button.appendChild(top);
 
@@ -279,12 +283,14 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         if (state.skillPoints > 0) {
           const badge = document.createElement('div');
           badge.style.cssText = 'font-size:11px;color:#f1c40f;margin-top:6px;';
-          badge.textContent = `✦ ${state.skillPoints} оч. навыка`;
+          badge.textContent = textf('workshop.skillPointsBadge', { count: state.skillPoints });
           button.appendChild(badge);
         } else if (heroActions.length > 0) {
           const badge = document.createElement('div');
           badge.style.cssText = 'font-size:11px;color:#8fd3ff;margin-top:6px;';
-          badge.textContent = heroActions[0].kind === 'equipment' ? 'Есть быстрый предмет' : 'Есть шаг в навыках';
+          badge.textContent = heroActions[0].kind === 'equipment'
+            ? text('workshop.badge.quickEquipment')
+            : text('workshop.badge.skillStep');
           button.appendChild(badge);
         }
 
@@ -309,14 +315,17 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       const addTitle = document.createElement('div');
       addTitle.style.cssText = 'font-size:15px;font-weight:800;';
-      addTitle.textContent = '+ Добавить';
+      addTitle.textContent = text('workshop.addRecruit.title');
       addBtn.appendChild(addTitle);
 
       const addHint = document.createElement('div');
       addHint.style.cssText = 'font-size:12px;color:#9fb2c9;line-height:1.5;margin-top:6px;';
       addHint.textContent = recruitOpportunity
-        ? `${recruitOpportunity.name} доступен за ${recruitOpportunity.recruitCost ?? 0} эсс.`
-        : 'Открывает доступных рекрутов без отдельной вкладки.';
+        ? textf('workshop.recruitAvailable', {
+          name: recruitOpportunity.name,
+          cost: recruitOpportunity.recruitCost ?? 0,
+        })
+        : text('workshop.addRecruit.hint');
       addBtn.appendChild(addHint);
       leftPanel.appendChild(addBtn);
     }
@@ -378,7 +387,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       const heading = document.createElement('div');
       heading.innerHTML = `
         <div style="font-size:30px;font-weight:bold;color:#fff;">${def.name}</div>
-        <div style="font-size:13px;color:#8fa4bf;margin-top:4px;">${CLASS_LABELS[def.characterClass]} · ур. ${state.level} · ${def.passiveName}</div>
+        <div style="font-size:13px;color:#8fa4bf;margin-top:4px;">${textf('workshop.heroSubtitle', { classLabel: CLASS_LABELS[def.characterClass], level: state.level, passiveName: def.passiveName })}</div>
       `;
       info.appendChild(heading);
 
@@ -386,17 +395,17 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         const quickPath = document.createElement('div');
         quickPath.dataset.workshopQuickPath = 'true';
         quickPath.style.cssText = 'padding:10px 12px;border-radius:12px;background:rgba(240,195,106,0.12);border:1px solid rgba(240,195,106,0.36);font-size:12px;color:#f7d774;line-height:1.55;';
-        quickPath.textContent = `Следующий шаг: ${actionable.label}`;
+        quickPath.textContent = textf('workshop.quickPath', { label: actionable.label });
         info.appendChild(quickPath);
       }
 
       const statsGrid = document.createElement('div');
       statsGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;';
       [
-        ['HP', `${Math.round(stats.maxHp)}`],
-        ['ATK', `${Math.round(stats.atk * 10) / 10}`],
-        ['DEF', `${Math.round(stats.def * 10) / 10}`],
-        ['КД', `${Math.round(stats.attackCooldown * 10) / 10}с`],
+        [text('stat.health.compact'), `${Math.round(stats.maxHp)}`],
+        [text('stat.damage.compact'), `${Math.round(stats.atk * 10) / 10}`],
+        [text('stat.defense.compact'), `${Math.round(stats.def * 10) / 10}`],
+        [text('stat.recovery.compact'), `${Math.round(stats.attackCooldown * 10) / 10}${text('term.seconds.short')}`],
       ].forEach(([labelText, valueText]) => {
         const tile = document.createElement('div');
         tile.style.cssText = 'padding:12px;border-radius:12px;background:#111927;border:1px solid #24364d;';
@@ -409,19 +418,19 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       summaryRow.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;';
       const gearCard = document.createElement('div');
       gearCard.style.cssText = 'padding:12px;border-radius:12px;background:#121b2b;border:1px solid #26374f;';
-      gearCard.innerHTML = `<div style="font-size:10px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">ЭКИПИРОВКА</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${getEquipmentSummary(charId)}</div>`;
+      gearCard.innerHTML = `<div data-text-id="workshop.hero.equipmentTitle" style="font-size:10px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${text('workshop.hero.equipmentTitle')}</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${getEquipmentSummary(charId)}</div>`;
       summaryRow.appendChild(gearCard);
 
       const passiveCard = document.createElement('div');
       passiveCard.style.cssText = 'padding:12px;border-radius:12px;background:#121b2b;border:1px solid #26374f;';
-      passiveCard.innerHTML = `<div style="font-size:10px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">ПАССИВКА</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${def.passiveDesc}</div>`;
+      passiveCard.innerHTML = `<div data-text-id="workshop.hero.passiveTitle" style="font-size:10px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${text('workshop.hero.passiveTitle')}</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${def.passiveDesc}</div>`;
       summaryRow.appendChild(passiveCard);
       info.appendChild(summaryRow);
 
       if (state.skillPoints > 0) {
         const skillPoints = document.createElement('div');
         skillPoints.style.cssText = 'font-size:12px;color:#f1c40f;';
-        skillPoints.textContent = `✦ Доступно очков навыка: ${state.skillPoints}`;
+        skillPoints.textContent = textf('workshop.skillPointsAvailable', { count: state.skillPoints });
         info.appendChild(skillPoints);
       }
 
@@ -439,12 +448,12 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       const roleCard = document.createElement('section');
       roleCard.style.cssText = 'padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;';
-      roleCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">РОЛЬ В БОЮ</div><div style="font-size:14px;color:#dce6f4;line-height:1.6;margin-top:8px;">${CLASS_LABELS[def.characterClass]}: ${def.quote}</div>`;
+      roleCard.innerHTML = `<div data-text-id="workshop.hero.roleTitle" style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${text('workshop.hero.roleTitle')}</div><div style="font-size:14px;color:#dce6f4;line-height:1.6;margin-top:8px;">${textf('workshop.roleBody', { classLabel: CLASS_LABELS[def.characterClass], quote: def.quote })}</div>`;
       content.appendChild(roleCard);
 
       const gearCard = document.createElement('section');
       gearCard.style.cssText = 'padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;';
-      gearCard.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">ПОЧЕМУ ЭТОТ ГЕРОЙ В ЦИКЛЕ</div><div style="font-size:14px;color:#dce6f4;line-height:1.6;margin-top:8px;">Следи за пассивкой и текущей экипировкой: после боя именно здесь видно, куда лучше вложить награду.</div>`;
+      gearCard.innerHTML = `<div data-text-id="workshop.hero.loopTitle" style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${text('workshop.hero.loopTitle')}</div><div data-text-id="workshop.hero.loopBody" style="font-size:14px;color:#dce6f4;line-height:1.6;margin-top:8px;">${text('workshop.hero.loopBody')}</div>`;
       content.appendChild(gearCard);
 
       container.appendChild(content);
@@ -454,7 +463,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       const headerCard = document.createElement('section');
       headerCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
       headerCard.dataset.workshopRosterScope = 'true';
-      headerCard.innerHTML = '<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">+ ДОБАВИТЬ В РОСТЕР</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Рекрут теперь добавляется прямо из ростера. После найма герой сразу появится слева и станет активным.</div>';
+      headerCard.innerHTML = `<div data-text-id="workshop.recruits.title" style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${text('workshop.recruits.title')}</div><div data-text-id="workshop.recruits.body" style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${text('workshop.recruits.body')}</div>`;
       container.appendChild(headerCard);
 
       const recruitList = document.createElement('div');
@@ -465,7 +474,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       if (lockedRecruits.length === 0) {
         const empty = document.createElement('div');
         empty.style.cssText = 'padding:16px;border-radius:14px;background:#101724;border:1px dashed #2f4056;color:#8fa4bf;font-size:13px;';
-        empty.textContent = 'Все доступные рекруты уже в ростере.';
+        empty.textContent = text('workshop.recruits.empty');
+        empty.dataset.textId = 'workshop.recruits.empty';
         recruitList.appendChild(empty);
         return;
       }
@@ -480,7 +490,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
         const top = document.createElement('div');
         top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;';
-        top.innerHTML = `<div><div style="font-size:17px;font-weight:bold;">${recruit.name}</div><div style="font-size:11px;color:#7f96b2;line-height:1.5;">${CLASS_LABELS[recruit.characterClass]} · ${recruit.passiveName}</div></div><div style="font-size:12px;color:#8fd3ff;font-weight:bold;">${recruit.recruitCost ?? 0} эсс.</div>`;
+        top.innerHTML = `<div><div style="font-size:17px;font-weight:bold;">${recruit.name}</div><div style="font-size:11px;color:#7f96b2;line-height:1.5;">${CLASS_LABELS[recruit.characterClass]} · ${recruit.passiveName}</div></div><div style="font-size:12px;color:#8fd3ff;font-weight:bold;">${textf('workshop.recruitCost', { cost: recruit.recruitCost ?? 0 })}</div>`;
         card.appendChild(top);
 
         const desc = document.createElement('div');
@@ -492,12 +502,14 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         actionRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
         const stateLabel = document.createElement('div');
         stateLabel.style.cssText = 'font-size:12px;color:#7f96b2;';
-        stateLabel.textContent = 'Добавить в ростер';
+        stateLabel.textContent = text('workshop.recruits.state');
+        stateLabel.dataset.textId = 'workshop.recruits.state';
         actionRow.appendChild(stateLabel);
 
         const hireBtn = document.createElement('button');
         hireBtn.dataset.recruitHire = recruit.id;
-        hireBtn.textContent = 'Нанять';
+        hireBtn.textContent = text('workshop.recruits.hire');
+        hireBtn.dataset.textId = 'workshop.recruits.hire';
         hireBtn.disabled = roster.getEssence() < (recruit.recruitCost ?? 0);
         hireBtn.style.cssText = [
           'border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:bold;',
@@ -530,7 +542,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       const topCard = document.createElement('section');
       topCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
-      topCard.innerHTML = `<div style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">НАВЫКИ</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">Выбери узел слева, чтобы увидеть payoff. Рекомендуемый узел отмечен как совет; любой доступный узел изучается за очко навыка.</div>`;
+      topCard.innerHTML = `<div data-text-id="workshop.skills.title" style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${text('workshop.skills.title')}</div><div data-text-id="workshop.skills.body" style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${text('workshop.skills.body')}</div>`;
       container.appendChild(topCard);
 
       const layout = document.createElement('div');
@@ -566,10 +578,10 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       if (activeNode) {
         const branchName = tree.branches.find(branch => branch.id === activeNode.branch)?.name ?? activeNode.branch;
         const stateLabel = state.unlockedNodes.includes(activeNode.id)
-          ? 'Изучено'
+          ? text('workshop.skillState.learned')
           : canUnlock(state, activeNode.id)
-            ? 'Можно изучить'
-            : 'Пока заблокировано';
+            ? text('workshop.skillState.available')
+            : text('workshop.skillState.locked');
 
         const heading = document.createElement('div');
         heading.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${branchName.toUpperCase()} · T${activeNode.tier}</div><div style="font-size:22px;font-weight:bold;color:#fff;margin-top:6px;">${activeNode.name}</div><div style="font-size:12px;color:#8fa4bf;margin-top:4px;">${stateLabel}</div>`;
@@ -591,7 +603,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         if (actionable?.kind === 'skill' && actionable.charId === charId && actionable.nodeId === activeNode.id) {
           unlockBtn.dataset.workshopActionableNode = 'true';
         }
-        unlockBtn.textContent = state.unlockedNodes.includes(activeNode.id) ? 'Узел уже изучен' : 'Изучить узел';
+        unlockBtn.textContent = state.unlockedNodes.includes(activeNode.id)
+          ? text('workshop.skillAction.learned')
+          : text('workshop.skillAction.learn');
         unlockBtn.disabled = !canUnlock(state, activeNode.id);
         unlockBtn.style.cssText = [
           'margin-top:auto',
@@ -626,7 +640,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       if (!selectedCharId) {
         const hint = document.createElement('div');
         hint.style.cssText = 'color:#4e627c;font-size:14px;text-align:center;margin-top:60px;';
-        hint.textContent = 'Выбери персонажа слева';
+        hint.textContent = text('workshop.emptySelection');
+        hint.dataset.textId = 'workshop.emptySelection';
         rightPanel.appendChild(hint);
         return;
       }

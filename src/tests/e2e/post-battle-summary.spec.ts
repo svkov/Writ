@@ -27,7 +27,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
           elapsedSec: 37,
           partyHp: { current: 170, max: 200 },
           primaryLabel: 'В мастерскую',
-          summaryLines: ['P1: Лекарь', 'Подсказка: после победы у Фреи есть очко навыка.'],
+          summaryLines: ['P1: Лекарь', 'Подсказка: после победы у Фреи есть очко умения.'],
           replayAvailable: false,
           rewards: {
             xpLine: 'XP: 50 (+15 за задачи)',
@@ -46,7 +46,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
             hasEntries: true,
             emptyText: 'Новых уровней или открытий после боя не было.',
             automationUnlockedText: null,
-            levelUpLines: ['Фрея: Ур. 2 · +8 Здоровье · +0.5 Урон · +0.5 Защита · +1 очко скиллов'],
+            levelUpLines: ['Фрея: Ур. 2 · +8 Здоровье · +0.5 Урон · +0.5 Защита · +1 очко умений'],
             unlockedCharLines: [],
           },
           loot: {
@@ -70,7 +70,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
           },
           nextStep: {
             label: 'Быстрый апгрейд готов',
-            description: 'Фрея: изучи следующий доступный узел в разделе «Навыки».',
+            description: 'Фрея: изучи следующий доступный узел в разделе «Умения».',
             ctaText: 'Primary CTA: В мастерскую',
           },
         },
@@ -95,7 +95,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
     await expect(page.locator('[data-postbattle-stats="true"]')).toContainText('Лира');
   });
 
-  test('если после победы есть очко навыка, primary CTA ведёт в Мастерскую', async ({ page }) => {
+  test('если после победы есть очко умения, primary CTA ведёт в Мастерскую', async ({ page }) => {
     await navigateToBattle(page, {
       autoMode: true,
       nodeName: 'Дорога разбойников',
@@ -111,7 +111,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
 
     await expect(page.locator('[data-workshop-hero="true"]')).toBeVisible();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Лира');
-    await expect(page.locator('[data-workshop-quick-path="true"]')).toContainText('Лира -> Навыки');
+    await expect(page.locator('[data-workshop-quick-path="true"]')).toContainText('Лира -> Умения');
   });
 
   test('single loot из reward pipeline показывается как auto-granted без выбора', async ({ page }) => {

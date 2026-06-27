@@ -15,7 +15,7 @@ async function waitForWorldMap(page: import('playwright/test').Page) {
 test.describe('Спринт 17 — Прогрессионный хаб', () => {
   test.setTimeout(180000);
 
-  test('итоговый экран роста показывает очко скиллов без старого bonus-overlay', async ({ page }) => {
+  test('итоговый экран роста показывает очко умений без старого bonus-overlay', async ({ page }) => {
     await loadBattleDirect(page);
     await forceVictory(page);
 
@@ -25,7 +25,7 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
       return el ? window.getComputedStyle(el).display !== 'none' : false;
     }, { timeout: 120000 });
 
-    await expect(page.locator('#result-detail')).toContainText('очко скиллов');
+    await expect(page.locator('#result-detail')).toContainText('очко умений');
     await expect(page.locator('#levelup-bonuses')).toHaveCount(0);
 
     await page.locator('#result-btn').click();
@@ -64,7 +64,7 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
     expect(hasLira).toBe(true);
   });
 
-  test('в Мастерской видны ветки скиллов для первого персонажа', async ({ page }) => {
+  test('в Мастерской видны ветки умений для первого персонажа', async ({ page }) => {
     await fastGoto(page);
     await waitForWorldMap(page);
 

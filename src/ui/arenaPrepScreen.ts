@@ -21,6 +21,7 @@ import {
   type PrepCharacterSnapshot,
   type PrepSessionState,
 } from '../core/prepViewModel';
+import { text, textf } from '../content/texts';
 
 export const ARENA_PREP_FOCUS_CHARACTER_EVENT = 'auto-rpg:arena-prep-focus-character';
 
@@ -107,8 +108,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         const isUnlocked = unlockedStates.some(char => char.id === def.id);
         const effectiveStats = isUnlocked ? roster.getEffectiveStats(def.id) : null;
         const lockedText = def.recruitCost
-          ? `Нанимается в Мастерской за ${def.recruitCost} эсс.`
-          : `Открывается после ур. ${def.unlockAfterLevel}.`;
+          ? textf('prep.locked.recruitWorkshop', { cost: def.recruitCost })
+          : textf('prep.locked.level', { level: def.unlockAfterLevel });
 
         return {
           charId: def.id,
@@ -246,9 +247,9 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         'pointer-events:auto',
       ].join(';');
       completionHint.innerHTML = `
-        <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">СКРИПТ ГОТОВ</div>
-        <div>Остальных героев можно настроить так же во вкладке «Скрипт».</div>
-        <button data-skill-lesson-close style="${BTN('margin-top:9px;background:#2f8cff;color:#fff;padding:7px 10px;font-size:11px;')}">Понятно</button>
+        <div data-text-id="prep.lesson.complete.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.complete.title')}</div>
+        <div data-text-id="prep.lesson.complete.body">${text('prep.lesson.complete.body')}</div>
+        <button data-skill-lesson-close data-text-id="prep.lesson.close" style="${BTN('margin-top:9px;background:#2f8cff;color:#fff;padding:7px 10px;font-size:11px;')}">${text('prep.lesson.close')}</button>
       `;
       completionHint.querySelector('[data-skill-lesson-close]')?.addEventListener('click', () => completionHint?.remove());
       document.body.appendChild(completionHint);
@@ -359,9 +360,9 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
       if (step === 'tab') {
         card.innerHTML = `
-          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ПЕРВАЯ АВТОМАТИЗАЦИЯ</div>
-          <div>Скрипты настраиваются в нижней вкладке «Скрипт». Открой её и собери первое правило.</div>
-          <button data-open-script-tab style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">Открыть Скрипт</button>
+          <div data-text-id="prep.lesson.automation.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.automation.title')}</div>
+          <div data-text-id="prep.lesson.automation.body">${text('prep.lesson.automation.body')}</div>
+          <button data-open-script-tab data-text-id="prep.lesson.openScript" style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">${text('prep.lesson.openScript')}</button>
         `;
         card.querySelector('[data-open-script-tab]')?.addEventListener('click', () => {
           uiManager.switchTab('script');
@@ -369,9 +370,9 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         });
       } else if (step === 'add-rule') {
         card.innerHTML = `
-          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ШАГ 1</div>
-          <div>Добавь правило. В блоке «если» выбери «Скилл» и конкретный готовый навык.</div>
-          <button data-add-skill-rule style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">Добавить правило</button>
+          <div data-text-id="prep.lesson.step1.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.step1.title')}</div>
+          <div data-text-id="prep.lesson.step1.body">${text('prep.lesson.step1.body')}</div>
+          <button data-add-skill-rule data-text-id="prep.lesson.addRule" style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">${text('prep.lesson.addRule')}</button>
         `;
         card.querySelector('[data-add-skill-rule]')?.addEventListener('click', () => {
           document.getElementById('add-rule-btn')?.click();
@@ -379,8 +380,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         });
       } else {
         card.innerHTML = `
-          <div style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">ШАГ 2</div>
-          <div>Сделай правило: <strong>если скилл готов</strong> → <strong>использовать этот скилл</strong>. Когда выберешь скилл слева, действие справа подставится само.</div>
+          <div data-text-id="prep.lesson.step2.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.step2.title')}</div>
+          <div data-text-id="prep.lesson.step2.body">${text('prep.lesson.step2.body')}</div>
         `;
       }
     };
@@ -432,7 +433,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       topRow.style.cssText = 'display:flex;gap:8px;align-items:stretch;';
 
       const backBtn = document.createElement('button');
-      backBtn.textContent = 'Назад';
+      backBtn.textContent = text('prep.action.back');
+      backBtn.dataset.textId = 'prep.action.back';
       backBtn.dataset.prepBack = 'true';
       backBtn.style.cssText = BTN('background:#1d2531;color:#bdd0e8;border:1px solid #324a66;min-width:92px;');
       backBtn.addEventListener('click', () => finish({ selectedCharIds: [...prepState.selectedCharIds], autoMode: prepState.autoMode, cancelled: true }));
@@ -440,7 +442,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
       if (openWorkshop) {
         const workshopBtn = document.createElement('button');
-        workshopBtn.textContent = 'Мастерская';
+        workshopBtn.textContent = text('prep.action.workshop');
+        workshopBtn.dataset.textId = 'prep.action.workshop';
         workshopBtn.dataset.prepWorkshop = 'true';
         workshopBtn.style.cssText = BTN('background:#243448;color:#d7eaff;border:1px solid #42607e;min-width:112px;');
         workshopBtn.addEventListener('click', async () => {
@@ -457,7 +460,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       }
 
       const startBtn = document.createElement('button');
-      startBtn.textContent = 'В бой';
+      startBtn.textContent = text('prep.action.startBattle');
+      startBtn.dataset.textId = 'prep.action.startBattle';
       startBtn.dataset.startBattle = 'true';
       startBtn.style.cssText = BTN('flex:1;background:#27ae60;color:#fff;font-size:14px;padding:11px 13px;');
       startBtn.disabled = !viewModel.startEligibility.canStart;
@@ -485,7 +489,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         objectivesSection.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
         const objectiveTitle = document.createElement('div');
         objectiveTitle.style.cssText = 'font-size:10px;letter-spacing:.08em;color:#8fd3ff;font-weight:bold;margin-bottom:8px;';
-        objectiveTitle.textContent = 'ДОП. ЗАДАНИЯ';
+        objectiveTitle.textContent = text('prep.objectives.title');
+        objectiveTitle.dataset.textId = 'prep.objectives.title';
         objectivesSection.appendChild(objectiveTitle);
 
         const objectiveList = document.createElement('div');
@@ -494,7 +499,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           const row = document.createElement('div');
           row.dataset.objectiveId = objective.id;
           row.style.cssText = 'padding:7px 9px;border-radius:9px;background:#121924;border:1px solid #243244;font-size:11px;color:#d7e5f5;line-height:1.45;';
-          row.textContent = `○ ${objective.description}`;
+          row.textContent = textf('prep.objectiveRow', { description: objective.description });
           objectiveList.appendChild(row);
         });
         objectivesSection.appendChild(objectiveList);

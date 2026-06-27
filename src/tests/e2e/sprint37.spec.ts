@@ -142,7 +142,7 @@ test.describe('Спринт 37 — образы рекрутов и монстр
         cardName: 'Шаман',
         entityName: 'Шаман',
         role: 'Усиливает',
-        summary: 'rallied',
+        summary: 'воодушев',
       },
       {
         nodeName: 'Пещера эха',

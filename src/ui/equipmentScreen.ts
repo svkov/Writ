@@ -6,6 +6,7 @@ import {
   getEquipmentItem,
   getItemStatSummary,
 } from '../core/equipment';
+import { text, textf } from '../content/texts';
 
 interface EquipmentPanelOptions {
   activeCharId: string;
@@ -17,18 +18,18 @@ interface EquipmentPanelOptions {
 type InventoryFilter = 'all' | 'weapon' | 'armor' | 'relic' | 'equippable';
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
-  weapon: 'Оружие',
-  armor: 'Броня',
-  relic: 'Реликвия',
+  weapon: text('equipment.slot.weapon'),
+  armor: text('equipment.slot.armor'),
+  relic: text('equipment.slot.relic'),
 };
 
 const SLOT_ORDER: EquipmentSlot[] = ['weapon', 'armor', 'relic'];
 const FILTERS: Array<{ id: InventoryFilter; label: string }> = [
-  { id: 'all', label: 'Все' },
-  { id: 'weapon', label: 'Оружие' },
-  { id: 'armor', label: 'Броня' },
-  { id: 'relic', label: 'Реликвии' },
-  { id: 'equippable', label: 'Можно надеть' },
+  { id: 'all', label: text('equipment.filter.all') },
+  { id: 'weapon', label: text('equipment.filter.weapon') },
+  { id: 'armor', label: text('equipment.filter.armor') },
+  { id: 'relic', label: text('equipment.filter.relic') },
+  { id: 'equippable', label: text('equipment.filter.equippable') },
 ];
 
 const RARITY_COLORS = {
@@ -38,18 +39,18 @@ const RARITY_COLORS = {
 } as const;
 
 const RARITY_LABELS = {
-  common: 'Обычный',
-  uncommon: 'Необычный',
-  rare: 'Редкий',
+  common: text('equipment.rarity.common'),
+  uncommon: text('equipment.rarity.uncommon'),
+  rare: text('equipment.rarity.rare'),
 } as const;
 
 const OWNER_LABELS: Record<string, string> = {
-  archer: 'Лире',
-  healer: 'Фрее',
-  paladin: 'Эйтане',
-  zara: 'Заре',
-  kaios: 'Кайосе',
-  grim: 'Гриме',
+  archer: text('equipment.owner.archer'),
+  healer: text('equipment.owner.healer'),
+  paladin: text('equipment.owner.paladin'),
+  zara: text('equipment.owner.zara'),
+  kaios: text('equipment.owner.kaios'),
+  grim: text('equipment.owner.grim'),
 };
 
 function formatDelta(base: number, current: number, suffix = ''): string {
@@ -60,8 +61,10 @@ function formatDelta(base: number, current: number, suffix = ''): string {
 }
 
 function getOwnerBadge(context: OwnedItemContext): string {
-  if (!context.ownerId) return 'Свободно';
-  return `На ${OWNER_LABELS[context.ownerId] ?? roster.getDef(context.ownerId)?.name ?? context.ownerId}`;
+  if (!context.ownerId) return text('equipment.owner.free');
+  return textf('equipment.owner.assigned', {
+    owner: OWNER_LABELS[context.ownerId] ?? roster.getDef(context.ownerId)?.name ?? context.ownerId,
+  });
 }
 
 function getCardState(context: OwnedItemContext): 'equipped' | 'available' | 'occupied' | 'locked' {
@@ -172,22 +175,24 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
     const titleWrap = document.createElement('div');
     const title = document.createElement('div');
     title.style.cssText = 'font-size:18px;font-weight:bold;color:#f3f7ff;';
-    title.textContent = 'Инвентарь';
+    title.textContent = text('equipment.title');
+    title.dataset.textId = 'equipment.title';
     const subtitle = document.createElement('div');
     subtitle.style.cssText = 'font-size:12px;color:#8da0ba;margin-top:3px;';
-    subtitle.textContent = `${activeDef.name}: надень предмет кликом по карточке. Повторный клик снимает вещь.`;
+    subtitle.textContent = textf('equipment.subtitle', { name: activeDef.name });
     titleWrap.append(title, subtitle);
     if (actionableItemId) {
       const hint = document.createElement('div');
       hint.style.cssText = 'font-size:12px;color:#f0c36a;margin-top:6px;';
-      hint.textContent = 'Подсвечен очевидный апгрейд для быстрого возврата в бой.';
+      hint.textContent = text('equipment.upgradeHint');
+      hint.dataset.textId = 'equipment.upgradeHint';
       titleWrap.appendChild(hint);
     }
     header.appendChild(titleWrap);
 
     const counter = document.createElement('div');
     counter.style.cssText = 'padding:8px 12px;border-radius:999px;background:#152032;color:#8fd3ff;font-size:12px;font-weight:bold;';
-    counter.textContent = `Предметов: ${ownedContexts.length}`;
+    counter.textContent = textf('equipment.counter', { count: ownedContexts.length });
     header.appendChild(counter);
     section.appendChild(header);
 
@@ -217,10 +222,10 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
     const summaryGrid = document.createElement('div');
     summaryGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;';
     [
-      { key: 'hp', label: 'HP', value: formatDelta(activeState.maxHp, activeStats.maxHp) },
-      { key: 'atk', label: 'ATK', value: formatDelta(activeState.atk, activeStats.atk) },
-      { key: 'def', label: 'DEF', value: formatDelta(activeState.def, activeStats.def) },
-      { key: 'cd', label: 'КД', value: formatDelta(activeState.cd, activeStats.attackCooldown, 'с') },
+      { key: 'hp', label: text('stat.health.compact'), value: formatDelta(activeState.maxHp, activeStats.maxHp) },
+      { key: 'atk', label: text('stat.damage.compact'), value: formatDelta(activeState.atk, activeStats.atk) },
+      { key: 'def', label: text('stat.defense.compact'), value: formatDelta(activeState.def, activeStats.def) },
+      { key: 'cd', label: text('stat.recovery.compact'), value: formatDelta(activeState.cd, activeStats.attackCooldown, text('term.seconds.short')) },
     ].forEach((stat) => {
       const tile = document.createElement('div');
       tile.dataset.equipmentStat = stat.key;
@@ -238,7 +243,8 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
 
     const loadoutTitle = document.createElement('div');
     loadoutTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#8fa4bf;letter-spacing:.05em;';
-    loadoutTitle.textContent = 'НАДЕТО СЕЙЧАС';
+    loadoutTitle.textContent = text('equipment.loadout.title');
+    loadoutTitle.dataset.textId = 'equipment.loadout.title';
     section.appendChild(loadoutTitle);
 
     const loadoutGrid = document.createElement('div');
@@ -277,12 +283,12 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
 
       const itemName = document.createElement('div');
       itemName.style.cssText = `font-size:14px;font-weight:bold;color:${context ? RARITY_COLORS[context.item.rarity] : '#d8e0ec'};`;
-      itemName.textContent = context ? context.item.name : 'Пусто';
+      itemName.textContent = context ? context.item.name : text('equipment.emptySlot');
       button.appendChild(itemName);
 
       const action = document.createElement('div');
       action.style.cssText = 'font-size:11px;color:#8fa4bf;';
-      action.textContent = context ? 'Клик, чтобы снять' : 'Выбери карточку ниже';
+      action.textContent = context ? text('equipment.action.unequipHint') : text('equipment.action.chooseCard');
       button.appendChild(action);
 
       loadoutGrid.appendChild(button);
@@ -322,8 +328,8 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       const empty = document.createElement('div');
       empty.style.cssText = 'padding:18px;border-radius:10px;border:1px dashed #334760;background:#121927;color:#8fa4bf;font-size:13px;';
       empty.textContent = activeFilter === 'equippable'
-        ? 'Для этого героя сейчас нет свободных предметов.'
-        : 'В инвентаре пока нет предметов под этот фильтр.';
+        ? text('equipment.empty.equippable')
+        : text('equipment.empty.filtered');
       grid.appendChild(empty);
     }
 
@@ -455,11 +461,11 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       const note = document.createElement('div');
       note.style.cssText = 'font-size:11px;color:#8fa4bf;line-height:1.4;';
       if (context.isEquippedByChar) {
-        note.textContent = 'Надето сейчас';
+        note.textContent = text('equipment.state.equipped');
       } else if (context.canEquip) {
-        note.textContent = 'Клик, чтобы надеть';
+        note.textContent = text('equipment.state.equipHint');
       } else {
-        note.textContent = context.reason ?? 'Недоступно';
+        note.textContent = context.reason ?? text('equipment.action.unavailable');
       }
       footer.appendChild(note);
 
@@ -474,7 +480,13 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
         'font-weight:bold',
         'white-space:nowrap',
       ].join(';');
-      action.textContent = context.isEquippedByChar ? 'Снять' : isActionable ? 'Быстрый апгрейд' : context.canEquip ? 'Надеть' : 'Недоступно';
+      action.textContent = context.isEquippedByChar
+        ? text('equipment.action.unequip')
+        : isActionable
+          ? text('equipment.action.quickUpgrade')
+          : context.canEquip
+            ? text('equipment.action.equip')
+            : text('equipment.action.unavailable');
       footer.appendChild(action);
 
       card.appendChild(footer);

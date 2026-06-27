@@ -70,7 +70,7 @@ test.describe('Спринт 36 — workshop fast upgrades', () => {
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Зара');
   });
 
-  test('подсветка ведёт по цепочке навык -> предмет и после апгрейда переходит к следующему действию', async ({ page }) => {
+  test('подсветка ведёт по цепочке умение -> предмет и после апгрейда переходит к следующему действию', async ({ page }) => {
     await openWorkshop(page, {
       unlockCharIds: ['healer'],
       items: ['hunter_bow'],
@@ -79,7 +79,7 @@ test.describe('Спринт 36 — workshop fast upgrades', () => {
     });
 
     await expect(page.locator('[data-workshop-actionable-hero="true"]')).toContainText('Фрея');
-    await expect(page.locator('[data-workshop-actionable-section="true"]')).toContainText('Навыки');
+    await expect(page.locator('[data-workshop-actionable-section="true"]')).toContainText('Умения');
     await expect(page.locator('[data-workshop-actionable-node="true"]')).toBeVisible();
     await page.locator('[data-workshop-actionable-node="true"]').click();
 

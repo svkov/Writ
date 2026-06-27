@@ -122,26 +122,26 @@ ScriptEngine, arbitration/debug contract и ручного input routing.
 
 **Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
 
-- [ ] **57.1: Prep/result/workshop surfaces** — `arenaPrepScreen`,
+- [x] **57.1: Prep/result/workshop surfaces** — `arenaPrepScreen`,
   `prepSharedControls`, `postBattleOverlay`, `postBattleRewards`,
   `workshopScreen`, `equipmentScreen`, `skillTreeScreen` переводят copy на
   Text/Copy registry.
-- [ ] **57.2: Narrative tokens** — `narrativeManager` получает text ids/tokens;
+- [x] **57.2: Narrative tokens** — `narrativeManager` получает text ids/tokens;
   редактура реплик остаётся в registry, flow событий не меняется.
-- [ ] **57.3: Enforce scanner** — добавить `scripts/domain-text-copy-scan.mjs`,
+- [x] **57.3: Enforce scanner** — добавить `scripts/domain-text-copy-scan.mjs`,
   `npm run lint:texts` и подключить к `lint:process`; allowlist только для
   dev/debug/test/deprecated paths с owner note.
-- [ ] **57.4: Final QA** — пройти title → world map → prep → battle → editor →
+- [x] **57.4: Final QA** — пройти title → world map → prep → battle → editor →
   post-battle → workshop и проверить отсутствие технического жаргона.
 
 ### Тест-кейсы Sprint 57
 
-- [ ] `npm run lint:texts` зелёный и включён в `lint:process`.
-- [ ] Active production UI не содержит player-facing кириллические строки вне
+- [x] `npm run lint:texts` зелёный и включён в `lint:process`.
+- [x] Active production UI не содержит player-facing кириллические строки вне
       Text/Copy registry и narrow allowlist.
-- [ ] Новичковый проход L1-L4 не показывает `v3`, raw statuses, `ATK/DEF/HP/CD`
+- [x] Новичковый проход L1-L4 не показывает `v3`, raw statuses, `ATK/DEF/HP/CD`
       и "скилл" вне выбранного правила.
-- [ ] Полный `npm run test:e2e` зелёный на fresh Vite.
+- [x] Полный `npm run test:e2e` зелёный на fresh Vite.
 
 ---
 

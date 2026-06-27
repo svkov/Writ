@@ -1,5 +1,6 @@
 import { getPostBattleConfirmHintCopy } from '../core/hotkeys';
 import type { RewardSummaryViewModel } from '../core/postBattleRewards';
+import { text, textf } from '../content/texts';
 import { renderLootChoices } from './lootScreen';
 
 interface PostBattleOverlayArgs {
@@ -92,7 +93,10 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
 
     function buildGrowthCard(): HTMLElement {
-      const card = createCard(viewModel.outcome === 'victory' ? 'LEVEL UP / XP' : 'ИТОГ БОЯ', 'growth');
+      const card = createCard(
+        viewModel.outcome === 'victory' ? text('result.card.growthVictory') : text('result.card.growthDefeat'),
+        'growth',
+      );
 
       const rewardLine = document.createElement('div');
       rewardLine.style.cssText = 'font-size:14px;color:#eef5ff;line-height:1.6;';
@@ -138,7 +142,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
 
     function buildLootCard(): HTMLElement {
-      const card = createCard('ТРОФЕЙ / НАГРАДА', 'loot');
+      const card = createCard(text('result.card.loot'), 'loot');
 
       if (viewModel.loot.mode === 'auto_granted') {
         const line = document.createElement('div');
@@ -168,7 +172,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
 
     function buildObjectivesCard(): HTMLElement {
-      const card = createCard('ЗАДАЧИ УРОВНЯ', 'objectives');
+      const card = createCard(text('result.card.objectives'), 'objectives');
 
       if (viewModel.objectives.rows.length === 0) {
         const empty = document.createElement('div');
@@ -200,7 +204,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
 
     function buildNextStepCard(): HTMLElement {
-      const card = createCard('СЛЕДУЮЩИЙ ШАГ', 'next-step');
+      const card = createCard(text('result.card.nextStep'), 'next-step');
       const label = document.createElement('div');
       label.style.cssText = 'font-size:18px;font-weight:800;color:#eef6ff;';
       label.textContent = viewModel.nextStep.label;
@@ -222,9 +226,11 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       const meta = document.createElement('div');
       meta.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;';
       const chips = [
-        viewModel.outcome === 'victory' ? 'Исход: победа' : 'Исход: поражение',
-        `Время: ${formatDuration(viewModel.elapsedSec)}`,
-        viewModel.partyHp ? `Здоровье отряда: ${viewModel.partyHp.current}/${viewModel.partyHp.max}` : null,
+        viewModel.outcome === 'victory' ? text('result.outcome.victory') : text('result.outcome.defeat'),
+        textf('result.time', { time: formatDuration(viewModel.elapsedSec) }),
+        viewModel.partyHp
+          ? textf('result.partyHp', { current: viewModel.partyHp.current, max: viewModel.partyHp.max })
+          : null,
       ].filter(Boolean);
       chips.forEach((chipText) => {
         const chip = document.createElement('div');
@@ -264,11 +270,11 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       table.innerHTML = `
         <thead>
           <tr>
-            <th style="text-align:left;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">Герой</th>
-            <th style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">Урон</th>
-            <th style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">Лечение</th>
-            <th style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">Получено</th>
-            <th style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">Скрипт</th>
+            <th data-text-id="result.stats.hero" style="text-align:left;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">${text('result.stats.hero')}</th>
+            <th data-text-id="result.stats.damage" style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">${text('result.stats.damage')}</th>
+            <th data-text-id="result.stats.healing" style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">${text('result.stats.healing')}</th>
+            <th data-text-id="result.stats.received" style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">${text('result.stats.received')}</th>
+            <th data-text-id="result.stats.script" style="text-align:right;padding:6px 8px;color:#8fa2bb;border-bottom:1px solid rgba(255,255,255,0.08);">${text('result.stats.script')}</th>
           </tr>
         </thead>
       `;
@@ -304,7 +310,8 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
         const badge = document.createElement('div');
         badge.style.cssText = 'display:inline-flex;padding:6px 10px;border-radius:999px;background:rgba(47,140,255,0.14);border:1px solid rgba(111,180,255,0.55);font-size:12px;font-weight:800;letter-spacing:.08em;color:#9fd0ff;margin-bottom:18px;';
-        badge.textContent = 'ПЕРВАЯ АВТО-ПОБЕДА';
+        badge.textContent = text('result.celebration.badge');
+        badge.dataset.textId = 'result.celebration.badge';
         boxEl.appendChild(badge);
 
         const title = document.createElement('div');
@@ -325,7 +332,8 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
         const primaryButton = document.createElement('button');
         primaryButton.id = 'result-btn';
-        primaryButton.textContent = 'Показать итоги';
+        primaryButton.textContent = text('result.action.showSummary');
+        primaryButton.dataset.textId = 'result.action.showSummary';
         primaryButton.style.cssText = 'background:#3498db;color:#fff;border:none;padding:13px 24px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;';
         primaryButton.addEventListener('click', () => skipCelebration());
         boxEl.appendChild(primaryButton);
@@ -340,7 +348,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       title.id = 'result-title';
       title.className = `result-title ${viewModel.outcome}`;
       title.style.marginBottom = '10px';
-      title.textContent = viewModel.outcome === 'victory' ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
+      title.textContent = viewModel.outcome === 'victory' ? text('result.title.victory') : text('result.title.defeat');
       boxEl.appendChild(title);
 
       const subtitle = document.createElement('div');
@@ -372,7 +380,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
       const statsButton = document.createElement('button');
       statsButton.type = 'button';
-      statsButton.textContent = activeDetail === 'stats' ? 'К награде' : 'Статистика';
+      statsButton.textContent = activeDetail === 'stats' ? text('result.action.toReward') : text('result.action.stats');
       // Sprint 52.3 (F-54): secondary styling — прозрачный фон, border, менее жирный.
       statsButton.style.cssText = 'display:inline-flex;background:transparent;color:#aeb9cf;border:1px solid rgba(123, 188, 255, 0.28);padding:9px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;';
       statsButton.addEventListener('click', () => {
@@ -383,7 +391,8 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
       const replayButton = document.createElement('button');
       replayButton.id = 'result-replay-btn';
-      replayButton.textContent = 'Повтор боя';
+      replayButton.textContent = text('result.action.replay');
+      replayButton.dataset.textId = 'result.action.replay';
       replayButton.style.cssText = [
         'display:inline-flex',
         'background:transparent',
@@ -419,10 +428,11 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
 
       // Sprint 52.3 (F-54): подсказка под primary CTA про Мастерскую/Арену,
       // когда следующий шаг — следующий бой (нет явного actionable апгрейда).
-      if (viewModel.primaryLabel === 'К следующему бою') {
+      if (viewModel.primaryLabel === text('result.primary.nextBattle')) {
         const hint = document.createElement('div');
         hint.style.cssText = 'font-size:12px;color:#8fb2d9;line-height:1.4;text-align:center;margin-top:-4px;';
-        hint.textContent = 'Не забывай: Мастерская и Арена помогают усилиться';
+        hint.textContent = text('result.nextBattleHint');
+        hint.dataset.textId = 'result.nextBattleHint';
         actions.appendChild(hint);
       }
 

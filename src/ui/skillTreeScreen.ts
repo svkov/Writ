@@ -1,5 +1,6 @@
 import { roster } from '../core/roster';
 import { getTree, canUnlock, SkillNode } from '../core/skillTree';
+import { text, textf } from '../content/texts';
 
 type NodeState = 'unlocked' | 'available' | 'locked';
 interface RenderSkillTreeOptions {
@@ -44,7 +45,8 @@ export function renderSkillTree(
   if (!tree || !state) {
     const msg = document.createElement('div');
     msg.style.cssText = 'color:#555;font-size:13px;';
-    msg.textContent = 'Дерево скиллов недоступно';
+    msg.textContent = text('skilltree.unavailable');
+    msg.dataset.textId = 'skilltree.unavailable';
     container.appendChild(msg);
     return;
   }
@@ -54,8 +56,8 @@ export function renderSkillTree(
   pointsRow.style.cssText = 'font-size:13px;font-weight:bold;';
   pointsRow.style.color = state.skillPoints > 0 ? '#f1c40f' : '#555';
   pointsRow.textContent = state.skillPoints > 0
-    ? `✦ Очки скиллов: ${state.skillPoints}`
-    : 'Очков скиллов нет';
+    ? textf('skilltree.points', { count: state.skillPoints })
+    : text('skilltree.points.empty');
   container.appendChild(pointsRow);
 
   // Branches grid
@@ -108,7 +110,7 @@ export function renderSkillTree(
 
       const tierEl = document.createElement('span');
       tierEl.style.cssText = 'font-size:10px;opacity:.7;';
-      tierEl.textContent = ns === 'unlocked' ? '✓' : isRecommended ? 'совет' : `T${node.tier}`;
+      tierEl.textContent = ns === 'unlocked' ? '✓' : isRecommended ? text('skilltree.recommended') : `T${node.tier}`;
       nameRow.appendChild(tierEl);
       el.appendChild(nameRow);
 

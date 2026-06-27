@@ -13,7 +13,7 @@ import {
   getEquipmentItems,
 } from './equipment';
 import { ROSTER_STORAGE_KEY } from './storageRegistry';
-import { text } from '../content/texts';
+import { text, textf } from '../content/texts';
 
 export interface CharacterDef {
   id: string;
@@ -104,12 +104,12 @@ const CLASS_LABELS: Record<CharacterClass, string> = {
   warrior: text('hero.paladin.class'),
 };
 const OWNER_LABELS: Record<string, string> = {
-  archer: 'Лире',
-  healer: 'Фрее',
-  paladin: 'Эйтане',
-  zara: 'Заре',
-  kaios: 'Кайосе',
-  grim: 'Гриме',
+  archer: text('equipment.owner.archer'),
+  healer: text('equipment.owner.healer'),
+  paladin: text('equipment.owner.paladin'),
+  zara: text('equipment.owner.zara'),
+  kaios: text('equipment.owner.kaios'),
+  grim: text('equipment.owner.grim'),
 };
 const EQUIPMENT_SLOT_LABELS: Record<EquipmentSlot, string> = {
   weapon: text('equipment.slot.weapon'),
@@ -498,9 +498,13 @@ export class Roster {
 
       let reason: string | null = null;
       if (!classAllowed) {
-        reason = `Только для ${item.allowedClasses.map(characterClass => CLASS_LABELS[characterClass]).join(' / ')}`;
+        reason = textf('equipment.reason.classOnly', {
+          classes: item.allowedClasses.map(characterClass => CLASS_LABELS[characterClass]).join(' / '),
+        });
       } else if (ownerId && ownerId !== charId) {
-        reason = `Надето на ${OWNER_LABELS[ownerId] ?? this.getDef(ownerId)?.name ?? ownerId}`;
+        reason = textf('equipment.reason.equippedBy', {
+          owner: OWNER_LABELS[ownerId] ?? this.getDef(ownerId)?.name ?? ownerId,
+        });
       }
 
       return {
@@ -632,8 +636,8 @@ export class Roster {
       charName: def.name,
       section: 'skills',
       kind: 'skill',
-      label: `${def.name} -> Навыки -> ${node.name}`,
-      description: `${def.name}: изучи ${node.name} за 1 очко навыка.`,
+      label: textf('workshop.actionable.skillLabel', { hero: def.name, node: node.name }),
+      description: textf('workshop.actionable.skillDescription', { hero: def.name, node: node.name }),
       nodeId: node.id,
     };
   }
@@ -657,8 +661,16 @@ export class Roster {
         charName: def.name,
         section: 'equipment',
         kind: 'equipment',
-        label: `${def.name} -> ${EQUIPMENT_SLOT_LABELS[slot]} -> ${bestUpgrade.name}`,
-        description: `${def.name}: надень ${bestUpgrade.name} в разделе «${EQUIPMENT_SLOT_LABELS[slot]}».`,
+        label: textf('workshop.actionable.equipmentLabel', {
+          hero: def.name,
+          slot: EQUIPMENT_SLOT_LABELS[slot],
+          item: bestUpgrade.name,
+        }),
+        description: textf('workshop.actionable.equipmentDescription', {
+          hero: def.name,
+          item: bestUpgrade.name,
+          slot: EQUIPMENT_SLOT_LABELS[slot],
+        }),
         slot,
         itemId: bestUpgrade.id,
         itemName: bestUpgrade.name,

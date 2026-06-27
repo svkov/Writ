@@ -1,3 +1,5 @@
+import { text, type TextId } from '../content/texts';
+
 type Trigger = 'before_level' | 'after_win' | 'after_loss';
 
 type DialogueLine = {
@@ -5,100 +7,105 @@ type DialogueLine = {
   text: string;
 };
 
-const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueLine[]>>> = {
+type DialogueToken = Omit<DialogueLine, 'text'> & { textId: TextId };
+
+const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueToken[]>>> = {
   s1: {
     before_level: [
-      { speaker: 'narrator', text: 'Одиночный разбойник перекрыл дорогу.' },
-      { speaker: 'archer',   text: 'Разберусь.' },
+      { speaker: 'narrator', textId: 'narrative.s1.before.1' },
+      { speaker: 'archer',   textId: 'narrative.s1.before.2' },
     ],
     after_win: [
-      { speaker: 'archer', text: 'Скучновато.' },
+      { speaker: 'archer', textId: 'narrative.s1.win.1' },
     ],
     after_loss: [
-      { speaker: 'archer', text: 'Это... не должно было так закончиться.' },
+      { speaker: 'archer', textId: 'narrative.s1.loss.1' },
     ],
   },
 
   s2: {
     before_level: [
-      { speaker: 'narrator', text: 'В лагере есть лекарь. Он лечит союзников.' },
-      { speaker: 'archer',   text: 'Значит, он умирает первым.' },
+      { speaker: 'narrator', textId: 'narrative.s2.before.1' },
+      { speaker: 'archer',   textId: 'narrative.s2.before.2' },
     ],
     after_win: [
-      { speaker: 'archer', text: 'Убивать хилеров первыми — это искусство.' },
+      { speaker: 'archer', textId: 'narrative.s2.win.1' },
     ],
     after_loss: [
-      { speaker: 'narrator', text: 'Лекарь снова поставил их на ноги.' },
+      { speaker: 'narrator', textId: 'narrative.s2.loss.1' },
     ],
   },
 
   side1: {
     before_level: [
-      { speaker: 'narrator', text: 'Разведка донесла о тайнике в лесу. Охрана небольшая, но осторожная.' },
-      { speaker: 'archer',   text: 'Небольшая — значит подходящая.' },
+      { speaker: 'narrator', textId: 'narrative.side1.before.1' },
+      { speaker: 'archer',   textId: 'narrative.side1.before.2' },
     ],
     after_win: [
-      { speaker: 'archer', text: 'Неплохой результат.' },
+      { speaker: 'archer', textId: 'narrative.side1.win.1' },
     ],
   },
 
   s3: {
     before_level: [
-      { speaker: 'healer', text: 'Их тут трое. Я слежу за вашим здоровьем — вы следите за Лекарём.' },
-      { speaker: 'archer', text: 'Договорились.' },
+      { speaker: 'healer', textId: 'narrative.s3.before.1' },
+      { speaker: 'archer', textId: 'narrative.s3.before.2' },
     ],
     after_win: [
-      { speaker: 'healer', text: 'Я вас всех вылечила. Вы даже не поблагодарили.' },
+      { speaker: 'healer', textId: 'narrative.s3.win.1' },
     ],
     after_loss: [
-      { speaker: 'healer', text: 'В следующий раз — Лекарь первым. Запомни.' },
+      { speaker: 'healer', textId: 'narrative.s3.loss.1' },
     ],
   },
 
   farm1: {
     before_level: [
-      { speaker: 'narrator', text: 'Арена. Хорошее место для тренировки.' },
-      { speaker: 'healer',   text: 'Или для того, чтобы убедиться, что скрипты работают.' },
+      { speaker: 'narrator', textId: 'narrative.farm1.before.1' },
+      { speaker: 'healer',   textId: 'narrative.farm1.before.2' },
     ],
     after_win: [
-      { speaker: 'archer', text: 'Ещё раз?' },
+      { speaker: 'archer', textId: 'narrative.farm1.win.1' },
     ],
   },
 
   s4: {
     before_level: [
-      { speaker: 'paladin', text: 'Я встану впереди. Никто не пройдёт к вам, пока я стою.' },
-      { speaker: 'archer',  text: 'Никто и не спрашивал, Эйтан.' },
+      { speaker: 'paladin', textId: 'narrative.s4.before.1' },
+      { speaker: 'archer',  textId: 'narrative.s4.before.2' },
       // Sprint 52.2 (F-53/F-32): подсказка перед первым сложным уровнем после L2.
-      { speaker: 'narrator', text: 'Враги стали сильнее. В Мастерской можно усилить героев, а Арена даёт опыт без риска потерять прогресс.' },
+      { speaker: 'narrator', textId: 'narrative.s4.before.3' },
     ],
     after_win: [
-      { speaker: 'paladin', text: 'Задание выполнено. Потерь нет. Как и должно быть.' },
+      { speaker: 'paladin', textId: 'narrative.s4.win.1' },
     ],
     after_loss: [
-      { speaker: 'paladin', text: 'Я не справился. Это не повторится.' },
+      { speaker: 'paladin', textId: 'narrative.s4.loss.1' },
     ],
   },
 
   boss1: {
     before_level: [
-      { speaker: 'narrator', text: 'Командир крепости. Конец пути.' },
-      { speaker: 'paladin',  text: 'Он не уйдёт.' },
-      { speaker: 'archer',   text: 'Красивые слова. Пошли.' },
+      { speaker: 'narrator', textId: 'narrative.boss1.before.1' },
+      { speaker: 'paladin',  textId: 'narrative.boss1.before.2' },
+      { speaker: 'archer',   textId: 'narrative.boss1.before.3' },
     ],
     after_win: [
-      { speaker: 'healer', text: 'Всё. Можно выдохнуть.' },
-      { speaker: 'archer', text: 'До следующего раза.' },
+      { speaker: 'healer', textId: 'narrative.boss1.win.1' },
+      { speaker: 'archer', textId: 'narrative.boss1.win.2' },
     ],
     after_loss: [
-      { speaker: 'paladin', text: 'Мы ещё вернёмся.' },
+      { speaker: 'paladin', textId: 'narrative.boss1.loss.1' },
     ],
   },
 };
 
 class NarrativeManager {
   getEventLines(nodeId: string, trigger: Trigger): DialogueLine[] {
-    return [...(NARRATIVES[nodeId]?.[trigger] ?? [])];
+    return (NARRATIVES[nodeId]?.[trigger] ?? []).map(line => ({
+      speaker: line.speaker,
+      text: text(line.textId),
+    }));
   }
 
   async playEvent(

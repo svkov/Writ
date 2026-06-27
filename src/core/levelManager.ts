@@ -39,6 +39,7 @@ import {
   type EncounterViewModel,
   type EnemyViewModel,
 } from './enemyViewModel';
+import { text, textf } from '../content/texts';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -99,7 +100,7 @@ const ENDLESS_LEVEL_ID = 999;
 const CHAPTER2_SUMMON = {
   limit: 2,
   template: {
-    name: 'Пещерный миньон',
+    name: text('level.summon.caveMinion'),
     charId: 'cave_minion',
     color: 0x7f8c8d,
     hp: 55,
@@ -114,7 +115,7 @@ const CHAPTER2_SUMMON = {
 const GRIM_SUMMON = {
   limit: 1,
   template: {
-    name: 'Костяной страж',
+    name: text('level.summon.boneGuard'),
     charId: 'bone_guard_minion',
     color: 0xc7d2db,
     hp: 95,
@@ -129,7 +130,7 @@ const GRIM_SUMMON = {
 const CHAPTER2_BOSS_PHASES: BossPhaseDef[] = [
   {
     thresholdHpRatio: 1,
-    label: 'Огненная стойка',
+    label: text('level.bossPhase.fire'),
     attackType: 'magic',
     vulnerableTo: 'ranged',
     vulnerabilityMultiplier: 1.6,
@@ -146,7 +147,7 @@ const CHAPTER2_BOSS_PHASES: BossPhaseDef[] = [
   },
   {
     thresholdHpRatio: 0.7,
-    label: 'Костяная стойка',
+    label: text('level.bossPhase.bone'),
     attackType: 'melee',
     vulnerableTo: 'melee',
     vulnerabilityMultiplier: 1.55,
@@ -164,7 +165,7 @@ const CHAPTER2_BOSS_PHASES: BossPhaseDef[] = [
   },
   {
     thresholdHpRatio: 0.4,
-    label: 'Ядовитая стойка',
+    label: text('level.bossPhase.poison'),
     attackType: 'magic',
     vulnerableTo: 'magic',
     vulnerabilityMultiplier: 1.7,
@@ -204,14 +205,14 @@ const LEVELS: LevelDef[] = [
     xpReward: 50,
     essenceReward: 10,
     objectives: [
-      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 25 }, criterion: { type: 'no_ally_deaths' } },
-      { id: 'swift_win', description: 'Победи за 20 секунд', reward: { xpBonus: 25 }, criterion: { type: 'time_limit', seconds: 20 } },
+      { id: 'no_losses', description: text('level.objective.noLosses'), reward: { xpBonus: 25 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'swift_win', description: text('level.objective.swift20'), reward: { xpBonus: 25 }, criterion: { type: 'time_limit', seconds: 20 } },
     ],
     enemies: [
-      { name: 'Громила', x: 480, y: 210, width: 100, height: 100, color: 0xe74c3c,
+      { name: text('level.enemy.thug'), x: 480, y: 210, width: 100, height: 100, color: 0xe74c3c,
         hp: 120, atk: 14, def: 6, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
     ],
-    defeatHint: 'Атакуй врага базовой атакой',
+    defeatHint: text('level.defeatHint.l1'),
   },
   {
     id: 2,
@@ -219,23 +220,23 @@ const LEVELS: LevelDef[] = [
     xpReward: 100,
     essenceReward: 14,
     objectives: [
-      { id: 'healer_first', description: 'Убей Лекаря первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Лекарь' } },
-      { id: 'precise_twice', description: 'Используй Точный выстрел 2 раза', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'precise_shot', count: 2 } },
+      { id: 'healer_first', description: text('level.objective.healerFirst'), reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: text('level.enemy.healer') } },
+      { id: 'precise_twice', description: text('level.objective.preciseTwice'), reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'precise_shot', count: 2 } },
     ],
     enemies: [
-      { name: 'Громила', x: 410, y: 160, width: 100, height: 100, color: 0xe74c3c,
+      { name: text('level.enemy.thug'), x: 410, y: 160, width: 100, height: 100, color: 0xe74c3c,
         hp: 145, atk: 17, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Лекарь', x: 560, y: 300, width: 100, height: 100, color: 0x9b59b6,
+      { name: text('level.enemy.healer'), x: 560, y: 300, width: 100, height: 100, color: 0x9b59b6,
         hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.17, cooldown: 4.5 }, charKind: 'enemy_healer',
         preview: {
-          roleLabel: 'Лечит',
-          summary: 'Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.',
-          focusHint: 'Сначала выбери его целью.',
+          roleLabel: text('level.enemyRole.heals'),
+          summary: text('level.enemyPreview.healerL2.summary'),
+          focusHint: text('level.enemyPreview.healerL2.focus'),
         } },
     ],
-    defeatHint: 'Убей Лекаря первым!',
-    victoryHint: 'Такой фокус можно записать приоритетом: «P1: Лекарь», «P2: любой враг».',
+    defeatHint: text('level.defeatHint.l2'),
+    victoryHint: text('level.victoryHint.l2'),
   },
   {
     id: 3,
@@ -243,26 +244,26 @@ const LEVELS: LevelDef[] = [
     xpReward: 150,
     essenceReward: 18,
     objectives: [
-      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 50 }, criterion: { type: 'no_ally_deaths' } },
-      { id: 'healer_first', description: 'Убей Лекаря первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Лекарь' } },
-      { id: 'use_volley', description: 'Используй Залп', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'volley', count: 1 } },
+      { id: 'no_losses', description: text('level.objective.noLosses'), reward: { xpBonus: 50 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'healer_first', description: text('level.objective.healerFirst'), reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: text('level.enemy.healer') } },
+      { id: 'use_volley', description: text('level.objective.useVolley'), reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'volley', count: 1 } },
     ],
     enemies: [
-      { name: 'Громила', x: 325, y: 155, width: 100, height: 100, color: 0xe74c3c,
+      { name: text('level.enemy.thug'), x: 325, y: 155, width: 100, height: 100, color: 0xe74c3c,
         hp: 145, atk: 16, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Громила 2', x: 540, y: 155, width: 100, height: 100, color: 0xc0392b,
+      { name: text('level.enemy.thug2'), x: 540, y: 155, width: 100, height: 100, color: 0xc0392b,
         hp: 140, atk: 16, def: 7, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Лекарь', x: 435, y: 300, width: 100, height: 100, color: 0x9b59b6,
+      { name: text('level.enemy.healer'), x: 435, y: 300, width: 100, height: 100, color: 0x9b59b6,
         hp: 85, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.22, cooldown: 3.7 }, charKind: 'enemy_healer',
         preview: {
-          roleLabel: 'Лечит',
-          summary: 'Поднимает двух громил обратно в бой, если не выбить его первым.',
-          focusHint: 'Обычно это первая цель.',
+          roleLabel: text('level.enemyRole.heals'),
+          summary: text('level.enemyPreview.healerTwoThugs.summary'),
+          focusHint: text('level.enemyPreview.firstTarget.focus'),
         } },
     ],
-    defeatHint: 'Лекарь тянет бой. Сначала выбей его, потом громил.',
-    victoryHint: 'Приоритет целей решает: «P1: Лекарь», затем громилы.',
+    defeatHint: text('level.defeatHint.l3'),
+    victoryHint: text('level.victoryHint.l3'),
   },
   {
     id: 4,
@@ -270,34 +271,34 @@ const LEVELS: LevelDef[] = [
     xpReward: 200,
     essenceReward: 22,
     objectives: [
-      { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
-      { id: 'no_healing', description: 'Никого не лечи', reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
-      { id: 'no_paladin', description: 'Победи без Эйтана', reward: { xpBonus: 50 }, criterion: { type: 'exclude_character', charId: 'paladin' } },
+      { id: 'swift_win', description: text('level.objective.swift45'), reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
+      { id: 'no_healing', description: text('level.objective.noHealing'), reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
+      { id: 'no_paladin', description: text('level.objective.noPaladin'), reward: { xpBonus: 50 }, criterion: { type: 'exclude_character', charId: 'paladin' } },
     ],
     enemies: [
-      { name: 'Громила', x: 300, y: 135, width: 100, height: 100, color: 0xe74c3c,
+      { name: text('level.enemy.thug'), x: 300, y: 135, width: 100, height: 100, color: 0xe74c3c,
         hp: 150, atk: 17, def: 8, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Громила 2', x: 560, y: 135, width: 100, height: 100, color: 0xc0392b,
+      { name: text('level.enemy.thug2'), x: 560, y: 135, width: 100, height: 100, color: 0xc0392b,
         hp: 145, atk: 17, def: 8, cdSec: 1.45, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Лекарь', x: 375, y: 290, width: 100, height: 100, color: 0x9b59b6,
+      { name: text('level.enemy.healer'), x: 375, y: 290, width: 100, height: 100, color: 0x9b59b6,
         hp: 88, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.22, cooldown: 3.5 }, charKind: 'enemy_healer',
         preview: {
-          roleLabel: 'Лечит',
-          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
-          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+          roleLabel: text('level.enemyRole.heals'),
+          summary: text('level.enemyPreview.doubleHealer.summary'),
+          focusHint: text('level.enemyPreview.doubleHealer.focus'),
         } },
-      { name: 'Лекарь 2', x: 485, y: 290, width: 100, height: 100, color: 0x8e44ad,
+      { name: text('level.enemy.healer2'), x: 485, y: 290, width: 100, height: 100, color: 0x8e44ad,
         hp: 88, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.22, cooldown: 3.5 }, charKind: 'enemy_healer',
         preview: {
-          roleLabel: 'Лечит',
-          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
-          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+          roleLabel: text('level.enemyRole.heals'),
+          summary: text('level.enemyPreview.doubleHealer.summary'),
+          focusHint: text('level.enemyPreview.doubleHealer.focus'),
         } },
     ],
-    defeatHint: 'Два лекаря продлевают бой. Переключай цель и снимай саппортов по очереди. Если застрял — загляни в Мастерскую: прокачай приёмы или экипировку. Или сразись на Арене для опыта.',
-    victoryHint: 'Если приоритеты выставлены правильно, громилы остаются без лечения.',
+    defeatHint: text('level.defeatHint.l4'),
+    victoryHint: text('level.victoryHint.l4'),
   },
   {
     id: 5,
@@ -305,37 +306,37 @@ const LEVELS: LevelDef[] = [
     xpReward: 240,
     essenceReward: 26,
     objectives: [
-      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 55 }, criterion: { type: 'no_ally_deaths' } },
-      { id: 'guard_first', description: 'Убей Стража первым', reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: 'Страж' } },
-      { id: 'use_volley', description: 'Используй Залп', reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'volley', count: 1 } },
+      { id: 'no_losses', description: text('level.objective.noLosses'), reward: { xpBonus: 55 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'guard_first', description: text('level.objective.guardFirst'), reward: { xpBonus: 40 }, criterion: { type: 'first_enemy_kill', enemyName: text('level.enemy.guard') } },
+      { id: 'use_volley', description: text('level.objective.useVolley'), reward: { xpBonus: 30 }, criterion: { type: 'skill_uses', skillId: 'volley', count: 1 } },
     ],
     enemies: [
-      { name: 'Громила', x: 360, y: 150, width: 100, height: 100, color: 0xe74c3c,
+      { name: text('level.enemy.thug'), x: 360, y: 150, width: 100, height: 100, color: 0xe74c3c,
         hp: 155, atk: 18, def: 8, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Страж', x: 530, y: 150, width: 100, height: 100, color: 0xc0392b,
+      { name: text('level.enemy.guard'), x: 530, y: 150, width: 100, height: 100, color: 0xc0392b,
         hp: 175, atk: 16, def: 10, cdSec: 1.7, characterClass: 'warrior', attackType: 'melee',
         statusSkill: { type: 'stun', duration: 1.5, cooldown: 5.2 }, charKind: 'guard',
         preview: {
-          roleLabel: 'Мешает',
-          summary: 'Может оглушить героя и сорвать ритм навыков.',
-          focusHint: 'Держи его под контролем после Лекаря.',
+          roleLabel: text('level.enemyRole.disrupts'),
+          summary: text('level.enemyPreview.guard.summary'),
+          focusHint: text('level.enemyPreview.guard.focus'),
         },
         aiCard: {
           rank: 'elite',
-          tactics: ['Периодически оглушает текущую цель', 'Пока цель оглушена, продолжает атаковать её'],
-          weaknesses: ['Ожидание под оглушением', 'Фокусный урон'],
+          tactics: [text('level.enemyPreview.guard.tactic1'), text('level.enemyPreview.guard.tactic2')],
+          weaknesses: [text('level.enemyPreview.guard.weakness1'), text('level.enemyPreview.focusDamage')],
         } },
-      { name: 'Лекарь', x: 445, y: 305, width: 100, height: 100, color: 0x9b59b6,
+      { name: text('level.enemy.healer'), x: 445, y: 305, width: 100, height: 100, color: 0x9b59b6,
         hp: 95, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.24, cooldown: 3.6 }, charKind: 'enemy_healer',
         preview: {
-          roleLabel: 'Лечит',
-          summary: 'Поднимает союзников обратно в бой, если не выбить его первым.',
-          focusHint: 'Обычно это первая цель.',
+          roleLabel: text('level.enemyRole.heals'),
+          summary: text('level.enemyPreview.healerTwoThugs.summary'),
+          focusHint: text('level.enemyPreview.firstTarget.focus'),
         } },
     ],
-    defeatHint: 'Стражник умеет оглушать! Скрипт: «я под оглушением → ждать»',
-    victoryHint: 'Теперь без скриптов уже дорого: автоматизируй фокус цели и прожим скиллов.',
+    defeatHint: text('level.defeatHint.l5'),
+    victoryHint: text('level.victoryHint.l5'),
   },
   {
     id: 6,
@@ -343,48 +344,48 @@ const LEVELS: LevelDef[] = [
     xpReward: 290,
     essenceReward: 32,
     objectives: [
-      { id: 'swift_win', description: 'Победи за 45 секунд', reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
-      { id: 'no_healing', description: 'Никого не лечи', reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
-      { id: 'no_paladin', description: 'Победи без Эйтана', reward: { xpBonus: 50 }, criterion: { type: 'exclude_character', charId: 'paladin' } },
+      { id: 'swift_win', description: text('level.objective.swift45'), reward: { xpBonus: 60 }, criterion: { type: 'time_limit', seconds: 45 } },
+      { id: 'no_healing', description: text('level.objective.noHealing'), reward: { xpBonus: 60 }, criterion: { type: 'no_healing' } },
+      { id: 'no_paladin', description: text('level.objective.noPaladin'), reward: { xpBonus: 50 }, criterion: { type: 'exclude_character', charId: 'paladin' } },
     ],
     enemies: [
-      { name: 'Громила', x: 300, y: 120, width: 100, height: 100, color: 0xe74c3c,
+      { name: text('level.enemy.thug'), x: 300, y: 120, width: 100, height: 100, color: 0xe74c3c,
         hp: 165, atk: 19, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Громила 2', x: 450, y: 120, width: 100, height: 100, color: 0xc0392b,
+      { name: text('level.enemy.thug2'), x: 450, y: 120, width: 100, height: 100, color: 0xc0392b,
         hp: 160, atk: 19, def: 9, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Колдун', x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
+      { name: text('level.enemy.warlock'), x: 600, y: 120, width: 100, height: 100, color: 0x8e44ad,
         hp: 120, atk: 18, def: 5, cdSec: 1.9, characterClass: 'mage', attackType: 'magic',
         charKind: 'warlock',
         statusSkill: { type: 'burn', duration: 3.0, power: 8, cooldown: 4.2 },
         preview: {
-          roleLabel: 'Опасный урон',
-          summary: 'Поджигает текущую цель и быстро прожигает тонких героев.',
-          focusHint: 'Либо добей быстро, либо сократи время под его кастом.',
+          roleLabel: text('level.enemyRole.dangerousDamage'),
+          summary: text('level.enemyPreview.warlock.summary'),
+          focusHint: text('level.enemyPreview.warlock.focus'),
         },
         aiCard: {
           rank: 'boss',
-          tactics: ['Каждые 5с накладывает горение на текущую цель', 'Горение наносит 8 урона в течение 3с'],
-          weaknesses: ['Низкая защита', 'Быстрый фокус до повторного заклинания'],
+          tactics: [text('level.enemyPreview.warlock.tactic1'), text('level.enemyPreview.warlock.tactic2')],
+          weaknesses: [text('level.enemyPreview.warlock.weakness1'), text('level.enemyPreview.warlock.weakness2')],
         } },
-      { name: 'Лекарь', x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
+      { name: text('level.enemy.healer'), x: 375, y: 280, width: 100, height: 100, color: 0x9b59b6,
         hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.22, cooldown: 3.4 }, charKind: 'enemy_healer',
         preview: {
-          roleLabel: 'Лечит',
-          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
-          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+          roleLabel: text('level.enemyRole.heals'),
+          summary: text('level.enemyPreview.doubleHealer.summary'),
+          focusHint: text('level.enemyPreview.doubleHealer.focus'),
         } },
-      { name: 'Лекарь 2', x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
+      { name: text('level.enemy.healer2'), x: 525, y: 280, width: 100, height: 100, color: 0x8e44ad,
         hp: 90, atk: 6, def: 4, cdSec: 1.9, characterClass: 'support', attackType: 'magic',
         heal: { value: 0.22, cooldown: 3.4 }, charKind: 'enemy_healer',
         preview: {
-          roleLabel: 'Лечит',
-          summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
-          focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+          roleLabel: text('level.enemyRole.heals'),
+          summary: text('level.enemyPreview.doubleHealer.summary'),
+          focusHint: text('level.enemyPreview.doubleHealer.focus'),
         } },
     ],
-    defeatHint: 'Используй Эйтана — он забирает весь урон на себя! Если застрял — загляни в Мастерскую: прокачай приёмы или экипировку. Или сразись на Арене для опыта.',
-    victoryHint: 'Это был первый бой, где ручной APM уже реально давит. Дальше ставка на хорошие скрипты только растёт.',
+    defeatHint: text('level.defeatHint.l6'),
+    victoryHint: text('level.victoryHint.l6'),
   },
   {
     id: 7,
@@ -392,15 +393,15 @@ const LEVELS: LevelDef[] = [
     xpReward: 260,
     essenceReward: 30,
     objectives: [
-      { id: 'shaman_first', description: 'Убей Шамана первым', reward: { xpBonus: 50, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: 'Шаман' } },
-      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 45, essence: 8 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'shaman_first', description: text('level.objective.shamanFirst'), reward: { xpBonus: 50, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: text('level.enemy.shaman') } },
+      { id: 'no_losses', description: text('level.objective.noLosses'), reward: { xpBonus: 45, essence: 8 }, criterion: { type: 'no_ally_deaths' } },
     ],
     enemies: [
-      { name: 'Болотник', x: 330, y: 145, width: 100, height: 100, color: 0x5d7c45,
+      { name: text('level.enemy.swampBrute'), x: 330, y: 145, width: 100, height: 100, color: 0x5d7c45,
         hp: 170, atk: 20, def: 10, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Болотник 2', x: 505, y: 150, width: 100, height: 100, color: 0x4f6b39,
+      { name: text('level.enemy.swampBrute2'), x: 505, y: 150, width: 100, height: 100, color: 0x4f6b39,
         hp: 165, atk: 20, def: 9, cdSec: 1.5, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Шаман', x: 585, y: 305, width: 100, height: 100, color: 0x6b8f5f,
+      { name: text('level.enemy.shaman'), x: 585, y: 305, width: 100, height: 100, color: 0x6b8f5f,
         hp: 120, atk: 16, def: 6, cdSec: 1.9, characterClass: 'support', attackType: 'magic', charKind: 'swamp_shaman',
         skill: {
           id: 'rally_swamp',
@@ -413,18 +414,18 @@ const LEVELS: LevelDef[] = [
           appliesStatus: { type: 'rallied', duration: 6 },
         },
         preview: {
-          roleLabel: 'Усиливает',
-          summary: 'Разгоняет всю стаю эффектом rallied и делает фронт заметно опаснее.',
-          focusHint: 'Пока шаман жив, бой становится грязнее с каждым циклом баффа.',
+          roleLabel: text('level.enemyRole.empowers'),
+          summary: text('level.enemyPreview.shaman.summary'),
+          focusHint: text('level.enemyPreview.shaman.focus'),
         },
         aiCard: {
           rank: 'elite',
-          tactics: ['Каждые 6с даёт союзникам rallied', 'После смерти бафф шамана с союзников спадает'],
-          weaknesses: ['Фокусный урон по шаману', 'Быстрый вход в бой'],
+          tactics: [text('level.enemyPreview.shaman.tactic1'), text('level.enemyPreview.shaman.tactic2')],
+          weaknesses: [text('level.enemyPreview.focusDamage'), text('level.enemyPreview.shaman.weakness2')],
         } },
     ],
-    defeatHint: 'Шаман усиливает всю стаю. Забери его первым.',
-    victoryHint: 'Воодушевлённые цели бьют сильнее. Фокус по саппортам становится критичен.',
+    defeatHint: text('level.defeatHint.l7'),
+    victoryHint: text('level.victoryHint.l7'),
   },
   {
     id: 8,
@@ -432,13 +433,13 @@ const LEVELS: LevelDef[] = [
     xpReward: 320,
     essenceReward: 36,
     objectives: [
-      { id: 'summoner_first', description: 'Убей Призывателя первым', reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'first_enemy_kill', enemyName: 'Призыватель' } },
-      { id: 'swift_win', description: 'Победи за 40 секунд', reward: { xpBonus: 50, essence: 8 }, criterion: { type: 'time_limit', seconds: 40 } },
+      { id: 'summoner_first', description: text('level.objective.summonerFirst'), reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'first_enemy_kill', enemyName: text('level.enemy.summoner') } },
+      { id: 'swift_win', description: text('level.objective.swift40'), reward: { xpBonus: 50, essence: 8 }, criterion: { type: 'time_limit', seconds: 40 } },
     ],
     enemies: [
-      { name: 'Камнеспин', x: 350, y: 130, width: 100, height: 100, color: 0x5e5b58,
+      { name: text('level.enemy.stoneback'), x: 350, y: 130, width: 100, height: 100, color: 0x5e5b58,
         hp: 185, atk: 21, def: 12, cdSec: 1.6, characterClass: 'warrior', attackType: 'melee', charKind: 'thug' },
-      { name: 'Призыватель', x: 565, y: 205, width: 100, height: 100, color: 0x7f6a57,
+      { name: text('level.enemy.summoner'), x: 565, y: 205, width: 100, height: 100, color: 0x7f6a57,
         hp: 145, atk: 18, def: 7, cdSec: 1.8, characterClass: 'mage', attackType: 'magic', charKind: 'cave_summoner',
         skill: {
           id: 'cave_summon',
@@ -451,18 +452,18 @@ const LEVELS: LevelDef[] = [
           summon: CHAPTER2_SUMMON,
         },
         preview: {
-          roleLabel: 'Призывает',
-          summary: 'Пока жив, поднимает новых миньонов и забивает поле телами.',
-          focusHint: 'Затяжка против призывателя почти всегда хуже мгновенного фокуса.',
+          roleLabel: text('level.enemyRole.summons'),
+          summary: text('level.enemyPreview.summoner.summary'),
+          focusHint: text('level.enemyPreview.summoner.focus'),
         },
         aiCard: {
           rank: 'elite',
-          tactics: ['Пока жив, подпирает фронт новыми миньонами', 'Если дать ему время, поле завалит телами'],
-          weaknesses: ['Приоритетный фокус', 'Ускоренный бурст'],
+          tactics: [text('level.enemyPreview.summoner.tactic1'), text('level.enemyPreview.summoner.tactic2')],
+          weaknesses: [text('level.enemyPreview.summoner.weakness1'), text('level.enemyPreview.summoner.weakness2')],
         } },
     ],
-    defeatHint: 'Не давай Призывателю разрастись.',
-    victoryHint: 'Навыки с тегом summon теперь встречаются и у врагов.',
+    defeatHint: text('level.defeatHint.l8'),
+    victoryHint: text('level.victoryHint.l8'),
   },
   {
     id: 9,
@@ -470,18 +471,18 @@ const LEVELS: LevelDef[] = [
     xpReward: 380,
     essenceReward: 44,
     objectives: [
-      { id: 'shield_break', description: 'Сними щит с Щитовика и добей его', reward: { xpBonus: 60, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: 'Щитовик' } },
-      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'shield_break', description: text('level.objective.shieldBreak'), reward: { xpBonus: 60, essence: 12 }, criterion: { type: 'first_enemy_kill', enemyName: text('level.enemy.shieldBearer') } },
+      { id: 'no_losses', description: text('level.objective.noLosses'), reward: { xpBonus: 55, essence: 10 }, criterion: { type: 'no_ally_deaths' } },
     ],
     enemies: [
-      { name: 'Бронебойщик', x: 315, y: 155, width: 100, height: 100, color: 0xd35400,
+      { name: text('level.enemy.armorBreaker'), x: 315, y: 155, width: 100, height: 100, color: 0xd35400,
         hp: 170, atk: 26, def: 8, cdSec: 1.3, characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker',
         preview: {
-          roleLabel: 'Опасный урон',
-          summary: 'Проламывает тонких героев быстрее всех в главе и наказывает за медленный старт.',
-          focusHint: 'Если не можешь быстро снять Щитовика, держи Бронебойщика под коротким фокусом.',
+          roleLabel: text('level.enemyRole.dangerousDamage'),
+          summary: text('level.enemyPreview.armorBreaker.summary'),
+          focusHint: text('level.enemyPreview.armorBreaker.focus'),
         } },
-      { name: 'Щитовик', x: 520, y: 170, width: 100, height: 100, color: 0xe67e22,
+      { name: text('level.enemy.shieldBearer'), x: 520, y: 170, width: 100, height: 100, color: 0xe67e22,
         hp: 210, atk: 18, def: 14, cdSec: 1.8, characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
         skill: {
           id: 'lava_shield',
@@ -494,18 +495,18 @@ const LEVELS: LevelDef[] = [
           appliesStatus: { type: 'shield', duration: 18, power: 38 },
         },
         preview: {
-          roleLabel: 'Крепкий',
-          summary: 'Открывает бой личным щитом и держит фронт, пока по нему не пробьют защиту.',
-          focusHint: 'Сначала снять shield, потом вкладывать бурст.',
+          roleLabel: text('level.enemyRole.sturdy'),
+          summary: text('level.enemyPreview.shieldBearer.summary'),
+          focusHint: text('level.enemyPreview.shieldBearer.focus'),
         },
         aiCard: {
           rank: 'elite',
-          tactics: ['Открывает бой личным щитом', 'Пока щит держится, принимает удар за фронт'],
-          weaknesses: ['Снять shield до бурста', 'Фокус по одной цели'],
+          tactics: [text('level.enemyPreview.shieldBearer.tactic1'), text('level.enemyPreview.shieldBearer.tactic2')],
+          weaknesses: [text('level.enemyPreview.shieldBearer.weakness1'), text('level.enemyPreview.shieldBearer.weakness2')],
         } },
     ],
-    defeatHint: 'Щит нужно сначала сорвать, а уже потом вливать урон.',
-    victoryHint: 'У врагов тоже есть окно уязвимости после снятия защиты.',
+    defeatHint: text('level.defeatHint.l9'),
+    victoryHint: text('level.victoryHint.l9'),
   },
   {
     id: 10,
@@ -513,14 +514,14 @@ const LEVELS: LevelDef[] = [
     xpReward: 460,
     essenceReward: 60,
     objectives: [
-      { id: 'swift_win', description: 'Победи босса за 70 секунд', reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'time_limit', seconds: 70 } },
-      { id: 'no_losses', description: 'Никто из союзников не погиб', reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'no_ally_deaths' } },
+      { id: 'swift_win', description: text('level.objective.bossSwift70'), reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'time_limit', seconds: 70 } },
+      { id: 'no_losses', description: text('level.objective.noLosses'), reward: { xpBonus: 70, essence: 15 }, criterion: { type: 'no_ally_deaths' } },
     ],
     enemies: [
-      { name: 'Пламенный вестник', x: 315, y: 125, width: 100, height: 100, color: 0x9b2d30,
+      { name: text('level.enemy.flameHerald'), x: 315, y: 125, width: 100, height: 100, color: 0x9b2d30,
         hp: 220, atk: 24, def: 10, cdSec: 1.4, characterClass: 'warrior', attackType: 'melee', charKind: 'thug',
         startStatuses: [{ type: 'rallied', duration: 5 }] },
-      { name: 'Маршал бездны', x: 530, y: 115, width: 110, height: 110, color: 0x4b3b6b,
+      { name: text('level.enemy.abyssMarshal'), x: 530, y: 115, width: 110, height: 110, color: 0x4b3b6b,
         hp: 430, atk: 24, def: 14, cdSec: 1.8, characterClass: 'mage', attackType: 'magic', charKind: 'chapter2_boss',
         skill: {
           id: CHAPTER2_BOSS_PHASES[0].skill.id,
@@ -539,18 +540,18 @@ const LEVELS: LevelDef[] = [
         },
         bossPhases: CHAPTER2_BOSS_PHASES,
         preview: {
-          roleLabel: 'Фазовый босс',
-          summary: 'Меняет стойку по HP: сначала жжёт, потом уходит в summon+shield, а в финале травит.',
-          focusHint: 'Смотри на текущую фазу и меняй тип ответа по уязвимости босса.',
+          roleLabel: text('level.enemyRole.phaseBoss'),
+          summary: text('level.enemyPreview.boss.summary'),
+          focusHint: text('level.enemyPreview.boss.focus'),
         },
         aiCard: {
           rank: 'boss',
-          tactics: ['Меняет стойку по HP: burn → summon+shield → poison', 'В каждой фазе уязвим к своему типу контр-атаки'],
-          weaknesses: ['Подстраивать фокус по фазе', 'Срывать щит до бурста'],
+          tactics: [text('level.enemyPreview.boss.tactic1'), text('level.enemyPreview.boss.tactic2')],
+          weaknesses: [text('level.enemyPreview.boss.weakness1'), text('level.enemyPreview.boss.weakness2')],
         } },
     ],
-    defeatHint: 'Следи за фазой босса: дальний бой, ближний бой и магия нужны в разное время.',
-    victoryHint: 'Глава 2 пройдена. Мастерская теперь реально нужна для подбора состава.',
+    defeatHint: text('level.defeatHint.l10'),
+    victoryHint: text('level.victoryHint.l10'),
   },
 ];
 
@@ -716,12 +717,12 @@ class LevelManager {
   skipCurrentBattle(): boolean {
     if (!this.canSkipBattle()) return false;
     this.currentBattleSkipped = true;
-    this.pendingResultNotes = ['Бой завершён через skip-симуляцию без рендера.'];
+    this.pendingResultNotes = [text('level.skip.note')];
     const simulation = battleSystem.simulateToEnd(3200, 320);
     if (simulation.outcome === 'timeout') {
       this.pendingResultNotes = [
-        'Бой завершён через skip-симуляцию без рендера.',
-        'Симуляция упёрлась в лимит и засчитала поражение по таймауту.',
+        text('level.skip.note'),
+        text('level.skip.timeout'),
       ];
       battleSystem.forceDefeat();
     }
@@ -786,7 +787,9 @@ class LevelManager {
   }
 
   getCurrentBattleLabel(): string {
-    return this.currentNodeName || (this.runMode === 'endless' ? 'Натиск' : `Уровень ${this.currentLevel}`);
+    return this.currentNodeName || (this.runMode === 'endless'
+      ? text('level.label.endless')
+      : textf('level.label.number', { level: this.currentLevel }));
   }
 
   getEndlessHudState() {
@@ -804,7 +807,7 @@ class LevelManager {
     };
   }
 
-  loadEndlessRun(selectedCharIds?: string[], displayName = 'Натиск', nodeId = 'endless1') {
+  loadEndlessRun(selectedCharIds?: string[], displayName = text('level.label.endless'), nodeId = 'endless1') {
     this._battleEnded = false;
     this.currentLevel = ENDLESS_LEVEL_ID;
     this.currentNodeName = displayName;
@@ -910,7 +913,7 @@ class LevelManager {
 
     this._battleEnded = false;
     this.currentLevel = levelId;
-    this.currentNodeName = displayName ?? `Уровень ${levelId}`;
+    this.currentNodeName = displayName ?? textf('level.label.number', { level: levelId });
     this.currentNodeId = nodeId ?? '';
     this.currentSelectedCharIds = selectedCharIds ?? [];
     this.startTime = startBattle ? performance.now() : 0;
@@ -1082,20 +1085,20 @@ class LevelManager {
     ];
     const baseConfigs: Record<EndlessArchetypeId, Omit<EnemyConfig, 'x' | 'y'>> = {
       thug: {
-        name: 'Громила', width: 100, height: 100, color: 0xe74c3c, hp: 120, atk: 14, def: 6, cdSec: 1.5,
+        name: text('level.enemy.thug'), width: 100, height: 100, color: 0xe74c3c, hp: 120, atk: 14, def: 6, cdSec: 1.5,
         characterClass: 'warrior', attackType: 'melee', charKind: 'thug',
       },
       enemy_healer: {
-        name: 'Лекарь', width: 100, height: 100, color: 0x9b59b6, hp: 80, atk: 5, def: 3, cdSec: 2.0,
+        name: text('level.enemy.healer'), width: 100, height: 100, color: 0x9b59b6, hp: 80, atk: 5, def: 3, cdSec: 2.0,
         characterClass: 'support', attackType: 'magic', charKind: 'enemy_healer', heal: { value: 0.20, cooldown: 4.0 },
       },
       guard: {
-        name: 'Страж', width: 100, height: 100, color: 0xc0392b, hp: 130, atk: 12, def: 8, cdSec: 1.8,
+        name: text('level.enemy.guard'), width: 100, height: 100, color: 0xc0392b, hp: 130, atk: 12, def: 8, cdSec: 1.8,
         characterClass: 'warrior', attackType: 'melee', charKind: 'guard',
         statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 },
       },
       swamp_shaman: {
-        name: 'Шаман', width: 100, height: 100, color: 0x6b8f5f, hp: 120, atk: 16, def: 6, cdSec: 1.9,
+        name: text('level.enemy.shaman'), width: 100, height: 100, color: 0x6b8f5f, hp: 120, atk: 16, def: 6, cdSec: 1.9,
         characterClass: 'support', attackType: 'magic', charKind: 'swamp_shaman',
         skill: {
           id: 'rally_swamp',
@@ -1109,7 +1112,7 @@ class LevelManager {
         },
       },
       cave_summoner: {
-        name: 'Призыватель', width: 100, height: 100, color: 0x7f6a57, hp: 145, atk: 18, def: 7, cdSec: 1.8,
+        name: text('level.enemy.summoner'), width: 100, height: 100, color: 0x7f6a57, hp: 145, atk: 18, def: 7, cdSec: 1.8,
         characterClass: 'mage', attackType: 'magic', charKind: 'cave_summoner',
         skill: {
           id: 'cave_summon',
@@ -1123,7 +1126,7 @@ class LevelManager {
         },
       },
       shield_bearer: {
-        name: 'Щитовик', width: 100, height: 100, color: 0xe67e22, hp: 210, atk: 18, def: 14, cdSec: 1.8,
+        name: text('level.enemy.shieldBearer'), width: 100, height: 100, color: 0xe67e22, hp: 210, atk: 18, def: 14, cdSec: 1.8,
         characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
         skill: {
           id: 'lava_shield',
@@ -1137,11 +1140,11 @@ class LevelManager {
         },
       },
       armor_breaker: {
-        name: 'Бронебойщик', width: 100, height: 100, color: 0xd35400, hp: 170, atk: 26, def: 8, cdSec: 1.3,
+        name: text('level.enemy.armorBreaker'), width: 100, height: 100, color: 0xd35400, hp: 170, atk: 26, def: 8, cdSec: 1.3,
         characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker',
       },
       chapter2_boss: {
-        name: 'Маршал натиска', width: 110, height: 110, color: 0x4b3b6b, hp: 360, atk: 22, def: 12, cdSec: 1.8,
+        name: text('level.enemy.onslaughtMarshal'), width: 110, height: 110, color: 0x4b3b6b, hp: 360, atk: 22, def: 12, cdSec: 1.8,
         characterClass: 'mage', attackType: 'magic', charKind: 'chapter2_boss',
         skill: {
           id: CHAPTER2_BOSS_PHASES[0].skill.id,
@@ -1222,8 +1225,8 @@ class LevelManager {
       });
       ecs.addComponent<ActiveSkillsComponent>(entity, 'activeSkills', {
         skills: [
-          { id: 'precise_shot', name: 'Точный выстрел', icon: '🎯', cooldown: 8, currentCd: 0 },
-          { id: 'volley',       name: 'Залп',           icon: '💥', cooldown: 12, currentCd: 0 },
+          { id: 'precise_shot', name: text('skill.precise_shot.name'), icon: '🎯', cooldown: 8, currentCd: 0 },
+          { id: 'volley',       name: text('skill.volley.name'),       icon: '💥', cooldown: 12, currentCd: 0 },
           ...unlockedSkills.map(skill => ({
             id: skill.id,
             name: skill.name,
@@ -1366,14 +1369,14 @@ class LevelManager {
       skipped: this.currentBattleSkipped,
       elapsedSec: timeSec,
       heroEntityIds: this.heroIds,
-      resultLabel: 'Победа',
+      resultLabel: text('level.resultLabel.victory'),
       replayAvailable: replayRecorder.isRecording(),
     });
     const def = LEVELS.find(l => l.id === levelId)!;
 
     if (this.sandboxMode) {
       if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
-      else this.showVictoryOverlay(levelId, summary.elapsedSec, summary.partyHp, 'Тестовый бой: прогресс не изменён.');
+      else this.showVictoryOverlay(levelId, summary.elapsedSec, summary.partyHp, text('level.sandbox.noProgress'));
       return;
     }
 
@@ -1400,7 +1403,7 @@ class LevelManager {
     if (levelId === AUTOMATION_UNLOCK_LEVEL_ID && !scriptEngine.isRunning()) {
       this.callbacks?.onShowTooltip?.(
         'first_win',
-        'Победа! Теперь ты уже управлял несколькими героями руками. На экране подготовки откроется автоматизация.',
+        text('level.tooltip.firstWin'),
       );
     }
 
@@ -1428,30 +1431,38 @@ class LevelManager {
       ? worldMap.getSuggestedMainPathNode(this.currentNodeId)
       : worldMap.getSuggestedMainPathNode();
     const nextBattleDescription = nextMainPathNode
-      ? `Следующий основной бой: «${nextMainPathNode.name}». Необязательные ветки можно оставить на потом.`
-      : 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай доступный основной бой.';
+      ? textf('level.nextBattle.description', { name: nextMainPathNode.name })
+      : text('level.nextBattle.noUpgrade');
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
-      primaryLabel: nextWorkshopAction ? 'В мастерскую' : 'К следующему бою',
+      primaryLabel: nextWorkshopAction ? text('level.primary.workshop') : text('result.primary.nextBattle'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
-        `Задачи выполнены: ${completedObjectives}/${rewardPlan.objectives.length}`,
+        textf('level.objectives.completed', {
+          completed: completedObjectives,
+          total: rewardPlan.objectives.length,
+        }),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
         ...(def.victoryHint ? [def.victoryHint] : []),
       ],
       nextStep: nextWorkshopAction
         ? {
-          label: 'Быстрый апгрейд готов',
+          label: text('level.summary.fastUpgrade'),
           description: nextMainPathNode
-            ? `${nextWorkshopAction.description} Затем возвращайся к бою «${nextMainPathNode.name}».`
+            ? textf('level.nextWorkshop.description', {
+              action: nextWorkshopAction.description,
+              battle: nextMainPathNode.name,
+            })
             : nextWorkshopAction.description,
         }
         : {
-          label: nextMainPathNode ? `Следующий бой: ${nextMainPathNode.name}` : 'Можно идти дальше',
+          label: nextMainPathNode
+            ? textf('level.nextBattle.label', { name: nextMainPathNode.name })
+            : text('level.summary.canContinue'),
           description: nextBattleDescription,
         },
       celebration: celebrateFirstAutoWin ? {
-        title: 'Ты автоматизировал бой!',
-        body: 'Пати победила по твоему скрипту, без единого ручного действия.',
+        title: text('level.celebration.autoWin.title'),
+        body: text('level.celebration.autoWin.body'),
       } : undefined,
     });
     const pickedItem = (await this.callbacks?.onShowPostBattle?.({
@@ -1495,8 +1506,8 @@ class LevelManager {
     roster.recordLoss(this.currentLevel);
     const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
     const resultLabel = this.runMode === 'endless' && this.endlessRun
-      ? `Натиск · поражение на волне ${this.endlessRun.wave}`
-      : 'Поражение';
+      ? textf('level.defeat.resultLabel.endless', { wave: this.endlessRun.wave })
+      : text('level.resultLabel.defeat');
     const summary = buildBattleSummaryFromRuntime({
       outcome: 'defeat',
       runMode: this.runMode,
@@ -1512,7 +1523,7 @@ class LevelManager {
 
     if (this.sandboxMode) {
       if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
-      else this.showDefeatOverlay(this.currentLevel, 'Тестовый бой: прогресс не изменён.');
+      else this.showDefeatOverlay(this.currentLevel, text('level.sandbox.noProgress'));
       return;
     }
     if (this.runMode === 'endless' && this.endlessRun) {
@@ -1566,18 +1577,18 @@ class LevelManager {
     const suggestWorkshopOnLossStreak = consecutiveLosses >= 2;
     const nextWorkshopAction = suggestWorkshopOnLossStreak ? roster.getNextWorkshopActionable() : null;
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
-      primaryLabel: suggestWorkshopOnLossStreak ? 'В мастерскую' : 'Попробовать снова',
+      primaryLabel: suggestWorkshopOnLossStreak ? text('level.primary.workshop') : text('level.primary.retry'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
-        ...(def?.defeatHint ? [`Подсказка: ${def.defeatHint}`] : []),
+        ...(def?.defeatHint ? [textf('level.defeat.hint', { hint: def.defeatHint })] : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_loss').map((line) => line.text),
       ],
       ...(suggestWorkshopOnLossStreak ? {
         nextStep: {
-          label: nextWorkshopAction ? 'Быстрый апгрейд готов' : 'Усилься и возвращайся',
+          label: nextWorkshopAction ? text('level.summary.fastUpgrade') : text('level.defeat.upgradeLabel'),
           description: nextWorkshopAction
             ? nextWorkshopAction.description
-            : 'Поражения повторяются. Загляни в Мастерскую — прокачай приёмы или экипировку. Или сразись на Арене для опыта.',
+            : text('level.defeat.workshopHint'),
         },
       } : {}),
     });
@@ -1656,13 +1667,18 @@ class LevelManager {
     const replayBtn = document.getElementById('result-replay-btn') as HTMLButtonElement | null;
     if (!overlay || !titleEl || !subtitleEl || !hintEl || !btnEl) return;
 
-    titleEl.textContent = 'ПОБЕДА';
+    titleEl.textContent = text('level.fallbackResult.titleVictory');
     titleEl.className = 'result-title victory';
-    subtitleEl.textContent = `${this.currentNodeName}  ·  Время: ${timeSec}с  ·  HP: ${partyHp.current}/${partyHp.max}`;
+    subtitleEl.textContent = textf('level.fallbackResult.subtitleVictory', {
+      name: this.currentNodeName,
+      timeSec,
+      current: partyHp.current,
+      max: partyHp.max,
+    });
     hintEl.textContent = victoryHint ?? '';
     hintEl.style.display = victoryHint ? 'block' : 'none';
 
-    btnEl.textContent = 'На карту мира →';
+    btnEl.textContent = text('level.fallbackResult.toWorldMap');
     btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onNextLevel?.(levelId); };
     this.configureReplayButton(overlay, replayBtn);
 
@@ -1678,13 +1694,13 @@ class LevelManager {
     const replayBtn = document.getElementById('result-replay-btn') as HTMLButtonElement | null;
     if (!overlay || !titleEl || !subtitleEl || !hintEl || !btnEl) return;
 
-    titleEl.textContent = 'ПОРАЖЕНИЕ';
+    titleEl.textContent = text('level.fallbackResult.titleDefeat');
     titleEl.className = 'result-title defeat';
     subtitleEl.textContent = this.currentNodeName;
-    hintEl.textContent = hint ? `Подсказка: ${hint}` : '';
+    hintEl.textContent = hint ? textf('level.defeat.hint', { hint }) : '';
     hintEl.style.display = hint ? 'block' : 'none';
 
-    btnEl.textContent = 'Попробовать снова';
+    btnEl.textContent = text('level.primary.retry');
     btnEl.onclick = () => { this.hideOverlay(); this.callbacks?.onRetry?.(levelId); };
     this.configureReplayButton(overlay, replayBtn);
 
