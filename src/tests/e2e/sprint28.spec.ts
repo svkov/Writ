@@ -67,7 +67,9 @@ test.describe('Спринт 28 — мастерская читабельна и 
     await page.locator('[data-workshop-tab="recruits"]').click();
     await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('добавляется прямо из ростера');
     await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('сразу появится слева');
+    await expect(page.locator('[data-workshop-hero="true"]')).toHaveCount(0);
 
+    await page.locator('[data-workshop-roster="healer"]').click();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
   });
 });

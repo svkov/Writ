@@ -42,6 +42,9 @@ src/
     enemyViewModel.ts   # чистый Content Catalog contract для enemy display facts:
                         #   EnemyViewModel / EncounterViewModel, summary, duplicate-name
                         #   aggregation и per-entity fallback без DOM/runtime ECS
+    heroActionViewModel.ts # чистый Progression/Automation display contract:
+                        #   авто-атака, base skills, tree-granted active skills и
+                        #   passive attribute effects для Workshop/prep/editor surfaces
     prepViewModel.ts    # чистый Planning / Preparation contract:
                         #   PrepSessionState reducer, PrepViewModel builder,
                         #   party-card state, focus/selection/mode/start eligibility
@@ -116,7 +119,9 @@ src/
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
     visualGalleryScreen.ts # dev-gallery `?gallery=visuals`: все visual catalog
                         #   entries/variants через production CharacterRenderer/EntityStatusLayer path
-    workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья и найм рекрутов за Эссенцию
+    workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья, найм рекрутов
+                        #   за Эссенцию, список действий героя и вкладка script через
+                        #   shared script editor controls + scriptLibrary
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
   main.ts               # точка входа: инициализирует системы, запускает game loop
