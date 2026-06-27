@@ -2,10 +2,18 @@
 priority: P1
 tags: [content, ux, tech-debt]
 size: L
-status: ready
+status: superseded
 ---
 
 # text-registry-and-plain-language — Единый реестр текстов и язык для новичков
+
+**Статус:** superseded by
+[text-copy-domain-registry](../reference/text-copy-domain-registry.md). Этот
+док остаётся продуктовым контекстом F-4, но не является готовой dev-задачей:
+реестр, `lint:texts` и основной перенос copy реализованы в Sprint 54-57.
+Follow-up после аудита 2026-06-27 запланирован в
+[`active-sprint.md`](../../active-sprint.md) как Sprint 58 Text/Copy report
+scope cleanup.
 
 ## Проблема
 

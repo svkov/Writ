@@ -2,41 +2,41 @@
 priority: P1
 tags: [architecture, ux, text, tech-debt]
 size: XL
-status: ready
+status: done
 ---
 
 # text-copy-domain-registry — полный домен пользовательских текстов
 
+**Итог:** Sprint 54-57 реализованы. `src/content/texts.ts`, typed `TextId`,
+`text()`, `textf`, `data-text-id` helpers, `domain:text-copy-report` и
+`lint:texts` подключены; `lint:texts` входит в `lint:process`. Этот документ
+теперь reference-контракт, а follow-up scope после аудита 2026-06-27 живёт в
+`active-sprint.md` как Sprint 58 Text/Copy report scope cleanup.
+
 ## Контекст
 
-Предыдущий slice [text-input-domain](../reference/text-input-domain.md) закрыл
+Предыдущий slice [text-input-domain](text-input-domain.md) закрыл
 только hotkey/action copy: активные подсказки про кнопки идут через
 `src/core/hotkeys.ts`, а scanner ловит stale key literals. Это был осознанно
 узкий слой, без общего реестра всех строк.
 
 Задача [text-registry-and-plain-language](../backlog/text-registry-and-plain-language.md)
-остаётся актуальной перед внешним показом: player-facing copy всё ещё разбросана
-по `index.html`, `src/main.ts`, `src/core/*`, `src/ui/*` и частично в
-view-model builders. Быстрый scan 2026-06-27 нашёл кириллицу в 40+ production
-файлах; самые плотные зоны: `levelManager`, `scriptEngine`, `main`,
-`uiManager`, `preparationScreen`, `battleSystem`, `skillTree`,
-`arenaPrepScreen`, `roster`, `workshopScreen`, `narrativeManager`,
-`scriptRuleAnalyzer`, `index.html`.
+осталась продуктовым контекстом и была superseded этим dev-контрактом. Sprint
+54-57 перенесли player-facing copy в Text/Copy registry волнами: foundation,
+static/content dictionaries, editor/battle copy, prep/result/workshop copy и
+enforcement. Аудит 2026-06-27 подтвердил контракт, но также нашёл follow-up:
+report-mode scanner видит active-looking literals за пределами текущего enforce
+scope.
 
-## Чего не хватает
+## Remaining debt
 
-- Нет отдельного `src/content/` или аналогичного Text/Copy domain entrypoint.
-- Нет typed `TextId`/`text()`/`textf()` контракта для строк с параметрами.
-- Нет словаря терминов: `skill` всё ещё местами "скилл", "навык" и "приём";
-  raw statuses вроде `marked`/`poison` ещё могут попадать в описания.
-- Нет `data-text-id` или устойчивого semantic hook для copy, которую будет
-  редактировать PM без переписывания E2E.
-- Нет `npm run lint:texts`: есть только hotkey scanner, который не ловит
-  обычные пользовательские строки.
-- Нет migration inventory по типам строк: shell/static UI, gameplay dictionaries,
-  editor diagnostics, battle/result copy, narrative, dev/debug exceptions.
-- Тесты местами ищут точные русские фразы. Перед массовой редактурой нужно
-  отделить смысловые проверки от случайной формулировки.
+- Report-mode `npm run domain:text-copy-report` шире enforce-mode
+  `npm run lint:texts` и всё ещё находит active-looking literals в отдельных
+  runtime/dev/deprecated surfaces.
+- Исключения должны иметь owner note, removal reason и критерий перевода в
+  registry; нельзя чинить follow-up широким wildcard allowlist.
+- Новые E2E для редактируемой copy должны по возможности использовать
+  `data-text-id` или semantic selectors, а не случайную фразу.
 
 ## Цель
 
@@ -47,7 +47,7 @@ RU-показом и позже расширить до EN без поиска �
 
 ## Решение
 
-Ввести `src/content/texts.ts` как typed registry:
+Введён `src/content/texts.ts` как typed registry:
 
 - `TEXTS` для статичных строк;
 - `TextId = keyof typeof TEXTS`;
@@ -60,7 +60,7 @@ RU-показом и позже расширить до EN без поиска �
 registry или через thin adapter, но долгосрочно player-facing фразы живут в
 Text/Copy domain.
 
-Миграция идёт не по принципу "заменить все литералы за один PR", а волнами:
+Миграция шла не по принципу "заменить все литералы за один PR", а волнами:
 сначала registry + scanner/report, затем shell/static UI, затем content
 dictionaries, затем editor/battle/result copy, затем enforcement.
 
@@ -77,16 +77,15 @@ dictionaries, затем editor/battle/result copy, затем enforcement.
 - **Новые/общие модули:** `src/content/texts.ts`,
   `src/content/textIds.ts` или внутренние splits только за barrel-контрактом,
   `scripts/domain-text-copy-report.mjs`, `scripts/domain-text-copy-scan.mjs`
-  после стабилизации allowlist. При добавлении `src/content/` обновить
-  `docs/ARCHITECTURE.md`.
+  после стабилизации allowlist. `docs/ARCHITECTURE.md` обновлён для
+  `src/content/`.
 - **Последовательность:**
   1. Sprint 54: foundation, inventory и report-mode scanner.
   2. Sprint 55: shell/static UI + stable `data-text-id` для title/world map/top
      level controls.
-  3. Sprint 56: gameplay dictionaries: stats/statuses/skills/equipment/heroes,
-     enemies, world-map node copy и narrative tokens.
-  4. Sprint 57: editor/battle/result/prep/workshop copy, E2E selector cleanup,
-     enforce-mode scanner.
+  3. Sprint 56: gameplay dictionaries, editor diagnostics and battle copy.
+  4. Sprint 57: prep/result/workshop copy, narrative tokens, E2E selector
+     cleanup and enforce-mode scanner.
 - **Параллелить можно:** inventory/report и терминологический словарь можно
   делать параллельно с первым registry PR. После Sprint 54 отдельные зоны можно
   делить между dev-агентами только если они не правят одни и те же общие файлы:
@@ -97,13 +96,12 @@ dictionaries, затем editor/battle/result copy, затем enforcement.
   чинить scanner широким `*` allowlist для активных production paths; не
   переносить test/dev/debug строки без пользы для игрока; не делать EN-язык и
   language switch в этом пакете.
-- **Документация:** обновить `docs/ARCHITECTURE.md` при появлении `src/content/`;
-  после каждого спринта переносить закрытый active/backlog doc в `reference`;
-  `docs/backlog.md` оставить как продуктовый контекст, но source of truth для
-  разработки — этот active design-doc и `active-sprint.md`.
+- **Документация:** `docs/ARCHITECTURE.md` обновлён при появлении
+  `src/content/`; закрытый design-doc перенесён в `reference`; `docs/backlog.md`
+  оставляет старую задачу только как superseded product context.
 - **Архитектурные тесты/guardrails:** unit tests на `text()`/`textf()` и
-  coverage ключевых ids; report-mode scanner с typed allowlist; к Sprint 57
-  `npm run lint:texts` в `lint:process`; E2E не должен зависеть от точной
+  coverage ключевых ids; report-mode scanner с typed allowlist; `npm run
+  lint:texts` подключён к `lint:process`; E2E не должен зависеть от точной
   редакторской фразы там, где есть `data-text-id` или semantic selector.
 
 ## План спринтов
@@ -114,11 +112,15 @@ dictionaries, затем editor/battle/result copy, затем enforcement.
 только маленький shell/title/world-map slice, чтобы доказать контракт и не
 разнести весь runtime одним изменением.
 
+**Статус:** done.
+
 ### Sprint 55 — Static UI и content dictionaries
 
 Перенести title, world map, top/bottom bars, stats/status/skill/equipment labels,
 hero/enemy display names и короткие descriptions. Зафиксировать терминологию для
 новичков: `приём`, `здоровье`, `урон`, `защита`, `восстановление`.
+
+**Статус:** done.
 
 ### Sprint 56 — Editor, automation diagnostics и battle copy
 
@@ -126,31 +128,36 @@ hero/enemy display names и короткие descriptions. Зафиксиров�
 hints, combat log/result fragments. Не менять ScriptEngine semantics и
 arbitration/debug contract.
 
+**Статус:** done.
+
 ### Sprint 57 — Prep/result/workshop copy и enforcement
 
 Закрыть оставшиеся active UI surfaces, перевести E2E с хрупких фраз на
 `data-text-id`/semantic hooks, сузить allowlist и подключить `lint:texts`.
 
+**Статус:** done.
+
 ## Тест-кейсы
 
-- [ ] `text()` типизирует существующие ids и падает на неизвестный id на этапе TS.
-- [ ] `textf` покрывает параметры без string assembly в UI.
-- [ ] На title, world map, prep/editor, battle, post-battle и workshop ключевые
+- [x] `text()` типизирует существующие ids и падает на неизвестный id на этапе TS.
+- [x] `textf` покрывает параметры без string assembly в UI.
+- [x] На title, world map, prep/editor, battle, post-battle и workshop ключевые
       строки имеют owner в Text/Copy registry.
-- [ ] В player-facing UI нет `ATK/DEF/HP/CD`, raw `marked/poison/shield`,
+- [x] В player-facing UI нет `ATK/DEF/HP/CD`, raw `marked/poison/shield`,
       "скилл" без выбранного термина и внутренних labels вроде `v3`.
-- [ ] E2E для ключевого copy использует `data-text-id` или semantic selector,
+- [x] E2E для ключевого copy использует `data-text-id` или semantic selector,
       если точная формулировка не является смыслом теста.
-- [ ] `npm run lint:texts`, `npm run lint:process`, `npm run lint:docs`,
+- [x] `npm run lint:texts`, `npm run lint:process`, `npm run lint:docs`,
       `npm test`, `npm run build`, targeted E2E и полный E2E зелёные на
       enforcement-спринте.
 
-## Открытые решения перед Sprint 55
+## Follow-up после аудита 2026-06-27
 
-- Финальный термин для `skill`: предлагается `приём` в бою/editor copy и
-  `умение` только там, где речь о дереве развития, если PM явно хочет различать.
-- Narrative strings: переносить в Sprint 55 вместе с world/content copy или
-  оставить на Sprint 57 как менее рискованную редакторскую волну. Предложение:
-  завести tokens в Sprint 55, массовую редактуру оставить на Sprint 57.
-- Сокращения в compact UI: полные слова по умолчанию, короткие формы только при
-  стабильном tooltip/aria-label с полным термином.
+- Sprint 58 должен расширять Text/Copy scope только через triage
+  `domain:text-copy-report`, owner notes и узкое enforce-расширение.
+- `lint:texts` не доказывает полный охват всех строк; он доказывает текущий
+  enforced surface. `domain:text-copy-report` остаётся inventory tool для
+  планирования следующего scope.
+- Narrative/dev/debug/deprecated exceptions не считаются нарушением сами по
+  себе, если у них есть owner/removal reason и они не попадают в активный
+  player-facing UI.

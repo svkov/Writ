@@ -6,6 +6,56 @@
 
 ---
 
+## Sprint 54-57 — Text/Copy domain registry
+
+**Тема:** полный перенос player-facing copy в Text/Copy domain перед широким
+RU-показом: typed registry, inventory/report scanner, content dictionaries,
+editor/battle/prep/result/workshop copy and enforce guardrail.
+
+- [x] **Sprint 54: Text domain foundation** — добавлен
+  `src/content/texts.ts` с `TextId`, `text()`, `textf`; добавлен
+  `domain:text-copy-report`; title/world-map sample slice получил registry source
+  и `data-text-id` hooks.
+- [x] **Sprint 55: Static UI и content dictionaries** — терминология,
+  stats/status/skills/equipment/heroes/enemies/world-map/rule-template names and
+  descriptions переведены в registry или token-backed adapters.
+- [x] **Sprint 56: Editor, automation diagnostics и battle copy** —
+  analyzer/suggestion/warning copy, flow/debug labels, manual battle hints and
+  combat log fragments согласованы с Text/Copy domain без изменения
+  ScriptEngine/input routing.
+- [x] **Sprint 57: Prep/result/workshop copy и enforcement** —
+  `arenaPrepScreen`, `prepSharedControls`, post-battle/workshop/equipment/skill
+  tree and narrative surfaces получили registry-backed copy; добавлен
+  `domain-text-copy-scan` / `lint:texts`, подключённый к `lint:process`.
+- [x] **Док-гигиена 54-57** — `text-copy-domain-registry` перенесён в
+  [reference/text-copy-domain-registry.md](design/reference/text-copy-domain-registry.md);
+  старый backlog-док остаётся superseded product context.
+
+### Тест-кейсы Sprint 54-57
+
+- [x] `text()` типизирует ids и не допускает неизвестный id в TS.
+- [x] `textf` покрывает параметризованные строки без локального string assembly в UI.
+- [x] Active production UI не содержит player-facing кириллические строки вне
+      Text/Copy registry и narrow allowlist.
+- [x] В registry нет `ATK/DEF/HP/CD`, raw `marked/poison/shield`, "скилл" без
+      выбранного правила и внутренних labels вроде `v3`.
+- [x] Ключевая редактируемая copy проверяется через `data-text-id` или semantic
+      selectors там, где точная формулировка не является смыслом теста.
+- [x] `lint:texts` зелёный и включён в `lint:process`.
+
+**Проверки:** `npm run lint:texts` PASS · `npm run lint:process` PASS ·
+`npm test` PASS · `npm run build` PASS · targeted E2E by affected surfaces PASS;
+Sprint 57 closeout зафиксировал full E2E green on fresh Vite.
+
+**Follow-up после аудита 2026-06-27:** `lint:texts` enforce scope уже полезен,
+но `domain:text-copy-report` шире и видит active-looking literals вне текущего
+enforce list. Следующий dev-sprint — Sprint 58 Text/Copy report scope cleanup в
+[active-sprint.md](active-sprint.md).
+
+→ [reference/text-copy-domain-registry.md](design/reference/text-copy-domain-registry.md)
+
+---
+
 ## Sprint J — Application shell adapters
 
 **Тема:** core orchestration больше не импортирует UI screens напрямую:

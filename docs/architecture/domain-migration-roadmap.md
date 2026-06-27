@@ -1,8 +1,29 @@
 # Domain migration roadmap
 
 Roadmap переводит test matrix и inventory в последовательность development
-slices. Архитектурное планирование не считается продуктовым спринтом; оценки ниже
-относятся только к будущим dev-спринтам после gate.
+slices. После аудита 2026-06-27 это reference-док: большая часть slices A-K уже
+закрыта, а remaining work вынесен в audit follow-up спринты 58-61 в
+[`active-sprint.md`](../active-sprint.md).
+
+## Status after 2026-06-27 audit
+
+| Slice | Status | Current source of truth |
+|-------|--------|-------------------------|
+| A. Characterization and guardrail baseline | done | [domain-test-baseline](../design/reference/domain-test-baseline.md), process guardrails |
+| B. Text / Copy / Input Language | done + follow-up | [text-input-domain](../design/reference/text-input-domain.md), [text-copy-domain-registry](../design/reference/text-copy-domain-registry.md), Sprint 58 |
+| C. Content enemy view-model | done | [content-enemy-view-model](../design/reference/content-enemy-view-model.md) |
+| D. Graphics catalog + gallery | done | [graphics-visual-catalog-gallery](../design/reference/graphics-visual-catalog-gallery.md) |
+| E. Combat trace | done | [combat-trace-battle-summary](../design/reference/combat-trace-battle-summary.md) |
+| F. BattleSummary contract | done | [battle-summary-contract](../design/reference/battle-summary-contract.md) |
+| G. Rewards / Post-Battle view-model | done | [rewards-postbattle-view-model](../design/reference/rewards-postbattle-view-model.md) |
+| H. Persistence registry | done + follow-up | [persistence-registry](../design/reference/persistence-registry.md), Sprint 59 |
+| I. Planning / Preparation view-model | done + follow-up | [prep-view-model](../design/reference/prep-view-model.md), Sprint 60 |
+| J. Application shell adapters | done | [application-shell-adapters](../design/reference/application-shell-adapters.md) |
+| K. Import-boundary enforcement | done | [presentation-view-model-guardrails](../design/reference/presentation-view-model-guardrails.md) |
+
+Remaining code cleanup is not a continuation of all A-K slices. It is a narrow
+audit follow-up queue: Text/Copy report scope, storage E2E helpers, deprecated
+prep guardrail and one selected level/session orchestration slice.
 
 ## Migration principles
 
@@ -16,18 +37,15 @@ slices. Архитектурное планирование не считает�
 - Смена доменного контракта обновляет test matrix, design-doc slice и, если
   появился долгоживущий инвариант, decision-log.
 
-## Estimate
-
-Полная миграция без big-bang refactor выглядит как **9-14 dev-спринтов** после
-planning gate.
+## Historical estimate
 
 | Package | Sprints | Goal |
 |---------|---------|------|
-| First useful package | 2-3 | Characterization guardrails, Text/Input contract, Content enemy view-model |
-| Visual/content independence | 1-2 | Graphics catalog + gallery and art-agent review loop |
-| Hidden logic explainability | 2-3 | Combat trace and BattleSummary contract |
-| Persistence/rewards cleanup | 2-3 | Storage registry and RewardSummaryViewModel |
-| Shell/prep boundary cleanup | 2-3 | PrepViewModel, deprecated prep decision, application-shell adapters |
+| First useful package | done | Characterization guardrails, Text/Input contract, Content enemy view-model |
+| Visual/content independence | done | Graphics catalog + gallery and art-agent review loop |
+| Hidden logic explainability | done | Combat trace and BattleSummary contract |
+| Persistence/rewards cleanup | done + follow-up | Storage registry and RewardSummaryViewModel; E2E storage helper migration remains |
+| Shell/prep boundary cleanup | done + follow-up | PrepViewModel, application-shell adapters, import-boundary enforcement; deprecated prep import cleanup remains |
 
 Если по ходу найдутся реальные bugs, их можно чинить внутри того же slice только
 через regression test, который описывает текущий или явно новый expected behavior.
@@ -64,7 +82,7 @@ flowchart TD
 
 ## Slice plan
 
-### A. Characterization and guardrail baseline
+### A. Characterization and guardrail baseline — done
 
 | Field | Plan |
 |-------|------|
@@ -85,7 +103,7 @@ First guardrails:
 - golden fixtures for enemy cards and reward summary candidates where contracts
   already exist.
 
-### B. Text / Copy / Input Language
+### B. Text / Copy / Input Language — done, follow-up Sprint 58
 
 | Field | Plan |
 |-------|------|
@@ -98,7 +116,7 @@ First guardrails:
 | Verification | Hotkey unit tests, scanner, `sprint43`/`sprint48` E2E or targeted equivalent, manual battle hint and skill-slot QA. |
 | Size | M, 1 sprint. |
 
-### C. Content enemy view-model
+### C. Content enemy view-model — done
 
 | Field | Plan |
 |-------|------|
@@ -111,7 +129,7 @@ First guardrails:
 | Verification | `EnemyViewModel` unit golden for L2, L4 duplicates, Chapter 2 boss; arena prep/world-map E2E smoke; manual compare map/prep/battle names. |
 | Size | M/L, 1-2 sprints. |
 
-### D. Graphics catalog + gallery
+### D. Graphics catalog + gallery — done
 
 | Field | Plan |
 |-------|------|
@@ -124,7 +142,7 @@ First guardrails:
 | Verification | Unit catalog completeness, gallery smoke/nonblank canvas, manual gallery review. |
 | Size | M, 1 sprint for catalog/viewer; art production is separate. |
 
-### E. Combat trace
+### E. Combat trace — done
 
 | Field | Plan |
 |-------|------|
@@ -137,7 +155,7 @@ First guardrails:
 | Verification | Unit golden for defense -> modifier -> cap -> shield -> final damage; existing battle tests; manual one story battle. |
 | Size | L, 1-2 sprints. |
 
-### F. BattleSummary contract
+### F. BattleSummary contract — done
 
 | Field | Plan |
 |-------|------|
@@ -150,7 +168,7 @@ First guardrails:
 | Verification | Unit BattleSummary fixtures, post-battle E2E smoke, replay smoke. |
 | Size | M/L, 1 sprint if trace is done; 2 if result flow is tangled. |
 
-### G. Rewards / Post-Battle view-model
+### G. Rewards / Post-Battle view-model — done
 
 | Field | Plan |
 |-------|------|
@@ -163,7 +181,7 @@ First guardrails:
 | Verification | Reward view-model golden, existing postBattleRewards tests, `post-battle-summary` E2E, manual story battle with loot choice. |
 | Size | M/L, 1-2 sprints. |
 
-### H. Persistence registry
+### H. Persistence registry — done, follow-up Sprint 59
 
 | Field | Plan |
 |-------|------|
@@ -176,7 +194,7 @@ First guardrails:
 | Verification | Storage registry completeness test, corrupt-save tests, New Game reset E2E/manual reload. |
 | Size | M, 1 sprint for registry; migrations/debug import-export can be later. |
 
-### I. Planning / Preparation view-model
+### I. Planning / Preparation view-model — done, follow-up Sprint 60
 
 | Field | Plan |
 |-------|------|
@@ -189,7 +207,7 @@ First guardrails:
 | Verification | Arena prep E2E, workshop round-trip, first automation lesson, manual focus/canvas hover QA. |
 | Size | L/XL, 1-2 sprints. |
 
-### J. Application shell adapters
+### J. Application shell adapters — done
 
 | Field | Plan |
 |-------|------|
@@ -202,7 +220,7 @@ First guardrails:
 | Verification | Application-shell smoke title -> world -> prep -> battle -> result, existing chapter smoke, targeted replay/endless/sandbox smoke. |
 | Size | L/XL, 1-2 sprints. |
 
-### K. Import-boundary enforcement
+### K. Import-boundary enforcement — done
 
 | Field | Plan |
 |-------|------|
@@ -215,9 +233,10 @@ First guardrails:
 | Verification | New lint command, `npm run lint:process`, pre-commit. |
 | Size | S/M, less than 1 sprint if prepared. |
 
-## First useful dev package
+## First useful dev package — archived
 
-Recommended first package for tech-lead handoff after planning gate:
+This package was the original tech-lead handoff after planning gate and is now
+implemented:
 
 1. **Sprint D1: Characterization and guardrails.**
    Add scanner/report-level guardrails and missing golden fixtures. No behavior
@@ -228,44 +247,61 @@ Recommended first package for tech-lead handoff after planning gate:
 3. **Sprint D3: Content enemy view-model.**
    Create one enemy card/view-model contract and migrate map/prep/hover callers.
 
-This package is useful even if migration pauses afterwards: stale copy becomes
-harder to reintroduce, and one of the highest-risk UI duplicate classes gets a
-single owner.
+This package remains useful as reference: stale copy is harder to reintroduce,
+and one of the highest-risk UI duplicate classes has a single owner.
+
+## Current audit follow-up package
+
+Recommended package after codebase inventory 2026-06-27:
+
+1. **Sprint 58: Text/Copy report scope cleanup.**
+   Triage `domain:text-copy-report`, add owner notes and expand enforce scope
+   only where the report is understood.
+2. **Sprint 59: Storage E2E helper migration.**
+   Move raw localStorage seeds behind registry-backed helpers/constants and
+   resolve the legacy `automate_rpg_world_v1` fixture.
+3. **Sprint 60: Deprecated prep import guardrail.**
+   Prevent new direct `showPreparationScreen` imports and migrate one stable
+   spec to production/shared contracts.
+4. **Sprint 61: Level/session orchestration slice.**
+   Refresh `level-session-orchestration-split`, pick one boundary and add
+   characterization before extraction.
 
 ## Parallelization rules
 
-Can run in parallel after Slice A:
+Historical A-K parallelization:
 
 - Text/Input with Graphics, if both avoid the same `uiManager`/shell files.
 - Graphics with Combat trace, because renderer/catalog and combat runtime mostly
   do not overlap.
 - Persistence registry with Content only if E2E helper rewrites are postponed.
 
-Must be sequential:
+Current Sprint 58-61 sequencing:
 
-- Content enemy view-model, PrepViewModel and Rewards slices, because all touch
-  `levelManager` and prep/result surfaces.
-- Combat trace, BattleSummary and Rewards, because result semantics depend on
-  trace/summary payloads.
-- Application shell adapters after smaller owner contracts exist.
+- Sprint 58 and 59 can be prepared in parallel only if write scopes stay
+  separated between text scripts/content and E2E storage helpers.
+- Sprint 60 should not overlap with Sprint 58 if both touch editor/prep UI tests.
+- Sprint 61 is strictly separate because it touches `levelManager`, `main.ts`
+  and session/result/replay surfaces.
 
-## New guardrails needed
+## Guardrail status
 
-| Guardrail | First useful version | Enforce when |
-|-----------|----------------------|--------------|
-| Hardcoded hotkey/action copy scanner | Fail on new production `Key*`, `Digit*`, `Space`, `Tab`, `Z/X`, `Q/W/E` player-facing literals outside allowlist | Before Text/Input slice starts |
-| Domain import-boundary report | Print `core -> ui` imports and allowlist known current exceptions | Enforce after Application shell adapters |
-| Storage registry completeness | Assert every known key has owner/version/reset policy; report direct string seeds in E2E | Enforce after registry constants are available |
-| Duplicate enemy/reward facts report | Start as golden fixtures for view-model builders, not static text scanner | Enforce per domain contract after builders exist |
-| Visual catalog completeness | Assert each production `charKind`/`visualId` is present in catalog and gallery | Enforce before bulk art-agent work |
+| Guardrail | Status | Follow-up |
+|-----------|--------|-----------|
+| Hardcoded hotkey/action copy scanner | implemented | Keep deprecated prep exception narrow until Sprint 60 |
+| Text/Copy scanner | implemented enforce + report mode | Sprint 58 expands scope after triage |
+| Domain import-boundary report/enforce | implemented and enforced in `lint:process` | Keep zero `core -> ui` imports |
+| Storage registry completeness | implemented | Sprint 59 removes raw E2E seed ownership |
+| Enemy/reward view-model fixtures | implemented for delivered contracts | Add only per new boundary |
+| Visual catalog completeness | implemented | Keep future visual ids catalog-backed |
 
-## Readiness before dev
+## Readiness before next dev
 
-Planning gate becomes ready for tech-lead only when:
+The audit follow-up queue becomes ready for tech-lead when:
 
-- this roadmap is linked from `active-sprint`;
-- design-docs exist for D1-D3 with concrete touched files and tests;
-- `domain-map` is updated if a design-doc changes domain ownership;
-- first package has explicit worktree sequencing;
+- `active-sprint` lists Sprint 58-61 with sequencing and worktree names;
+- `text-copy-domain-registry`, `persistence-registry`, `prep-view-model` and
+  `level-session-orchestration-split` are the linked design/reference docs;
+- Sprint 61 refreshes its backlog design-doc before dev if selected;
 - no task asks a dev agent to perform a broad `levelManager`/`battleSystem`/
   `uiManager` rewrite without characterization tests.

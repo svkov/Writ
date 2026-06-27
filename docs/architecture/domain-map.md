@@ -83,7 +83,7 @@ scripts, validation, diagnostics, autocomplete, rule evaluation.
 - execution semantics меняется только через decision-log.
 
 **Текущие файлы:** `src/core/scriptEngine.ts`, `src/core/ruleTemplates.ts`,
-`src/core/scriptLibrary.ts`, будущий `src/core/scriptRuleAnalyzer.ts`.
+`src/core/scriptLibrary.ts`, `src/core/scriptRuleAnalyzer.ts`.
 
 ## Progression / Profile
 
@@ -132,7 +132,7 @@ objectives, rewards tables, world nodes, enemy/player metadata для отобр
   строки, где это влияет на локализацию.
 
 **Текущие файлы:** часть `src/core/levelManager.ts`, `src/core/worldMap.ts`,
-часть reference-доков `docs/design/reference/`.
+`src/core/enemyViewModel.ts`, часть reference-доков `docs/design/reference/`.
 
 ## Graphics / Visual Assets
 
@@ -156,8 +156,9 @@ state.
 - новый персонаж/враг считается готовым только если виден в gallery без запуска
   полноценного прохождения.
 
-**Текущие файлы:** `src/render/`, `src/ui/heroPortraits.ts`,
-`src/ui/characterPreview.ts`, часть enemy `charKind` в `levelManager`.
+**Текущие файлы:** `src/render/`, `src/render/visualCatalog.ts`,
+`src/ui/heroPortraits.ts`, `src/ui/characterPreview.ts`, часть enemy `charKind`
+в `levelManager`.
 
 ## Text / Copy / Input Language
 
@@ -179,8 +180,9 @@ state.
 - новая пользовательская строка получает owner/token, если она может повториться,
   переводиться или зависеть от управления.
 
-**Текущие файлы:** сейчас строки разбросаны по `src/ui/`, `src/core/levelManager.ts`,
-`src/core/roster.ts`; целевой домен ещё нужно выделить.
+**Текущие файлы:** `src/content/texts.ts`, `src/core/hotkeys.ts`,
+`scripts/domain-text-copy-report.mjs`, `scripts/domain-text-copy-scan.mjs`,
+а также adapters/callers в `src/ui/`, `src/core/*` и `src/main.ts`.
 
 ## Planning / Preparation
 
@@ -202,8 +204,9 @@ automation unlock state.
 - enemy cards и script controls переиспользуют shared builders/contracts;
 - selection-change preview reload не должен терять focused hero без явного reset.
 
-**Текущие файлы:** `src/ui/arenaPrepScreen.ts`, `src/ui/prepSharedControls.ts`,
-часть `src/ui/uiManager.ts`, deprecated `src/ui/preparationScreen.ts`.
+**Текущие файлы:** `src/core/prepViewModel.ts`, `src/ui/arenaPrepScreen.ts`,
+`src/ui/prepSharedControls.ts`, часть `src/ui/uiManager.ts`, deprecated
+`src/ui/preparationScreen.ts`.
 
 ## Rewards / Post-Battle
 
@@ -225,8 +228,7 @@ level-up/unlock summary, post-battle objective results.
 - изменение наград обновляет reward tests и не требует правки нескольких overlay.
 
 **Текущие файлы:** `src/core/postBattleRewards.ts`, часть
-`src/core/levelManager.ts`, `src/ui/postBattleOverlay.ts`,
-`src/ui/lootScreen.ts`, `src/ui/levelUpScreen.ts`.
+`src/core/levelManager.ts`, `src/ui/postBattleOverlay.ts`, `src/ui/lootScreen.ts`.
 
 ## Persistence
 
@@ -282,17 +284,30 @@ reward math.
 
 **Текущие файлы:** `src/ui/`, `src/render/renderSystem.ts`, часть `src/main.ts`.
 
-## Первые extraction-кандидаты
+## Реализованные extraction-контракты
 
-1. **Text/Input domain.** Убрать пользовательские строки с hotkey literals из
-   случайных модулей и заменить на `actionId` + token substitution.
-2. **Graphics catalog + gallery.** Ввести visual catalog и отдельный viewer для
-   героев/врагов, чтобы art-agent мог работать без прохождения игры.
-3. **Combat trace.** Добавить calculation trace для damage/heal/status modifiers,
-   чтобы проверять механики без ручного пересчёта.
-4. **Content enemy view-model.** Свести enemy names/roles/tactics/weaknesses в
-   один builder для prep, battle, replay и будущих экранов.
-5. **Storage registry.** Зафиксировать owner/version/reset для localStorage keys.
+- **Text/Copy domain registry:** `src/content/texts.ts`, `text()`, `textf`,
+  `domain:text-copy-report` и enforce `lint:texts`.
+- **Graphics catalog + gallery:** `src/render/visualCatalog.ts` и
+  `visualGalleryScreen` используют production renderer path для art review.
+- **Combat trace / BattleSummary:** `src/core/combatTrace.ts` и
+  `src/core/battleSummary.ts` дают explainability и downstream result payload.
+- **Content enemy view-model:** `src/core/enemyViewModel.ts` владеет enemy
+  display facts для prep/map/hover.
+- **Storage registry:** `src/core/storageRegistry.ts` фиксирует owner/version/
+  reset/migration policy для localStorage keys.
+
+## Следующие cleanup-кандидаты после аудита 2026-06-27
+
+1. **Text/Copy report scope cleanup.** Расширить enforce только после triage
+   `domain:text-copy-report` и owner-notes для исключений.
+2. **Storage E2E helper migration.** Убрать raw localStorage seeds из E2E за
+   registry-backed helpers/constants.
+3. **Deprecated prep path guardrail.** Запретить новые direct imports
+   `showPreparationScreen` и мигрировать старые specs на production/shared
+   contracts.
+4. **Level/session orchestration slice.** Выбрать один узкий boundary в
+   `levelManager`, добавить characterization first и только затем extracting.
 
 ## Definition of Done для новых доменных контрактов
 

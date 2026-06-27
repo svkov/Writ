@@ -10,7 +10,8 @@ src/
   content/
     texts.ts            # Text/Copy domain registry: typed TextId, text(), textf()
                         #   и data-text-id helpers для player-facing copy;
-                        #   Sprint 54 report-mode foundation без enforce scanner
+                        #   domain:text-copy-report inventory + lint:texts
+                        #   enforce guardrail через lint:process
   core/
     ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
     components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)

@@ -14,8 +14,8 @@
 - **Контекст:** `text-input-domain` закрыл только hotkey/action copy, но перед внешним RU-показом пользовательские строки всё ещё разбросаны по `index.html`, `src/main.ts`, `src/core/*` и `src/ui/*`. Старый backlog-док `text-registry-and-plain-language` описывает продуктовую потребность, но не даёт безопасного sequencing для полного переноса.
 - **Решение:** вводим полноценный Text/Copy domain registry как единственный owner player-facing copy, которая повторяется, переводится, редактируется PM-ом или зависит от терминологии игры. Миграция идёт волнами: foundation/report, static/content dictionaries, editor/battle copy, prep/result/workshop copy, затем enforce scanner.
 - **Инвариант:** новые production player-facing строки не добавляются локально в UI/core как частная правда экрана, если строка может повторяться, переводиться, тестироваться по id или зависеть от игрового термина. Physical input routing остаётся во `src/core/inputSystem.ts`; Text/Copy domain владеет формулировкой, но не боевой логикой, rewards, unlock rules или DOM layout.
-- **Затронутые системы:** будущий `src/content/texts.ts`, `src/core/hotkeys.ts`, `src/core/*` view-model/copy helpers, `src/ui/*` presentation surfaces, `scripts/domain-text-copy-report.mjs`, `scripts/domain-text-copy-scan.mjs`, E2E selectors, `docs/design/active/text-copy-domain-registry.md`.
-- **Ссылки:** [text-copy-domain-registry](../design/active/text-copy-domain-registry.md), [text-registry-and-plain-language](../design/backlog/text-registry-and-plain-language.md), [domain-map](domain-map.md)
+- **Затронутые системы:** `src/content/texts.ts`, `src/core/hotkeys.ts`, `src/core/*` view-model/copy helpers, `src/ui/*` presentation surfaces, `scripts/domain-text-copy-report.mjs`, `scripts/domain-text-copy-scan.mjs`, E2E selectors, `docs/design/reference/text-copy-domain-registry.md`.
+- **Ссылки:** [text-copy-domain-registry](../design/reference/text-copy-domain-registry.md), [text-registry-and-plain-language](../design/backlog/text-registry-and-plain-language.md), [domain-map](domain-map.md)
 
 ## 2026-06-25 — Condition-matched target overrides action target without second default resolution
 
