@@ -148,7 +148,8 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
 
     await page.locator('[data-workshop-tab="recruits"]').click();
     await expect(page.locator('[data-recruit-card="zara"]')).toBeVisible();
-    await page.locator('[data-workshop-tab="characters"]').click();
+    await expect(page.locator('[data-workshop-hero="true"]')).toHaveCount(0);
+    await page.locator('[data-workshop-roster="healer"]').click();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
   });
 });

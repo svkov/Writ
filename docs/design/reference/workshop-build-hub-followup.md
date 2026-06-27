@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, workshop, progression, editor]
 size: L
-status: ready
+status: done
 ---
 
 # workshop-build-hub-followup — Мастерская как место сборки билда
@@ -155,3 +155,7 @@ status: ready
 
 - Должен ли recruit screen показывать будущие ветки навыков или только стартовый набор?
 - Нужен ли быстрый переход из trophy slide прямо к вкладке `Экипировка` конкретного героя?
+
+## Исход:
+
+Сработало относительно success-метрики: `+ Добавить` стал roster-level recruit layer с графикой, ролью, ценой и стартовыми действиями; вкладка `Герой` показывает авто-атаку, активные навыки и passive attribute effects через общий Progression/Automation view-model; вкладка `Скрипт` редактирует активный скрипт через shared editor controls и сохраняет в `scriptLibrary`, а правка видна в prep.

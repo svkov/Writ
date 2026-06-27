@@ -2,25 +2,55 @@ import {
   roster,
   type WorkshopActionableState,
 } from '../core/roster';
+import { scriptLibrary } from '../core/scriptLibrary';
+import {
+  createParallelScript,
+  getRuleConditions,
+  isPriorityScript,
+  normalizeCharacterScript,
+  type CharacterScript,
+  type CharacterScriptInput,
+  type Rule,
+  type TargetPriorityRule,
+} from '../core/scriptEngine';
+import { createBasicAttackScript } from '../core/ruleTemplates';
+import {
+  appendActionControls,
+  appendConditionControls,
+  appendRuleAnalyzerFeedback,
+  createCompatMigrationBanner,
+  createEditablePriorityList,
+  createRuleArbitrationNote,
+} from './scriptEditorControls';
 import { canUnlock, describeSkillNode, getTree, type SkillNode } from '../core/skillTree';
+import {
+  buildHeroActionViewModel,
+  buildHeroStartingActions,
+  type HeroActionView,
+  type HeroPassiveEffectView,
+} from '../core/heroActionViewModel';
 import { createCharacterPreview } from './characterPreview';
 import { createEquipmentPanel, getCharacterEquipmentUpgradeHint } from './equipmentScreen';
 import { renderSkillTree } from './skillTreeScreen';
 import { text, textf } from '../content/texts';
 
-type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'recruits';
+type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'script' | 'recruits';
 type VisibleWorkshopSection = Exclude<WorkshopSection, 'recruits'>;
 
 export interface WorkshopScreenOptions {
   closeLabel?: string;
   initialCharId?: string;
   initialSection?: WorkshopSection;
+  enemyNames?: string[];
+  getScriptForChar?: (charId: string) => CharacterScriptInput;
+  onScriptChanged?: (charId: string, script: CharacterScript) => void;
 }
 
 const SECTION_LABELS: Record<VisibleWorkshopSection, string> = {
   characters: text('workshop.section.characters'),
   skills: text('workshop.section.skills'),
   equipment: text('workshop.section.equipment'),
+  script: text('workshop.section.script'),
 };
 
 const CLASS_LABELS = {
@@ -31,8 +61,25 @@ const CLASS_LABELS = {
 } as const;
 
 function toVisibleSection(section: WorkshopSection | undefined): VisibleWorkshopSection {
-  if (section === 'skills' || section === 'equipment') return section;
+  if (section === 'skills' || section === 'equipment' || section === 'script') return section;
   return 'characters';
+}
+
+let workshopRuleCounter = 0;
+function makeWorkshopRuleId(): string {
+  workshopRuleCounter += 1;
+  return `workshop_rule_${workshopRuleCounter}`;
+}
+
+const SCRIPT_SELECT_STYLE =
+  'background:#111722;color:#d7e5f5;border:1px solid #39516d;border-radius:7px;padding:7px 8px;font-size:12px;';
+const SCRIPT_BUTTON_STYLE =
+  'border:none;cursor:pointer;border-radius:10px;font-weight:bold;font-size:12px;padding:8px 11px;';
+
+function createDefaultWorkshopScript(charId: string): CharacterScript {
+  return charId === 'archer'
+    ? createBasicAttackScript(makeWorkshopRuleId)
+    : createParallelScript([], []);
 }
 
 export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
@@ -41,6 +88,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       closeLabel = text('workshop.close.map'),
       initialCharId,
       initialSection = 'characters',
+      enemyNames = [],
+      getScriptForChar,
+      onScriptChanged,
     } = options;
 
     const initialActionable = roster.getNextWorkshopActionable();
@@ -115,6 +165,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       : toVisibleSection(initialSection);
     let selectedSkillNodeId: string | null = null;
     let recruitPanelOpen = initialSection === 'recruits';
+    const workshopScripts = new Map<string, CharacterScript>();
 
     function refreshEssence() {
       essenceBadge.textContent = textf('workshop.essence', { amount: roster.getEssence() });
@@ -168,6 +219,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     function selectChar(charId: string) {
       selectedCharId = charId;
+      recruitPanelOpen = false;
       const actionable = roster.getNextWorkshopActionable();
       syncSelectedSkillNode(actionable?.charId === charId && actionable.kind === 'skill' ? actionable.nodeId ?? null : null, true);
       renderRoster();
@@ -194,10 +246,88 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       return { state, def, stats };
     }
 
+    function ensureWorkshopScript(charId: string): CharacterScript {
+      const existing = workshopScripts.get(charId);
+      if (existing) return normalizeCharacterScript(existing);
+
+      const source = getScriptForChar?.(charId) ?? scriptLibrary.getActiveRules(charId);
+      const normalized = normalizeCharacterScript(source);
+      const fallback = normalized.rules.length > 0 || isPriorityScript(normalized)
+        ? normalized
+        : createDefaultWorkshopScript(charId);
+      scriptLibrary.ensureCharacter(charId, fallback);
+      workshopScripts.set(charId, fallback);
+      return fallback;
+    }
+
+    function commitWorkshopScript(charId: string, script: CharacterScript) {
+      const normalized = normalizeCharacterScript(script);
+      workshopScripts.set(charId, normalized);
+      scriptLibrary.ensureCharacter(charId, normalized);
+      scriptLibrary.updateActiveRules(charId, normalized);
+      onScriptChanged?.(charId, normalized);
+    }
+
     function getEquipmentSummary(charId: string): string {
       const equipped = roster.getEquippedItems(charId);
       if (equipped.length === 0) return text('workshop.emptyEquipment');
       return equipped.map(item => item.name).join(' · ');
+    }
+
+    function createActionList(actions: HeroActionView[], options: { compact?: boolean } = {}): HTMLElement {
+      const list = document.createElement('div');
+      list.dataset.heroActionList = 'true';
+      list.style.cssText = options.compact
+        ? 'display:flex;flex-direction:column;gap:7px;'
+        : 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;';
+
+      actions.forEach((action) => {
+        const row = document.createElement('div');
+        row.dataset.heroAction = action.kind;
+        row.style.cssText = options.compact
+          ? 'padding:9px 10px;border-radius:10px;background:#101724;border:1px solid #2b3b52;'
+          : 'padding:12px;border-radius:12px;background:#101724;border:1px solid #2b3b52;';
+        const cooldownText = action.cooldown > 0 ? `${Math.round(action.cooldown * 10) / 10}${text('term.seconds.short')}` : '';
+        row.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:13px;font-weight:bold;color:#fff;">${action.icon} ${action.name}</div>
+            <div style="font-size:11px;color:#8fd3ff;">${cooldownText}</div>
+          </div>
+          <div style="font-size:12px;color:#9fb2c9;line-height:1.45;margin-top:5px;">${action.description}</div>
+        `;
+        list.appendChild(row);
+      });
+
+      return list;
+    }
+
+    function createPassiveEffectList(effects: HeroPassiveEffectView[]): HTMLElement {
+      const list = document.createElement('div');
+      list.dataset.heroPassiveEffects = 'true';
+      list.style.cssText = 'display:flex;flex-direction:column;gap:7px;';
+
+      const attributeEffects = effects.filter(effect => effect.kind === 'attribute');
+      if (attributeEffects.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'font-size:12px;color:#7f96b2;line-height:1.45;';
+        empty.textContent = text('workshop.hero.passiveEffectsEmpty');
+        empty.dataset.textId = 'workshop.hero.passiveEffectsEmpty';
+        list.appendChild(empty);
+        return list;
+      }
+
+      attributeEffects.forEach((effect) => {
+        const row = document.createElement('div');
+        row.dataset.heroPassiveEffect = effect.kind;
+        row.style.cssText = 'padding:9px 10px;border-radius:10px;background:#101724;border:1px solid #2b3b52;';
+        row.innerHTML = `
+          <div style="font-size:13px;font-weight:bold;color:#dce6f4;">${effect.label}</div>
+          <div style="font-size:12px;color:#9fb2c9;line-height:1.45;margin-top:4px;">${effect.description}</div>
+        `;
+        list.appendChild(row);
+      });
+
+      return list;
     }
 
     function getNodeRequirement(charId: string, node: SkillNode): string {
@@ -442,6 +572,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       const hero = getHeroStats(charId);
       if (!hero) return;
       const { def } = hero;
+      const actionModel = buildHeroActionViewModel(charId);
 
       const content = document.createElement('div');
       content.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;';
@@ -457,6 +588,26 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       content.appendChild(gearCard);
 
       container.appendChild(content);
+
+      const actionsSection = document.createElement('section');
+      actionsSection.style.cssText = 'margin-top:14px;padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;';
+      const actionsTitle = document.createElement('div');
+      actionsTitle.dataset.textId = 'workshop.hero.actionsTitle';
+      actionsTitle.style.cssText = 'font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;margin-bottom:10px;';
+      actionsTitle.textContent = text('workshop.hero.actionsTitle');
+      actionsSection.appendChild(actionsTitle);
+      actionsSection.appendChild(createActionList(actionModel.actions));
+      container.appendChild(actionsSection);
+
+      const passiveSection = document.createElement('section');
+      passiveSection.style.cssText = 'margin-top:14px;padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;';
+      const passiveTitle = document.createElement('div');
+      passiveTitle.dataset.textId = 'workshop.hero.passiveEffectsTitle';
+      passiveTitle.style.cssText = 'font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;margin-bottom:10px;';
+      passiveTitle.textContent = text('workshop.hero.passiveEffectsTitle');
+      passiveSection.appendChild(passiveTitle);
+      passiveSection.appendChild(createPassiveEffectList(actionModel.passiveEffects));
+      container.appendChild(passiveSection);
     }
 
     function renderRecruitPanel(container: HTMLElement) {
@@ -486,17 +637,37 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
         const card = document.createElement('section');
         card.dataset.recruitCard = recruit.id;
-        card.style.cssText = 'border:1px solid #253044;border-radius:14px;background:#131b28;padding:16px;display:flex;flex-direction:column;gap:10px;';
+        card.style.cssText = 'border:1px solid #253044;border-radius:14px;background:#131b28;padding:16px;display:grid;grid-template-columns:minmax(130px,170px) minmax(0,1fr);gap:14px;align-items:stretch;';
+
+        const preview = document.createElement('div');
+        preview.dataset.recruitPreview = recruit.id;
+        preview.style.cssText = 'border-radius:14px;background:radial-gradient(circle at top, rgba(90,140,190,0.28), rgba(12,18,28,0.98) 62%);border:1px solid #2b3f59;display:flex;align-items:center;justify-content:center;min-height:170px;';
+        preview.appendChild(createCharacterPreview({
+          charId: recruit.id,
+          width: 160,
+          height: 160,
+        }));
+        card.appendChild(preview);
+
+        const info = document.createElement('div');
+        info.style.cssText = 'display:flex;flex-direction:column;gap:10px;min-width:0;';
 
         const top = document.createElement('div');
         top.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;';
         top.innerHTML = `<div><div style="font-size:17px;font-weight:bold;">${recruit.name}</div><div style="font-size:11px;color:#7f96b2;line-height:1.5;">${CLASS_LABELS[recruit.characterClass]} · ${recruit.passiveName}</div></div><div style="font-size:12px;color:#8fd3ff;font-weight:bold;">${textf('workshop.recruitCost', { cost: recruit.recruitCost ?? 0 })}</div>`;
-        card.appendChild(top);
+        info.appendChild(top);
 
         const desc = document.createElement('div');
         desc.style.cssText = 'font-size:12px;color:#c0c8d5;line-height:1.6;min-height:54px;';
         desc.textContent = recruit.passiveDesc;
-        card.appendChild(desc);
+        info.appendChild(desc);
+
+        const actionsTitle = document.createElement('div');
+        actionsTitle.dataset.textId = 'workshop.recruits.actionsTitle';
+        actionsTitle.style.cssText = 'font-size:10px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;';
+        actionsTitle.textContent = text('workshop.recruits.actionsTitle');
+        info.appendChild(actionsTitle);
+        info.appendChild(createActionList(buildHeroStartingActions(recruit.id), { compact: true }));
 
         const actionRow = document.createElement('div');
         actionRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
@@ -529,7 +700,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         });
         actionRow.appendChild(hireBtn);
 
-        card.appendChild(actionRow);
+        info.appendChild(actionRow);
+        card.appendChild(info);
         recruitList.appendChild(card);
       }
     }
@@ -633,9 +805,243 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       container.appendChild(layout);
     }
 
+    function renderScriptSection(container: HTMLElement, charId: string) {
+      const currentScript = normalizeCharacterScript(ensureWorkshopScript(charId));
+      const priorityMode = isPriorityScript(currentScript);
+      const targetPriorities: TargetPriorityRule[] = priorityMode
+        ? currentScript.targetPriorities.map(priority => ({ ...priority, selector: { ...priority.selector } }))
+        : [];
+      const rules: Rule[] = currentScript.rules.map(rule => ({
+        ...rule,
+        condition: { ...rule.condition, param: rule.condition.param ? { ...rule.condition.param } : null },
+        conditions: rule.conditions?.map(condition => ({
+          ...condition,
+          param: condition.param ? { ...condition.param } : null,
+        })),
+        action: {
+          ...rule.action,
+          param: rule.action.param ? { ...rule.action.param } : null,
+        },
+      }));
+
+      const buildScript = (): CharacterScript => {
+        if (priorityMode) {
+          return currentScript.version === 2
+            ? { version: 2, targetPriorities, rules }
+            : { version: 3, targetPriorities, rules };
+        }
+        return { version: 1, rules };
+      };
+      const persist = (rerender = false) => {
+        commitWorkshopScript(charId, buildScript());
+        if (rerender) renderRight();
+      };
+
+      const topCard = document.createElement('section');
+      topCard.dataset.workshopScript = 'true';
+      topCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
+      topCard.innerHTML = `
+        <div data-text-id="workshop.script.title" style="font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${text('workshop.script.title')}</div>
+        <div data-text-id="workshop.script.body" style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${text('workshop.script.body')}</div>
+      `;
+      container.appendChild(topCard);
+
+      const layout = document.createElement('div');
+      layout.style.cssText = 'display:grid;grid-template-columns:minmax(260px,0.72fr) minmax(0,1.4fr);gap:16px;align-items:start;';
+
+      const priorityCard = document.createElement('section');
+      priorityCard.style.cssText = 'padding:16px;border-radius:16px;background:#0f1622;border:1px solid #223148;display:flex;flex-direction:column;gap:10px;';
+      const priorityTitle = document.createElement('div');
+      priorityTitle.dataset.textId = 'workshop.script.priorityTitle';
+      priorityTitle.style.cssText = 'font-size:11px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;';
+      priorityTitle.textContent = text('workshop.script.priorityTitle');
+      priorityCard.appendChild(priorityTitle);
+
+      if (currentScript.version !== 3) {
+        const banner = createCompatMigrationBanner({
+          script: currentScript,
+          charId,
+          compact: true,
+          onApply: (nextScript) => {
+            commitWorkshopScript(charId, nextScript);
+            renderRight();
+          },
+        });
+        if (banner) priorityCard.appendChild(banner);
+      }
+
+      if (priorityMode) {
+        priorityCard.appendChild(createEditablePriorityList({
+          priorities: targetPriorities,
+          enemyNames,
+          mode: 'compact',
+          makePriorityId: makeWorkshopRuleId,
+          onChange: () => persist(true),
+        }));
+      } else {
+        const emptyPriority = document.createElement('div');
+        emptyPriority.dataset.textId = 'workshop.script.emptyPriority';
+        emptyPriority.style.cssText = 'font-size:12px;color:#8fa4bf;line-height:1.45;';
+        emptyPriority.textContent = text('workshop.script.emptyPriority');
+        priorityCard.appendChild(emptyPriority);
+      }
+      layout.appendChild(priorityCard);
+
+      const rulesCard = document.createElement('section');
+      rulesCard.style.cssText = 'padding:16px;border-radius:16px;background:#121b2b;border:1px solid #26374f;display:flex;flex-direction:column;gap:10px;min-width:0;';
+
+      const saved = document.createElement('div');
+      saved.dataset.workshopScriptSaved = charId;
+      saved.dataset.textId = 'workshop.script.saved';
+      saved.style.cssText = 'font-size:11px;color:#6f87a5;text-align:right;';
+      saved.textContent = text('workshop.script.saved');
+      rulesCard.appendChild(saved);
+
+      rules.forEach((rule, index) => {
+        const row = document.createElement('div');
+        row.className = 'rule-row';
+        row.dataset.ruleId = rule.id;
+        row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;background:#172234;border-radius:12px;border:1px solid #31445f;max-width:100%;';
+
+        const number = document.createElement('span');
+        number.style.cssText = 'color:#6f87a5;font-size:11px;min-width:18px;text-align:right;';
+        number.textContent = String(index + 1);
+        row.appendChild(number);
+
+        const labelInput = document.createElement('input');
+        labelInput.type = 'text';
+        labelInput.value = rule.label ?? '';
+        labelInput.placeholder = text('editor.node.rulePlaceholder');
+        labelInput.style.cssText = 'flex-basis:calc(100% - 28px);margin-left:28px;background:#101722;color:#d7e5f5;border:1px solid #39516d;border-radius:8px;padding:7px 9px;font-size:12px;';
+        labelInput.addEventListener('input', () => {
+          rule.label = labelInput.value.trim() || undefined;
+          persist();
+        });
+        row.appendChild(labelInput);
+
+        getRuleConditions(rule).forEach((condition, conditionIndex) => {
+          const conditionRow = document.createElement('div');
+          conditionRow.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' +
+            (conditionIndex > 0 ? 'flex-basis:100%;margin-left:28px;' : '');
+          const ifLabel = document.createElement('span');
+          ifLabel.textContent = conditionIndex === 0 ? text('editor.node.if') : text('editor.node.and');
+          ifLabel.dataset.textId = conditionIndex === 0 ? 'editor.node.if' : 'editor.node.and';
+          ifLabel.style.cssText = 'font-size:10px;color:#8ab4d8;font-weight:bold;letter-spacing:.05em;';
+          conditionRow.appendChild(ifLabel);
+          appendConditionControls(conditionRow, {
+            rule,
+            conditionIndex,
+            condition,
+            charId,
+            selectStyle: SCRIPT_SELECT_STYLE,
+            lockedSkillTitle: text('editor.node.lockedSkillTitle'),
+            onChange: ({ rerender } = {}) => persist(rerender ?? false),
+          });
+          if (conditionIndex > 0) {
+            const removeCondition = document.createElement('button');
+            removeCondition.textContent = '−';
+            removeCondition.style.cssText = `${SCRIPT_BUTTON_STYLE}background:#5c2530;color:#fff;padding:5px 8px;`;
+            removeCondition.addEventListener('click', () => {
+              const nextConditions = getRuleConditions(rule).filter((_, candidateIndex) => candidateIndex !== conditionIndex);
+              rule.condition = nextConditions[0];
+              rule.conditions = nextConditions.length > 1 ? nextConditions : undefined;
+              persist(true);
+            });
+            conditionRow.appendChild(removeCondition);
+          }
+          row.appendChild(conditionRow);
+        });
+
+        if (getRuleConditions(rule).length < 2) {
+          const addCondition = document.createElement('button');
+          addCondition.textContent = text('editor.node.addCondition');
+          addCondition.dataset.textId = 'editor.node.addCondition';
+          addCondition.style.cssText = `${SCRIPT_BUTTON_STYLE}background:#25364a;color:#8ab4d8;padding:6px 9px;`;
+          addCondition.addEventListener('click', () => {
+            rule.conditions = [
+              ...getRuleConditions(rule),
+              { subject: 'current_enemy', predicate: 'exists', param: null },
+            ];
+            persist(true);
+          });
+          row.appendChild(addCondition);
+        }
+
+        const arrow = document.createElement('span');
+        arrow.style.cssText = 'color:#8fd3ff;font-size:13px;';
+        arrow.textContent = '→';
+        row.appendChild(arrow);
+
+        const thenLabel = document.createElement('span');
+        thenLabel.textContent = text('editor.node.then');
+        thenLabel.dataset.textId = 'editor.node.then';
+        thenLabel.style.cssText = 'font-size:10px;color:#7fd49c;font-weight:bold;letter-spacing:.05em;';
+        row.appendChild(thenLabel);
+
+        appendActionControls(row, {
+          rule,
+          charId,
+          enemyNames,
+          priorityMode,
+          selectStyle: SCRIPT_SELECT_STYLE,
+          lockedSkillTitle: text('editor.node.lockedSkillTitle'),
+          onChange: ({ rerender } = {}) => persist(rerender ?? false),
+        });
+
+        appendRuleAnalyzerFeedback(row, {
+          rule,
+          charId,
+          scriptVersion: currentScript.version,
+          allRules: rules,
+          targetPriorities,
+          compact: true,
+          onChange: ({ rerender } = {}) => persist(rerender ?? false),
+        });
+
+        const deleteRule = document.createElement('button');
+        deleteRule.textContent = '✕';
+        deleteRule.style.cssText = `${SCRIPT_BUTTON_STYLE}background:#7a2d2d;color:#fff;padding:6px 9px;`;
+        deleteRule.addEventListener('click', () => {
+          rules.splice(index, 1);
+          persist(true);
+        });
+        row.appendChild(deleteRule);
+
+        rulesCard.appendChild(row);
+      });
+
+      if (priorityMode) {
+        rulesCard.appendChild(createRuleArbitrationNote(true, currentScript.version === 2 ? 2 : 3));
+      }
+
+      const addRule = document.createElement('button');
+      addRule.dataset.workshopAddRule = 'true';
+      addRule.textContent = text('editor.node.addRule');
+      addRule.dataset.textId = 'editor.node.addRule';
+      addRule.style.cssText = `${SCRIPT_BUTTON_STYLE}background:#213752;color:#cfe7ff;border:1px dashed #43617f;width:100%;`;
+      addRule.addEventListener('click', () => {
+        rules.push({
+          id: makeWorkshopRuleId(),
+          enabled: true,
+          condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+          action: { type: 'attack', param: null },
+        });
+        persist(true);
+      });
+      rulesCard.appendChild(addRule);
+      layout.appendChild(rulesCard);
+
+      container.appendChild(layout);
+    }
+
     function renderRight() {
       rightPanel.innerHTML = '';
       const actionable = getSelectedActionable();
+
+      if (recruitPanelOpen) {
+        renderRecruitPanel(rightPanel);
+        return;
+      }
 
       if (!selectedCharId) {
         const hint = document.createElement('div');
@@ -649,10 +1055,6 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       renderHeroHeader(rightPanel, selectedCharId, actionable);
       renderSectionTabs(rightPanel, actionable);
 
-      if (recruitPanelOpen) {
-        renderRecruitPanel(rightPanel);
-      }
-
       if (activeSection === 'characters') {
         renderCharactersSection(rightPanel, selectedCharId);
         return;
@@ -660,6 +1062,11 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       if (activeSection === 'skills') {
         renderSkillsSection(rightPanel, selectedCharId, actionable);
+        return;
+      }
+
+      if (activeSection === 'script') {
+        renderScriptSection(rightPanel, selectedCharId);
         return;
       }
 

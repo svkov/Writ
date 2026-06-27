@@ -484,12 +484,20 @@ test.describe('arena battle prep', () => {
 
     await page.locator('[data-prep-workshop="true"]').click();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
+    await page.locator('[data-workshop-tab="script"]').click();
+    await page.locator('[data-workshop-add-rule="true"]').click();
+    const workshopRule = page.locator('[data-workshop-script="true"] ~ div .rule-row').first();
+    await workshopRule.locator('[data-control="action-type"]').selectOption('use_skill');
+    await workshopRule.locator('[data-control="action-param"]').selectOption('ally_heal');
     await page.getByRole('button', { name: '← К арене' }).click();
 
     await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
     await expect(healerCard).toHaveAttribute('data-focused', 'true');
     await expect(healerCard.locator('[data-prep-toggle="healer"]')).toHaveText('✓');
     await expect(page.locator('#tab-party [data-prep-char="archer"] [data-prep-toggle="archer"]')).toHaveText('✓');
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    await expect(page.locator('#tab-script .rule-row').first().locator('[data-control="action-type"]')).toHaveValue('use_skill');
+    await expect(page.locator('#tab-script .rule-row').first().locator('[data-control="action-param"]')).toHaveValue('ally_heal');
 
     await expect.poll(async () => page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import

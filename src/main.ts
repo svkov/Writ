@@ -281,6 +281,14 @@ async function init() {
             closeLabel: text('workshop.close.arena'),
             initialSection: workshopOptions?.initialSection,
             initialCharId: workshopOptions?.initialCharId,
+            enemyNames: getLevelEnemyNames(node.levelId),
+            getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
+            onScriptChanged: (charId, script) => {
+              planningScripts = nodeEditor.getCharScripts();
+              planningScripts.set(charId, script);
+              nodeEditor.setCharScripts(planningScripts);
+              focusPartyMember(charId);
+            },
           });
           uiManager.setScreen('preparation', node.levelId);
         },
@@ -357,6 +365,14 @@ async function init() {
           closeLabel: text('workshop.close.arena'),
           initialSection: workshopOptions?.initialSection,
           initialCharId: workshopOptions?.initialCharId,
+          enemyNames: getLevelEnemyNames(node.levelId),
+          getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
+          onScriptChanged: (charId, script) => {
+            planningScripts = nodeEditor.getCharScripts();
+            planningScripts.set(charId, script);
+            nodeEditor.setCharScripts(planningScripts);
+            focusPartyMember(charId);
+          },
         });
         uiManager.setScreen('preparation', node.levelId);
       },
