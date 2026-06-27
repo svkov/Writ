@@ -192,6 +192,28 @@ gate после закрытия или явной паузы audit follow-up. �
 RU-показ, пока Text/Copy report scope и deprecated prep/storage follow-up не
 получили хотя бы triage.
 
+### PM/architect handoff — lorwok follow-up 2026-06-27
+
+**Статус:** PM scope captured, `needs-architecture`. Это не dev-ready sprint:
+архитектор должен заполнить технические планы, проверить shared boundaries и
+только затем переводить отдельные docs в `ready`.
+
+**Источник:** [PT 2026-06-27 lorwok](playtests/2026-06-27-lorwok.md) +
+обновлённые пункты [feedback-log](feedback-log.md) F-3/F-7/F-18/F-43/F-84…F-88.
+
+| Док | Приоритет | Зачем |
+|-----|-----------|-------|
+| [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | P1 | Победа как понятная серия payoff-слайдов: XP пати, трофеи, итоги и следующий шаг. |
+| [workshop-build-hub-followup](design/active/workshop-build-hub-followup.md) | P1 | Мастерская как build hub: recruit screen, графика рекрута, вкладка `Скрипт`, полный список действий героя. |
+| [combat-target-feedback-and-priority-regression](design/active/combat-target-feedback-and-priority-regression.md) | P1 | Доверие к target priority: стабильный маркер цели и regression на Эйтана `Лекарь -> минимум HP`. |
+| [chapter2-balance-progression-pass](design/active/chapter2-balance-progression-pass.md) | P1 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения. |
+| [hero-progression-depth](design/active/hero-progression-depth.md) | P2 | Ветки до глубины 5 и реальные билдовые решения; системный scope после архитектурного gate. |
+
+**Рекомендуемая резка после архитектора:** сначала P1 trust/payoff pair
+(`combat-target-feedback` + `post-battle`), затем `workshop`, затем Chapter 2
+balance. `hero-progression-depth` не смешивать с post-battle/workshop UI: это
+XL progression/storage/script unlock scope.
+
 ### Ворота после Core loop 2.0
 
 - **Dogfooding 10-15 минут** — проверить качественный сигнал «хочу ещё» после цикла бой -> награда -> апгрейд.
