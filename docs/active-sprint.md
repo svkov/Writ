@@ -206,7 +206,7 @@ RU-показ, пока Text/Copy report scope и deprecated prep/storage follow
 | [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | P1 | Победа как понятная серия payoff-слайдов: XP пати, трофеи, итоги и следующий шаг. |
 | [workshop-build-hub-followup](design/active/workshop-build-hub-followup.md) | P1 | Мастерская как build hub: recruit screen, графика рекрута, вкладка `Скрипт`, полный список действий героя. |
 | [combat-target-feedback-and-priority-regression](design/active/combat-target-feedback-and-priority-regression.md) | P1 | Доверие к target priority: стабильный маркер цели и regression на Эйтана `Лекарь -> минимум HP`. |
-| [chapter2-balance-progression-pass](design/active/chapter2-balance-progression-pass.md) | P1 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения. |
+| [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P1 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения. |
 | [hero-progression-depth](design/active/hero-progression-depth.md) | P2 | Ветки до глубины 5 и реальные билдовые решения; системный scope после архитектурного gate. |
 
 **Рекомендуемая резка после архитектора:** сначала P1 trust/payoff pair

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { battleSystem } from '../core/battleSystem';
 import { ecs } from '../core/ecs';
 import {
   ActiveSkillsComponent,
@@ -11,6 +12,7 @@ import {
   StatsComponent,
   HealthComponent,
   NameComponent,
+  StatusEffectsComponent,
 } from '../core/components';
 import {
   getLevelEnemyCardByName,
@@ -21,15 +23,30 @@ import {
   levelManager,
 } from '../core/levelManager';
 import { roster } from '../core/roster';
+import { scriptEngine, type CharacterScriptInput, type Rule, type TargetPriorityRule } from '../core/scriptEngine';
+import { WorldMapManager } from '../core/worldMap';
 import { hasProceduralRenderer } from '../render/characterRenderer';
 
 beforeEach(() => {
+  battleSystem.reset();
   ecs.reset();
   roster.reset();
+  scriptEngine.stop();
+  scriptEngine.clearAll();
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  vi.spyOn(console, 'log').mockImplementation(() => {});
   levelManager.init({
     onBeforeLoad: () => {},
     onHeroCreated: () => {},
+    onShowPostBattle: async () => ({ lootChoice: null }),
   });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  scriptEngine.stop();
+  scriptEngine.clearAll();
+  battleSystem.reset();
 });
 
 describe('getLevelEnemyCards', () => {
@@ -156,6 +173,139 @@ function getEnemyLevelSnapshot(levelId: number) {
       ecs.getComponent<CharacterClassComponent>(entity, 'characterClass')?.characterClass === 'support',
     ).length,
   };
+}
+
+type PrioritySelector = TargetPriorityRule['selector'];
+
+function condition(subject: Rule['condition']['subject'], predicate: Rule['condition']['predicate'], param: Rule['condition']['param'] = null): Rule['condition'] {
+  return { subject, predicate, param };
+}
+
+function action(type: Rule['action']['type'], param: Rule['action']['param'] = null): Rule['action'] {
+  return { type, param };
+}
+
+function rule(id: string, ruleCondition: Rule['condition'], ruleAction: Rule['action'], conditions?: Rule['conditions']): Rule {
+  return { id, enabled: true, condition: ruleCondition, conditions, action: ruleAction };
+}
+
+function chapter2Script(
+  priorities: PrioritySelector[],
+  skillIds: string[] = [],
+  supportSkillIds: string[] = [],
+): CharacterScriptInput {
+  return {
+    version: 3,
+    targetPriorities: priorities.map((selector, index) => ({
+      id: `p${index + 1}`,
+      enabled: true,
+      selector,
+    })),
+    rules: [
+      ...supportSkillIds.map(skillId => rule(
+        `support-${skillId}`,
+        condition('ally', 'hp_below', { type: 'percentage', value: 72 }),
+        action('use_skill', { type: 'skill_id', value: skillId }),
+      )),
+      ...skillIds.map(skillId => rule(
+        `skill-${skillId}`,
+        condition('skill', 'is_ready', { type: 'skill_id', value: skillId }),
+        action('use_skill', { type: 'skill_id', value: skillId }),
+      )),
+      rule('attack', condition('current_enemy', 'exists'), action('attack')),
+    ],
+  };
+}
+
+function attackOnlyScript(priorities: PrioritySelector[] = []): CharacterScriptInput {
+  return chapter2Script(priorities);
+}
+
+function setLevel(charId: string, level: number) {
+  const state = roster.getState(charId);
+  const def = roster.getDef(charId);
+  if (!state || !def) throw new Error(`Missing character ${charId}`);
+  state.unlocked = true;
+  state.level = level;
+  state.maxHp = def.baseHp + def.hpPerLevel * (level - 1);
+  state.atk = def.baseAtk + def.atkPerLevel * (level - 1);
+  state.def = def.baseDef + def.defPerLevel * (level - 1);
+  state.cd = def.baseCd;
+  state.xp = 0;
+  state.skillPoints = Math.max(0, level - 1);
+  state.unlockedNodes = [];
+}
+
+function unlockNodes(charId: string, nodeIds: string[]) {
+  const state = roster.getState(charId);
+  if (!state) throw new Error(`Missing character ${charId}`);
+  state.skillPoints = Math.max(state.skillPoints, nodeIds.length);
+  for (const nodeId of nodeIds) {
+    expect(roster.unlockSkillNode(charId, nodeId)).toBe(true);
+  }
+}
+
+function setupChapter2Baseline(stage: 'entry' | 'late' = 'entry') {
+  roster.unlockAutomation();
+  setLevel('archer', stage === 'entry' ? 4 : 6);
+  setLevel('healer', stage === 'entry' ? 4 : 5);
+  setLevel('paladin', stage === 'entry' ? 3 : 4);
+  setLevel('zara', stage === 'entry' ? 1 : 4);
+  if (stage === 'late') {
+    unlockNodes('archer', ['archer_shadow_1', 'archer_shadow_2', 'archer_volley_1', 'archer_volley_2']);
+    unlockNodes('healer', ['healer_light_1', 'healer_light_2']);
+    unlockNodes('paladin', ['paladin_command_1']);
+    unlockNodes('zara', ['zara_embers_1', 'zara_embers_2']);
+  }
+}
+
+function playerEntities() {
+  return ecs.getEntities().filter(entity =>
+    ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'player' &&
+    Boolean(ecs.getComponent<CharIdComponent>(entity, 'charId')),
+  );
+}
+
+function enemyEntities() {
+  return ecs.getEntities().filter(entity =>
+    ecs.getComponent<FactionComponent>(entity, 'faction')?.side === 'enemy',
+  );
+}
+
+function applyScriptsByCharId(scripts: Record<string, CharacterScriptInput>) {
+  for (const entity of playerEntities()) {
+    const charId = ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId;
+    if (!charId) continue;
+    scriptEngine.setEntityRules(entity.id, scripts[charId] ?? attackOnlyScript());
+  }
+  scriptEngine.start();
+}
+
+function simulateChapter2Battle(
+  levelId: number,
+  scripts: Record<string, CharacterScriptInput>,
+  {
+    party = ['archer', 'healer', 'paladin'],
+    maxTicks = 1200,
+    maxSeconds = 120,
+  }: { party?: string[]; maxTicks?: number; maxSeconds?: number } = {},
+) {
+  levelManager.loadLevel(levelId, party, `Chapter 2 fixture L${levelId}`, `fixture-l${levelId}`);
+  applyScriptsByCharId(scripts);
+  return battleSystem.simulateToEnd(maxTicks, maxSeconds);
+}
+
+function livingPartyHpRatio() {
+  const heroes = playerEntities();
+  const totals = heroes.reduce((acc, entity) => {
+    const health = ecs.getComponent<HealthComponent>(entity, 'health');
+    if (!health) return acc;
+    return {
+      current: acc.current + health.current,
+      max: acc.max + health.max,
+    };
+  }, { current: 0, max: 0 });
+  return totals.max > 0 ? totals.current / totals.max : 0;
 }
 
 describe('levelManager sprint 40 enemy card mapping', () => {
@@ -303,6 +453,161 @@ describe('chapter 2 renderer coverage', () => {
       expect(enemyCharIds.every(charId => hasProceduralRenderer(charId))).toBe(true);
       ecs.reset();
     }
+  });
+});
+
+describe('chapter 2 balance anchors', () => {
+  it('L7 entry check is not trivial for attack-only automation', () => {
+    setupChapter2Baseline('entry');
+
+    const attackOnly = {
+      archer: attackOnlyScript(),
+      healer: attackOnlyScript(),
+      paladin: attackOnlyScript(),
+    };
+    const result = simulateChapter2Battle(7, attackOnly, { maxTicks: 650, maxSeconds: 65 });
+
+    expect(result.outcome).not.toBe('victory');
+  });
+
+  it('L7 remains passable with explicit shaman priority and available entry skills', () => {
+    setupChapter2Baseline('entry');
+
+    const supportPriority: PrioritySelector[] = [
+      { type: 'enemy_class', value: 'support' },
+      { type: 'target_priority', value: 'lowest_hp' },
+    ];
+    const result = simulateChapter2Battle(7, {
+      archer: chapter2Script(supportPriority, ['precise_shot', 'volley']),
+      healer: chapter2Script(supportPriority, [], ['ally_heal']),
+      paladin: chapter2Script(supportPriority, ['taunt']),
+    }, { maxTicks: 1200, maxSeconds: 120 });
+
+    expect(result.outcome).toBe('victory');
+    expect(livingPartyHpRatio()).toBeGreaterThan(0.25);
+  });
+
+  it('L8 requires target priority against the summoner instead of burning the frontline first', () => {
+    setupChapter2Baseline('entry');
+
+    const noPriority = {
+      archer: attackOnlyScript(),
+      healer: attackOnlyScript(),
+      paladin: attackOnlyScript(),
+    };
+    const naiveResult = simulateChapter2Battle(8, noPriority, { maxTicks: 400, maxSeconds: 40 });
+    const naiveSummons = enemyEntities().filter(entity =>
+      ecs.getComponent<NameComponent>(entity, 'name')?.name === 'Пещерный миньон',
+    ).length;
+
+    expect(naiveSummons).toBeGreaterThanOrEqual(1);
+
+    battleSystem.reset();
+    ecs.reset();
+    setupChapter2Baseline('entry');
+
+    const summonerPriority: PrioritySelector[] = [
+      { type: 'enemy_class', value: 'mage' },
+      { type: 'target_priority', value: 'lowest_hp' },
+    ];
+    const focusedResult = simulateChapter2Battle(8, {
+      archer: chapter2Script(summonerPriority, ['precise_shot', 'volley']),
+      healer: chapter2Script(summonerPriority, [], ['ally_heal']),
+      paladin: chapter2Script(summonerPriority, ['taunt']),
+    }, { maxTicks: 1200, maxSeconds: 120 });
+    const focusedSummons = enemyEntities().filter(entity =>
+      ecs.getComponent<NameComponent>(entity, 'name')?.name === 'Пещерный миньон',
+    ).length;
+
+    expect(focusedResult.outcome).toBe('victory');
+    expect(focusedSummons).toBe(0);
+    expect(focusedResult.elapsedSec).toBeLessThan(naiveResult.elapsedSec);
+  });
+
+  it('L9 exercises shield response while preserving a fair story-path win', () => {
+    setupChapter2Baseline('late');
+
+    const shieldPriority: PrioritySelector[] = [
+      { type: 'applies_status', value: 'shield' },
+      { type: 'target_priority', value: 'highest_hp' },
+    ];
+    const result = simulateChapter2Battle(9, {
+      archer: chapter2Script(shieldPriority, ['mark', 'shrapnel', 'precise_shot', 'volley']),
+      healer: chapter2Script(shieldPriority, ['faith_shield'], ['ally_heal']),
+      paladin: chapter2Script(shieldPriority, ['taunt']),
+      zara: chapter2Script(shieldPriority, ['firestorm', 'ember_bolt']),
+    }, { party: ['archer', 'healer', 'paladin', 'zara'], maxTicks: 1300, maxSeconds: 130 });
+
+    const shieldAbsorbedDamage = battleSystem.getDamageCalculationTraces().some(trace =>
+      trace.shield && trace.shield.absorbedAmount > 0,
+    );
+    const partyShielded = playerEntities().some(entity =>
+      ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects')?.effects.some(effect => effect.type === 'shield'),
+    );
+
+    expect(result.outcome).toBe('victory');
+    expect(shieldAbsorbedDamage || partyShielded).toBe(true);
+  });
+
+  it('final L10 requires the documented combined build and script choices', () => {
+    setupChapter2Baseline('late');
+
+    const attackOnly = {
+      archer: attackOnlyScript(),
+      healer: attackOnlyScript(),
+      paladin: attackOnlyScript(),
+      zara: attackOnlyScript(),
+    };
+    const naiveResult = simulateChapter2Battle(10, attackOnly, {
+      party: ['archer', 'healer', 'paladin', 'zara'],
+      maxTicks: 900,
+      maxSeconds: 90,
+    });
+    expect(naiveResult.outcome).not.toBe('victory');
+
+    battleSystem.reset();
+    ecs.reset();
+    setupChapter2Baseline('late');
+
+    const bossPriority: PrioritySelector[] = [
+      { type: 'enemy_class', value: 'mage' },
+      { type: 'target_priority', value: 'highest_hp' },
+    ];
+    const tunedResult = simulateChapter2Battle(10, {
+      archer: chapter2Script(bossPriority, ['mark', 'shrapnel', 'precise_shot', 'volley']),
+      healer: chapter2Script(bossPriority, ['faith_shield'], ['ally_heal']),
+      paladin: chapter2Script(bossPriority, ['taunt']),
+      zara: chapter2Script(bossPriority, ['firestorm', 'ember_bolt']),
+    }, {
+      party: ['archer', 'healer', 'paladin', 'zara'],
+      maxTicks: 1800,
+      maxSeconds: 180,
+    });
+
+    expect(tunedResult.outcome).toBe('victory');
+    expect(livingPartyHpRatio()).toBeGreaterThan(0.15);
+  });
+
+  it('story path unlocks the Chapter 2 final without mandatory side-node grind', () => {
+    const store = new Map<string, string>();
+    const wm = new WorldMapManager({
+      getItem: key => store.get(key) ?? null,
+      setItem: (key, value) => { store.set(key, value); },
+      removeItem: key => { store.delete(key); },
+    });
+
+    ['s1', 's2', 's3', 's4', 's4b'].forEach(nodeId => wm.markCompleted(nodeId));
+    wm.markCompleted('boss1');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s5');
+    wm.markCompleted('s5');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s6');
+    expect(wm.getState('side2')).toBe('available');
+    wm.markCompleted('s6');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s7');
+    wm.markCompleted('s7');
+
+    expect(wm.getState('s8')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s8');
   });
 });
 
