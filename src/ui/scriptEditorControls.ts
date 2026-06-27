@@ -5,6 +5,7 @@ import {
   CLASS_OPTIONS,
   createParallelMigrationPreview,
   getCharacterSkillDefs,
+  getSkillDisplayName,
   getConditionStatusOptions,
   getDefaultParam,
   getDefaultTargetPrioritySelector,
@@ -67,7 +68,7 @@ function appendSkillOptions(
   if (selectedSkillId && !skills.some(skill => skill.id === selectedSkillId)) {
     const locked = document.createElement('option');
     locked.value = selectedSkillId;
-    locked.textContent = `🔒 ${selectedSkillId}`;
+    locked.textContent = `🔒 ${getSkillDisplayName(selectedSkillId, charId)}`;
     locked.selected = true;
     locked.disabled = true;
     locked.title = lockedTitle;

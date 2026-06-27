@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   closeResultOverlay,
   forceVictory,
   loadBattleDirect,
@@ -175,10 +176,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
   });
 
   test('старый сейв с прогрессом не получает tutorial-lock на первом уровне', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await openPreparation(page);

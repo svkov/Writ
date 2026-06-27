@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   openPreparation,
   startBattleFromPreparation,
   unlockedProfileSave,
@@ -9,14 +10,13 @@ import {
 
 test.describe('Sprint 56 text copy registry surfaces', () => {
   test('editor diagnostics and battle flow expose stable text hooks', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
-        ...saveData,
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: {
+        ...unlockedProfileSave,
         skillAutomationLessonSeen: true,
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');

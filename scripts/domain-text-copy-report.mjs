@@ -17,51 +17,95 @@ const productionRoots = [
 
 const categories = [
   {
+    id: 'registry-owned copy',
+    disposition: 'owner-noted exception',
+    owner: 'Text/Copy domain',
+    match: (file) => /^src\/content\/texts\.ts$/.test(file),
+    deletion: 'не удалять: это canonical registry; debt только если player-facing copy появляется вне registry',
+    registryCriteria: 'строки остаются здесь, если они player-facing, переводимые или используются как stable data-text-id contract',
+  },
+  {
     id: 'shell/static UI',
+    disposition: 'player-facing candidate',
+    owner: 'Application Shell / Text/Copy',
     match: (file) =>
       file === 'index.html' ||
       file === 'src/main.ts' ||
       /^src\/ui\/(titleScreen|worldMapScreen|uiManager|feedbackButton|sandboxScreen)\.ts$/.test(file),
     deletion: 'перенос стабильного shell/static UI copy в src/content/texts.ts и data-text-id на ключевых DOM узлах',
+    registryCriteria: 'видимый текст shell/title/world/sandbox/feedback должен идти через text()/textf()/setText(); style/html snippets остаются dev-owned noise',
   },
   {
     id: 'content dictionaries',
+    disposition: 'player-facing candidate',
+    owner: 'Content Catalog / Text/Copy',
     match: (file) =>
-      /^src\/content\//.test(file) ||
       /^src\/core\/(worldMap|equipment|roster|skillTree|ruleTemplates|enemyViewModel|prepViewModel)\.ts$/.test(file),
     deletion: 'display names, descriptions и терминологические labels получают TextId/token-backed adapter без смены gameplay ids',
+    registryCriteria: 'display names/descriptions/labels move to registry; gameplay ids stay as ids in data/storage/routing',
   },
   {
     id: 'editor diagnostics',
+    disposition: 'player-facing candidate',
+    owner: 'Automation Editor / Text/Copy',
     match: (file) =>
       /^src\/core\/(scriptEngine|scriptRuleAnalyzer|scriptLibrary)\.ts$/.test(file) ||
       /^src\/ui\/(scriptEditorControls|nodeEditor|flowRenderer)\.ts$/.test(file),
     deletion: 'diagnostics, suggestions, compat banners и rule labels перенесены через Text/Copy domain',
+    registryCriteria: 'visible diagnostics/options use registry labels; debug reasons and internal ids stay non-visible or map through display adapters',
   },
   {
     id: 'battle/result copy',
+    disposition: 'player-facing candidate',
+    owner: 'Battle / Result / Prep UI / Text/Copy',
     match: (file) =>
-      /^src\/core\/(battleSystem|combatLog|combatStats|levelManager|postBattleRewards|firstAutoWin)\.ts$/.test(file) ||
+      /^src\/core\/(battleSystem|combatLog|combatStats|inputSystem|levelManager|postBattleRewards|firstAutoWin|replayPlayer)\.ts$/.test(file) ||
       /^src\/ui\/(combatLogPanel|objectiveTracker|postBattleOverlay|lootScreen|battleStatsScreen|endlessHud|endlessResultScreen|arenaPrepScreen|prepSharedControls|equipmentScreen|workshopScreen|replayScreen)\.ts$/.test(file),
     deletion: 'battle hints, result/reward summaries и prep/workshop labels получают registry-backed copy без изменения runtime semantics',
+    registryCriteria: 'visible summaries/log labels use registry or display adapters; runtime entity/skill ids are never visible fallback text',
   },
   {
     id: 'narrative',
+    disposition: 'player-facing candidate',
+    owner: 'Narrative / Text/Copy',
     match: (file) => /^src\/core\/narrativeManager\.ts$/.test(file) || /^src\/ui\/dialogueBox\.ts$/.test(file),
     deletion: 'реплики и narrative tokens заведены в Text/Copy registry, event flow не меняется',
+    registryCriteria: 'dialogue lines live in registry-backed narrative tokens; speaker ids map to display names',
+  },
+  {
+    id: 'deprecated/test entrypoints',
+    disposition: 'deprecated/test exception',
+    owner: 'Deprecated Prep path',
+    match: (file) => /^src\/ui\/preparationScreen\.ts$/.test(file),
+    deletion: 'не расширять в Sprint 58: deprecated prep import guardrail/removal планируется отдельно в Sprint 60',
+    registryCriteria: 'если экран вернётся в active production path, visible copy должна быть перенесена в registry до enforcement',
+  },
+  {
+    id: 'persistence metadata',
+    disposition: 'owner-noted exception',
+    owner: 'Storage / Persistence registry',
+    match: (file) => /^src\/core\/storageRegistry\.ts$/.test(file),
+    deletion: 'не трогать в Sprint 58: это registry metadata, а storage E2E helper cleanup выделен в Sprint 59',
+    registryCriteria: 'только строки, которые становятся player-facing UI copy, переходят в Text/Copy registry',
   },
   {
     id: 'dev/debug exceptions',
+    disposition: 'dev/debug exception',
+    owner: 'Dev/Debug tooling',
     match: (file, value) =>
       /^src\/ui\/visualGalleryScreen\.ts$/.test(file) ||
       /^src\/render\//.test(file) ||
       /^(?:debug|trace|console|production CharacterRenderer path|Visual catalog)$/i.test(value),
     deletion: 'оставить только dev/debug/test-facing строки с owner note или убрать из production scanner scope',
+    registryCriteria: 'если строка появляется в обычном player-facing flow, перевести в Text/Copy registry перед enforcement',
   },
   {
     id: 'uncategorized',
+    disposition: 'needs owner triage',
+    owner: 'unassigned',
     match: () => true,
     deletion: 'классифицировать перед enforcement или перенести строку в один из owner domains',
+    registryCriteria: 'не расширять lint:texts на эту область, пока не доказано отсутствие player-facing шума',
   },
 ];
 
@@ -181,7 +225,10 @@ for (const category of categories) {
   const fileCount = new Set(items.map(item => item.file)).size;
   console.log(`## ${category.id}`);
   console.log(`files: ${fileCount}; literals: ${items.length}`);
+  console.log(`disposition: ${category.disposition}`);
+  console.log(`owner: ${category.owner}`);
   console.log(`deletion criteria: ${category.deletion}`);
+  console.log(`registry criteria: ${category.registryCriteria}`);
   for (const item of items.slice(0, 30)) {
     console.log(`- ${item.file}:${item.line}: ${JSON.stringify(item.value)}`);
   }

@@ -1,5 +1,7 @@
 import { expect, test } from 'playwright/test';
 import {
+  addStorageInitScript,
+  e2eStorageKeys,
   loadBattleDirect,
   openPreparation,
   startBattleFromPreparation,
@@ -91,16 +93,10 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
   });
 
   test('new default script persists as v3 in existing script-library key across reload', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      if (sessionStorage.getItem('__sprint49_seeded') === '1') {
-        localStorage.setItem('__noTrack', '1');
-        return;
-      }
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({ ...saveData, skillAutomationLessonSeen: true }));
-      sessionStorage.setItem('__sprint49_seeded', '1');
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: { ...unlockedProfileSave, skillAutomationLessonSeen: true },
+    }, { sessionOnceKey: '__sprint49_seeded' });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -108,34 +104,33 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
     await page.locator('.tab-btn[data-tab="script"]').click();
     await startBattleFromPreparation(page, { autoMode: true });
 
-    await expect.poll(async () => page.evaluate(() => {
-      const raw = localStorage.getItem('automate_rpg_script_library_v1');
+    await expect.poll(async () => page.evaluate((keys) => {
+      const raw = localStorage.getItem(keys.scriptLibrary);
       return raw ? JSON.parse(raw).archer?.presets?.[0]?.script?.version ?? null : null;
-    })).toBe(3);
+    }, e2eStorageKeys)).toBe(3);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Дорога разбойников');
     await page.locator('.tab-btn[data-tab="script"]').click();
 
-    await expect.poll(async () => page.evaluate(() => {
-      const raw = localStorage.getItem('automate_rpg_script_library_v1');
+    await expect.poll(async () => page.evaluate((keys) => {
+      const raw = localStorage.getItem(keys.scriptLibrary);
       return raw ? JSON.parse(raw).archer?.presets?.[0]?.script?.version ?? null : null;
-    })).toBe(3);
+    }, e2eStorageKeys)).toBe(3);
   });
 
   test('v1 script remains compat and shows migration preview without silent migration', async ({ page }) => {
-    await page.addInitScript(({ saveData, legacyScript }) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({ ...saveData, skillAutomationLessonSeen: true }));
-      localStorage.setItem('automate_rpg_script_library_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: { ...unlockedProfileSave, skillAutomationLessonSeen: true },
+      scriptLibrary: {
         archer: {
           active: 'default',
-          presets: [{ id: 'default', name: 'Основной', script: legacyScript }],
+          presets: [{ id: 'default', name: 'Основной', script: legacyV1Script }],
         },
-      }));
-    }, { saveData: unlockedProfileSave, legacyScript: legacyV1Script });
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -144,9 +139,9 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
 
     await expect(page.locator('[data-legacy-compat="true"]')).toContainText('СТАРЫЙ ФОРМАТ v1');
     await expect(page.locator('[data-migration-preview="true"]')).toContainText('Новый формат');
-    await expect.poll(async () => page.evaluate(() => {
-      const raw = localStorage.getItem('automate_rpg_script_library_v1');
+    await expect.poll(async () => page.evaluate((keys) => {
+      const raw = localStorage.getItem(keys.scriptLibrary);
       return raw ? JSON.parse(raw).archer.presets[0].script.version : null;
-    })).toBe(1);
+    }, e2eStorageKeys)).toBe(1);
   });
 });

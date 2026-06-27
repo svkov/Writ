@@ -1,4 +1,15 @@
 import { Page } from 'playwright/test';
+import {
+  ANALYTICS_ANON_ID_STORAGE_KEY,
+  ANALYTICS_NO_TRACK_STORAGE_KEY,
+  ANALYTICS_TRACK_BUFFER_STORAGE_KEY,
+  ENDLESS_RECORDS_STORAGE_KEY,
+  PLAYER_SETTINGS_STORAGE_KEY,
+  ROSTER_STORAGE_KEY,
+  SCRIPT_LIBRARY_STORAGE_KEY,
+  TOOLTIP_SEEN_STORAGE_PREFIX,
+  WORLD_MAP_STORAGE_KEY,
+} from '../../core/storageRegistry';
 
 type E2ERosterSave = {
   states: Array<{
@@ -107,6 +118,85 @@ export const unlockedProfileSave: E2ERosterSave = {
   firstAutoWinShown: true,
 };
 
+export const e2eStorageKeys = {
+  roster: ROSTER_STORAGE_KEY,
+  worldMap: WORLD_MAP_STORAGE_KEY,
+  scriptLibrary: SCRIPT_LIBRARY_STORAGE_KEY,
+  playerSettings: PLAYER_SETTINGS_STORAGE_KEY,
+  endlessRecords: ENDLESS_RECORDS_STORAGE_KEY,
+  analyticsAnonId: ANALYTICS_ANON_ID_STORAGE_KEY,
+  analyticsTrackBuffer: ANALYTICS_TRACK_BUFFER_STORAGE_KEY,
+  analyticsNoTrack: ANALYTICS_NO_TRACK_STORAGE_KEY,
+  tooltipSeenPrefix: TOOLTIP_SEEN_STORAGE_PREFIX,
+} as const;
+
+type StorageSeedValue = unknown;
+
+interface E2EStorageSeed {
+  roster?: StorageSeedValue;
+  worldMap?: StorageSeedValue;
+  scriptLibrary?: StorageSeedValue;
+  playerSettings?: StorageSeedValue;
+  endlessRecords?: StorageSeedValue;
+  analyticsAnonId?: string;
+  analyticsTrackBuffer?: StorageSeedValue;
+  noTrack?: boolean | string;
+  tooltipSeenIds?: string[];
+}
+
+interface E2EStorageSeedOptions {
+  clear?: boolean;
+  sessionOnceKey?: string;
+}
+
+function serializeStorageSeedValue(value: StorageSeedValue): string {
+  return typeof value === 'string' ? value : JSON.stringify(value) ?? 'null';
+}
+
+function buildE2EStorageSeed(seed: E2EStorageSeed): Record<string, string> {
+  const entries: Record<string, string> = {};
+  const assign = (key: string, value: StorageSeedValue | undefined) => {
+    if (typeof value === 'undefined') return;
+    entries[key] = serializeStorageSeedValue(value);
+  };
+
+  assign(e2eStorageKeys.roster, seed.roster);
+  assign(e2eStorageKeys.worldMap, seed.worldMap);
+  assign(e2eStorageKeys.scriptLibrary, seed.scriptLibrary);
+  assign(e2eStorageKeys.playerSettings, seed.playerSettings);
+  assign(e2eStorageKeys.endlessRecords, seed.endlessRecords);
+  assign(e2eStorageKeys.analyticsAnonId, seed.analyticsAnonId);
+  assign(e2eStorageKeys.analyticsTrackBuffer, seed.analyticsTrackBuffer);
+  if (seed.noTrack) entries[e2eStorageKeys.analyticsNoTrack] = seed.noTrack === true ? '1' : String(seed.noTrack);
+  for (const id of seed.tooltipSeenIds ?? []) {
+    entries[`${e2eStorageKeys.tooltipSeenPrefix}${id}`] = '1';
+  }
+  return entries;
+}
+
+export async function addStorageInitScript(
+  page: Page,
+  seed: E2EStorageSeed,
+  { clear = true, sessionOnceKey }: E2EStorageSeedOptions = {},
+) {
+  await page.addInitScript(({ entries, shouldClear, onceKey, noTrackKey }) => {
+    if (onceKey && sessionStorage.getItem(onceKey) === '1') {
+      if (entries[noTrackKey]) localStorage.setItem(noTrackKey, entries[noTrackKey]);
+      return;
+    }
+    if (shouldClear) localStorage.clear();
+    for (const [key, value] of Object.entries(entries)) {
+      localStorage.setItem(key, value);
+    }
+    if (onceKey) sessionStorage.setItem(onceKey, '1');
+  }, {
+    entries: buildE2EStorageSeed(seed),
+    shouldClear: clear,
+    onceKey: sessionOnceKey ?? null,
+    noTrackKey: e2eStorageKeys.analyticsNoTrack,
+  });
+}
+
 type RuleLike = {
   id: string;
   enabled: boolean;
@@ -187,9 +277,9 @@ export async function dismissDialogs(page: Page, maxAttempts = 15) {
 }
 
 export async function waitForAppReady(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('__noTrack', '1');
-  });
+  await page.addInitScript((noTrackKey) => {
+    localStorage.setItem(noTrackKey, '1');
+  }, e2eStorageKeys.analyticsNoTrack);
   await fastGoto(page);
 }
 
@@ -323,13 +413,10 @@ export async function loadBattleDirect(
     rulesByCharId?: Record<string, ScriptLike>;
   } = {},
 ) {
-  await page.addInitScript((injectedSaveData) => {
-    localStorage.clear();
-    localStorage.setItem('__noTrack', '1');
-    if (injectedSaveData) {
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(injectedSaveData));
-    }
-  }, saveData);
+  await addStorageInitScript(page, {
+    noTrack: true,
+    ...(saveData ? { roster: saveData } : {}),
+  });
 
   await fastGoto(page);
 
@@ -491,13 +578,10 @@ export async function navigateToBattle(
     saveData?: typeof unlockedProfileSave | null;
   } = {},
 ) {
-  await page.addInitScript((injectedSaveData) => {
-    localStorage.clear();
-    localStorage.setItem('__noTrack', '1');
-    if (injectedSaveData) {
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(injectedSaveData));
-    }
-  }, saveData);
+  await addStorageInitScript(page, {
+    noTrack: true,
+    ...(saveData ? { roster: saveData } : {}),
+  });
 
   await waitForAppReady(page);
   await openPreparation(page, nodeName);

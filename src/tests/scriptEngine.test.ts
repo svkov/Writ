@@ -49,6 +49,26 @@ function makePlayer(hp = 200, cdReady = true) {
   return e;
 }
 
+function makePaladin(cdReady = true) {
+  const e = ecs.createEntity();
+  ecs.addComponent<NameComponent>(e, 'name', { name: 'Эйтан' });
+  ecs.addComponent<FactionComponent>(e, 'faction', { side: 'player' });
+  ecs.addComponent<HealthComponent>(e, 'health', { current: 300, max: 300 });
+  ecs.addComponent<CooldownComponent>(e, 'cooldown', { current: cdReady ? 0 : 1.0, max: 1.8 });
+  ecs.addComponent<TargetComponent>(e, 'target', { targetId: null });
+  ecs.addComponent<TransformComponent>(e, 'transform', { x: 100, y: 300, width: 70, height: 70, color: 0x3498db });
+  ecs.addComponent<StatsComponent>(e, 'stats', { atk: 8, def: 20, attackCooldown: 1.8 });
+  ecs.addComponent<SkillComponent>(e, 'skill', {
+    id: 'taunt',
+    type: 'taunt',
+    value: 0,
+    cooldown: 6,
+    currentCd: 3,
+    targetType: 'self',
+  });
+  return e;
+}
+
 function makeEnemy(name: string, hp = 120, characterClass?: 'warrior' | 'archer' | 'mage' | 'support', skillTags?: SkillTag[], attackType?: AttackType) {
   const e = ecs.createEntity();
   ecs.addComponent<NameComponent>(e, 'name', { name });
@@ -120,9 +140,9 @@ describe('Skill display names', () => {
     expect(getSkillDisplayName('volley', 'archer')).toBe('Залп');
   });
 
-  it('не возвращает сырой slug для enemy skill и делает fallback человекочитаемым', () => {
+  it('не возвращает сырой slug для enemy skill и unknown fallback', () => {
     expect(getSkillDisplayName('status_burn')).toBe('Огненный удар');
-    expect(getSkillDisplayName('mystery_skill')).toBe('Mystery Skill');
+    expect(getSkillDisplayName('mystery_skill')).toBe('Неизвестный приём');
   });
 });
 
@@ -517,6 +537,42 @@ describe('ScriptEngine — evaluateScript', () => {
 
     expect(action?.type).toBe('use_skill');
     expect(ecs.getComponent<TargetComponent>(p, 'target')?.targetId).toBe(healer.id);
+  });
+
+  it('Эйтан P1 Лекарь -> P2 минимум HP держит Лекаря, затем выбирает самого слабого живого врага', () => {
+    const eytan = makePaladin();
+    const bruteHigh = makeEnemy('Громила', 140, 'warrior');
+    const bruteLow = makeEnemy('Громила раненый', 65, 'warrior');
+    const healer = makeEnemy('Лекарь', 85, 'support', ['heal']);
+    ecs.getComponent<TargetComponent>(eytan, 'target')!.targetId = bruteLow.id;
+
+    scriptEngine.setEntityRules(eytan.id, createParallelScript([
+      { id: 'p1-healer', enabled: true, selector: { type: 'enemy_class', value: 'support' } },
+      { id: 'p2-lowest-hp', enabled: true, selector: { type: 'target_priority', value: 'lowest_hp' } },
+    ], [
+      rule('attack-priority', cond('current_enemy', 'exists'), act('attack')),
+    ]));
+    scriptEngine.start();
+
+    const healerAction = scriptEngine.evaluateScript(eytan.id);
+    const healerDebug = scriptEngine.getLastEvaluationDebug(eytan.id);
+    expect(healerAction?.targetId).toBe(healer.id);
+    expect(ecs.getComponent<TargetComponent>(eytan, 'target')?.targetId).toBe(healer.id);
+    expect(scriptEngine.getSelectedPriorityId(eytan.id)).toBe('p1-healer');
+    expect(healerDebug?.selectedTargetName).toBe('Лекарь');
+    expect(healerDebug?.selectedAction?.targetId).toBe(healer.id);
+
+    ecs.getComponent<HealthComponent>(healer, 'health')!.current = 0;
+    ecs.getComponent<CooldownComponent>(eytan, 'cooldown')!.current = 0;
+
+    const fallbackAction = scriptEngine.evaluateScript(eytan.id);
+    const fallbackDebug = scriptEngine.getLastEvaluationDebug(eytan.id);
+    expect(fallbackAction?.targetId).toBe(bruteLow.id);
+    expect(ecs.getComponent<TargetComponent>(eytan, 'target')?.targetId).toBe(bruteLow.id);
+    expect(scriptEngine.getSelectedPriorityId(eytan.id)).toBe('p2-lowest-hp');
+    expect(fallbackDebug?.selectedTargetName).toBe('Громила раненый');
+
+    void bruteHigh;
   });
 
   it('switch-правило не блокирует attack-правило (двухпроходная логика)', () => {

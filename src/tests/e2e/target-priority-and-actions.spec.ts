@@ -1,5 +1,12 @@
 import { expect, test } from 'playwright/test';
-import { loadBattleDirect, unlockedProfileSave, waitForAppReady } from './helpers';
+import {
+  addStorageInitScript,
+  loadBattleDirect,
+  openPreparation,
+  unlockedProfileSave,
+  waitForAppReady,
+  waitForWorldMap,
+} from './helpers';
 
 const priorityScript = {
   version: 2 as const,
@@ -23,6 +30,30 @@ const priorityScript = {
       action: { type: 'attack' as const, param: null },
     },
   ],
+};
+
+const eytanPriorityScript = {
+  version: 3 as const,
+  targetPriorities: [
+    { id: 'p1-healer', enabled: true, selector: { type: 'enemy_class' as const, value: 'support' } },
+    { id: 'p2-lowest-hp', enabled: true, selector: { type: 'target_priority' as const, value: 'lowest_hp' } },
+  ],
+  rules: [
+    {
+      id: 'attack-priority',
+      enabled: true,
+      label: 'Атаковать выбранную цель',
+      condition: { subject: 'current_enemy' as const, predicate: 'exists', param: null },
+      action: { type: 'attack' as const, param: null },
+    },
+  ],
+};
+
+const paladinUnlockedProfileSave = {
+  ...unlockedProfileSave,
+  states: unlockedProfileSave.states.map(state =>
+    state.id === 'paladin' ? { ...state, unlocked: true } : state,
+  ),
 };
 
 test.describe('target priority and actions', () => {
@@ -85,12 +116,136 @@ test.describe('target priority and actions', () => {
     })).not.toBe('Лекарь');
   });
 
+  test('Эйтан показывает стабильный marker и flow reason для P1 Лекарь -> P2 минимум HP', async ({ page }) => {
+    await loadBattleDirect(page, {
+      levelId: 3,
+      nodeName: 'Эйтан проверяет приоритет',
+      selectedCharIds: ['paladin'],
+      saveData: paladinUnlockedProfileSave,
+      rulesByCharId: { paladin: eytanPriorityScript },
+    });
+
+    await expect.poll(async () => page.evaluate(async () => {
+      const [{ ecs }, { scriptEngine }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/scriptEngine.ts'),
+      ]);
+      const eytan = ecs.getEntities().find((entity: { components: Map<string, { charId?: string }> }) =>
+        entity.components.get('charId')?.charId === 'paladin',
+      );
+      const debug = eytan ? scriptEngine.getLastEvaluationDebug(eytan.id) : null;
+      const marker = (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => unknown } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug();
+      return {
+        running: scriptEngine.isRunning(),
+        selectedPriorityId: scriptEngine.getSelectedPriorityId(eytan?.id ?? ''),
+        targetName: debug?.selectedTargetName ?? null,
+        actionTargetName: debug?.selectedAction?.targetId
+          ? ecs.getEntity(debug.selectedAction.targetId)?.components.get('name')?.name ?? null
+          : null,
+        marker,
+      };
+    })).toMatchObject({
+      running: true,
+      selectedPriorityId: 'p1-healer',
+      targetName: 'Лекарь',
+      actionTargetName: 'Лекарь',
+      marker: { targetName: 'Лекарь', visible: true },
+    });
+
+    const initialMarker = await page.evaluate(() =>
+      (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => {
+          activeHeroId: string | null;
+          targetId: string | null;
+          targetName: string | null;
+          visible: boolean;
+        } } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug(),
+    );
+    await page.waitForTimeout(650);
+    const laterMarker = await page.evaluate(() =>
+      (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => {
+          activeHeroId: string | null;
+          targetId: string | null;
+          targetName: string | null;
+          visible: boolean;
+        } } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug(),
+    );
+
+    expect(laterMarker).toMatchObject({
+      activeHeroId: initialMarker?.activeHeroId,
+      targetId: initialMarker?.targetId,
+      targetName: 'Лекарь',
+      visible: true,
+    });
+    expect(laterMarker?.activeHeroId).not.toBe(laterMarker?.targetId);
+
+    const priorityLine = page.locator('#battle-script-flow [data-flow-priority-explanation]');
+    await expect(priorityLine).toContainText(/Цель: выбран P1:.*Лекарь/);
+    await expect(priorityLine).not.toContainText('p1-healer');
+
+    await page.evaluate(async () => {
+      const [{ ecs }, { uiManager }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/ui/uiManager.ts'),
+      ]);
+      uiManager.setTimeScale(1, false);
+      const enemies = ecs.getEntities().filter((entity: { components: Map<string, { side?: string }> }) =>
+        entity.components.get('faction')?.side === 'enemy',
+      );
+      for (const enemy of enemies) {
+        const name = enemy.components.get('name')?.name;
+        const health = enemy.components.get('health');
+        if (!health) continue;
+        if (name === 'Лекарь') health.current = 0;
+        if (name === 'Громила') health.current = 120;
+        if (name === 'Громила 2') health.current = 25;
+      }
+      const eytan = ecs.getEntities().find((entity: { components: Map<string, { charId?: string }> }) =>
+        entity.components.get('charId')?.charId === 'paladin',
+      );
+      const cooldown = eytan?.components.get('cooldown');
+      if (cooldown) cooldown.current = 0;
+    });
+
+    await expect.poll(async () => page.evaluate(async () => {
+      const [{ ecs }, { scriptEngine }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/scriptEngine.ts'),
+      ]);
+      const eytan = ecs.getEntities().find((entity: { components: Map<string, { charId?: string }> }) =>
+        entity.components.get('charId')?.charId === 'paladin',
+      );
+      const marker = (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => unknown } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug();
+      return {
+        selectedPriorityId: scriptEngine.getSelectedPriorityId(eytan?.id ?? ''),
+        targetName: scriptEngine.getLastEvaluationDebug(eytan?.id ?? '')?.selectedTargetName ?? null,
+        marker,
+      };
+    })).toMatchObject({
+      selectedPriorityId: 'p2-lowest-hp',
+      targetName: 'Громила 2',
+      marker: { targetName: 'Громила 2', visible: true },
+    });
+
+    await expect(priorityLine).toContainText(/Цель: выбран P2:.*Громила 2/);
+    await expect(priorityLine).not.toContainText('p2-lowest-hp');
+  });
+
   test('старый пресет открывается в compat-режиме и предлагает миграцию в P1/P2', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await page.evaluate(async () => {
@@ -141,11 +296,7 @@ test.describe('target priority and actions', () => {
   });
 
   test('full preparation editor добавляет, удаляет и переставляет priority rows на shared contract', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await page.evaluate(async (script) => {
@@ -208,11 +359,7 @@ test.describe('target priority and actions', () => {
   });
 
   test('full preparation editor поддерживает до десяти priority rows', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await page.evaluate(async (script) => {
@@ -247,34 +394,20 @@ test.describe('target priority and actions', () => {
     await expect(addPriority).toHaveCount(0);
   });
 
-  test('full preparation editor condition controls exposes same skill predicates', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+  test('production arena prep editor exposes same skill predicates', async ({ page }) => {
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: { ...unlockedProfileSave, skillAutomationLessonSeen: true },
+    });
 
     await waitForAppReady(page);
-    await page.evaluate(async (script) => {
-      // @ts-expect-error browser-side Vite source import
-      const { showPreparationScreen } = await import('/src/ui/preparationScreen.ts');
-      const worldOverlay = Array.from(document.body.children).find((element) =>
-        element.textContent?.includes('ГЛАВА') &&
-        window.getComputedStyle(element).position === 'fixed',
-      );
-      worldOverlay?.remove();
-      void showPreparationScreen({
-        levelId: 3,
-        scripts: new Map([['archer', script]]),
-        missionName: 'Condition controls',
-        missionEnemies: 'Громила + Страж + Лекарь',
-        automationUnlocked: true,
-        defaultAutoMode: true,
-      });
-    }, priorityScript);
-    await page.waitForSelector('[data-prep-threats="true"]');
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+    await page.locator('.tab-btn[data-tab="script"]').click();
 
-    const predicate = page.locator('.rule-row [data-control="condition-predicate"]').first();
+    const ruleRow = page.locator('#tab-script .rule-row').first();
+    await ruleRow.locator('[data-control="condition-subject"]').selectOption('skill');
+    const predicate = ruleRow.locator('[data-control="condition-predicate"]');
     await expect(predicate).toContainText('готов');
     await expect(predicate).toContainText('перезаряжается');
     await predicate.selectOption('is_recharging');

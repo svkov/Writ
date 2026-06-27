@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [combat, editor, ui]
 size: L
-status: ready
+status: done
 ---
 
 # combat-target-feedback-and-priority-regression — видимая цель и проверка приоритетов
@@ -144,3 +144,7 @@ P2: враг с минимальным HP
 
 - Нужен ли marker per active hero only или per-party target summary для нескольких героев?
 - Должна ли авто-атака всегда использовать priority target, или есть исключения у отдельных классов/навыков?
+
+## Исход
+
+Сработало для доверия к target priority в автоматическом regression-срезе: Эйтан с `P1: Лекарь`, `P2: минимум HP` выбирает Лекаря, после его смерти переходит к живому врагу с минимальным HP, marker текущей цели стабилен между тиками и flow/debug показывает человеко-понятную причину без raw ids. Визуальную заметность pulse/transition нужно подтвердить глазами на ручной приёмке.

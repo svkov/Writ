@@ -47,6 +47,7 @@ export const TEXTS = {
   'shell.nav.skipBattle': '⏭ Пропустить бой',
   'shell.activeHero.label': 'Активный герой',
   'shell.activeHero.click': 'клик',
+  'shell.automationLocked.title': '🔒 АВТОМАТИЗАЦИЯ',
 
   'title.hero.archer.name': 'Лира',
   'title.hero.archer.line': 'точный фокус',
@@ -172,6 +173,21 @@ export const TEXTS = {
   'hero.grim.passive.name': 'Прах к праху',
   'hero.grim.passive.desc': 'Поддерживает бой миньоном и ослаблением врага',
   'hero.grim.quote': 'Никто не уходит. Даже павшие.',
+  'hero.unknown.name': 'Герой',
+  'heroPortrait.archer.role': 'Снайпер',
+  'heroPortrait.archer.spotlight': 'первый приказ, первая авто-победа',
+  'heroPortrait.healer.role': 'Полевой лекарь',
+  'heroPortrait.healer.spotlight': 'сдерживает хаос, пока ты учишься командовать',
+  'heroPortrait.paladin.role': 'Передняя линия',
+  'heroPortrait.paladin.spotlight': 'держит удар и даёт время скрипту сработать',
+  'heroPortrait.zara.role': 'Алхимик урона',
+  'heroPortrait.zara.spotlight': 'жжёт тех, кого ты уже пометил и подготовил',
+  'heroPortrait.kaios.role': 'Берсерк',
+  'heroPortrait.kaios.spotlight': 'ломает строй, когда нужен грубый темп',
+  'heroPortrait.grim.role': 'Некромант',
+  'heroPortrait.grim.spotlight': 'тащит свой фронт даже после первого падения',
+  'heroPortrait.fallback.role': 'Герой',
+  'heroPortrait.fallback.spotlight': 'готов к следующему бою',
 
   'equipment.slot.weapon': 'Оружие',
   'equipment.slot.armor': 'Броня',
@@ -366,6 +382,7 @@ export const TEXTS = {
   'editor.action.useSkill': 'Использовать приём',
   'editor.action.switchTarget': 'Сменить цель',
   'editor.action.wait': 'Ждать',
+  'editor.action.unknownSkillName': 'Неизвестный приём',
   'editor.action.chooseSkill': '— выбрать приём —',
   'editor.action.anyEnemy': 'Любой враг',
   'editor.action.lowestHealth': 'Мин. здоровье',
@@ -506,7 +523,9 @@ export const TEXTS = {
   'hotkey.copy.volley': 'Залп',
 
   'battle.log.fallback.target': 'цель',
+  'battle.log.fallback.actor': 'участник',
   'battle.log.fallback.summon': 'Миньон',
+  'replay.wave.label': 'Волна',
   'battle.log.skill.taunt': 'Провокация',
   'battle.log.skill.preciseShot': 'Точный выстрел',
   'battle.log.skill.volley': 'Залп',
@@ -536,6 +555,11 @@ export const TEXTS = {
   'result.card.loot': 'ТРОФЕЙ / НАГРАДА',
   'result.card.objectives': 'ЗАДАЧИ УРОВНЯ',
   'result.card.nextStep': 'СЛЕДУЮЩИЙ ШАГ',
+  'result.slide.growth': 'Рост отряда',
+  'result.slide.defeat': 'Итог боя',
+  'result.slide.lootGranted': 'Получен трофей',
+  'result.slide.lootChoice': 'Выбор трофея',
+  'result.slide.summary': 'Итоги и следующий шаг',
   'result.outcome.victory': 'Исход: победа',
   'result.outcome.defeat': 'Исход: поражение',
   'result.stats.hero': 'Герой',
@@ -545,6 +569,7 @@ export const TEXTS = {
   'result.stats.script': 'Скрипт',
   'result.celebration.badge': 'ПЕРВАЯ АВТО-ПОБЕДА',
   'result.action.showSummary': 'Показать итоги',
+  'result.action.nextSlide': 'Далее',
   'result.title.victory': 'ПОБЕДА',
   'result.title.defeat': 'ПОРАЖЕНИЕ',
   'result.action.toReward': 'К награде',
@@ -556,6 +581,7 @@ export const TEXTS = {
   'result.growth.emptyDefeat': 'Сфокусируйся на задачах и трофеях, чтобы зайти в бой сильнее.',
   'result.growth.automationUnlocked': 'Автоматизация открыта: на следующем бою доступны скрипты и авто-режим.',
   'result.loot.empty': 'В этом бою трофея не было.',
+  'result.loot.obtained': 'Получен предмет',
   'result.loot.choiceHint': 'Выбери трофей здесь. По умолчанию отмечен первый вариант.',
   'result.objectives.empty': 'Дополнительных задач на этом уровне не было.',
   'result.nextStep.victory': 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.',
@@ -564,6 +590,7 @@ export const TEXTS = {
   'workshop.section.characters': 'Герой',
   'workshop.section.skills': 'Умения',
   'workshop.section.equipment': 'Экипировка',
+  'workshop.section.script': 'Скрипт',
   'workshop.class.archer': 'Стрелок',
   'workshop.class.support': 'Поддержка',
   'workshop.class.mage': 'Маг',
@@ -590,11 +617,15 @@ export const TEXTS = {
   'workshop.hero.roleTitle': 'РОЛЬ В БОЮ',
   'workshop.hero.loopTitle': 'ПОЧЕМУ ЭТОТ ГЕРОЙ В ЦИКЛЕ',
   'workshop.hero.loopBody': 'Следи за пассивкой и текущей экипировкой: после боя именно здесь видно, куда лучше вложить награду.',
+  'workshop.hero.actionsTitle': 'ДЕЙСТВИЯ В БОЮ',
+  'workshop.hero.passiveEffectsTitle': 'ПАССИВНЫЕ ЭФФЕКТЫ',
+  'workshop.hero.passiveEffectsEmpty': 'Пассивные эффекты появятся после изучения узлов дерева.',
   'workshop.recruits.title': '+ ДОБАВИТЬ В РОСТЕР',
   'workshop.recruits.body': 'Рекрут теперь добавляется прямо из ростера. После найма герой сразу появится слева и станет активным.',
   'workshop.recruits.empty': 'Все доступные рекруты уже в ростере.',
   'workshop.recruits.state': 'Добавить в ростер',
   'workshop.recruits.hire': 'Нанять',
+  'workshop.recruits.actionsTitle': 'СТАРТОВЫЕ ДЕЙСТВИЯ',
   'workshop.skills.title': 'УМЕНИЯ',
   'workshop.skills.body': 'Выбери узел слева, чтобы увидеть пользу. Рекомендуемый узел отмечен как совет; любой доступный узел изучается за очко умения.',
   'workshop.skillState.learned': 'Изучено',
@@ -602,7 +633,14 @@ export const TEXTS = {
   'workshop.skillState.locked': 'Пока заблокировано',
   'workshop.skillAction.learned': 'Узел уже изучен',
   'workshop.skillAction.learn': 'Изучить узел',
+  'workshop.script.title': 'СКРИПТ ГЕРОЯ',
+  'workshop.script.body': 'Правки сохраняются в тот же активный пресет, который используется на подготовке к бою.',
+  'workshop.script.priorityTitle': 'ПРИОРИТЕТ ЦЕЛЕЙ',
+  'workshop.script.emptyPriority': 'Приоритеты можно включить через миграцию старого скрипта.',
+  'workshop.script.saved': 'Сохранено в активный пресет.',
   'workshop.emptySelection': 'Выбери персонажа слева',
+  'heroAction.basicAttack.name': 'Авто-атака',
+  'heroAction.attributeEffect.description': 'Постоянный бонус от изученного узла.',
 
   'equipment.filter.all': 'Все',
   'equipment.filter.weapon': 'Оружие',
@@ -827,7 +865,7 @@ const TEXT_FORMATTERS = {
     predicate: string;
     param?: string;
   }) => `${subject} ${predicate}${param ? ` ${param}` : ''}`,
-  'editor.action.unknownSkill': ({ skillId }: { skillId: string }) => `Приём ${skillId}`,
+  'editor.action.unknownSkill': (_params: { skillId: string }) => text('editor.action.unknownSkillName'),
   'editor.action.target': ({ label }: { label: string }) => `Цель → ${label}`,
   'editor.action.targetAppliesStatus': ({ status }: { status: string }) => `Цель → кто накладывает ${status}`,
   'editor.action.targetSkillTag': ({ tag }: { tag: string }) => `Цель → умеет ${tag}`,
@@ -1002,6 +1040,14 @@ const TEXT_FORMATTERS = {
   'result.time': ({ time }: { time: string }) => `Время: ${time}`,
   'result.partyHp': ({ current, max }: { current: number; max: number }) =>
     `Здоровье отряда: ${current}/${max}`,
+  'result.slideCounter': ({ current, total }: { current: number; total: number }) =>
+    `${current}/${total}`,
+  'result.growth.heroLevel': ({ level }: { level: number }) => `Ур. ${level}`,
+  'result.growth.xpAwarded': ({ xp }: { xp: number }) => `+${xp} XP`,
+  'result.growth.xpProgress': ({ current, total }: { current: number; total: number }) =>
+    `${current}/${total} XP`,
+  'result.loot.fit': ({ classes }: { classes: string }) => `Подходит: ${classes}`,
+  'result.loot.meta': ({ slot, rarity }: { slot: string; rarity: string }) => `${slot} · ${rarity}`,
   'level.nextBattle.description': ({ name }: { name: string }) =>
     `Следующий основной бой: «${name}». Необязательные ветки можно оставить на потом.`,
   'level.objectives.completed': ({ completed, total }: { completed: number; total: number }) =>
@@ -1043,6 +1089,13 @@ const TEXT_FORMATTERS = {
   'workshop.skillPointsAvailable': ({ count }: { count: number }) => `✦ Доступно очков умения: ${count}`,
   'workshop.roleBody': ({ classLabel, quote }: { classLabel: string; quote: string }) => `${classLabel}: ${quote}`,
   'workshop.recruitCost': ({ cost }: { cost: number }) => `${cost} эсс.`,
+  'heroAction.basicAttack.description': ({
+    damage,
+    cooldown,
+  }: {
+    damage: number;
+    cooldown: number;
+  }) => `Базовый удар: ${damage} урона, восстановление ${cooldown}с.`,
   'equipment.owner.assigned': ({ owner }: { owner: string }) => `На ${owner}`,
   'equipment.reason.classOnly': ({ classes }: { classes: string }) => `Только для ${classes}`,
   'equipment.reason.equippedBy': ({ owner }: { owner: string }) => `Надето на ${owner}`,
@@ -1078,6 +1131,15 @@ type TextFormatId = keyof typeof TEXT_FORMATTERS;
 
 type TextFormatParams<TId extends TextFormatId> = Parameters<(typeof TEXT_FORMATTERS)[TId]>[0];
 
+const CHARACTER_DISPLAY_NAME_IDS: Record<string, TextId> = {
+  archer: 'hero.archer.name',
+  healer: 'hero.healer.name',
+  paladin: 'hero.paladin.name',
+  zara: 'hero.zara.name',
+  kaios: 'hero.kaios.name',
+  grim: 'hero.grim.name',
+};
+
 export function text(id: TextId): string {
   return TEXTS[id];
 }
@@ -1089,6 +1151,10 @@ export function textf<TId extends TextFormatId>(id: TId, params: TextFormatParam
 
 export function textList(ids: TextId[]): string[] {
   return ids.map(id => text(id));
+}
+
+export function getCharacterDisplayName(charId: string): string {
+  return text(CHARACTER_DISPLAY_NAME_IDS[charId] ?? 'hero.unknown.name');
 }
 
 function isTextId(id: string): id is TextId {

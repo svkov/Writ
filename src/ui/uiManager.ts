@@ -19,7 +19,7 @@ import {
   getSkillSlotHotkeyLabels,
 } from '../core/hotkeys';
 import type { PrepPartyCardViewModel } from '../core/prepViewModel';
-import { text, textf } from '../content/texts';
+import { getCharacterDisplayName, text, textf } from '../content/texts';
 
 export type TimeScale = BattleSpeed;
 
@@ -54,6 +54,13 @@ const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
 };
 
 const PASSIVE_SKILL_IDS = new Set(['ally_heal', 'taunt', 'ember_bolt', 'frenzy_strike', 'bone_guard']);
+
+const CLASS_LABELS: Record<string, string> = {
+  archer: text('workshop.class.archer'),
+  support: text('workshop.class.support'),
+  mage: text('workshop.class.mage'),
+  warrior: text('workshop.class.warrior'),
+};
 
 export interface PartyMemberInfo {
   entityId: string;
@@ -549,7 +556,7 @@ export class UIManager {
     renderFlowDiagram(script, this.battleScriptFlow, charId);
   }
 
-  public setBattleScriptLockedState(reason: string, title = '🔒 АВТОМАТИЗАЦИЯ') {
+  public setBattleScriptLockedState(reason: string, title = text('shell.automationLocked.title')) {
     if (!this.battleScriptFlow) return;
     if (this.battleScriptTitleEl) this.battleScriptTitleEl.textContent = title;
     this.battleScriptFlow.innerHTML = `
@@ -697,7 +704,10 @@ export class UIManager {
   private renderActiveHeroIndicator(charId: string, entityId: string) {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
-    const name = this.partyMemberEls.get(entityId)?.querySelector('[data-party-member-name]')?.textContent ?? charId;
+    const name =
+      this.partyMemberEls.get(entityId)?.querySelector('[data-party-member-name]')?.textContent ??
+      this.partyMemberEls.get(charId)?.querySelector('[data-party-member-name]')?.textContent ??
+      getCharacterDisplayName(charId);
     const index = [...this.partyMemberEls.keys()].findIndex(id => id === entityId);
     const keyLabel = getHeroSelectHotkeyLabel(index) ?? text('shell.activeHero.click');
     const indicator = document.createElement('div');
@@ -889,6 +899,8 @@ export class UIManager {
       if (card.unlocked) {
         const toggleGlyph = card.selected ? '✓' : '○';
         const toggleColor = card.selected ? '#8fd3ff' : '#41566f';
+        const classLabel = CLASS_LABELS[card.characterClass] ?? text('hero.unknown.name');
+        const levelLabel = textf('workshop.level', { level: card.level });
         const healthStat = textf('shell.partyStat', {
           label: text('stat.health.compact'),
           value: Math.round(card.stats.maxHp),
@@ -904,8 +916,8 @@ export class UIManager {
         node.innerHTML = `
           <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
             <div>
-              <div style="font-size:14px;font-weight:bold;">${card.name}</div>
-              <div style="font-size:10px;color:#8ea6c4;margin-top:2px;">${card.characterClass.toUpperCase()} · ур. ${card.level}</div>
+              <div data-party-member-name="true" style="font-size:14px;font-weight:bold;">${card.name}</div>
+              <div style="font-size:10px;color:#8ea6c4;margin-top:2px;">${classLabel} · ${levelLabel}</div>
             </div>
             <div style="font-size:18px;color:${toggleColor};" data-prep-toggle="${card.charId}">${toggleGlyph}</div>
           </div>
@@ -919,7 +931,7 @@ export class UIManager {
         node.addEventListener('click', () => callbacks.onCardClick(card.charId, true));
       } else {
         node.innerHTML = `
-          <div style="font-size:14px;font-weight:bold;color:#7a8899;">🔒 ${card.name}</div>
+          <div data-party-member-name="true" style="font-size:14px;font-weight:bold;color:#7a8899;">🔒 ${card.name}</div>
           <div style="font-size:10px;color:#5f6e80;line-height:1.45;margin-top:8px;">${card.lockedText ?? ''}</div>
         `;
       }

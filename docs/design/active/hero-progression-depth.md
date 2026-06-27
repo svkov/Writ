@@ -86,7 +86,7 @@ status: needs-architecture
 - **[chapter-2.md](../reference/chapter-2.md)** — сами герои и валюта
 - **[skill-unlocks.md](../reference/skill-unlocks.md)** — модель ★-узлов и динамического `CHAR_SKILL_DEFS`
 - **[skill-tree.md](../reference/skill-tree.md)** — исходная концепция веток
-- **[chapter2-balance-progression-pass](chapter2-balance-progression-pass.md)** — числа и pacing веток должны проверяться вместе с балансом Главы 2
+- **[chapter2-balance-progression-pass](../reference/chapter2-balance-progression-pass.md)** — числа и pacing веток должны проверяться вместе с балансом Главы 2
 
 ## Что НЕ делаем в MVP
 

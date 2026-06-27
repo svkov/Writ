@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   loadBattleDirect,
   openPreparation,
   unlockedProfileSave,
@@ -51,15 +52,13 @@ const legacyV1Script = {
 
 test.describe('Sprint 46 — target priorities and parallel-looking rules', () => {
   test('priority lesson teaches via main editor without magic right-panel action', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = {
-        ...saveData,
+    await addStorageInitScript(page, {
+      roster: {
+        ...unlockedProfileSave,
         firstEditorTutorialSeen: true,
         skillAutomationLessonSeen: true,
-      };
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+      },
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'available',
@@ -68,8 +67,8 @@ test.describe('Sprint 46 — target priorities and parallel-looking rules', () =
           s4: 'locked',
           boss1: 'locked',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');

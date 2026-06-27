@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TEXTS, setText, setTextf, text, textf } from '../content/texts';
+import { TEXTS, getCharacterDisplayName, setText, setTextf, text, textf } from '../content/texts';
 
 function assertTextIdTypeSafety() {
   // @ts-expect-error unknown text ids must fail during `tsc`.
@@ -65,5 +65,11 @@ describe('Text/Copy registry', () => {
     );
 
     expect(violations).toEqual([]);
+  });
+
+  it('maps character ids to display names without leaking unknown ids', () => {
+    expect(getCharacterDisplayName('archer')).toBe('Лира');
+    expect(getCharacterDisplayName('healer')).toBe('Фрея');
+    expect(getCharacterDisplayName('unknown_runtime_id')).toBe('Герой');
   });
 });

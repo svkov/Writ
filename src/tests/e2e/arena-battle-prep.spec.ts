@@ -1,6 +1,8 @@
 import { expect, Page, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   dismissDialogs,
+  e2eStorageKeys,
   navigateToBattle,
   openPreparation,
   startBattleFromPreparation,
@@ -35,14 +37,13 @@ async function clickSceneEntity(page: Page, entityName: string) {
 
 test.describe('arena battle prep', () => {
   test('main script editor редактирует priority model для Лиры и второго героя', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = structuredClone(saveData);
-      save.states = save.states.map((state) =>
-        state.id === 'healer' ? { ...state, unlocked: true } : state,
-      );
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    const save = structuredClone(unlockedProfileSave);
+    save.states = save.states.map((state) =>
+      state.id === 'healer' ? { ...state, unlocked: true } : state,
+    );
+    await addStorageInitScript(page, {
+      roster: save,
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
@@ -51,8 +52,8 @@ test.describe('arena battle prep', () => {
           s4: 'locked',
           boss1: 'locked',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -111,10 +112,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('rule editor показывает условия готовности и перезарядки навыка', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -130,10 +128,9 @@ test.describe('arena battle prep', () => {
   });
 
   test('hover по Громиле и Колдун имеют читаемый prep/render state', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      roster: unlockedProfileSave,
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
@@ -143,8 +140,8 @@ test.describe('arena battle prep', () => {
           s4b: 'completed',
           boss1: 'available',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -165,12 +162,9 @@ test.describe('arena battle prep', () => {
   });
 
   test('выбранный предмет отмечается без синего фона поверх rarity', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = structuredClone(saveData);
-      save.inventory = ['demon_hunter_bow'];
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-    }, unlockedProfileSave);
+    const save = structuredClone(unlockedProfileSave);
+    save.inventory = ['demon_hunter_bow'];
+    await addStorageInitScript(page, { roster: save });
 
     await waitForAppReady(page);
     await page.evaluate(async () => {
@@ -197,15 +191,14 @@ test.describe('arena battle prep', () => {
   });
 
   test('новый профиль попадает на арену в planning state и бой не стартует до кнопки', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      roster: {
         states: [],
         inventory: [],
         essence: 0,
         automationUnlocked: false,
         firstAutoWinShown: false,
-      }));
+      },
     });
 
     await waitForAppReady(page);
@@ -262,13 +255,12 @@ test.describe('arena battle prep', () => {
   });
 
   test('L2 показывает Лекаря до старта и карточка сцены объясняет его угрозу', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
-        ...saveData,
+    await addStorageInitScript(page, {
+      roster: {
+        ...unlockedProfileSave,
         automationUnlocked: false,
-      }));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+      },
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'available',
@@ -277,8 +269,8 @@ test.describe('arena battle prep', () => {
           s4: 'locked',
           boss1: 'locked',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -316,10 +308,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('клик В бой держит preview на паузе до закрытия диалога и не перезагружает бой дважды', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -392,10 +381,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('выбор союзника на arena prep обновляет фокус карточки без inspector в правой панели', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -413,10 +399,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('right panel не показывает manual/auto inspector и tactics controls', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -432,11 +415,9 @@ test.describe('arena battle prep', () => {
   });
 
   test('right panel без preview, а основной editor содержит priority/rule controls', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = { ...saveData, firstEditorTutorialSeen: true };
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, {
+      roster: { ...unlockedProfileSave, firstEditorTutorialSeen: true },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -456,10 +437,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('клик по уже выбранному герою не пере-загружает levelManager.loadLevel', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -484,14 +462,11 @@ test.describe('arena battle prep', () => {
   });
 
   test('workshop round-trip возвращает в тот же prep context и reload-ит preview', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = structuredClone(saveData);
-      save.states = save.states.map((state) =>
-        state.id === 'healer' ? { ...state, unlocked: true } : state,
-      );
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-    }, unlockedProfileSave);
+    const save = structuredClone(unlockedProfileSave);
+    save.states = save.states.map((state) =>
+      state.id === 'healer' ? { ...state, unlocked: true } : state,
+    );
+    await addStorageInitScript(page, { roster: save });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -509,12 +484,20 @@ test.describe('arena battle prep', () => {
 
     await page.locator('[data-prep-workshop="true"]').click();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
+    await page.locator('[data-workshop-tab="script"]').click();
+    await page.locator('[data-workshop-add-rule="true"]').click();
+    const workshopRule = page.locator('[data-workshop-script="true"] ~ div .rule-row').first();
+    await workshopRule.locator('[data-control="action-type"]').selectOption('use_skill');
+    await workshopRule.locator('[data-control="action-param"]').selectOption('ally_heal');
     await page.getByRole('button', { name: '← К арене' }).click();
 
     await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
     await expect(healerCard).toHaveAttribute('data-focused', 'true');
     await expect(healerCard.locator('[data-prep-toggle="healer"]')).toHaveText('✓');
     await expect(page.locator('#tab-party [data-prep-char="archer"] [data-prep-toggle="archer"]')).toHaveText('✓');
+    await page.locator('.tab-btn[data-tab="script"]').click();
+    await expect(page.locator('#tab-script .rule-row').first().locator('[data-control="action-type"]')).toHaveValue('use_skill');
+    await expect(page.locator('#tab-script .rule-row').first().locator('[data-control="action-param"]')).toHaveValue('ally_heal');
 
     await expect.poll(async () => page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
@@ -524,10 +507,9 @@ test.describe('arena battle prep', () => {
   });
 
   test('per-entity карточка угрозы для двух Громил на L4 показывает разные статы', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      roster: unlockedProfileSave,
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
@@ -536,8 +518,8 @@ test.describe('arena battle prep', () => {
           s4: 'available',
           boss1: 'locked',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -551,10 +533,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('layout: actions над objectives в #battle-script-flow; состав в #tab-party (Sprint 42 D: threats убран)', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -592,11 +571,9 @@ test.describe('arena battle prep', () => {
   });
 
   test('первый skill automation lesson живёт в overlay, right panel остаётся actions-only', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = { ...saveData, firstEditorTutorialSeen: false, skillAutomationLessonSeen: false };
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, {
+      roster: { ...unlockedProfileSave, firstEditorTutorialSeen: false, skillAutomationLessonSeen: false },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -622,14 +599,11 @@ test.describe('arena battle prep', () => {
   // ── Sprint 41: layout v3 — состав в #tab-party, drag-resize, видимость героев ──
 
   test('Sprint 41: #tab-party содержит карточки [data-prep-char] для каждого героя; клик меняет фокус', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = structuredClone(saveData);
-      save.states = save.states.map((state) =>
-        ['healer', 'paladin'].includes(state.id) ? { ...state, unlocked: true } : state,
-      );
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-    }, unlockedProfileSave);
+    const save = structuredClone(unlockedProfileSave);
+    save.states = save.states.map((state) =>
+      ['healer', 'paladin'].includes(state.id) ? { ...state, unlocked: true } : state,
+    );
+    await addStorageInitScript(page, { roster: save });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -654,10 +628,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('Sprint 41: locked-герои в #tab-party disabled с текстом уровня/найма', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -675,10 +646,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('Sprint 41: drag-resize #right-panel-resize-handle меняет ширину #battle-script-panel и persist-ится', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -706,7 +674,7 @@ test.describe('arena battle prep', () => {
     expect(widenedWidth).toBeGreaterThan(initialWidth + 40);
 
     // Persist-ится в localStorage — проверяем через новую страницу (reload).
-    const persistedRaw = await page.evaluate(() => localStorage.getItem('automate_rpg_player_settings_v1'));
+    const persistedRaw = await page.evaluate((keys) => localStorage.getItem(keys.playerSettings), e2eStorageKeys);
     expect(persistedRaw).not.toBeNull();
     const persisted = JSON.parse(persistedRaw!);
     expect(persisted.prepRightPanelWidth).toBeGreaterThan(initialWidth + 40);
@@ -714,9 +682,9 @@ test.describe('arena battle prep', () => {
     // Reload — ширина восстанавливается из persist. Существующий addInitScript делает
     // localStorage.clear() (роастер), поэтому добавляем init-script, восстанавливающий
     // player settings ПОСЛЕ очистки.
-    await page.addInitScript((settings) => {
-      if (settings) localStorage.setItem('automate_rpg_player_settings_v1', settings);
-    }, persistedRaw);
+    await page.addInitScript(({ settings, keys }) => {
+      if (settings) localStorage.setItem(keys.playerSettings, settings);
+    }, { settings: persistedRaw, keys: e2eStorageKeys });
 
     await page.reload();
     await waitForAppReady(page);
@@ -728,15 +696,14 @@ test.describe('arena battle prep', () => {
   });
 
   test('Sprint 41: при 5 героях нижний ряд не пересекает boundingbox #bottom-bar', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = structuredClone(saveData);
-      save.states = save.states.map((state) =>
-        ['healer', 'paladin', 'zara', 'kaios'].includes(state.id) ? { ...state, unlocked: true } : state,
-      );
-      save.essence = 500;
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    const save = structuredClone(unlockedProfileSave);
+    save.states = save.states.map((state) =>
+      ['healer', 'paladin', 'zara', 'kaios'].includes(state.id) ? { ...state, unlocked: true } : state,
+    );
+    save.essence = 500;
+    await addStorageInitScript(page, {
+      roster: save,
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
@@ -745,8 +712,8 @@ test.describe('arena battle prep', () => {
           s4: 'locked',
           boss1: 'locked',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -786,10 +753,7 @@ test.describe('arena battle prep', () => {
   });
 
   test('Sprint 48: .flow-rule НЕ виден в planning-режиме, right panel actions-only', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');

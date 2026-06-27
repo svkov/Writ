@@ -27,10 +27,11 @@ export class RenderSystem {
   private nameTexts: Map<string, Text> = new Map();
   private statusLayers: Map<string, EntityStatusLayer> = new Map();
   private damageNumbers: DamageNumbers;
-  private highlightTimer: number = 0;
-  private highlightVisible: boolean = true;
   public selectedAllyId: string | null = null;
   private background: BattleBackground;
+  private currentTargetId: string | null = null;
+  private targetPulseTimer = 0;
+  private readonly targetPulseDuration = 0.35;
   // Последние параметры фона — для регенерации при resize (F-10)
   private lastBiome: BiomeId | null = null;
   private lastSeed = 0;
@@ -78,8 +79,8 @@ export class RenderSystem {
     this.healthBars.clear();
     this.nameTexts.clear();
     this.statusLayers.clear();
-    this.highlightTimer = 0;
-    this.highlightVisible = true;
+    this.currentTargetId = null;
+    this.targetPulseTimer = 0;
     this.damageNumbers.reset();
     this.lastBiome = null; // resize не регенерирует фон вне боя
   }
@@ -103,22 +104,14 @@ export class RenderSystem {
 
     this.damageNumbers.update(deltaTime);
 
-    // Мигание подсветки цели каждые 0.5с
-    this.highlightTimer += deltaTime;
-    if (this.highlightTimer >= 0.5) {
-      this.highlightTimer = 0;
-      this.highlightVisible = !this.highlightVisible;
-    }
-
-    // Находим цель игрока
-    const player = ecs.getEntities().find(
-      e => ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'player'
-    );
-    const playerTargetId = player
-      ? ecs.getComponent<TargetComponent>(player, 'target')?.targetId
-      : null;
-
     const entities = ecs.getEntities();
+    const activeTargetId = this.resolveActiveHeroTargetId(entities);
+    if (activeTargetId !== this.currentTargetId) {
+      this.currentTargetId = activeTargetId;
+      this.targetPulseTimer = activeTargetId ? this.targetPulseDuration : 0;
+    } else if (this.targetPulseTimer > 0) {
+      this.targetPulseTimer = Math.max(0, this.targetPulseTimer - deltaTime);
+    }
 
     // Удаляем отрисовку мёртвых сущностей
     for (const [id, gfx] of this.entityGraphics.entries()) {
@@ -177,7 +170,7 @@ export class RenderSystem {
         if (hitFlash.timeLeft <= 0) ecs.removeComponent(entity, 'hitFlash');
       }
       const isFlashing = hitFlash !== undefined && hitFlash.timeLeft > 0;
-      const isTarget = entity.id === playerTargetId;
+      const isTarget = entity.id === activeTargetId;
       const isSelectedAlly = entity.id === this.selectedAllyId && faction?.side === 'player';
 
       // CharacterRenderer — тело персонажа
@@ -244,9 +237,8 @@ export class RenderSystem {
         gfx.stroke({ color: 0x00bfff, width: 2 });
       }
 
-      if (isTarget && this.highlightVisible) {
-        gfx.rect(transform.x - 3, transform.y - 3, transform.width + 6, transform.height + 6);
-        gfx.stroke({ color: 0xffff00, width: 3 });
+      if (isTarget) {
+        this.drawTargetMarker(gfx, transform);
       }
 
       // HP-бар
@@ -292,5 +284,75 @@ export class RenderSystem {
         nt.y = transform.y - 28;
       }
     }
+  }
+
+  private resolveActiveHeroTargetId(entities = ecs.getEntities()): string | null {
+    const activeHero = this.selectedAllyId
+      ? entities.find(entity => entity.id === this.selectedAllyId)
+      : null;
+    const activeTargetId = activeHero
+      ? ecs.getComponent<TargetComponent>(activeHero, 'target')?.targetId ?? null
+      : null;
+    if (this.isLivingEntity(activeTargetId)) return activeTargetId;
+
+    for (const entity of entities) {
+      if (ecs.getComponent<FactionComponent>(entity, 'faction')?.side !== 'player') continue;
+      const targetId = ecs.getComponent<TargetComponent>(entity, 'target')?.targetId ?? null;
+      if (this.isLivingEntity(targetId)) return targetId;
+    }
+
+    return null;
+  }
+
+  private isLivingEntity(entityId: string | null | undefined): boolean {
+    if (!entityId) return false;
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return false;
+    const health = ecs.getComponent<HealthComponent>(entity, 'health');
+    return !!health && health.current > 0;
+  }
+
+  private drawTargetMarker(gfx: Graphics, transform: TransformComponent): void {
+    const pulse = this.targetPulseDuration > 0
+      ? this.targetPulseTimer / this.targetPulseDuration
+      : 0;
+    const ringPadding = 7 + pulse * 5;
+    const ringWidth = 3 + pulse * 2;
+    const baseY = transform.y + transform.height + 8;
+    const centerX = transform.x + transform.width / 2;
+    const radiusX = transform.width / 2 + ringPadding;
+    const radiusY = Math.max(8, transform.height * 0.13) + pulse * 2;
+
+    gfx.ellipse(centerX, baseY, radiusX, radiusY);
+    gfx.stroke({ color: 0xffd23f, width: ringWidth, alpha: 0.95 });
+
+    const bracket = 16 + pulse * 4;
+    const left = transform.x - 7 - pulse * 3;
+    const right = transform.x + transform.width + 7 + pulse * 3;
+    const top = transform.y - 8 - pulse * 2;
+    const bottom = transform.y + transform.height + 8 + pulse * 2;
+    gfx.moveTo(left + bracket, top).lineTo(left, top).lineTo(left, top + bracket);
+    gfx.moveTo(right - bracket, top).lineTo(right, top).lineTo(right, top + bracket);
+    gfx.moveTo(left, bottom - bracket).lineTo(left, bottom).lineTo(left + bracket, bottom);
+    gfx.moveTo(right, bottom - bracket).lineTo(right, bottom).lineTo(right - bracket, bottom);
+    gfx.stroke({ color: 0xfff4a3, width: 2, alpha: 0.9 });
+  }
+
+  public getTargetMarkerDebug(): {
+    activeHeroId: string | null;
+    targetId: string | null;
+    targetName: string | null;
+    visible: boolean;
+    pulseActive: boolean;
+  } {
+    const targetId = this.resolveActiveHeroTargetId();
+    const targetEntity = targetId ? ecs.getEntity(targetId) : null;
+    return {
+      activeHeroId: this.selectedAllyId,
+      targetId,
+      targetName: targetEntity ? ecs.getComponent<NameComponent>(targetEntity, 'name')?.name ?? null : null,
+      visible: !!targetId,
+      pulseActive: this.targetPulseTimer > 0,
+    };
   }
 }
