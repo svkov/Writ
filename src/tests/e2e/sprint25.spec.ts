@@ -1,5 +1,5 @@
 import { expect, Page, test } from 'playwright/test';
-import { dismissTitleScreen, fastGoto } from './helpers';
+import { addStorageInitScript, dismissTitleScreen, fastGoto } from './helpers';
 
 const unlockedProfileSave = {
   states: [
@@ -78,10 +78,7 @@ async function openWorkshop(page: Page, setup: {
 
 test.describe('Спринт 25 — preparation pre-flight', () => {
   test('подготовка показывает только короткий pre-flight и явный мост в Мастерскую', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForApp(page);
     await openPreparation(page);
@@ -97,10 +94,7 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
   });
 
   test('prep больше не содержит shortcut в Мастерскую', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { roster: unlockedProfileSave });
 
     await waitForApp(page);
     await openPreparation(page);

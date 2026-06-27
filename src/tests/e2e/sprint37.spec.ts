@@ -1,5 +1,6 @@
 import { expect, Page, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   openPreparation,
   unlockedProfileSave,
   waitForAppReady,
@@ -108,13 +109,12 @@ test.describe('Спринт 37 — образы рекрутов и монстр
       }
     });
 
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
-        ...saveData,
-        states: saveData.states.map((state) => ({ ...state, unlocked: true })),
-      }));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      roster: {
+        ...unlockedProfileSave,
+        states: unlockedProfileSave.states.map((state) => ({ ...state, unlocked: true })),
+      },
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
@@ -130,8 +130,8 @@ test.describe('Спринт 37 — образы рекрутов и монстр
           s8: 'available',
           endless1: 'locked',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 2');

@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   openPreparation,
   startBattleFromPreparation,
   unlockedProfileSave,
@@ -9,15 +10,13 @@ import {
 
 test.describe('Sprint 45 — first skill automation without presets', () => {
   test('игрок собирает skill-ready -> use-skill rule и видит срабатывание в flow', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      const save = {
-        ...saveData,
+    await addStorageInitScript(page, {
+      roster: {
+        ...unlockedProfileSave,
         firstEditorTutorialSeen: false,
         skillAutomationLessonSeen: false,
-      };
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(save));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
