@@ -1,5 +1,6 @@
 import { expect, test, type Page } from 'playwright/test';
 import {
+  addStorageInitScript,
   closeResultOverlay,
   fastGoto,
   forceVictory,
@@ -52,15 +53,14 @@ test.describe('Sprint 44 — linear Chapter 1 and honest skill branches', () => 
   test.setTimeout(180000);
 
   test('новый профиль идёт к Крепости и Командиру без захода на Арену', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      roster: {
         states: [],
         inventory: [],
         essence: 0,
         automationUnlocked: false,
         firstAutoWinShown: true,
-      }));
+      },
     });
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');

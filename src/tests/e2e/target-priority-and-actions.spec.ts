@@ -1,5 +1,5 @@
 import { expect, test } from 'playwright/test';
-import { loadBattleDirect, unlockedProfileSave, waitForAppReady } from './helpers';
+import { addStorageInitScript, loadBattleDirect, unlockedProfileSave, waitForAppReady } from './helpers';
 
 const priorityScript = {
   version: 2 as const,
@@ -86,11 +86,7 @@ test.describe('target priority and actions', () => {
   });
 
   test('старый пресет открывается в compat-режиме и предлагает миграцию в P1/P2', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await page.evaluate(async () => {
@@ -141,11 +137,7 @@ test.describe('target priority and actions', () => {
   });
 
   test('full preparation editor добавляет, удаляет и переставляет priority rows на shared contract', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await page.evaluate(async (script) => {
@@ -208,11 +200,7 @@ test.describe('target priority and actions', () => {
   });
 
   test('full preparation editor поддерживает до десяти priority rows', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await page.evaluate(async (script) => {
@@ -248,11 +236,7 @@ test.describe('target priority and actions', () => {
   });
 
   test('full preparation editor condition controls exposes same skill predicates', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
 
     await waitForAppReady(page);
     await page.evaluate(async (script) => {

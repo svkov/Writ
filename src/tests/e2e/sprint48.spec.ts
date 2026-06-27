@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   loadBattleDirect,
   openPreparation,
   unlockedProfileSave,
@@ -41,11 +42,10 @@ const staleLabelScript = {
 
 test.describe('Sprint 48 — UI/onboarding cleanup', () => {
   test('visible hotkey copy has no stale hero or bottom-tab labels', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, saveWith({ skillAutomationLessonSeen: true }));
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: saveWith({ skillAutomationLessonSeen: true }),
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -68,11 +68,10 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
   });
 
   test('first automation overlay guides to script tab and completes on real skill rule', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, saveWith({ skillAutomationLessonSeen: false }));
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: saveWith({ skillAutomationLessonSeen: false }),
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -100,11 +99,10 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
   });
 
   test('prep right panel is actions and objectives only', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, saveWith({ skillAutomationLessonSeen: true }));
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: saveWith({ skillAutomationLessonSeen: true }),
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -122,17 +120,16 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
   });
 
   test('priority label refreshes after selector change and analyzer chips are content-width', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-      localStorage.setItem('automate_rpg_script_library_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: saveWith({ skillAutomationLessonSeen: true }),
+      scriptLibrary: {
         archer: {
           active: 'default',
           presets: [{ id: 'default', name: 'Основной', script: staleLabelScript }],
         },
-      }));
-    }, saveWith({ skillAutomationLessonSeen: true }));
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -163,11 +160,10 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
   });
 
   test('script tab character selection syncs render highlight state in prep', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, saveWithHealer({ skillAutomationLessonSeen: true }));
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: saveWithHealer({ skillAutomationLessonSeen: true }),
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');

@@ -1,5 +1,6 @@
 import { expect, Page, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   closeResultOverlay,
   forceVictory,
   openPreparation,
@@ -33,14 +34,13 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
   test.setTimeout(180000);
 
   test('новый профиль проходит кор-состояния Главы 1 от L1 до выхода в Главу 2', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.clear();
-      // Пометить firstAutoWinShown заранее: smoke-тест проверяет прогрессию Гл.1,
-      // а не celebration-момент; без этого первая авто-победа после L4 блокирует overlay.
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify({
+    // Пометить firstAutoWinShown заранее: smoke-тест проверяет прогрессию Гл.1,
+    // а не celebration-момент; без этого первая авто-победа после L4 блокирует overlay.
+    await addStorageInitScript(page, {
+      roster: {
         states: [], inventory: [], essence: 0,
         automationUnlocked: false, firstAutoWinShown: true,
-      }));
+      },
     });
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -106,18 +106,17 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
   });
 
   test('старый профиль с открытой автоматизацией не получает onboarding первого правила заново', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      roster: unlockedProfileSave,
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
           side1: 'available',
           s3: 'available',
         },
-      }));
-    }, unlockedProfileSave);
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');

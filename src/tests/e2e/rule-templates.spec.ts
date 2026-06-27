@@ -1,6 +1,6 @@
 import { test, expect } from 'playwright/test';
 import { Page } from 'playwright/test';
-import { waitForAppReady } from './helpers';
+import { addStorageInitScript, waitForAppReady } from './helpers';
 
 const unlockedProfileSave = {
   states: [
@@ -16,10 +16,7 @@ const unlockedProfileSave = {
 };
 
 async function openPreparationScreen(page: Page) {
-  await page.addInitScript((saveData) => {
-    localStorage.clear();
-    localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-  }, unlockedProfileSave);
+  await addStorageInitScript(page, { roster: unlockedProfileSave });
 
   await waitForAppReady(page);
   await page.evaluate(async () => {

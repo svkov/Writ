@@ -1,5 +1,6 @@
 import { expect, Page, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   openPreparation,
   startBattleFromPreparation,
   unlockedProfileSave,
@@ -26,19 +27,18 @@ async function pressPhysical(page: Page, code: string) {
 
 test.describe('Sprint 53 — battle speed hotkeys onboarding', () => {
   test('L3 battle shows speed hotkeys lesson and completes on speed hotkey', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: saveWithSpeedLessonSeen(false),
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
           side1: 'available',
           s3: 'available',
         },
-      }));
-    }, saveWithSpeedLessonSeen(false));
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
@@ -94,19 +94,18 @@ test.describe('Sprint 53 — battle speed hotkeys onboarding', () => {
   });
 
   test('seen speed hotkeys lesson does not show again on L3', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-      localStorage.setItem('automate_rpg_worldmap_v1', JSON.stringify({
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: saveWithSpeedLessonSeen(true),
+      worldMap: {
         nodes: {
           s1: 'completed',
           s2: 'completed',
           side1: 'available',
           s3: 'available',
         },
-      }));
-    }, saveWithSpeedLessonSeen(true));
+      },
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');

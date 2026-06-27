@@ -7,14 +7,7 @@ import ts from "typescript";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const registrySourcePath = "src/core/storageRegistry.ts";
 
-const directLiteralAllowlist = [
-  {
-    file: "src/tests/e2e/sprint32.spec.ts",
-    literal: "automate_rpg_world_v1",
-    owner: "legacy Sprint 32 E2E fixture",
-    reason: "stale pre-worldMap key; not a production key; remove when the reset fixture is rewritten to current worldmap storage",
-  },
-];
+const directLiteralAllowlist = [];
 
 function walk(path) {
   const fullPath = resolve(root, path);

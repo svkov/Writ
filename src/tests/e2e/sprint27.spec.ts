@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import {
+  e2eStorageKeys,
   forceVictory,
   loadBattleDirect,
   waitForResultOverlay,
@@ -237,26 +238,29 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
   });
 
   test('безвыборный дроп начисляется до экрана результата и не требует отдельного клика за трофей', async ({ page }) => {
-    await page.addInitScript((saveData) => {
+    await page.addInitScript(({ saveData, keys }) => {
       localStorage.clear();
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
+      localStorage.setItem(keys.roster, JSON.stringify(saveData));
       Math.random = () => 0;
       (window as Window & { __AUTO_RPG_TEST_FORCE_LOOT__?: boolean }).__AUTO_RPG_TEST_FORCE_LOOT__ = true;
     }, {
-      ...autoWinEligibleSave,
-      inventory: [
-        'pathfinder_bow',
-        'demon_hunter_bow',
-        'restoration_wand',
-        'wasteland_shield',
-        'leather_jerkin',
-        'scale_mail',
-        'sage_cloak',
-        'bloodstone',
-        'speed_rune',
-        'hunter_sigil',
-      ],
-      firstAutoWinShown: true,
+      saveData: {
+        ...autoWinEligibleSave,
+        inventory: [
+          'pathfinder_bow',
+          'demon_hunter_bow',
+          'restoration_wand',
+          'wasteland_shield',
+          'leather_jerkin',
+          'scale_mail',
+          'sage_cloak',
+          'bloodstone',
+          'speed_rune',
+          'hunter_sigil',
+        ],
+        firstAutoWinShown: true,
+      },
+      keys: e2eStorageKeys,
     });
 
     await loadBattleDirect(page, {
