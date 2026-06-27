@@ -1,5 +1,12 @@
 import { expect, test } from 'playwright/test';
-import { addStorageInitScript, loadBattleDirect, unlockedProfileSave, waitForAppReady } from './helpers';
+import {
+  addStorageInitScript,
+  loadBattleDirect,
+  openPreparation,
+  unlockedProfileSave,
+  waitForAppReady,
+  waitForWorldMap,
+} from './helpers';
 
 const priorityScript = {
   version: 2 as const,
@@ -235,30 +242,20 @@ test.describe('target priority and actions', () => {
     await expect(addPriority).toHaveCount(0);
   });
 
-  test('full preparation editor condition controls exposes same skill predicates', async ({ page }) => {
-    await addStorageInitScript(page, { noTrack: true, roster: unlockedProfileSave });
+  test('production arena prep editor exposes same skill predicates', async ({ page }) => {
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: { ...unlockedProfileSave, skillAutomationLessonSeen: true },
+    });
 
     await waitForAppReady(page);
-    await page.evaluate(async (script) => {
-      // @ts-expect-error browser-side Vite source import
-      const { showPreparationScreen } = await import('/src/ui/preparationScreen.ts');
-      const worldOverlay = Array.from(document.body.children).find((element) =>
-        element.textContent?.includes('ГЛАВА') &&
-        window.getComputedStyle(element).position === 'fixed',
-      );
-      worldOverlay?.remove();
-      void showPreparationScreen({
-        levelId: 3,
-        scripts: new Map([['archer', script]]),
-        missionName: 'Condition controls',
-        missionEnemies: 'Громила + Страж + Лекарь',
-        automationUnlocked: true,
-        defaultAutoMode: true,
-      });
-    }, priorityScript);
-    await page.waitForSelector('[data-prep-threats="true"]');
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+    await page.locator('.tab-btn[data-tab="script"]').click();
 
-    const predicate = page.locator('.rule-row [data-control="condition-predicate"]').first();
+    const ruleRow = page.locator('#tab-script .rule-row').first();
+    await ruleRow.locator('[data-control="condition-subject"]').selectOption('skill');
+    const predicate = ruleRow.locator('[data-control="condition-predicate"]');
     await expect(predicate).toContainText('готов');
     await expect(predicate).toContainText('перезаряжается');
     await predicate.selectOption('is_recharging');
