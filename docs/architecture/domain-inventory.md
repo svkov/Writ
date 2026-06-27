@@ -21,7 +21,7 @@ baseline от remaining debt.
 | Progression / Profile | Roster, skill tree and equipment are mostly pure | `levelManager` still coordinates progression/result flow | Remaining: explicit narrow level/session slice, not broad refactor |
 | Content Catalog | Enemy display facts have an implemented view-model; level catalog still concentrated in `levelManager` | Level/session work can still couple content to flow | Implemented: `EnemyViewModel` / `EncounterViewModel`; remaining: level catalog/session split |
 | Graphics / Visual Assets | Visual catalog and gallery are implemented | Future art changes can bypass catalog if not guarded | Implemented: `VisualAssetDefinition` catalog and gallery inventory |
-| Text / Copy / Input Language | Text registry and enforce scanner exist | Report-mode still finds active-looking literals outside enforce scope | Implemented: `TextId`/`text()`/`textf` registry; remaining: report scope cleanup |
+| Text / Copy / Input Language | Text registry and enforce scanner exist | Report-mode still finds active-looking literals; technical ids can leak as visible fallback text | Implemented: `TextId`/`text()`/`textf` registry; remaining: report scope + id leakage cleanup |
 | Planning / Preparation | `PrepViewModel` exists; deprecated prep remains large | Deprecated `preparationScreen` can keep acting as second behavior path | Implemented: `PrepViewModel`; remaining: direct import guardrail/removal path |
 | Rewards / Post-Battle | Reward plan/result/summary view-model implemented | `levelManager` still orchestrates application/session flow | Implemented: `RewardSummaryViewModel`; remaining: narrow orchestration cleanup |
 | Persistence | Storage registry exists | E2E can still seed raw/stale key names | Implemented: storage registry; remaining: E2E helper migration |
@@ -93,9 +93,9 @@ baseline от remaining debt.
 | Current files | `src/core/inputSystem.ts`, `src/core/hotkeys.ts`, many `src/ui/*` screens, parts of `src/core/levelManager.ts`, old reference docs |
 | Owner facts | Physical input routing is centralized; player-facing action labels and general copy are not fully centralized |
 | Public contracts today | `HERO_SELECT_HOTKEYS`, `SKILL_SLOT_HOTKEYS`, hotkey label helpers |
-| Duplicate facts | Stale literals like old skill/manual controls can live in screens or planning docs and survive keybinding changes |
+| Duplicate facts | Stale literals like old skill/manual controls can live in screens or planning docs; runtime ids like `charId`/`skillId` can leak into visible labels when display lookup falls back |
 | High-risk callers | `main.ts`, `uiManager`, `arenaPrepScreen`, deprecated `preparationScreen`, title/prep/battle hints, docs used as future input |
-| Implemented / remaining | Text/Copy registry, hotkey helpers, report scanner and enforce scanner are implemented; remaining work is report-scope triage and narrow enforce expansion |
+| Implemented / remaining | Text/Copy registry, hotkey helpers, report scanner and enforce scanner are implemented; remaining work is report-scope triage, narrow enforce expansion and display-adapter/id-leakage cleanup |
 
 ### Planning / Preparation
 
@@ -170,7 +170,7 @@ baseline от remaining debt.
 | Enemy names, roles, tactics, weaknesses, previews | `EnemyViewModel` now feeds map/prep/hover paths; deprecated prep remains a compatibility risk | Content Catalog | `EnemyViewModel` / `EncounterViewModel` |
 | Reward summaries, loot, level-up/unlock wording | Reward view-model exists; `levelManager` still orchestrates the result/session path | Rewards / Post-Battle | `RewardSummaryViewModel` |
 | Script diagnostics, arbitration, debug display | `scriptEngine` owns debug, while `nodeEditor`, `flowRenderer`, `uiManager` render related state | Automation | `ScriptViewModel` |
-| Hotkey/action copy and general player-facing copy | Text registry/enforce exists, but report-mode still finds active-looking literals outside enforce scope | Text / Copy / Input Language | `TextId` + `actionId` |
+| Hotkey/action copy, general player-facing copy and id leakage | Text registry/enforce exists, but report-mode still finds active-looking literals; `uiManager.renderActiveHeroIndicator` can fall back to `charId` such as `archer` | Text / Copy / Input Language + Content Catalog | `TextId` + `actionId` + display-name adapter |
 | Visual ids, portraits, render recipes | Visual catalog/gallery exist; future additions must stay catalog-backed | Graphics / Visual Assets | `VisualAssetDefinition` |
 | localStorage keys/reset behavior | Storage registry exists, but E2E still has raw/stale seed literals | Persistence | Storage registry entry |
 
@@ -187,8 +187,10 @@ baseline от remaining debt.
 
 ## Follow-up order after 2026-06-27 audit
 
-1. Text/Copy report scope cleanup: triage `domain:text-copy-report`, add owner
-   notes and expand enforce only where noise is understood.
+1. Text/Copy report scope and id leakage cleanup: triage
+   `domain:text-copy-report`, add owner notes, expand enforce only where noise
+   is understood, and replace visible `charId`/`skillId`/status id fallbacks
+   with display adapters.
 2. Storage E2E helper migration: remove raw/stale localStorage seeds behind
    registry-backed helpers/constants.
 3. Deprecated prep import guardrail: stop new `showPreparationScreen` imports

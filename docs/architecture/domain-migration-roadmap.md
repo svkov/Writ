@@ -22,8 +22,8 @@ slices. После аудита 2026-06-27 это reference-док: больша
 | K. Import-boundary enforcement | done | [presentation-view-model-guardrails](../design/reference/presentation-view-model-guardrails.md) |
 
 Remaining code cleanup is not a continuation of all A-K slices. It is a narrow
-audit follow-up queue: Text/Copy report scope, storage E2E helpers, deprecated
-prep guardrail and one selected level/session orchestration slice.
+audit follow-up queue: Text/Copy report scope + id leakage, storage E2E helpers,
+deprecated prep guardrail and one selected level/session orchestration slice.
 
 ## Migration principles
 
@@ -254,9 +254,12 @@ and one of the highest-risk UI duplicate classes has a single owner.
 
 Recommended package after codebase inventory 2026-06-27:
 
-1. **Sprint 58: Text/Copy report scope cleanup.**
+1. **Sprint 58: Text/Copy report scope and id leakage cleanup.**
    Triage `domain:text-copy-report`, add owner notes and expand enforce scope
-   only where the report is understood.
+   only where the report is understood. Also fix visible fallback leaks where
+   `charId`, `skillId`, status/enum ids or runtime ids appear in player-facing
+   labels; seed regression: prep/workshop skills active hero indicator must show
+   `Лира`, not `archer`.
 2. **Sprint 59: Storage E2E helper migration.**
    Move raw localStorage seeds behind registry-backed helpers/constants and
    resolve the legacy `automate_rpg_world_v1` fixture.
@@ -289,7 +292,7 @@ Current Sprint 58-61 sequencing:
 | Guardrail | Status | Follow-up |
 |-----------|--------|-----------|
 | Hardcoded hotkey/action copy scanner | implemented | Keep deprecated prep exception narrow until Sprint 60 |
-| Text/Copy scanner | implemented enforce + report mode | Sprint 58 expands scope after triage |
+| Text/Copy scanner | implemented enforce + report mode | Sprint 58 expands scope after triage and adds id-leakage checks/display adapters |
 | Domain import-boundary report/enforce | implemented and enforced in `lint:process` | Keep zero `core -> ui` imports |
 | Storage registry completeness | implemented | Sprint 59 removes raw E2E seed ownership |
 | Enemy/reward view-model fixtures | implemented for delivered contracts | Add only per new boundary |

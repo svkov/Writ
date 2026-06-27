@@ -33,6 +33,10 @@ scope.
 - Report-mode `npm run domain:text-copy-report` шире enforce-mode
   `npm run lint:texts` и всё ещё находит active-looking literals в отдельных
   runtime/dev/deprecated surfaces.
+- Technical runtime ids могут протечь в UI как visible fallback, даже если
+  строка не выглядит hardcoded copy. Пример: prep/workshop skills screen может
+  показать `Активный герой archer`, если display lookup падает с русского имени
+  на `charId`.
 - Исключения должны иметь owner note, removal reason и критерий перевода в
   registry; нельзя чинить follow-up широким wildcard allowlist.
 - Новые E2E для редактируемой copy должны по возможности использовать
@@ -73,7 +77,9 @@ dictionaries, затем editor/battle/result copy, затем enforcement.
   боевой логикой, unlock rules, reward math, physical input routing или DOM
   layout. Content Catalog может владеть ids/archetypes, но display names и
   descriptions должны быть tokens/strings из Text/Copy registry, если они
-  player-facing.
+  player-facing. `charId`, `skillId`, status ids and enum values are technical
+  ids: они допустимы в `data-*`, storage, routing, tests and debug, but not as
+  visible fallback text.
 - **Новые/общие модули:** `src/content/texts.ts`,
   `src/content/textIds.ts` или внутренние splits только за barrel-контрактом,
   `scripts/domain-text-copy-report.mjs`, `scripts/domain-text-copy-scan.mjs`
@@ -155,9 +161,15 @@ arbitration/debug contract.
 
 - Sprint 58 должен расширять Text/Copy scope только через triage
   `domain:text-copy-report`, owner notes и узкое enforce-расширение.
+- Sprint 58 должен отдельно обработать id leakage: active hero indicator,
+  prep/workshop/replay screens, combat log/battle summary, skill tree,
+  rule/editor labels and fallback names for enemy/status/skill ids.
 - `lint:texts` не доказывает полный охват всех строк; он доказывает текущий
   enforced surface. `domain:text-copy-report` остаётся inventory tool для
   планирования следующего scope.
+- Простой перенос строк в `src/content/texts.ts` не решает id leakage; нужны
+  display adapters/helpers вроде `getCharacterDisplayName(charId)` and
+  regressions for visible fallback behavior.
 - Narrative/dev/debug/deprecated exceptions не считаются нарушением сами по
   себе, если у них есть owner/removal reason и они не попадают в активный
   player-facing UI.

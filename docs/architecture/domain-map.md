@@ -177,6 +177,10 @@ state.
   ссылаются на `actionId`;
 - игровые сущности в строках ссылаются на ids/tokens, чтобы перевод и rename не
   требовали поиска по всему коду;
+- technical ids (`charId`, `skillId`, status/enum ids, runtime ids) не
+  используются как visible fallback text. Они допустимы в `data-*`, saves,
+  routing, tests and debug, а player-facing label идёт через display adapter
+  Content/Text owner-а;
 - новая пользовательская строка получает owner/token, если она может повториться,
   переводиться или зависеть от управления.
 
@@ -299,8 +303,10 @@ reward math.
 
 ## Следующие cleanup-кандидаты после аудита 2026-06-27
 
-1. **Text/Copy report scope cleanup.** Расширить enforce только после triage
-   `domain:text-copy-report` и owner-notes для исключений.
+1. **Text/Copy report scope and id leakage cleanup.** Расширить enforce только
+   после triage `domain:text-copy-report` и owner-notes для исключений; отдельно
+   убрать visible fallbacks из `charId`/`skillId`/status ids через display
+   adapters.
 2. **Storage E2E helper migration.** Убрать raw localStorage seeds из E2E за
    registry-backed helpers/constants.
 3. **Deprecated prep path guardrail.** Запретить новые direct imports

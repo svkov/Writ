@@ -45,11 +45,13 @@ Text/Copy scope, storage E2E helpers, deprecated prep path и следующий
   отдельный worktree; не запускать несколько спринтов, если они трогают общие
   файлы.
 
-### Sprint 58 — Text/Copy report scope cleanup
+### Sprint 58 — Text/Copy report scope and id leakage cleanup
 
 **Цель:** закрыть разрыв между инвариантом Text/Copy и текущим enforce scope:
 `lint:texts` уже зелёный, но `domain:text-copy-report` ещё находит active-looking
-copy в поверхностях вне enforce list.
+copy в поверхностях вне enforce list. Отдельный класс долга — technical runtime
+ids как visible fallback: строка может приходить из `charId`/`skillId`/enum, а
+не из hardcoded copy, и всё равно быть player-facing багом.
 
 **Design-doc:** [text-copy-domain-registry](design/reference/text-copy-domain-registry.md) — `done`, follow-up from audit.
 
@@ -60,7 +62,16 @@ copy в поверхностях вне enforce list.
   owner и критерий перевода в registry; не расширять allowlist wildcard-ами.
 - [ ] **58.3: Enforce scope expansion** — расширить `lint:texts` только на зоны,
   где triage доказал отсутствие шума.
-- [ ] **58.4: Copy regression** — targeted E2E/semantic selector checks для
+- [ ] **58.4: Id leakage pass** — проверить visible fallbacks, где `charId`,
+  `skillId`, status/enum ids или runtime ids попадают в `textContent`/labels.
+  Seed-баг: `src/ui/uiManager.ts::renderActiveHeroIndicator(charId, entityId)`
+  ищет имя через `partyMemberEls.get(entityId)`, а prep
+  `fillPartyTabForPrep()` индексирует `partyMemberEls` по `card.charId`, поэтому
+  fallback показывает `Активный герой archer` вместо `Лира`.
+- [ ] **58.5: Display adapter contract** — завести или выбрать helper вроде
+  `getCharacterDisplayName(charId)` / Text+Content adapter; `charId` допустим в
+  `data-*`, saves, routing, tests and debug, но не как visible fallback.
+- [ ] **58.6: Copy/id regression** — targeted E2E/semantic selector checks для
   затронутых title/world/prep/battle/result/workshop surfaces.
 
 ### Тест-кейсы Sprint 58
@@ -68,6 +79,11 @@ copy в поверхностях вне enforce list.
 - [ ] `npm run domain:text-copy-report` выводит понятные categories и owner notes.
 - [ ] `npm run lint:texts` остаётся зелёным после расширения scope.
 - [ ] Новые player-facing строки не проходят мимо `src/content/texts.ts`.
+- [ ] Prep/workshop skills screen показывает `Активный герой Лира`, а не
+      `Активный герой archer`.
+- [ ] Player-facing UI не использует `charId`, `skillId`, status/enum ids как
+      fallback-текст; такие ids остаются только в `data-*`, storage, routing,
+      tests или debug.
 - [ ] `npm run lint:process`, `npm test`, `npm run build` зелёные; targeted E2E
       по изменённым surfaces зелёный на fresh Vite.
 
@@ -154,7 +170,7 @@ coverage.
 
 | Спринт | Зависит от | Общие файлы | Worktree |
 |--------|------------|-------------|----------|
-| 58 | docs closeout | `scripts/domain-text-copy-*`, `src/content/texts.ts`, affected UI/core surfaces | `codex/text-copy-report-scope` |
+| 58 | docs closeout | `scripts/domain-text-copy-*`, `src/content/texts.ts`, display adapters, `uiManager.ts`, affected UI/core surfaces | `codex/text-copy-report-scope` |
 | 59 | Sprint H reference | `src/core/storageRegistry.ts`, `src/tests/e2e/helpers.ts`, storage specs | `codex/storage-e2e-helpers` |
 | 60 | Sprint I reference; avoid overlap with 58 UI surfaces | `src/ui/preparationScreen.ts`, `src/tests/e2e/*`, possible guardrail script | `codex/deprecated-prep-guardrail` |
 | 61 | 58-60 complete or explicitly paused | `src/core/levelManager.ts`, `src/main.ts`, selected boundary tests/docs | `codex/level-session-slice` |
@@ -181,7 +197,8 @@ RU-показ, пока Text/Copy report scope и deprecated prep/storage follow
 - **Dogfooding 10-15 минут** — проверить качественный сигнал «хочу ещё» после цикла бой -> награда -> апгрейд.
 - **Внешние ворота валидации** — показ ≈20 RU-игрокам по воронке «открыл → редактор → первая авто-победа → закончил Гл.1» с порогами из [launch-plan.md](launch-plan.md): ≥50% ловят авто-победу · ≥30% доходят до конца Гл.1.
 - **Text/Copy follow-up** — registry уже реализован; перед широким RU-показом
-  нужно пройти Sprint 58 triage/enforce expansion и не принимать `lint:texts` за
-  доказательство полного покрытия всех player-facing strings.
+  нужно пройти Sprint 58 triage/enforce expansion + id leakage pass и не
+  принимать `lint:texts` за доказательство полного покрытия всех player-facing
+  strings.
 - **Контент «10 часов»** остаётся за воротами: главы/экспедиции/глубокая прогрессия расконсервируются только если новая core loop подтверждает хук.
 - **Эпик «Сообщество и сеть»** остаётся за горизонтом: шаринг стратегий → shared package → сервер → async PvP → гильдии.
