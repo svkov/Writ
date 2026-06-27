@@ -19,6 +19,7 @@ import {
   getSkillSlotHotkeyLabels,
 } from '../core/hotkeys';
 import type { PrepPartyCardViewModel } from '../core/prepViewModel';
+import { text, textf } from '../content/texts';
 
 export type TimeScale = BattleSpeed;
 
@@ -31,25 +32,25 @@ interface SkillDef {
 }
 
 const BASIC_ATTACK_SKILL: SkillDef = {
-  id: 'basic_attack', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: 'Атака', desc: 'Базовая атака · КД 1.2с',
+  id: 'basic_attack', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: text('skill.basicAttack.name'), desc: text('skill.basicAttack.desc'),
 };
 
 const SKILL_SLOT_KEYS = getSkillSlotHotkeyLabels();
 
 const PASSIVE_SKILLS: Record<string, SkillDef> = {
-  healer: { id: 'passive_healer', key: SKILL_SLOT_KEYS[0], icon: '💊', name: 'Лечение', desc: 'Лечит союзника с мин. Здоровьем на 20% · перезарядка 4с' },
-  paladin: { id: 'passive_paladin', key: SKILL_SLOT_KEYS[0], icon: '🛡️', name: 'Провокация', desc: 'Все враги переключаются на него · перезарядка 6с' },
-  zara: { id: 'passive_zara', key: SKILL_SLOT_KEYS[0], icon: '🧪', name: 'Ядовитый болт', desc: 'Накладывает poison на текущую цель · перезарядка 5с' },
-  kaios: { id: 'passive_kaios', key: SKILL_SLOT_KEYS[0], icon: '🪓', name: 'Яростный удар', desc: 'Сильный удар; лечит Кайоса при низком Здоровье · перезарядка 5с' },
-  grim: { id: 'passive_grim', key: SKILL_SLOT_KEYS[0], icon: '💀', name: 'Костяной страж', desc: 'Призывает миньона-танка · перезарядка 9с' },
+  healer: { id: 'passive_healer', key: SKILL_SLOT_KEYS[0], icon: '💊', name: text('skill.ally_heal.name'), desc: text('skill.passive.healer.desc') },
+  paladin: { id: 'passive_paladin', key: SKILL_SLOT_KEYS[0], icon: '🛡️', name: text('skill.taunt.name'), desc: text('skill.passive.paladin.desc') },
+  zara: { id: 'passive_zara', key: SKILL_SLOT_KEYS[0], icon: '🧪', name: text('skill.ember_bolt.name'), desc: text('skill.passive.zara.desc') },
+  kaios: { id: 'passive_kaios', key: SKILL_SLOT_KEYS[0], icon: '🪓', name: text('skill.frenzy_strike.name'), desc: text('skill.passive.kaios.desc') },
+  grim: { id: 'passive_grim', key: SKILL_SLOT_KEYS[0], icon: '💀', name: text('skill.bone_guard.name'), desc: text('skill.passive.grim.desc') },
 };
 
 const PASSIVE_BASIC_ATTACK: Record<string, SkillDef> = {
-  healer:  { id: 'basic_attack_healer', key: getBasicAttackHotkeyLabel(), icon: '🤜', name: 'Атака', desc: 'Базовая атака Лекаря · перезарядка 2.0с' },
-  paladin: { id: 'basic_attack_paladin', key: getBasicAttackHotkeyLabel(), icon: '🛡️', name: 'Атака', desc: 'Базовая атака Паладина · перезарядка 1.8с' },
-  zara:    { id: 'basic_attack_zara', key: getBasicAttackHotkeyLabel(), icon: '✨', name: 'Атака', desc: 'Базовая атака Зары · перезарядка 1.9с' },
-  kaios:   { id: 'basic_attack_kaios', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: 'Атака', desc: 'Базовая атака Кайоса · перезарядка 1.4с' },
-  grim:    { id: 'basic_attack_grim', key: getBasicAttackHotkeyLabel(), icon: '🕯️', name: 'Атака', desc: 'Базовая атака Грима · перезарядка 1.8с' },
+  healer:  { id: 'basic_attack_healer', key: getBasicAttackHotkeyLabel(), icon: '🤜', name: text('skill.basicAttack.name'), desc: text('skill.basicAttack.healer.desc') },
+  paladin: { id: 'basic_attack_paladin', key: getBasicAttackHotkeyLabel(), icon: '🛡️', name: text('skill.basicAttack.name'), desc: text('skill.basicAttack.paladin.desc') },
+  zara:    { id: 'basic_attack_zara', key: getBasicAttackHotkeyLabel(), icon: '✨', name: text('skill.basicAttack.name'), desc: text('skill.basicAttack.zara.desc') },
+  kaios:   { id: 'basic_attack_kaios', key: getBasicAttackHotkeyLabel(), icon: '⚔️', name: text('skill.basicAttack.name'), desc: text('skill.basicAttack.kaios.desc') },
+  grim:    { id: 'basic_attack_grim', key: getBasicAttackHotkeyLabel(), icon: '🕯️', name: text('skill.basicAttack.name'), desc: text('skill.basicAttack.grim.desc') },
 };
 
 const PASSIVE_SKILL_IDS = new Set(['ally_heal', 'taunt', 'ember_bolt', 'frenzy_strike', 'bone_guard']);
@@ -544,7 +545,7 @@ export class UIManager {
 
   public setScriptPanelContent(script: CharacterScriptInput, charId: string) {
     if (!this.battleScriptFlow) return;
-    if (this.battleScriptTitleEl) this.battleScriptTitleEl.textContent = '⚡ СКРИПТ';
+    if (this.battleScriptTitleEl) this.battleScriptTitleEl.textContent = text('shell.scriptPanel.title');
     renderFlowDiagram(script, this.battleScriptFlow, charId);
   }
 
@@ -698,15 +699,20 @@ export class UIManager {
     if (!skillBar) return;
     const name = this.partyMemberEls.get(entityId)?.querySelector('[data-party-member-name]')?.textContent ?? charId;
     const index = [...this.partyMemberEls.keys()].findIndex(id => id === entityId);
-    const keyLabel = getHeroSelectHotkeyLabel(index) ?? 'клик';
+    const keyLabel = getHeroSelectHotkeyLabel(index) ?? text('shell.activeHero.click');
     const indicator = document.createElement('div');
     indicator.className = 'active-hero-indicator';
     indicator.dataset.activeHeroIndicator = charId;
-    indicator.innerHTML = `
-      <div class="active-hero-label">Активный герой</div>
-      <div class="active-hero-name">${name}</div>
-      <div class="active-hero-key">${keyLabel}</div>
-    `;
+    const label = document.createElement('div');
+    label.className = 'active-hero-label';
+    label.textContent = text('shell.activeHero.label');
+    const nameEl = document.createElement('div');
+    nameEl.className = 'active-hero-name';
+    nameEl.textContent = name;
+    const keyEl = document.createElement('div');
+    keyEl.className = 'active-hero-key';
+    keyEl.textContent = keyLabel;
+    indicator.append(label, nameEl, keyEl);
     skillBar.appendChild(indicator);
   }
 
@@ -883,6 +889,18 @@ export class UIManager {
       if (card.unlocked) {
         const toggleGlyph = card.selected ? '✓' : '○';
         const toggleColor = card.selected ? '#8fd3ff' : '#41566f';
+        const healthStat = textf('shell.partyStat', {
+          label: text('stat.health.compact'),
+          value: Math.round(card.stats.maxHp),
+        });
+        const damageStat = textf('shell.partyStat', {
+          label: text('stat.damage.compact'),
+          value: Math.round(card.stats.atk * 10) / 10,
+        });
+        const defenseStat = textf('shell.partyStat', {
+          label: text('stat.defense.compact'),
+          value: Math.round(card.stats.def * 10) / 10,
+        });
         node.innerHTML = `
           <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
             <div>
@@ -892,9 +910,9 @@ export class UIManager {
             <div style="font-size:18px;color:${toggleColor};" data-prep-toggle="${card.charId}">${toggleGlyph}</div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px;">
-            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">HP ${Math.round(card.stats.maxHp)}</div>
-            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">ATK ${Math.round(card.stats.atk * 10) / 10}</div>
-            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">DEF ${Math.round(card.stats.def * 10) / 10}</div>
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">${healthStat}</div>
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">${damageStat}</div>
+            <div style="padding:5px 6px;border-radius:7px;background:#101724;border:1px solid #253648;font-size:10px;">${defenseStat}</div>
           </div>
           <div style="font-size:10px;color:#d3dfef;line-height:1.4;margin-top:8px;">${card.passiveName}</div>
         `;

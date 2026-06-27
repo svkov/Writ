@@ -11,6 +11,7 @@ import { combatLog } from './combatLog';
 import { combatStats } from './combatStats';
 import { getUnlockHint, getUnlockedSkills, isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
 import { roster } from './roster';
+import { text } from '../content/texts';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
@@ -263,50 +264,50 @@ export interface SkillDef {
 
 export const BASE_CHAR_SKILL_DEFS: Record<string, SkillDef[]> = {
   archer: [
-    { id: 'precise_shot', name: 'Точный выстрел', icon: '🎯', cooldown: 8, description: '250% ATK по текущей цели' },
-    { id: 'volley',       name: 'Залп',           icon: '💥', cooldown: 12, description: '80% ATK по всем врагам' },
+    { id: 'precise_shot', name: text('skill.precise_shot.name'), icon: '🎯', cooldown: 8, description: text('skill.precise_shot.desc') },
+    { id: 'volley',       name: text('skill.volley.name'),       icon: '💥', cooldown: 12, description: text('skill.volley.desc') },
   ],
   healer: [
-    { id: 'ally_heal', name: 'Лечение',    icon: '💚', cooldown: 4, description: 'Лечит союзника с наименьшим HP' },
+    { id: 'ally_heal', name: text('skill.ally_heal.name'), icon: '💚', cooldown: 4, description: text('skill.ally_heal.desc') },
   ],
   paladin: [
-    { id: 'taunt', name: 'Провокация', icon: '🛡️', cooldown: 6, description: 'Переводит атаки врагов на Эйтана' },
+    { id: 'taunt', name: text('skill.taunt.name'), icon: '🛡️', cooldown: 6, description: text('skill.taunt.desc') },
   ],
   zara: [
-    { id: 'ember_bolt', name: 'Ядовитый болт', icon: '🧪', cooldown: 5, description: 'Накладывает poison на текущую цель' },
+    { id: 'ember_bolt', name: text('skill.ember_bolt.name'), icon: '🧪', cooldown: 5, description: text('skill.ember_bolt.desc') },
   ],
   kaios: [
-    { id: 'frenzy_strike', name: 'Яростный удар', icon: '🪓', cooldown: 5, description: 'Сильный удар с лечением при низком HP' },
+    { id: 'frenzy_strike', name: text('skill.frenzy_strike.name'), icon: '🪓', cooldown: 5, description: text('skill.frenzy_strike.desc') },
   ],
   grim: [
-    { id: 'bone_guard', name: 'Костяной страж', icon: '💀', cooldown: 9, description: 'Призывает миньона, принимающего урон' },
+    { id: 'bone_guard', name: text('skill.bone_guard.name'), icon: '💀', cooldown: 9, description: text('skill.bone_guard.desc') },
   ],
 };
 
 export const SKILL_DISPLAY_NAMES: Record<string, string> = {
-  precise_shot: 'Точный выстрел',
-  volley: 'Залп',
-  ally_heal: 'Лечение',
-  taunt: 'Провокация',
-  ember_bolt: 'Ядовитый болт',
-  frenzy_strike: 'Яростный удар',
-  bone_guard: 'Костяной страж',
-  mark: 'Отметить цель',
-  shrapnel: 'Осколки',
-  faith_shield: 'Щит веры',
-  cover_ally: 'Прикрыть',
-  firestorm: 'Огненный ливень',
-  blood_cleave: 'Кровавый разлом',
-  weakening_hex: 'Печать упадка',
-  heal_ally: 'Лечение союзника',
-  status_stun: 'Оглушающий удар',
-  status_burn: 'Огненный удар',
-  rally_swamp: 'Болотный клич',
-  cave_summon: 'Призыв миньона',
-  lava_shield: 'Лавовый щит',
-  boss_burn: 'Пламя маршала',
-  boss_summon: 'Костяной призыв',
-  boss_poison: 'Ядовитый выброс',
+  precise_shot: text('skill.precise_shot.name'),
+  volley: text('skill.volley.name'),
+  ally_heal: text('skill.ally_heal.name'),
+  taunt: text('skill.taunt.name'),
+  ember_bolt: text('skill.ember_bolt.name'),
+  frenzy_strike: text('skill.frenzy_strike.name'),
+  bone_guard: text('skill.bone_guard.name'),
+  mark: text('skill.mark.name'),
+  shrapnel: text('skill.shrapnel.name'),
+  faith_shield: text('skill.faith_shield.name'),
+  cover_ally: text('skill.cover_ally.name'),
+  firestorm: text('skill.firestorm.name'),
+  blood_cleave: text('skill.blood_cleave.name'),
+  weakening_hex: text('skill.weakening_hex.name'),
+  heal_ally: text('skill.heal_ally.name'),
+  status_stun: text('skill.status_stun.name'),
+  status_burn: text('skill.status_burn.name'),
+  rally_swamp: text('skill.rally_swamp.name'),
+  cave_summon: text('skill.cave_summon.name'),
+  lava_shield: text('skill.lava_shield.name'),
+  boss_burn: text('skill.boss_burn.name'),
+  boss_summon: text('skill.boss_summon.name'),
+  boss_poison: text('skill.boss_poison.name'),
 };
 
 function humanizeSkillId(skillId: string): string {

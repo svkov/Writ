@@ -81,10 +81,10 @@ test.describe('rule templates', () => {
     // Панель шаблонов должна быть видна
     await expect(page.locator('[data-template-panel]')).toBeVisible();
 
-    // Применить шаблон "Ротация скиллов"
+    // Применить шаблон ротации приёмов.
     await page.evaluate(() => {
       const tplBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
-        .find(b => b.textContent?.includes('Ротация скиллов'));
+        .find(b => b.textContent?.includes('Ротация приёмов'));
       tplBtn?.click();
     });
     await page.waitForTimeout(400);

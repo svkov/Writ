@@ -66,24 +66,24 @@
 
 **Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
 
-- [ ] **55.1: Терминологический словарь** — закрепить `приём`/`умение`,
+- [x] **55.1: Терминологический словарь** — закрепить `приём`/`умение`,
   `здоровье`, `урон`, `защита`, `восстановление`, status labels и compact labels.
-- [ ] **55.2: Content dictionaries** — перенести names/descriptions для stats,
+- [x] **55.2: Content dictionaries** — перенести names/descriptions для stats,
   statuses, skills, equipment, heroes/enemies, world-map nodes и rule templates
   в Text/Copy registry или token-backed adapter.
-- [ ] **55.3: Static UI surfaces** — перенести `index.html`, title, world map,
+- [x] **55.3: Static UI surfaces** — перенести `index.html`, title, world map,
   top/bottom bars, feedback shell и sandbox/endless static labels.
-- [ ] **55.4: Registry coverage tests** — добавить tests, которые проверяют
+- [x] **55.4: Registry coverage tests** — добавить tests, которые проверяют
   наличие ключевых ids и отсутствие raw technical terms в registry.
 
 ### Тест-кейсы Sprint 55
 
-- [ ] В migrated static/content surfaces нет локальных player-facing строк вне
+- [x] В migrated static/content surfaces нет локальных player-facing строк вне
       allowlist.
-- [ ] В registry нет `ATK/DEF/HP/CD`, raw `marked/poison/shield`, "скилл" без
+- [x] В registry нет `ATK/DEF/HP/CD`, raw `marked/poison/shield`, "скилл" без
       выбранного правила.
-- [ ] Names/descriptions не меняют gameplay ids, save schema и balance.
-- [ ] `npm test`, `npm run build`, targeted E2E title/world-map/sandbox зелёные.
+- [x] Names/descriptions не меняют gameplay ids, save schema и balance.
+- [x] `npm test`, `npm run build`, targeted E2E title/world-map/sandbox зелёные.
 
 ---
 

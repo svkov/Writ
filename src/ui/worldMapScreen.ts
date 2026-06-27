@@ -1,6 +1,6 @@
 import { worldMap, WorldNode, NodeState, NodeType, NODE_ICONS, NODE_TYPE_LABELS } from '../core/worldMap';
 import { getLevelEncounterViewModel } from '../core/levelManager';
-import { setText, setTextf } from '../content/texts';
+import { setText, setTextf, text } from '../content/texts';
 
 const TYPE_COLORS: Record<NodeType, string> = {
   story: '#3498db',
@@ -10,10 +10,10 @@ const TYPE_COLORS: Record<NodeType, string> = {
 };
 
 const STATE_TEXT: Record<NodeState, string> = {
-  locked:    '🔒 Заблокировано',
-  available: '● Доступно',
-  completed: '✓ Пройдено',
-  failed:    '✗ Провалено',
+  locked:    text('worldmap.state.locked'),
+  available: text('worldmap.state.available'),
+  completed: text('worldmap.state.completed'),
+  failed:    text('worldmap.state.failed'),
 };
 
 const STATE_COLOR: Record<NodeState, string> = {
@@ -137,7 +137,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       // State
       const stateEl = document.createElement('div');
       let stateText = STATE_TEXT[state];
-      if (node.repeatable && state === 'available') stateText += ' (повторяемое)';
+      if (node.repeatable && state === 'available') stateText += ` ${text('worldmap.state.repeatableSuffix')}`;
       stateEl.style.cssText = `color:${STATE_COLOR[state]};font-size:13px;margin-bottom:14px;`;
       stateEl.textContent = stateText;
       detailPanel.appendChild(stateEl);
@@ -294,7 +294,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       if (node.type === 'side' || node.type === 'farm') {
         const optionalEl = document.createElement('div');
         optionalEl.style.cssText = `font-size:9px;margin-top:3px;color:${state === 'locked' ? '#3a3a3a' : '#9fb2c9'};`;
-        optionalEl.textContent = 'необязательно';
+        setText(optionalEl, 'worldmap.optional.nodeLabel');
         el.appendChild(optionalEl);
       }
 

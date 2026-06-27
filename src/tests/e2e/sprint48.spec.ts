@@ -52,9 +52,9 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
 
     await expect(page.locator('#battle-hotkey-hint')).toContainText('1-5 — герои');
     await expect(page.locator('#battle-hotkey-hint')).toContainText('Q-T — навыки');
-    await expect(page.locator('.tab-btn[data-tab="skills"]')).toHaveText('Навыки');
-    await expect(page.locator('.tab-btn[data-tab="script"]')).toHaveText('Скрипт');
-    await expect(page.locator('.tab-btn[data-tab="party"]')).toHaveText('Отряд');
+    await expect(page.locator('.tab-btn[data-tab="skills"]')).toHaveAttribute('data-text-id', 'shell.tab.skills');
+    await expect(page.locator('.tab-btn[data-tab="script"]')).toHaveAttribute('data-text-id', 'shell.tab.script');
+    await expect(page.locator('.tab-btn[data-tab="party"]')).toHaveAttribute('data-text-id', 'shell.tab.party');
 
     const visibleText = await page.evaluate(() => document.body.innerText);
     expect(visibleText).not.toContain('Z/X');

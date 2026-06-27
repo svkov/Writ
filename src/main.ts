@@ -50,6 +50,7 @@ import {
   getHeroSelectionHintCopy,
   getManualControlDebugCopy,
 } from './core/hotkeys';
+import { syncTextElements, text } from './content/texts';
 
 const app = new Application();
 
@@ -99,6 +100,10 @@ function getAutomationLockReason(levelId: number): string {
 }
 
 async function init() {
+  document.title = text('app.title');
+  document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', text('app.meta.description'));
+  syncTextElements();
+
   if (isVisualGalleryRoute()) {
     await showVisualGalleryScreen();
     (window as Window & { __AUTO_RPG_READY__?: boolean }).__AUTO_RPG_READY__ = true;

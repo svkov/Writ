@@ -1,6 +1,7 @@
 import { getCharacterSkillDefs } from './scriptEngine';
 import { createParallelScript } from './scriptEngine';
 import type { CharacterScript, TargetPriorityRule } from './scriptEngine';
+import { text } from '../content/texts';
 
 export type RuleTemplateId = 'starter_focus' | 'skill_rotation' | 'focus_weakest' | 'anti_healer';
 
@@ -11,10 +12,10 @@ interface RuleTemplateDef {
 }
 
 export const RULE_TEMPLATES: RuleTemplateDef[] = [
-  { id: 'starter_focus', name: 'Стартовый фокус', description: 'Лекарь первым, затем приём и базовая атака' },
-  { id: 'skill_rotation', name: 'Ротация скиллов', description: 'Использовать каждый скилл, когда он готов' },
-  { id: 'focus_weakest', name: 'Фокус слабейшего', description: 'Переключаться на врага с минимальным HP' },
-  { id: 'anti_healer', name: 'Антихилер', description: 'В первую очередь выбирать врага-саппорта' },
+  { id: 'starter_focus', name: text('ruleTemplate.starter_focus.name'), description: text('ruleTemplate.starter_focus.desc') },
+  { id: 'skill_rotation', name: text('ruleTemplate.skill_rotation.name'), description: text('ruleTemplate.skill_rotation.desc') },
+  { id: 'focus_weakest', name: text('ruleTemplate.focus_weakest.name'), description: text('ruleTemplate.focus_weakest.desc') },
+  { id: 'anti_healer', name: text('ruleTemplate.anti_healer.name'), description: text('ruleTemplate.anti_healer.desc') },
 ];
 
 let templateRuleCounter = 9000;
@@ -27,13 +28,13 @@ function createStarterPriorities(makeId: () => string): TargetPriorityRule[] {
     {
       id: makeId(),
       enabled: true,
-      label: 'P1: Лекарь',
+      label: text('ruleTemplate.priority.healer'),
       selector: { type: 'enemy_class', value: 'support' },
     },
     {
       id: makeId(),
       enabled: true,
-      label: 'P2: любой враг',
+      label: text('ruleTemplate.priority.anyEnemyP2'),
       selector: { type: 'target_priority', value: 'any' },
     },
   ];
@@ -45,7 +46,7 @@ export function createBasicAttackScript(
   return createParallelScript([{
     id: makeId(),
     enabled: true,
-    label: 'P1: любой враг',
+    label: text('ruleTemplate.priority.anyEnemy'),
     selector: { type: 'target_priority', value: 'any' },
   }], [{
     id: makeId(),
@@ -67,14 +68,14 @@ export function createTemplateScript(
       {
         id: makeId(),
         enabled: true,
-        label: 'Если приём готов -> использовать приём',
+        label: text('ruleTemplate.rule.skillReady'),
         condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: skillId } },
         action: { type: 'use_skill', param: { type: 'skill_id', value: skillId } },
       },
       {
         id: makeId(),
         enabled: true,
-        label: 'Атаковать приоритетную цель',
+        label: text('ruleTemplate.rule.attackPriority'),
         condition: { subject: 'current_enemy', predicate: 'exists', param: null },
         action: { type: 'attack', param: null },
       },
@@ -85,7 +86,7 @@ export function createTemplateScript(
     return createParallelScript([], getCharacterSkillDefs(charId).map(skill => ({
       id: makeId(),
       enabled: true,
-      label: `${skill.name} по готовности`,
+      label: `${skill.name} ${text('ruleTemplate.rule.skillWhenReadySuffix')}`,
       condition: { subject: 'skill', predicate: 'is_ready', param: { type: 'skill_id', value: skill.id } },
       action: { type: 'use_skill', param: { type: 'skill_id', value: skill.id } },
     })));
@@ -95,7 +96,7 @@ export function createTemplateScript(
     return createParallelScript([{
       id: makeId(),
       enabled: true,
-      label: 'P1: мин. HP',
+      label: text('ruleTemplate.priority.lowestHealth'),
       selector: { type: 'target_priority', value: 'lowest_hp' },
     }], []);
   }
@@ -103,7 +104,7 @@ export function createTemplateScript(
   return createParallelScript([{
     id: makeId(),
     enabled: true,
-    label: 'P1: саппорт',
+    label: text('ruleTemplate.priority.support'),
     selector: { type: 'enemy_class', value: 'support' },
   }], []);
 }

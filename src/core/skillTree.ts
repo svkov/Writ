@@ -1,5 +1,6 @@
 import { StatusEffect } from './components';
 import { CharacterState, roster } from './roster';
+import { text, textf } from '../content/texts';
 
 export interface SkillNodeBonus {
   hp?: number;
@@ -50,21 +51,21 @@ export const SKILL_UNLOCK_KEYS = {
 } as const;
 
 const CONDITION_UNLOCK_LABELS: Record<string, string> = {
-  [SKILL_UNLOCK_KEYS.archerMarkedCondition]: 'цель помечена',
-  [SKILL_UNLOCK_KEYS.healerShieldCondition]: 'союзник под щитом',
-  [SKILL_UNLOCK_KEYS.healerRegenerationCondition]: 'союзник с регенерацией',
-  [SKILL_UNLOCK_KEYS.paladinRalliedCondition]: 'союзник воодушевлён',
+  [SKILL_UNLOCK_KEYS.archerMarkedCondition]: text('skilltree.condition.marked'),
+  [SKILL_UNLOCK_KEYS.healerShieldCondition]: text('skilltree.condition.shieldedAlly'),
+  [SKILL_UNLOCK_KEYS.healerRegenerationCondition]: text('skilltree.condition.regeneration'),
+  [SKILL_UNLOCK_KEYS.paladinRalliedCondition]: text('skilltree.condition.rallied'),
 };
 
 const STATUS_LABELS: Record<StatusEffect, string> = {
-  stun: 'Оглушение',
-  shield: 'Щит',
-  burn: 'Горение',
-  poison: 'Яд',
-  marked: 'Пометка',
-  rallied: 'Воодушевление',
-  regeneration: 'Регенерация',
-  weakened: 'Ослабление',
+  stun: text('status.stun.label'),
+  shield: text('status.shield.label'),
+  burn: text('status.burn.label'),
+  poison: text('status.poison.label'),
+  marked: text('status.marked.label'),
+  rallied: text('status.rallied.label'),
+  regeneration: text('status.regeneration.label'),
+  weakened: text('status.weakened.label'),
 };
 
 const TREES: CharacterSkillTree[] = [
@@ -72,48 +73,48 @@ const TREES: CharacterSkillTree[] = [
     charId: 'archer',
     branches: [
       {
-        id: 'accuracy', name: 'Точность',
+        id: 'accuracy', name: text('skilltree.branch.accuracy'),
         nodes: [
-          { id: 'archer_accuracy_1', name: 'Острый глаз',         description: '+2 ATK',        tier: 1, branch: 'accuracy', bonus: { atk: 2 } },
-          { id: 'archer_accuracy_2', name: 'Снайперский прицел',  description: '−0.2с КД атаки', tier: 2, branch: 'accuracy', bonus: { cd: -0.2 } },
+          { id: 'archer_accuracy_1', name: 'Острый глаз',         description: textf('stat.bonus.damage', { amount: 2 }),        tier: 1, branch: 'accuracy', bonus: { atk: 2 } },
+          { id: 'archer_accuracy_2', name: 'Снайперский прицел',  description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'accuracy', bonus: { cd: -0.2 } },
         ],
       },
       {
-        id: 'volley', name: 'Залп',
+        id: 'volley', name: text('skilltree.branch.volley'),
         nodes: [
-          { id: 'archer_volley_1', name: 'Широкий залп',  description: '+2 ATK',        tier: 1, branch: 'volley', bonus: { atk: 2 } },
+          { id: 'archer_volley_1', name: 'Широкий залп',  description: textf('stat.bonus.damage', { amount: 2 }),        tier: 1, branch: 'volley', bonus: { atk: 2 } },
           {
             id: 'archer_volley_2',
             name: 'Осколки',
-            description: '★ Открывает скилл «Осколки»',
+            description: '★ Открывает приём «Осколки»',
             tier: 2,
             branch: 'volley',
             bonus: {},
             grantsSkill: {
               id: 'shrapnel',
-              name: 'Осколки',
+              name: text('skill.shrapnel.name'),
               icon: '🪓',
               cooldown: 10,
-              description: '120% ATK по врагу с максимальной DEF',
+              description: text('skill.shrapnel.desc'),
             },
             unlocksAction: SKILL_UNLOCK_KEYS.archerShrapnelAction,
           },
         ],
       },
       {
-        id: 'shadow', name: 'Тень',
+        id: 'shadow', name: text('skilltree.branch.shadow'),
         nodes: [
-          { id: 'archer_shadow_1', name: 'Быстрые ноги', description: '+2 DEF',  tier: 1, branch: 'shadow', bonus: { def: 2 } },
+          { id: 'archer_shadow_1', name: 'Быстрые ноги', description: textf('stat.bonus.defense', { amount: 2 }),  tier: 1, branch: 'shadow', bonus: { def: 2 } },
           {
             id: 'archer_shadow_2',
             name: 'Отметить цель',
-            description: '★ Открывает пометку цели и скилл «Отметить цель»',
+            description: '★ Открывает пометку цели и приём «Отметить цель»',
             tier: 2,
             branch: 'shadow',
             bonus: {},
             grantsSkill: {
               id: 'mark',
-              name: 'Отметить цель',
+              name: text('skill.mark.name'),
               icon: '🏹',
               cooldown: 6,
               description: 'Помечает цель на 6с: союзники наносят +15% урона',
@@ -129,22 +130,22 @@ const TREES: CharacterSkillTree[] = [
     charId: 'healer',
     branches: [
       {
-        id: 'light', name: 'Свет',
+        id: 'light', name: text('skilltree.branch.light'),
         nodes: [
-          { id: 'healer_light_1', name: 'Прилив сил',    description: '+2 ATK', tier: 1, branch: 'light', bonus: { atk: 2 } },
+          { id: 'healer_light_1', name: 'Прилив сил',    description: textf('stat.bonus.damage', { amount: 2 }), tier: 1, branch: 'light', bonus: { atk: 2 } },
           {
             id: 'healer_light_2',
             name: 'Щит веры',
-            description: '★ Открывает скилл «Щит веры» и условие «союзник под щитом»',
+            description: '★ Открывает приём «Щит веры» и условие «союзник под щитом»',
             tier: 2,
             branch: 'light',
             bonus: {},
             grantsSkill: {
               id: 'faith_shield',
-              name: 'Щит веры',
+              name: text('skill.faith_shield.name'),
               icon: '✨',
               cooldown: 10,
-              description: 'Даёт союзнику щит, поглощающий следующий удар',
+              description: text('skill.faith_shield.desc'),
             },
             unlocksCondition: SKILL_UNLOCK_KEYS.healerShieldCondition,
             appliesStatus: 'shield',
@@ -152,9 +153,9 @@ const TREES: CharacterSkillTree[] = [
         ],
       },
       {
-        id: 'nature', name: 'Природа',
+        id: 'nature', name: text('skilltree.branch.nature'),
         nodes: [
-          { id: 'healer_nature_1', name: 'Групповой настрой', description: '+15 HP', tier: 1, branch: 'nature', bonus: { hp: 15 } },
+          { id: 'healer_nature_1', name: 'Групповой настрой', description: textf('stat.bonus.health', { amount: 15 }), tier: 1, branch: 'nature', bonus: { hp: 15 } },
           {
             id: 'healer_nature_2',
             name: 'Регенерация',
@@ -168,10 +169,10 @@ const TREES: CharacterSkillTree[] = [
         ],
       },
       {
-        id: 'dark', name: 'Тьма',
+        id: 'dark', name: text('skilltree.branch.dark'),
         nodes: [
-          { id: 'healer_dark_1', name: 'Тёмное касание', description: '+2 ATK',        tier: 1, branch: 'dark', bonus: { atk: 2 } },
-          { id: 'healer_dark_2', name: 'Истощение',       description: '−0.3с КД атаки', tier: 2, branch: 'dark', bonus: { cd: -0.3 } },
+          { id: 'healer_dark_1', name: 'Тёмное касание', description: textf('stat.bonus.damage', { amount: 2 }),        tier: 1, branch: 'dark', bonus: { atk: 2 } },
+          { id: 'healer_dark_2', name: 'Истощение',       description: textf('stat.bonus.attackRecovery', { amount: -0.3 }), tier: 2, branch: 'dark', bonus: { cd: -0.3 } },
         ],
       },
     ],
@@ -180,21 +181,21 @@ const TREES: CharacterSkillTree[] = [
     charId: 'paladin',
     branches: [
       {
-        id: 'shield', name: 'Защита',
+        id: 'shield', name: text('skilltree.branch.shield'),
         nodes: [
-          { id: 'paladin_shield_1', name: 'Железная шкура', description: '+5 DEF', tier: 1, branch: 'shield', bonus: { def: 5 } },
-          { id: 'paladin_shield_2', name: 'Несокрушимый',   description: '+40 HP', tier: 2, branch: 'shield', bonus: { hp: 40 } },
+          { id: 'paladin_shield_1', name: 'Железная шкура', description: textf('stat.bonus.defense', { amount: 5 }), tier: 1, branch: 'shield', bonus: { def: 5 } },
+          { id: 'paladin_shield_2', name: 'Несокрушимый',   description: textf('stat.bonus.health', { amount: 40 }), tier: 2, branch: 'shield', bonus: { hp: 40 } },
         ],
       },
       {
-        id: 'wrath', name: 'Кара',
+        id: 'wrath', name: text('skilltree.branch.wrath'),
         nodes: [
-          { id: 'paladin_wrath_1', name: 'Контрудар', description: '+2 ATK', tier: 1, branch: 'wrath', bonus: { atk: 2 } },
-          { id: 'paladin_wrath_2', name: 'Отражение', description: '+3 ATK', tier: 2, branch: 'wrath', bonus: { atk: 3 } },
+          { id: 'paladin_wrath_1', name: 'Контрудар', description: textf('stat.bonus.damage', { amount: 2 }), tier: 1, branch: 'wrath', bonus: { atk: 2 } },
+          { id: 'paladin_wrath_2', name: 'Отражение', description: textf('stat.bonus.damage', { amount: 3 }), tier: 2, branch: 'wrath', bonus: { atk: 3 } },
         ],
       },
       {
-        id: 'command', name: 'Командование',
+        id: 'command', name: text('skilltree.branch.command'),
         nodes: [
           {
             id: 'paladin_command_1',
@@ -206,29 +207,29 @@ const TREES: CharacterSkillTree[] = [
             unlocksCondition: SKILL_UNLOCK_KEYS.paladinRalliedCondition,
             appliesStatus: 'rallied',
           },
-          { id: 'paladin_command_2', name: 'Вдохновение',  description: '−0.2с КД атаки', tier: 2, branch: 'command', bonus: { cd: -0.2 } },
+          { id: 'paladin_command_2', name: 'Вдохновение',  description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'command', bonus: { cd: -0.2 } },
         ],
       },
       {
-        id: 'guard', name: 'Страж',
+        id: 'guard', name: text('skilltree.branch.guard'),
         nodes: [
           {
             id: 'paladin_guard_1',
             name: 'Прикрыть',
-            description: '★ Открывает скилл «Прикрыть»',
+            description: '★ Открывает приём «Прикрыть»',
             tier: 1,
             branch: 'guard',
             bonus: {},
             grantsSkill: {
               id: 'cover_ally',
-              name: 'Прикрыть',
+              name: text('skill.cover_ally.name'),
               icon: '🛡️',
               cooldown: 9,
-              description: 'Перехватывает следующий удар по самому слабому союзнику',
+              description: text('skill.cover_ally.desc'),
             },
             unlocksAction: SKILL_UNLOCK_KEYS.paladinCoverAction,
           },
-          { id: 'paladin_guard_2', name: 'Жертвенность', description: '+20 HP', tier: 2, branch: 'guard', bonus: { hp: 20 } },
+          { id: 'paladin_guard_2', name: 'Жертвенность', description: textf('stat.bonus.health', { amount: 20 }), tier: 2, branch: 'guard', bonus: { hp: 20 } },
         ],
       },
     ],
@@ -237,32 +238,32 @@ const TREES: CharacterSkillTree[] = [
     charId: 'zara',
     branches: [
       {
-        id: 'embers', name: 'Угли',
+        id: 'embers', name: text('skilltree.branch.embers'),
         nodes: [
-          { id: 'zara_embers_1', name: 'Искра', description: '+3 ATK', tier: 1, branch: 'embers', bonus: { atk: 3 } },
+          { id: 'zara_embers_1', name: 'Искра', description: textf('stat.bonus.damage', { amount: 3 }), tier: 1, branch: 'embers', bonus: { atk: 3 } },
           {
             id: 'zara_embers_2',
             name: 'Огненный ливень',
-            description: '★ Открывает массовый скилл с горением',
+            description: '★ Открывает массовый приём с горением',
             tier: 2,
             branch: 'embers',
             bonus: {},
             grantsSkill: {
               id: 'firestorm',
-              name: 'Огненный ливень',
+              name: text('skill.firestorm.name'),
               icon: '🔥',
               cooldown: 10,
-              description: '70% ATK по всем врагам и поджигает на 3с',
+              description: text('skill.firestorm.desc'),
             },
             appliesStatus: 'burn',
           },
         ],
       },
       {
-        id: 'venom', name: 'Яд',
+        id: 'venom', name: text('skilltree.branch.venom'),
         nodes: [
-          { id: 'zara_venom_1', name: 'Токсичный шлейф', description: '+15 HP', tier: 1, branch: 'venom', bonus: { hp: 15 } },
-          { id: 'zara_venom_2', name: 'Терпкая магия', description: '−0.2с КД атаки', tier: 2, branch: 'venom', bonus: { cd: -0.2 } },
+          { id: 'zara_venom_1', name: 'Токсичный шлейф', description: textf('stat.bonus.health', { amount: 15 }), tier: 1, branch: 'venom', bonus: { hp: 15 } },
+          { id: 'zara_venom_2', name: 'Терпкая магия', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'venom', bonus: { cd: -0.2 } },
         ],
       },
     ],
@@ -271,9 +272,9 @@ const TREES: CharacterSkillTree[] = [
     charId: 'kaios',
     branches: [
       {
-        id: 'rage', name: 'Ярость',
+        id: 'rage', name: text('skilltree.branch.rage'),
         nodes: [
-          { id: 'kaios_rage_1', name: 'Рывок', description: '+4 ATK', tier: 1, branch: 'rage', bonus: { atk: 4 } },
+          { id: 'kaios_rage_1', name: 'Рывок', description: textf('stat.bonus.damage', { amount: 4 }), tier: 1, branch: 'rage', bonus: { atk: 4 } },
           {
             id: 'kaios_rage_2',
             name: 'Кровавый разлом',
@@ -283,19 +284,19 @@ const TREES: CharacterSkillTree[] = [
             bonus: {},
             grantsSkill: {
               id: 'blood_cleave',
-              name: 'Кровавый разлом',
+              name: text('skill.blood_cleave.name'),
               icon: '🩸',
               cooldown: 9,
-              description: '150% ATK по цели и лечение от нанесённого урона',
+              description: text('skill.blood_cleave.desc'),
             },
           },
         ],
       },
       {
-        id: 'feral', name: 'Берсерк',
+        id: 'feral', name: text('skilltree.branch.feral'),
         nodes: [
-          { id: 'kaios_feral_1', name: 'Срыв тормозов', description: '+20 HP', tier: 1, branch: 'feral', bonus: { hp: 20 } },
-          { id: 'kaios_feral_2', name: 'Шрам к шраму', description: '−0.2с КД атаки', tier: 2, branch: 'feral', bonus: { cd: -0.2 } },
+          { id: 'kaios_feral_1', name: 'Срыв тормозов', description: textf('stat.bonus.health', { amount: 20 }), tier: 1, branch: 'feral', bonus: { hp: 20 } },
+          { id: 'kaios_feral_2', name: 'Шрам к шраму', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'feral', bonus: { cd: -0.2 } },
         ],
       },
     ],
@@ -304,9 +305,9 @@ const TREES: CharacterSkillTree[] = [
     charId: 'grim',
     branches: [
       {
-        id: 'grave', name: 'Могильник',
+        id: 'grave', name: text('skilltree.branch.grave'),
         nodes: [
-          { id: 'grim_grave_1', name: 'Праховой доспех', description: '+4 DEF', tier: 1, branch: 'grave', bonus: { def: 4 } },
+          { id: 'grim_grave_1', name: 'Праховой доспех', description: textf('stat.bonus.defense', { amount: 4 }), tier: 1, branch: 'grave', bonus: { def: 4 } },
           {
             id: 'grim_grave_2',
             name: 'Печать упадка',
@@ -316,20 +317,20 @@ const TREES: CharacterSkillTree[] = [
             bonus: {},
             grantsSkill: {
               id: 'weakening_hex',
-              name: 'Печать упадка',
+              name: text('skill.weakening_hex.name'),
               icon: '☠️',
               cooldown: 8,
-              description: 'Накладывает ослабление на 5с и режет урон цели',
+              description: text('skill.weakening_hex.desc'),
             },
             appliesStatus: 'weakened',
           },
         ],
       },
       {
-        id: 'bone', name: 'Кости',
+        id: 'bone', name: text('skilltree.branch.bone'),
         nodes: [
-          { id: 'grim_bone_1', name: 'Жуткий хор', description: '+2 ATK', tier: 1, branch: 'bone', bonus: { atk: 2 } },
-          { id: 'grim_bone_2', name: 'Стойкий слуга', description: '+25 HP', tier: 2, branch: 'bone', bonus: { hp: 25 } },
+          { id: 'grim_bone_1', name: 'Жуткий хор', description: textf('stat.bonus.damage', { amount: 2 }), tier: 1, branch: 'bone', bonus: { atk: 2 } },
+          { id: 'grim_bone_2', name: 'Стойкий слуга', description: textf('stat.bonus.health', { amount: 25 }), tier: 2, branch: 'bone', bonus: { hp: 25 } },
         ],
       },
     ],
@@ -350,10 +351,10 @@ export function getNode(nodeId: string): SkillNode | undefined {
 
 export function getSkillNodeBonusLines(bonus: SkillNodeBonus): string[] {
   const lines: string[] = [];
-  if (bonus.hp) lines.push(`+${bonus.hp} HP`);
-  if (bonus.atk) lines.push(`+${bonus.atk} ATK`);
-  if (bonus.def) lines.push(`+${bonus.def} DEF`);
-  if (bonus.cd) lines.push(`${bonus.cd < 0 ? '−' : '+'}${Math.abs(bonus.cd)}с КД атаки`);
+  if (bonus.hp) lines.push(textf('stat.bonus.health', { amount: bonus.hp }));
+  if (bonus.atk) lines.push(textf('stat.bonus.damage', { amount: bonus.atk }));
+  if (bonus.def) lines.push(textf('stat.bonus.defense', { amount: bonus.def }));
+  if (bonus.cd) lines.push(textf('stat.bonus.attackRecovery', { amount: bonus.cd }));
   return lines;
 }
 

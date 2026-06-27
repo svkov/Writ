@@ -48,7 +48,7 @@ describe('skillTree unlock helpers', () => {
   });
 
   it('строит человекочитаемый payoff без дублей и tech-id', () => {
-    expect(describeSkillNode(getNode('archer_accuracy_1')!)).toEqual(['+2 ATK']);
+    expect(describeSkillNode(getNode('archer_accuracy_1')!)).toEqual(['+2 Урон']);
 
     const paladinGuard = describeSkillNode(getNode('paladin_guard_1')!);
     expect(paladinGuard).toContain('🛡️ Прикрыть: Перехватывает следующий удар по самому слабому союзнику');

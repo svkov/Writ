@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Writ</title>
+  <title></title>
   <meta
     name="description"
-    content="Writ — тактическая RPG, где ты сначала ведешь бой вручную, а потом превращаешь решения в работающие скрипты."
+    content=""
   />
   <style>
     body {
@@ -742,7 +742,7 @@
     <!-- Верхняя панель -->
     <div id="top-bar">
       <div class="resource">
-        <span id="level-display" style="color:#3498db; font-size:15px; font-weight:bold;">Уровень 1 / 4</span>
+        <span id="level-display" style="color:#3498db; font-size:15px; font-weight:bold;" data-text-id="shell.top.level.sample"></span>
       </div>
       <div class="speed-controls">
         <button class="speed-btn" data-speed="0">⏸ ПАУЗА</button>
@@ -762,7 +762,7 @@
     <!-- Правая панель скрипта (показывается в бою и в planning-режиме аренa-prep) -->
     <div id="battle-script-panel">
       <div id="right-panel-resize-handle" data-prep-resize-handle="true"></div>
-      <div id="battle-script-panel-title">⚡ СКРИПТ</div>
+      <div id="battle-script-panel-title" data-text-id="shell.scriptPanel.title"></div>
       <div id="battle-script-flow"></div>
     </div>
 
@@ -770,9 +770,9 @@
     <div id="bottom-bar">
       <div id="bottom-resize-handle"></div>
       <div class="tabs">
-        <button class="tab-btn active" data-tab="skills">Навыки</button>
-        <button class="tab-btn" data-tab="script">Скрипт</button>
-        <button class="tab-btn" data-tab="party">Отряд</button>
+        <button class="tab-btn active" data-tab="skills" data-text-id="shell.tab.skills"></button>
+        <button class="tab-btn" data-tab="script" data-text-id="shell.tab.script"></button>
+        <button class="tab-btn" data-tab="party" data-text-id="shell.tab.party"></button>
       </div>
 
       <div id="combat-log-panel"></div>
@@ -782,9 +782,9 @@
           <!-- Слоты генерируются через JS -->
         </div>
         <div id="battle-nav-btns">
-          <button class="battle-nav-btn" id="battle-back-btn">◀ Назад</button>
-          <button class="battle-nav-btn" id="battle-restart-btn">🔄 Заново</button>
-          <button class="battle-nav-btn" id="battle-skip-btn" style="display:none;">⏭ Пропустить бой</button>
+          <button class="battle-nav-btn" id="battle-back-btn" data-text-id="shell.nav.back"></button>
+          <button class="battle-nav-btn" id="battle-restart-btn" data-text-id="shell.nav.restart"></button>
+          <button class="battle-nav-btn" id="battle-skip-btn" style="display:none;" data-text-id="shell.nav.skipBattle"></button>
         </div>
       </div>
       <div id="tab-script" class="tab-content">

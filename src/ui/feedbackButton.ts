@@ -4,6 +4,7 @@ import {
   type QueueResult,
 } from '../analytics/track';
 import type { UIManager } from './uiManager';
+import { setText, text, textf, type TextId } from '../content/texts';
 
 interface FeedbackButtonOptions {
   uiManager: UIManager;
@@ -40,6 +41,13 @@ const PANEL_STYLE = [
   'font-family:system-ui,-apple-system,sans-serif',
 ].join(';');
 
+const FEEDBACK_CATEGORY_LABELS: Array<[FeedbackCategory, TextId]> = [
+  ['confused', 'feedback.category.confused'],
+  ['bug', 'feedback.category.bug'],
+  ['boring', 'feedback.category.boring'],
+  ['other', 'feedback.category.other'],
+];
+
 class FeedbackButton {
   private buttonEl: HTMLButtonElement | null = null;
   private panelEl: HTMLDivElement | null = null;
@@ -56,7 +64,7 @@ class FeedbackButton {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.feedbackButton = 'true';
-    button.textContent = '✉ Фидбек';
+    setText(button, 'feedback.button');
     button.style.cssText = BUTTON_STYLE;
     button.addEventListener('click', () => this.togglePanel());
 
@@ -69,11 +77,11 @@ class FeedbackButton {
 
     const titleWrap = document.createElement('div');
     const title = document.createElement('div');
-    title.textContent = 'Что зацепило или сломалось?';
     title.style.cssText = 'font-size:15px;font-weight:800;margin-bottom:4px;';
+    setText(title, 'feedback.title');
     const hint = document.createElement('div');
-    hint.textContent = 'Приложим экран, уровень, версию и anonId автоматически.';
     hint.style.cssText = 'font-size:12px;line-height:1.45;color:#8fa8c2;';
+    setText(hint, 'feedback.hint');
     titleWrap.append(title, hint);
 
     const close = document.createElement('button');
@@ -93,15 +101,10 @@ class FeedbackButton {
     const category = document.createElement('select');
     category.dataset.feedbackCategory = 'true';
     category.style.cssText = 'border:1px solid #273a52;border-radius:10px;background:#111a27;color:#edf5ff;padding:10px 12px;font-size:13px;';
-    [
-      ['confused', 'Запутался'],
-      ['bug', 'Похоже на баг'],
-      ['boring', 'Скучновато'],
-      ['other', 'Другое'],
-    ].forEach(([value, label]) => {
+    FEEDBACK_CATEGORY_LABELS.forEach(([value, labelId]) => {
       const option = document.createElement('option');
       option.value = value;
-      option.textContent = label;
+      option.textContent = text(labelId);
       category.appendChild(option);
     });
     category.value = 'confused';
@@ -109,7 +112,7 @@ class FeedbackButton {
     const textarea = document.createElement('textarea');
     textarea.dataset.feedbackText = 'true';
     textarea.rows = 4;
-    textarea.placeholder = 'Например: «Не понял, зачем идти в редактор после второго боя».';
+    textarea.placeholder = text('feedback.placeholder');
     textarea.style.cssText = [
       'border:1px solid #273a52',
       'border-radius:12px',
@@ -127,13 +130,13 @@ class FeedbackButton {
     const submit = document.createElement('button');
     submit.type = 'submit';
     submit.dataset.feedbackSubmit = 'true';
-    submit.textContent = 'Отправить';
+    setText(submit, 'feedback.action.submit');
     submit.style.cssText = 'border:none;border-radius:10px;background:#2f89c7;color:#fff;padding:10px 14px;font-weight:800;cursor:pointer;';
 
     const status = document.createElement('div');
     status.dataset.feedbackStatus = 'true';
     status.style.cssText = 'flex:1;font-size:12px;line-height:1.45;color:#8fa8c2;min-height:18px;';
-    status.textContent = `anonId: ${analyticsTracker.getAnonId()}`;
+    status.textContent = textf('feedback.status.anon', { anonId: analyticsTracker.getAnonId() });
 
     actions.append(status, submit);
     form.append(category, textarea, actions);
@@ -157,7 +160,7 @@ class FeedbackButton {
     }
 
     this.panelEl.style.display = 'block';
-    this.statusEl!.textContent = `anonId: ${analyticsTracker.getAnonId()}`;
+    this.statusEl!.textContent = textf('feedback.status.anon', { anonId: analyticsTracker.getAnonId() });
     this.textareaEl?.focus();
   }
 
@@ -165,7 +168,7 @@ class FeedbackButton {
     if (!this.panelEl || !this.textareaEl || !this.statusEl) return;
     this.panelEl.style.display = 'none';
     this.textareaEl.value = '';
-    this.statusEl.textContent = `anonId: ${analyticsTracker.getAnonId()}`;
+    this.statusEl.textContent = textf('feedback.status.anon', { anonId: analyticsTracker.getAnonId() });
     this.statusEl.style.color = '#8fa8c2';
   }
 
@@ -174,7 +177,7 @@ class FeedbackButton {
 
     const message = this.textareaEl.value.trim();
     if (!message) {
-      this.statusEl.textContent = 'Пустое сообщение не отправляем.';
+      this.statusEl.textContent = text('feedback.status.empty');
       this.statusEl.style.color = '#f4c27a';
       return;
     }
@@ -187,26 +190,26 @@ class FeedbackButton {
     };
 
     this.submitEl.disabled = true;
-    this.submitEl.textContent = 'Отправляем…';
+    this.submitEl.textContent = text('feedback.action.submitting');
     this.statusEl.style.color = '#8fa8c2';
     const result = await analyticsTracker.submitFeedback(payload);
     this.renderResult(result);
     this.submitEl.disabled = false;
-    this.submitEl.textContent = 'Отправить';
+    setText(this.submitEl, 'feedback.action.submit');
   }
 
   private renderResult(result: QueueResult) {
     if (!this.statusEl || !this.textareaEl) return;
 
     if (!result.accepted) {
-      this.statusEl.textContent = 'Сообщение не отправилось.';
+      this.statusEl.textContent = text('feedback.status.failed');
       this.statusEl.style.color = '#f4c27a';
       return;
     }
 
     this.statusEl.textContent = result.delivered
-      ? 'Спасибо. Фидбек ушёл.'
-      : 'Спасибо. Сохранили локально и отправим при следующем запуске.';
+      ? text('feedback.status.delivered')
+      : text('feedback.status.queued');
     this.statusEl.style.color = '#9ce0b8';
     this.textareaEl.value = '';
     window.setTimeout(() => this.closePanel(), 900);

@@ -13,6 +13,7 @@ import {
   getEquipmentItems,
 } from './equipment';
 import { ROSTER_STORAGE_KEY } from './storageRegistry';
+import { text } from '../content/texts';
 
 export interface CharacterDef {
   id: string;
@@ -97,10 +98,10 @@ export interface WorkshopActionableState {
 
 const STORAGE_KEY = ROSTER_STORAGE_KEY;
 const CLASS_LABELS: Record<CharacterClass, string> = {
-  archer: 'Стрелок',
-  support: 'Поддержка',
-  mage: 'Маг',
-  warrior: 'Воин',
+  archer: text('hero.archer.class'),
+  support: text('hero.healer.class'),
+  mage: text('hero.zara.class'),
+  warrior: text('hero.paladin.class'),
 };
 const OWNER_LABELS: Record<string, string> = {
   archer: 'Лире',
@@ -111,16 +112,16 @@ const OWNER_LABELS: Record<string, string> = {
   grim: 'Гриме',
 };
 const EQUIPMENT_SLOT_LABELS: Record<EquipmentSlot, string> = {
-  weapon: 'Оружие',
-  armor: 'Броня',
-  relic: 'Реликвия',
+  weapon: text('equipment.slot.weapon'),
+  armor: text('equipment.slot.armor'),
+  relic: text('equipment.slot.relic'),
 };
 const EQUIPMENT_SLOT_ORDER: EquipmentSlot[] = ['weapon', 'armor', 'relic'];
 
 export const CHARACTER_DEFS: CharacterDef[] = [
   {
     id: 'archer',
-    name: 'Лира',
+    name: text('hero.archer.name'),
     color: 0x3498db,
     characterClass: 'archer',
     attackType: 'ranged',
@@ -132,13 +133,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 15,
     atkPerLevel: 1.5,
     defPerLevel: 0.5,
-    passiveName: 'Накопленный импульс',
-    passiveDesc: 'Каждый удар по одной цели +5% урона, макс. +25%',
-    quote: 'Цель выбрана. Стреляю.',
+    passiveName: text('hero.archer.passive.name'),
+    passiveDesc: text('hero.archer.passive.desc'),
+    quote: text('hero.archer.quote'),
   },
   {
     id: 'healer',
-    name: 'Фрея',
+    name: text('hero.healer.name'),
     color: 0x2ecc71,
     characterClass: 'support',
     attackType: 'magic',
@@ -150,13 +151,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 8,
     atkPerLevel: 0.5,
     defPerLevel: 0.5,
-    passiveName: 'Благодать',
-    passiveDesc: '20% шанс снять дебафф с союзника при лечении',
-    quote: 'Опять влез под удар. Ладно.',
+    passiveName: text('hero.healer.passive.name'),
+    passiveDesc: text('hero.healer.passive.desc'),
+    quote: text('hero.healer.quote'),
   },
   {
     id: 'paladin',
-    name: 'Эйтан',
+    name: text('hero.paladin.name'),
     color: 0xf39c12,
     characterClass: 'warrior',
     attackType: 'melee',
@@ -168,13 +169,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 25,
     atkPerLevel: 0.5,
     defPerLevel: 2.0,
-    passiveName: 'Контрудар',
-    passiveDesc: '15% шанс ответить на удар своей атакой',
-    quote: 'Я принимаю удар. Это честно.',
+    passiveName: text('hero.paladin.passive.name'),
+    passiveDesc: text('hero.paladin.passive.desc'),
+    quote: text('hero.paladin.quote'),
   },
   {
     id: 'zara',
-    name: 'Зара',
+    name: text('hero.zara.name'),
     color: 0xd35454,
     characterClass: 'mage',
     attackType: 'magic',
@@ -187,13 +188,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 10,
     atkPerLevel: 2,
     defPerLevel: 0.4,
-    passiveName: 'Тление',
-    passiveDesc: 'Заклинания усиливаются по целям с burn и poison',
-    quote: 'Если дымится, значит работает.',
+    passiveName: text('hero.zara.passive.name'),
+    passiveDesc: text('hero.zara.passive.desc'),
+    quote: text('hero.zara.quote'),
   },
   {
     id: 'kaios',
-    name: 'Кайос',
+    name: text('hero.kaios.name'),
     color: 0xb33939,
     characterClass: 'warrior',
     attackType: 'melee',
@@ -206,13 +207,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 18,
     atkPerLevel: 2.2,
     defPerLevel: 0.6,
-    passiveName: 'Безумный натиск',
-    passiveDesc: 'При низком HP восстанавливает здоровье ударами',
-    quote: 'Боль только ускоряет.',
+    passiveName: text('hero.kaios.passive.name'),
+    passiveDesc: text('hero.kaios.passive.desc'),
+    quote: text('hero.kaios.quote'),
   },
   {
     id: 'grim',
-    name: 'Грим',
+    name: text('hero.grim.name'),
     color: 0x6c5ce7,
     characterClass: 'support',
     attackType: 'magic',
@@ -225,9 +226,9 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     hpPerLevel: 14,
     atkPerLevel: 1.2,
     defPerLevel: 1,
-    passiveName: 'Прах к праху',
-    passiveDesc: 'Поддерживает бой миньоном и ослаблением врага',
-    quote: 'Никто не уходит. Даже павшие.',
+    passiveName: text('hero.grim.passive.name'),
+    passiveDesc: text('hero.grim.passive.desc'),
+    quote: text('hero.grim.quote'),
   },
 ];
 

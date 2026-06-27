@@ -40,11 +40,11 @@ test.describe('Спринт 28 — мастерская читабельна и 
 
     const detailCard = page.locator('[data-skill-node-detail="true"]');
     const initialText = await detailCard.textContent();
-    const atkMatches = initialText?.match(/\+2 ATK/g) ?? [];
-    expect(atkMatches).toHaveLength(1);
+    const damageMatches = initialText?.match(/\+2 Урон/g) ?? [];
+    expect(damageMatches).toHaveLength(1);
 
     await page.locator('[data-skill-node="archer_volley_2"]').click();
-    await expect(detailCard).toContainText('🪓 Осколки: 120% ATK по врагу с максимальной DEF');
+    await expect(detailCard).toContainText('🪓 Осколки: 120% урона по врагу с максимальной защитой');
     await expect(detailCard).toContainText('Открывает команду редактора: использовать «Осколки»');
     await expect(detailCard).not.toContainText('action:');
     await expect(detailCard).not.toContainText('shrapnel');

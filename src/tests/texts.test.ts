@@ -16,6 +16,7 @@ describe('Text/Copy registry', () => {
   it('formats parameterized copy without local UI string assembly', () => {
     expect(textf('worldmap.locked.complete', { missionName: 'Дорога разбойников' }))
       .toBe('Для разблокировки пройди «Дорога разбойников»');
+    expect(textf('stat.bonus.damage', { amount: 2 })).toBe('+2 Урон');
   });
 
   it('writes stable data-text-id hooks for migrated UI copy', () => {
@@ -28,5 +29,41 @@ describe('Text/Copy registry', () => {
     setTextf(formattedEl, 'worldmap.locked.complete', { missionName: 'Лагерь с лекарем' });
     expect(formattedEl.textContent).toBe('Для разблокировки пройди «Лагерь с лекарем»');
     expect(formattedEl.dataset.textId).toBe('worldmap.locked.complete');
+  });
+
+  it('contains Sprint 55 terminology and migrated content ids', () => {
+    [
+      'term.skill.combat',
+      'term.skill.tree',
+      'term.health',
+      'term.damage',
+      'term.defense',
+      'term.recovery',
+      'stat.health.compact',
+      'status.marked.label',
+      'status.poison.label',
+      'status.shield.label',
+      'equipment.demon_hunter_bow.name',
+      'hero.zara.passive.desc',
+      'skill.precise_shot.desc',
+      'worldmap.node.s8.name',
+      'ruleTemplate.skill_rotation.desc',
+      'sandbox.action.start',
+      'feedback.status.delivered',
+      'shell.tab.skills',
+    ].forEach((id) => {
+      expect(TEXTS[id as keyof typeof TEXTS]).toBeTruthy();
+    });
+  });
+
+  it('does not keep raw technical terms in player-facing registry values', () => {
+    const values = Object.values(TEXTS);
+    const violations = values.filter((value) =>
+      /\b(?:ATK|DEF|HP|CD)\b/.test(value) ||
+      /\b(?:marked|poison|shield)\b/i.test(value) ||
+      /скилл/i.test(value),
+    );
+
+    expect(violations).toEqual([]);
   });
 });

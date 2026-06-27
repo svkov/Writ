@@ -1,4 +1,5 @@
 import { roster } from '../core/roster';
+import { setText, text, type TextId } from '../content/texts';
 
 interface SandboxConfig {
   selectedCharIds: string[];
@@ -8,12 +9,19 @@ interface SandboxConfig {
 }
 
 const ENEMY_SETUPS = [
-  { levelId: 1, label: 'Громила' },
-  { levelId: 2, label: 'Громила + Лекарь' },
-  { levelId: 3, label: 'Лекарь + 2 Громилы' },
-  { levelId: 4, label: '2 Лекаря + 2 Громилы' },
-  { levelId: 5, label: 'Громила + Страж + Лекарь' },
-  { levelId: 6, label: 'Колдун и лекаря' },
+  { levelId: 1, labelId: 'sandbox.enemy.1' },
+  { levelId: 2, labelId: 'sandbox.enemy.2' },
+  { levelId: 3, labelId: 'sandbox.enemy.3' },
+  { levelId: 4, labelId: 'sandbox.enemy.4' },
+  { levelId: 5, labelId: 'sandbox.enemy.5' },
+  { levelId: 6, labelId: 'sandbox.enemy.6' },
+] satisfies Array<{ levelId: number; labelId: TextId }>;
+
+const SPEED_OPTIONS = [
+  { value: 1, label: '1x' },
+  { value: 2, label: '2x' },
+  { value: 4, label: '4x' },
+  { value: 8, label: '8x' },
 ];
 
 export function showSandboxScreen(): Promise<SandboxConfig | null> {
@@ -28,10 +36,16 @@ export function showSandboxScreen(): Promise<SandboxConfig | null> {
 
     const box = document.createElement('div');
     box.style.cssText = 'width:min(520px,92vw);background:#1e1e2e;border:2px solid #9b59b6;border-radius:14px;padding:26px;';
-    box.innerHTML = '<h2 style="margin:0 0 18px;color:#c39bd3">ТЕСТ-СТЕНД</h2>';
+    const title = document.createElement('h2');
+    title.style.cssText = 'margin:0 0 18px;color:#c39bd3';
+    setText(title, 'sandbox.title');
+    box.appendChild(title);
 
     const party = document.createElement('div');
-    party.innerHTML = '<div style="color:#aaa;font-size:12px;font-weight:bold;margin-bottom:8px">МОЙ ОТРЯД</div>';
+    const partyLabel = document.createElement('div');
+    partyLabel.style.cssText = 'color:#aaa;font-size:12px;font-weight:bold;margin-bottom:8px';
+    setText(partyLabel, 'sandbox.party.label');
+    party.appendChild(partyLabel);
     const partyButtons = document.createElement('div');
     partyButtons.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;';
     unlocked.forEach(character => {
@@ -52,34 +66,56 @@ export function showSandboxScreen(): Promise<SandboxConfig | null> {
     box.appendChild(party);
 
     const enemyLabel = document.createElement('div');
-    enemyLabel.textContent = 'ВРАГИ';
     enemyLabel.style.cssText = 'color:#aaa;font-size:12px;font-weight:bold;margin-bottom:8px;';
+    setText(enemyLabel, 'sandbox.enemies.label');
     box.appendChild(enemyLabel);
     const enemySelect = document.createElement('select');
     enemySelect.style.cssText = 'width:100%;padding:9px;background:#2d2d3d;color:#fff;border:1px solid #555;border-radius:6px;margin-bottom:18px;';
     ENEMY_SETUPS.forEach(setup => {
       const option = document.createElement('option');
       option.value = String(setup.levelId);
-      option.textContent = setup.label;
+      option.textContent = text(setup.labelId);
       enemySelect.appendChild(option);
     });
     box.appendChild(enemySelect);
 
     const controls = document.createElement('div');
     controls.style.cssText = 'display:flex;gap:18px;align-items:center;margin-bottom:22px;';
-    controls.innerHTML =
-      '<label style="font-size:13px">Скорость: <select id="sandbox-speed" style="background:#2d2d3d;color:#fff;padding:5px"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option></select></label>' +
-      '<label style="font-size:13px"><input id="sandbox-restart" type="checkbox" checked> авто-рестарт</label>';
+    const speedLabel = document.createElement('label');
+    speedLabel.style.cssText = 'font-size:13px';
+    const speedText = document.createElement('span');
+    setText(speedText, 'sandbox.speed.label');
+    const speedSelect = document.createElement('select');
+    speedSelect.id = 'sandbox-speed';
+    speedSelect.style.cssText = 'background:#2d2d3d;color:#fff;padding:5px';
+    SPEED_OPTIONS.forEach(({ value, label }) => {
+      const option = document.createElement('option');
+      option.value = String(value);
+      option.textContent = label;
+      speedSelect.appendChild(option);
+    });
+    speedLabel.append(speedText, document.createTextNode(' '), speedSelect);
+
+    const restartLabel = document.createElement('label');
+    restartLabel.style.cssText = 'font-size:13px';
+    const restartInput = document.createElement('input');
+    restartInput.id = 'sandbox-restart';
+    restartInput.type = 'checkbox';
+    restartInput.checked = true;
+    const restartText = document.createElement('span');
+    setText(restartText, 'sandbox.autoRestart.label');
+    restartLabel.append(restartInput, document.createTextNode(' '), restartText);
+    controls.append(speedLabel, restartLabel);
     box.appendChild(controls);
 
     const actions = document.createElement('div');
     actions.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;';
     const cancel = document.createElement('button');
-    cancel.textContent = 'Назад';
+    setText(cancel, 'sandbox.action.back');
     cancel.style.cssText = 'padding:10px 18px;background:#444;color:#ddd;border:0;border-radius:7px;cursor:pointer;';
     cancel.onclick = () => { overlay.remove(); resolve(null); };
     const start = document.createElement('button');
-    start.textContent = '▶ Запустить';
+    setText(start, 'sandbox.action.start');
     start.style.cssText = 'padding:10px 18px;background:#8e44ad;color:#fff;border:0;border-radius:7px;font-weight:bold;cursor:pointer;';
     start.onclick = () => {
       const speed = Number((controls.querySelector('#sandbox-speed') as HTMLSelectElement).value) as 1 | 2 | 4 | 8;
