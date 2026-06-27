@@ -32,6 +32,30 @@ const priorityScript = {
   ],
 };
 
+const eytanPriorityScript = {
+  version: 3 as const,
+  targetPriorities: [
+    { id: 'p1-healer', enabled: true, selector: { type: 'enemy_class' as const, value: 'support' } },
+    { id: 'p2-lowest-hp', enabled: true, selector: { type: 'target_priority' as const, value: 'lowest_hp' } },
+  ],
+  rules: [
+    {
+      id: 'attack-priority',
+      enabled: true,
+      label: 'Атаковать выбранную цель',
+      condition: { subject: 'current_enemy' as const, predicate: 'exists', param: null },
+      action: { type: 'attack' as const, param: null },
+    },
+  ],
+};
+
+const paladinUnlockedProfileSave = {
+  ...unlockedProfileSave,
+  states: unlockedProfileSave.states.map(state =>
+    state.id === 'paladin' ? { ...state, unlocked: true } : state,
+  ),
+};
+
 test.describe('target priority and actions', () => {
   test('P1 healer -> P2 any реально меняет цель в бою', async ({ page }) => {
     await loadBattleDirect(page, {
@@ -90,6 +114,134 @@ test.describe('target priority and actions', () => {
         ? ecs.getEntity(targetId)?.components.get('name')?.name ?? null
         : null;
     })).not.toBe('Лекарь');
+  });
+
+  test('Эйтан показывает стабильный marker и flow reason для P1 Лекарь -> P2 минимум HP', async ({ page }) => {
+    await loadBattleDirect(page, {
+      levelId: 3,
+      nodeName: 'Эйтан проверяет приоритет',
+      selectedCharIds: ['paladin'],
+      saveData: paladinUnlockedProfileSave,
+      rulesByCharId: { paladin: eytanPriorityScript },
+    });
+
+    await expect.poll(async () => page.evaluate(async () => {
+      const [{ ecs }, { scriptEngine }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/scriptEngine.ts'),
+      ]);
+      const eytan = ecs.getEntities().find((entity: { components: Map<string, { charId?: string }> }) =>
+        entity.components.get('charId')?.charId === 'paladin',
+      );
+      const debug = eytan ? scriptEngine.getLastEvaluationDebug(eytan.id) : null;
+      const marker = (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => unknown } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug();
+      return {
+        running: scriptEngine.isRunning(),
+        selectedPriorityId: scriptEngine.getSelectedPriorityId(eytan?.id ?? ''),
+        targetName: debug?.selectedTargetName ?? null,
+        actionTargetName: debug?.selectedAction?.targetId
+          ? ecs.getEntity(debug.selectedAction.targetId)?.components.get('name')?.name ?? null
+          : null,
+        marker,
+      };
+    })).toMatchObject({
+      running: true,
+      selectedPriorityId: 'p1-healer',
+      targetName: 'Лекарь',
+      actionTargetName: 'Лекарь',
+      marker: { targetName: 'Лекарь', visible: true },
+    });
+
+    const initialMarker = await page.evaluate(() =>
+      (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => {
+          activeHeroId: string | null;
+          targetId: string | null;
+          targetName: string | null;
+          visible: boolean;
+        } } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug(),
+    );
+    await page.waitForTimeout(650);
+    const laterMarker = await page.evaluate(() =>
+      (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => {
+          activeHeroId: string | null;
+          targetId: string | null;
+          targetName: string | null;
+          visible: boolean;
+        } } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug(),
+    );
+
+    expect(laterMarker).toMatchObject({
+      activeHeroId: initialMarker?.activeHeroId,
+      targetId: initialMarker?.targetId,
+      targetName: 'Лекарь',
+      visible: true,
+    });
+    expect(laterMarker?.activeHeroId).not.toBe(laterMarker?.targetId);
+
+    const priorityLine = page.locator('#battle-script-flow [data-flow-priority-explanation]');
+    await expect(priorityLine).toContainText(/Цель: выбран P1:.*Лекарь/);
+    await expect(priorityLine).not.toContainText('p1-healer');
+
+    await page.evaluate(async () => {
+      const [{ ecs }, { uiManager }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/ui/uiManager.ts'),
+      ]);
+      uiManager.setTimeScale(1, false);
+      const enemies = ecs.getEntities().filter((entity: { components: Map<string, { side?: string }> }) =>
+        entity.components.get('faction')?.side === 'enemy',
+      );
+      for (const enemy of enemies) {
+        const name = enemy.components.get('name')?.name;
+        const health = enemy.components.get('health');
+        if (!health) continue;
+        if (name === 'Лекарь') health.current = 0;
+        if (name === 'Громила') health.current = 120;
+        if (name === 'Громила 2') health.current = 25;
+      }
+      const eytan = ecs.getEntities().find((entity: { components: Map<string, { charId?: string }> }) =>
+        entity.components.get('charId')?.charId === 'paladin',
+      );
+      const cooldown = eytan?.components.get('cooldown');
+      if (cooldown) cooldown.current = 0;
+    });
+
+    await expect.poll(async () => page.evaluate(async () => {
+      const [{ ecs }, { scriptEngine }] = await Promise.all([
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/ecs.ts'),
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/scriptEngine.ts'),
+      ]);
+      const eytan = ecs.getEntities().find((entity: { components: Map<string, { charId?: string }> }) =>
+        entity.components.get('charId')?.charId === 'paladin',
+      );
+      const marker = (window as Window & {
+        __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { getTargetMarkerDebug: () => unknown } };
+      }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug();
+      return {
+        selectedPriorityId: scriptEngine.getSelectedPriorityId(eytan?.id ?? ''),
+        targetName: scriptEngine.getLastEvaluationDebug(eytan?.id ?? '')?.selectedTargetName ?? null,
+        marker,
+      };
+    })).toMatchObject({
+      selectedPriorityId: 'p2-lowest-hp',
+      targetName: 'Громила 2',
+      marker: { targetName: 'Громила 2', visible: true },
+    });
+
+    await expect(priorityLine).toContainText(/Цель: выбран P2:.*Громила 2/);
+    await expect(priorityLine).not.toContainText('p2-lowest-hp');
   });
 
   test('старый пресет открывается в compat-режиме и предлагает миграцию в P1/P2', async ({ page }) => {
