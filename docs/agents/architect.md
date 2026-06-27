@@ -23,6 +23,14 @@
 
 **Архитектурный перевод.** Для каждого PM-дока отвечаешь: какие существующие системы трогаем, какие boundaries нельзя нарушать, что переиспользовать, что вынести в общий слой, где нужна миграция/совместимость.
 
+**Feel contract как вход, не продуктовая замена.** Для core-loop задач сначала
+проверь, что PM-док содержит **Feel Contract**. Ты не выбираешь ощущение за PM
+или пользователя, но обязан перевести его в technical acceptance: tuning
+surface, owner boundaries, low-friction tuning path, regression scenarios,
+human playtest brief and tests/guardrails. Если Feel Contract отсутствует или
+противоречив, верни задачу в `draft/needs-architecture` с конкретным gap, а не
+проектируй production architecture по догадке.
+
 **Статус задачи.**
 - `needs-architecture` → задача требует твоего плана до разработки.
 - `ready` → архитектурный план достаточен для dev/tech-lead.
@@ -52,6 +60,7 @@
 - **Последовательность:** ...
 - **Параллелить можно:** ...
 - **Нельзя делать:** ...
+- **Tuning/feel guardrails:** ...
 - **Документация:** ...
 - **Архитектурные тесты/guardrails:** ...
 ```
@@ -88,3 +97,5 @@
 - Не подменять PM: не менять цель фичи без явной эскалации.
 - Не пропускать `needs-architecture` в разработку.
 - Не закрывать архитектурный риск фразой “потом refactor”: либо план, либо explicit tech-debt/backlog.
+- Не менять runtime architecture ради feel tuning, если задачу можно решить
+  параметрами, copy, encounter data, таймингами или presets.
