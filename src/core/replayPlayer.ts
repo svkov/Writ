@@ -1,4 +1,6 @@
 import type { ReplayData, ReplayEvent } from './replayRecorder';
+import { getSkillDisplayName } from './scriptEngine';
+import { text } from '../content/texts';
 
 interface ReplayParticipantState {
   entityId: string;
@@ -27,16 +29,18 @@ interface ReplayState {
 
 export function buildReplayMarks(replay: ReplayData): ReplayTimelineMark[] {
   const names = new Map(replay.participants.map(participant => [participant.entityId, participant.name]));
+  const actorName = (entityId: string) => names.get(entityId) ?? text('battle.log.fallback.actor');
+
   return replay.events.flatMap<ReplayTimelineMark>(event => {
     switch (event.type) {
       case 'death':
-        return [{ t: event.t, label: `💀 ${names.get(event.who) ?? event.who}`, kind: 'death' as const }];
+        return [{ t: event.t, label: `💀 ${actorName(event.who)}`, kind: 'death' as const }];
       case 'skill':
-        return [{ t: event.t, label: `✨ ${event.skill}`, kind: 'skill' as const }];
+        return [{ t: event.t, label: `✨ ${getSkillDisplayName(event.skill)}`, kind: 'skill' as const }];
       case 'rule_fired':
         return [{ t: event.t, label: `⚙️ ${event.ruleLabel}`, kind: 'rule' as const }];
       case 'wave_start':
-        return [{ t: event.t, label: `🌊 Волна ${event.wave}`, kind: 'wave' as const }];
+        return [{ t: event.t, label: `🌊 ${text('replay.wave.label')} ${event.wave}`, kind: 'wave' as const }];
       default:
         return [];
     }

@@ -47,6 +47,7 @@ export const TEXTS = {
   'shell.nav.skipBattle': '⏭ Пропустить бой',
   'shell.activeHero.label': 'Активный герой',
   'shell.activeHero.click': 'клик',
+  'shell.automationLocked.title': '🔒 АВТОМАТИЗАЦИЯ',
 
   'title.hero.archer.name': 'Лира',
   'title.hero.archer.line': 'точный фокус',
@@ -172,6 +173,21 @@ export const TEXTS = {
   'hero.grim.passive.name': 'Прах к праху',
   'hero.grim.passive.desc': 'Поддерживает бой миньоном и ослаблением врага',
   'hero.grim.quote': 'Никто не уходит. Даже павшие.',
+  'hero.unknown.name': 'Герой',
+  'heroPortrait.archer.role': 'Снайпер',
+  'heroPortrait.archer.spotlight': 'первый приказ, первая авто-победа',
+  'heroPortrait.healer.role': 'Полевой лекарь',
+  'heroPortrait.healer.spotlight': 'сдерживает хаос, пока ты учишься командовать',
+  'heroPortrait.paladin.role': 'Передняя линия',
+  'heroPortrait.paladin.spotlight': 'держит удар и даёт время скрипту сработать',
+  'heroPortrait.zara.role': 'Алхимик урона',
+  'heroPortrait.zara.spotlight': 'жжёт тех, кого ты уже пометил и подготовил',
+  'heroPortrait.kaios.role': 'Берсерк',
+  'heroPortrait.kaios.spotlight': 'ломает строй, когда нужен грубый темп',
+  'heroPortrait.grim.role': 'Некромант',
+  'heroPortrait.grim.spotlight': 'тащит свой фронт даже после первого падения',
+  'heroPortrait.fallback.role': 'Герой',
+  'heroPortrait.fallback.spotlight': 'готов к следующему бою',
 
   'equipment.slot.weapon': 'Оружие',
   'equipment.slot.armor': 'Броня',
@@ -366,6 +382,7 @@ export const TEXTS = {
   'editor.action.useSkill': 'Использовать приём',
   'editor.action.switchTarget': 'Сменить цель',
   'editor.action.wait': 'Ждать',
+  'editor.action.unknownSkillName': 'Неизвестный приём',
   'editor.action.chooseSkill': '— выбрать приём —',
   'editor.action.anyEnemy': 'Любой враг',
   'editor.action.lowestHealth': 'Мин. здоровье',
@@ -506,7 +523,9 @@ export const TEXTS = {
   'hotkey.copy.volley': 'Залп',
 
   'battle.log.fallback.target': 'цель',
+  'battle.log.fallback.actor': 'участник',
   'battle.log.fallback.summon': 'Миньон',
+  'replay.wave.label': 'Волна',
   'battle.log.skill.taunt': 'Провокация',
   'battle.log.skill.preciseShot': 'Точный выстрел',
   'battle.log.skill.volley': 'Залп',
@@ -827,7 +846,7 @@ const TEXT_FORMATTERS = {
     predicate: string;
     param?: string;
   }) => `${subject} ${predicate}${param ? ` ${param}` : ''}`,
-  'editor.action.unknownSkill': ({ skillId }: { skillId: string }) => `Приём ${skillId}`,
+  'editor.action.unknownSkill': (_params: { skillId: string }) => text('editor.action.unknownSkillName'),
   'editor.action.target': ({ label }: { label: string }) => `Цель → ${label}`,
   'editor.action.targetAppliesStatus': ({ status }: { status: string }) => `Цель → кто накладывает ${status}`,
   'editor.action.targetSkillTag': ({ tag }: { tag: string }) => `Цель → умеет ${tag}`,
@@ -1078,6 +1097,15 @@ type TextFormatId = keyof typeof TEXT_FORMATTERS;
 
 type TextFormatParams<TId extends TextFormatId> = Parameters<(typeof TEXT_FORMATTERS)[TId]>[0];
 
+const CHARACTER_DISPLAY_NAME_IDS: Record<string, TextId> = {
+  archer: 'hero.archer.name',
+  healer: 'hero.healer.name',
+  paladin: 'hero.paladin.name',
+  zara: 'hero.zara.name',
+  kaios: 'hero.kaios.name',
+  grim: 'hero.grim.name',
+};
+
 export function text(id: TextId): string {
   return TEXTS[id];
 }
@@ -1089,6 +1117,10 @@ export function textf<TId extends TextFormatId>(id: TId, params: TextFormatParam
 
 export function textList(ids: TextId[]): string[] {
   return ids.map(id => text(id));
+}
+
+export function getCharacterDisplayName(charId: string): string {
+  return text(CHARACTER_DISPLAY_NAME_IDS[charId] ?? 'hero.unknown.name');
 }
 
 function isTextId(id: string): id is TextId {

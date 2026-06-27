@@ -120,9 +120,9 @@ describe('Skill display names', () => {
     expect(getSkillDisplayName('volley', 'archer')).toBe('Залп');
   });
 
-  it('не возвращает сырой slug для enemy skill и делает fallback человекочитаемым', () => {
+  it('не возвращает сырой slug для enemy skill и unknown fallback', () => {
     expect(getSkillDisplayName('status_burn')).toBe('Огненный удар');
-    expect(getSkillDisplayName('mystery_skill')).toBe('Mystery Skill');
+    expect(getSkillDisplayName('mystery_skill')).toBe('Неизвестный приём');
   });
 });
 

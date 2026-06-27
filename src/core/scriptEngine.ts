@@ -310,14 +310,6 @@ export const SKILL_DISPLAY_NAMES: Record<string, string> = {
   boss_poison: text('skill.boss_poison.name'),
 };
 
-function humanizeSkillId(skillId: string): string {
-  return skillId
-    .split('_')
-    .filter(Boolean)
-    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
 export function getSkillDisplayName(skillId: string, charId?: string): string {
   const charSkillName = charId
     ? getCharacterSkillDefs(charId).find(skill => skill.id === skillId)?.name
@@ -328,7 +320,7 @@ export function getSkillDisplayName(skillId: string, charId?: string): string {
     ?? Object.values(BASE_CHAR_SKILL_DEFS)
       .flat()
       .find(skill => skill.id === skillId)?.name
-    ?? humanizeSkillId(skillId);
+    ?? text('editor.action.unknownSkillName');
 }
 
 export function getCharacterSkillDefs(charId: string): SkillDef[] {

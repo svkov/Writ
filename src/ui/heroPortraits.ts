@@ -1,4 +1,4 @@
-import { CHARACTER_DEFS } from '../core/roster';
+import { getCharacterDisplayName, text } from '../content/texts';
 
 type HeroPortraitSilhouette =
   | 'ranger'
@@ -27,10 +27,10 @@ interface HeroPortraitPreset {
 const HERO_PORTRAITS: Record<string, HeroPortraitPreset> = {
   archer: {
     charId: 'archer',
-    name: 'Лира',
-    roleLabel: 'Снайпер',
+    name: text('hero.archer.name'),
+    roleLabel: text('heroPortrait.archer.role'),
     silhouette: 'ranger',
-    spotlightLine: 'первый приказ, первая авто-победа',
+    spotlightLine: text('heroPortrait.archer.spotlight'),
     palette: {
       frame: '#5ab3ff',
       aura: '#4fc3ff',
@@ -42,10 +42,10 @@ const HERO_PORTRAITS: Record<string, HeroPortraitPreset> = {
   },
   healer: {
     charId: 'healer',
-    name: 'Фрея',
-    roleLabel: 'Полевой лекарь',
+    name: text('hero.healer.name'),
+    roleLabel: text('heroPortrait.healer.role'),
     silhouette: 'cleric',
-    spotlightLine: 'сдерживает хаос, пока ты учишься командовать',
+    spotlightLine: text('heroPortrait.healer.spotlight'),
     palette: {
       frame: '#77e3a1',
       aura: '#6af2cf',
@@ -57,10 +57,10 @@ const HERO_PORTRAITS: Record<string, HeroPortraitPreset> = {
   },
   paladin: {
     charId: 'paladin',
-    name: 'Эйтан',
-    roleLabel: 'Передняя линия',
+    name: text('hero.paladin.name'),
+    roleLabel: text('heroPortrait.paladin.role'),
     silhouette: 'paladin',
-    spotlightLine: 'держит удар и даёт время скрипту сработать',
+    spotlightLine: text('heroPortrait.paladin.spotlight'),
     palette: {
       frame: '#f6c86b',
       aura: '#ffd17c',
@@ -72,10 +72,10 @@ const HERO_PORTRAITS: Record<string, HeroPortraitPreset> = {
   },
   zara: {
     charId: 'zara',
-    name: 'Зара',
-    roleLabel: 'Алхимик урона',
+    name: text('hero.zara.name'),
+    roleLabel: text('heroPortrait.zara.role'),
     silhouette: 'alchemist',
-    spotlightLine: 'жжёт тех, кого ты уже пометил и подготовил',
+    spotlightLine: text('heroPortrait.zara.spotlight'),
     palette: {
       frame: '#ff8f7a',
       aura: '#ff6d5d',
@@ -87,10 +87,10 @@ const HERO_PORTRAITS: Record<string, HeroPortraitPreset> = {
   },
   kaios: {
     charId: 'kaios',
-    name: 'Кайос',
-    roleLabel: 'Берсерк',
+    name: text('hero.kaios.name'),
+    roleLabel: text('heroPortrait.kaios.role'),
     silhouette: 'berserker',
-    spotlightLine: 'ломает строй, когда нужен грубый темп',
+    spotlightLine: text('heroPortrait.kaios.spotlight'),
     palette: {
       frame: '#ff6a5f',
       aura: '#ff8f6b',
@@ -102,10 +102,10 @@ const HERO_PORTRAITS: Record<string, HeroPortraitPreset> = {
   },
   grim: {
     charId: 'grim',
-    name: 'Грим',
-    roleLabel: 'Некромант',
+    name: text('hero.grim.name'),
+    roleLabel: text('heroPortrait.grim.role'),
     silhouette: 'necromancer',
-    spotlightLine: 'тащит свой фронт даже после первого падения',
+    spotlightLine: text('heroPortrait.grim.spotlight'),
     palette: {
       frame: '#a48dff',
       aura: '#7fe8d2',
@@ -121,13 +121,12 @@ export function getHeroPortraitPreset(charId: string): HeroPortraitPreset {
   const preset = HERO_PORTRAITS[charId];
   if (preset) return preset;
 
-  const fallbackName = CHARACTER_DEFS.find(def => def.id === charId)?.name ?? charId;
   return {
     charId,
-    name: fallbackName,
-    roleLabel: 'Герой',
+    name: getCharacterDisplayName(charId),
+    roleLabel: text('heroPortrait.fallback.role'),
     silhouette: 'ranger',
-    spotlightLine: 'готов к следующему бою',
+    spotlightLine: text('heroPortrait.fallback.spotlight'),
     palette: {
       frame: '#8aa4c2',
       aura: '#9ec8ff',

@@ -1,6 +1,7 @@
 import { buildReplayMarks, buildReplayState } from '../core/replayPlayer';
 import { ReplayEvent, replayRecorder } from '../core/replayRecorder';
 import { getSkillDisplayName, normalizeCharacterScript } from '../core/scriptEngine';
+import { getCharacterDisplayName, text } from '../content/texts';
 import { renderFlowDiagram } from './flowRenderer';
 
 function formatTime(ms: number): string {
@@ -11,21 +12,24 @@ function formatTime(ms: number): string {
 }
 
 function eventLabel(event: ReplayEvent, names: Map<string, string>): string {
+  const actorName = (entityId: string) => names.get(entityId) ?? text('battle.log.fallback.actor');
+  const targetName = (entityId: string) => names.get(entityId) ?? text('battle.log.fallback.target');
+
   switch (event.type) {
     case 'attack':
-      return `${names.get(event.from) ?? event.from} → ${names.get(event.to) ?? event.to}: ${event.dmg}`;
+      return `${actorName(event.from)} → ${targetName(event.to)}: ${event.dmg}`;
     case 'skill':
-      return `${names.get(event.who) ?? event.who}: ${getSkillDisplayName(event.skill)}${event.target ? ` → ${names.get(event.target) ?? event.target}` : ''}`;
+      return `${actorName(event.who)}: ${getSkillDisplayName(event.skill)}${event.target ? ` → ${targetName(event.target)}` : ''}`;
     case 'death':
-      return `${names.get(event.who) ?? event.who} погиб`;
+      return `${actorName(event.who)} погиб`;
     case 'rule_fired':
-      return `${event.charId}: ${event.ruleLabel}`;
+      return `${getCharacterDisplayName(event.charId)}: ${event.ruleLabel}`;
     case 'hp_change': {
       const verb = event.change === 'heal' ? '+' : '-';
-      return `${names.get(event.who) ?? event.who}: ${verb}${event.delta} → ${event.hp}/${event.maxHp}`;
+      return `${actorName(event.who)}: ${verb}${event.delta} → ${event.hp}/${event.maxHp}`;
     }
     case 'wave_start':
-      return `Волна ${event.wave}`;
+      return `${text('replay.wave.label')} ${event.wave}`;
   }
 }
 
@@ -229,7 +233,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
       }
       availableChars.forEach(charId => {
         const btn = document.createElement('button');
-        btn.textContent = charId;
+        btn.textContent = getCharacterDisplayName(charId);
         btn.style.cssText = `padding:6px 10px;border-radius:999px;border:1px solid rgba(123,188,255,0.2);cursor:pointer;${selectedCharId === charId ? 'background:#2f8cff;color:#fff;' : 'background:#0f1624;color:#c6d4e4;'}`;
         btn.addEventListener('click', () => {
           selectedCharId = charId;
