@@ -1,4 +1,4 @@
-import { expect, test } from 'playwright/test';
+import { expect, test, type Page } from 'playwright/test';
 import {
   dismissTitleScreen,
   fastGoto,
@@ -6,6 +6,11 @@ import {
   navigateToBattle,
   unlockedProfileSave,
 } from './helpers';
+
+async function pressPostBattleConfirm(page: Page, key: 'Space' | 'Enter' = 'Space') {
+  await page.waitForTimeout(300);
+  await page.keyboard.press(key);
+}
 
 test.describe('Спринт 36 — post-battle summary', () => {
   test('первый экран результата показывает рост, трофей, задачи и следующий шаг без default-статистики', async ({ page }) => {
@@ -48,6 +53,18 @@ test.describe('Спринт 36 — post-battle summary', () => {
             automationUnlockedText: null,
             levelUpLines: ['Фрея: Ур. 2 · +8 Здоровье · +0.5 Урон · +0.5 Защита · +1 очко умений'],
             unlockedCharLines: [],
+            partyRows: [{
+              characterId: 'healer',
+              characterName: 'Фрея',
+              xpAwarded: 65,
+              levelBefore: 1,
+              levelAfter: 2,
+              xpBefore: 40,
+              xpAfter: 5,
+              xpToNextBefore: 100,
+              xpToNextAfter: 282,
+              levelUpText: 'Ур. 2 · +8 Здоровье · +0.5 Урон · +0.5 Защита · +1 очко умений',
+            }],
           },
           loot: {
             mode: 'choice',
@@ -73,19 +90,31 @@ test.describe('Спринт 36 — post-battle summary', () => {
             description: 'Фрея: изучи следующий доступный узел в разделе «Умения».',
             ctaText: 'Primary CTA: В мастерскую',
           },
+          slides: [
+            { id: 'growth', title: 'Рост отряда', critical: true },
+            { id: 'loot', title: 'Выбор трофея', critical: true },
+            { id: 'summary', title: 'Итоги и следующий шаг', critical: false },
+          ],
         },
       });
     });
 
     await expect(page.locator('#result-overlay')).toBeVisible();
-    await expect(page.locator('[data-postbattle-card="growth"]')).toContainText('Фрея');
-    await expect(page.locator('[data-postbattle-card="loot"]')).toContainText('Жезл восстановления');
-    await expect(page.locator('[data-postbattle-card="objectives"]')).toContainText('Сначала убрать Лекаря');
-    await expect(page.locator('[data-postbattle-card="next-step"]')).toContainText('Быстрый апгрейд готов');
+    await expect(page.locator('#result-detail[data-postbattle-slide="growth"]')).toContainText('Фрея');
+    await expect(page.locator('[data-character-preview="healer"]')).toBeVisible();
+    await expect(page.locator('[data-postbattle-card="loot"]')).toHaveCount(0);
     await expect(page.locator('.bstats-name')).toHaveCount(0);
 
-    await page.keyboard.press('Space');
+    await pressPostBattleConfirm(page, 'Space');
     await expect(page.locator('#result-overlay')).toBeVisible();
+    await expect(page.locator('#result-detail[data-postbattle-slide="loot"]')).toContainText('Жезл восстановления');
+    await expect(page.locator('#result-detail[data-postbattle-slide="summary"]')).toHaveCount(0);
+
+    await pressPostBattleConfirm(page, 'Enter');
+    await expect(page.locator('#result-overlay')).toBeVisible();
+    await expect(page.locator('#result-detail[data-postbattle-slide="summary"]')).toBeVisible();
+    await expect(page.locator('[data-postbattle-card="objectives"]')).toContainText('Сначала убрать Лекаря');
+    await expect(page.locator('[data-postbattle-card="next-step"]')).toContainText('Быстрый апгрейд готов');
 
     await page.evaluate(() => {
       const button = [...document.querySelectorAll<HTMLButtonElement>('button')]
@@ -104,6 +133,9 @@ test.describe('Спринт 36 — post-battle summary', () => {
 
     await forceVictory(page);
 
+    await expect(page.locator('#result-detail[data-postbattle-slide="growth"]')).toBeVisible();
+    await pressPostBattleConfirm(page, 'Space');
+    await expect(page.locator('#result-detail[data-postbattle-slide="summary"]')).toBeVisible();
     await expect(page.locator('#result-btn')).toHaveText('В мастерскую');
     await page.evaluate(() => {
       (document.getElementById('result-btn') as HTMLButtonElement | null)?.click();
@@ -167,6 +199,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
         addXp: () => false,
         levelUp: () => null,
         getCharacterDef: () => null,
+        getCharacterProgress: () => ({ level: 1, xp: 0, xpToNext: 100 }),
         unlockAutomation: () => false,
         getToUnlock: () => [],
         unlockCharacter: () => {},
@@ -186,8 +219,12 @@ test.describe('Спринт 36 — post-battle summary', () => {
       });
     });
 
-    await expect(page.locator('[data-postbattle-card="loot"]')).toContainText('Охотничий лук');
+    await expect(page.locator('#result-detail[data-postbattle-slide="growth"]')).toBeVisible();
+    await pressPostBattleConfirm(page, 'Space');
+    await expect(page.locator('#result-detail[data-postbattle-slide="loot"]')).toContainText('Охотничий лук');
+    await expect(page.locator('#result-detail[data-postbattle-slide="loot"]')).toContainText('Подходит: Стрелок');
     await expect(page.locator('[data-loot-card="hunter_bow"]')).toHaveCount(0);
+    await expect(page.locator('[data-loot-granted-card="hunter_bow"]')).toHaveCount(1);
     await expect.poll(async () => page.evaluate(() =>
       (window as Window & { __AUTO_GRANTED_LOOT__?: string[] }).__AUTO_GRANTED_LOOT__,
     )).toEqual(['hunter_bow']);

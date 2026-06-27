@@ -72,12 +72,32 @@ interface RewardLevelUpSummary {
   text: string;
 }
 
+interface RewardCharacterProgress {
+  level: number;
+  xp: number;
+  xpToNext: number;
+}
+
+interface RewardPartyGrowthSummary {
+  characterId: string;
+  characterName: string;
+  xpAwarded: number;
+  levelBefore: number;
+  levelAfter: number;
+  xpBefore: number;
+  xpAfter: number;
+  xpToNextBefore: number;
+  xpToNextAfter: number;
+  levelUpText: string | null;
+}
+
 export interface RewardApplicationResult {
   xpAwarded: number;
   essenceAwarded: number;
   autoGrantedLootItems: EquipmentItem[];
   selectedLootItemId: string | null;
   levelUps: RewardLevelUpSummary[];
+  partyGrowth: RewardPartyGrowthSummary[];
   automationUnlocked: boolean;
   unlockedChars: CharacterDef[];
 }
@@ -87,10 +107,19 @@ export interface RewardApplicationAdapter {
   addXp(charId: string, amount: number): boolean;
   levelUp(charId: string): { newLevel: number; hpGain: number; atkGain: number; defGain: number } | null;
   getCharacterDef(charId: string): CharacterDef | null;
+  getCharacterProgress(charId: string): RewardCharacterProgress | null;
   unlockAutomation(): boolean;
   getToUnlock(levelId: number): CharacterDef[];
   unlockCharacter(charId: string): void;
   addItem(itemId: string): boolean;
+}
+
+type RewardSummarySlideId = 'growth' | 'loot' | 'summary';
+
+interface RewardSummarySlide {
+  id: RewardSummarySlideId;
+  title: string;
+  critical: boolean;
 }
 
 export interface RewardSummaryViewModel {
@@ -116,6 +145,18 @@ export interface RewardSummaryViewModel {
     automationUnlockedText: string | null;
     levelUpLines: string[];
     unlockedCharLines: string[];
+    partyRows: Array<{
+      characterId: string;
+      characterName: string;
+      xpAwarded: number;
+      levelBefore: number;
+      levelAfter: number;
+      xpBefore: number;
+      xpAfter: number;
+      xpToNextBefore: number;
+      xpToNextAfter: number;
+      levelUpText: string | null;
+    }>;
   };
   loot: {
     mode: 'none' | 'auto_granted' | 'choice';
@@ -134,6 +175,7 @@ export interface RewardSummaryViewModel {
     description: string;
     ctaText: string;
   };
+  slides: RewardSummarySlide[];
 }
 
 interface RewardSummaryFlow {
@@ -264,6 +306,7 @@ export function applyPostBattleRewardPlan(
       autoGrantedLootItems: [],
       selectedLootItemId: null,
       levelUps: [],
+      partyGrowth: [],
       automationUnlocked: false,
       unlockedChars: [],
     };
@@ -273,6 +316,11 @@ export function applyPostBattleRewardPlan(
   adapter.addEssence(plan.rewards.essenceTotal);
 
   const leveledUpIds: string[] = [];
+  const progressBefore = new Map<string, RewardCharacterProgress | null>();
+  for (const charId of plan.profile.participantCharIds) {
+    progressBefore.set(charId, adapter.getCharacterProgress(charId));
+  }
+
   for (const charId of plan.profile.participantCharIds) {
     if (adapter.addXp(charId, plan.rewards.xpTotal)) {
       leveledUpIds.push(charId);
@@ -293,6 +341,25 @@ export function applyPostBattleRewardPlan(
     };
     return [{ ...levelUp, text: formatLevelUpText(levelUp) }];
   });
+  const levelUpById = new Map(levelUps.map(levelUp => [levelUp.characterId, levelUp]));
+  const partyGrowth = plan.profile.participantCharIds.flatMap((charId): RewardPartyGrowthSummary[] => {
+    const charDef = adapter.getCharacterDef(charId);
+    const before = progressBefore.get(charId) ?? null;
+    const after = adapter.getCharacterProgress(charId);
+    if (!charDef || !before || !after) return [];
+    return [{
+      characterId: charId,
+      characterName: charDef.name,
+      xpAwarded: plan.rewards.xpTotal,
+      levelBefore: before.level,
+      levelAfter: after.level,
+      xpBefore: before.xp,
+      xpAfter: after.xp,
+      xpToNextBefore: before.xpToNext,
+      xpToNextAfter: after.xpToNext,
+      levelUpText: levelUpById.get(charId)?.text ?? null,
+    }];
+  });
 
   const automationUnlocked = plan.unlocks.automationUnlockLevelId === plan.levelId
     && adapter.unlockAutomation();
@@ -305,9 +372,37 @@ export function applyPostBattleRewardPlan(
     autoGrantedLootItems: [...plan.loot.autoGrantedItems],
     selectedLootItemId: null,
     levelUps,
+    partyGrowth,
     automationUnlocked,
     unlockedChars,
   };
+}
+
+function buildRewardSummarySlides(
+  plan: PostBattleRewardPlan,
+  lootMode: RewardSummaryViewModel['loot']['mode'],
+): RewardSummarySlide[] {
+  const slides: RewardSummarySlide[] = [{
+    id: 'growth',
+    title: plan.outcome === 'victory' ? text('result.slide.growth') : text('result.slide.defeat'),
+    critical: true,
+  }];
+
+  if (lootMode !== 'none') {
+    slides.push({
+      id: 'loot',
+      title: lootMode === 'choice' ? text('result.slide.lootChoice') : text('result.slide.lootGranted'),
+      critical: true,
+    });
+  }
+
+  slides.push({
+    id: 'summary',
+    title: text('result.slide.summary'),
+    critical: false,
+  });
+
+  return slides;
 }
 
 export function buildRewardSummaryViewModel(
@@ -317,7 +412,8 @@ export function buildRewardSummaryViewModel(
 ): RewardSummaryViewModel {
   const hasGrowth = application.levelUps.length > 0
     || application.unlockedChars.length > 0
-    || application.automationUnlocked;
+    || application.automationUnlocked
+    || application.partyGrowth.length > 0;
   const lootMode = plan.loot.choiceItems.length > 0
     ? 'choice'
     : application.autoGrantedLootItems.length > 0
@@ -354,6 +450,7 @@ export function buildRewardSummaryViewModel(
         text: levelUp.text,
       })),
       unlockedCharLines: application.unlockedChars.map(formatUnlockText),
+      partyRows: application.partyGrowth.map(row => ({ ...row })),
     },
     loot: {
       mode: lootMode,
@@ -374,5 +471,6 @@ export function buildRewardSummaryViewModel(
         : text('result.nextStep.defeat')),
       ctaText: textf('result.primaryCta', { label: flow.primaryLabel }),
     },
+    slides: buildRewardSummarySlides(plan, lootMode),
   };
 }
