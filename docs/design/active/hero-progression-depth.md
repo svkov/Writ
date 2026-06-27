@@ -97,11 +97,73 @@ status: needs-architecture
 
 ## Архитектурный план
 
-- **PM handoff:** архитектор проверяет storage/migration, skill/action catalog ownership and ScriptEngine unlock boundary before dev.
-- **Системный риск:** глубина 5 затрагивает `skillTree`, `roster`, dynamic `CHAR_SKILL_DEFS`, battle skill dispatch, workshop UI and saved progression. Нельзя добавлять узлы как разрозненный catalog без миграционного контракта.
-- **Границы для разработки:** сохранять существующие save keys; старые `unlockedNodes` должны нормализоваться; editor unlocks идут через существующую модель ★-узлов; UI не должен иметь локальный список навыков, расходящийся с combat/action catalog.
-- **Ожидаемые решения архитектора:** node schema for depth 5, migration of old tree node ids, passive attribute display contract, split with Chapter 2 balance pass, guardrails for newly unlocked actions/conditions.
-- **Тестовые ворота:** migration tests, skill tree unlock tests, editor availability tests, battle activation tests for new active skills, workshop UI coverage.
+- **Статус gate:** оставить `status: needs-architecture`. Архитектурные
+  границы ниже достаточны для будущего dev-slice, но разработку полного depth-5
+  пакета нельзя стартовать без отдельного content catalog: точные node ids,
+  ветки/уровни 1-5, цены/требования, ★-unlocks, новые skill ids/status ids and
+  migration mapping for every existing truncated node. Архитектор не должен
+  придумывать этот продуктово-балансный каталог внутри gate.
+- **Затронутые системы:** Progression/Profile (`src/core/skillTree.ts`,
+  `src/core/roster.ts`, save payload `automate_rpg_roster_v1`), Automation
+  unlock surface (`src/core/scriptEngine.ts` dynamic `CHAR_SKILL_DEFS`,
+  conditions/actions gated by ★-nodes, `src/core/scriptRuleAnalyzer.ts` if new
+  warnings/suggestions are needed), Combat Runtime skill dispatch
+  (`src/core/battleSystem.ts`, active skill materialization in
+  `src/core/levelManager.ts`), Workshop presentation (`src/ui/workshopScreen.ts`
+  plus shared editor/action display contracts), Text/Copy registry for node and
+  skill labels, Chapter 2 balance pass as downstream tuning context.
+- **Границы:** skill tree owns node availability, prerequisites, stable node ids
+  and unlock grants. ScriptEngine exposes only the conditions/actions/skills
+  granted by skill-tree/profile state and must not keep a separate unlock list.
+  BattleSystem executes materialized skills but does not decide unlockability.
+  Workshop renders tree/action facts and passive attribute display, but does not
+  own node schema or migrate saves. Existing save keys stay; old
+  `unlockedNodes` normalize through Progression/Profile migration. Depth 5 must
+  not silently remove purchased nodes or reinterpret existing node ids without a
+  migration map.
+- **Новые/общие модули:** a new module is not required if `skillTree.ts` can
+  remain the catalog owner. If the catalog becomes too large, split only pure
+  data from behavior, for example `src/core/skillTreeCatalog.ts`, with
+  `skillTree.ts` remaining the public facade. Reuse the shared hero action
+  display contract planned in `workshop-build-hub-followup`; do not create
+  separate Workshop/prep lists. The long-term Essence sink (`Возвышение`) is a
+  follow-up module/slice unless PM explicitly narrows it into this MVP.
+- **Последовательность:** before dev, PM/architect must add a concrete node
+  catalog appendix: all heroes, all branches to depth 5, ids, prerequisites,
+  grants, passive stat effects, display tokens and migration mapping. Then
+  implement migration/normalization tests first. Then extend catalog data for
+  one hero as a vertical slice and prove editor unlock, battle materialization
+  and Workshop rendering. Then expand remaining heroes, keeping Chapter 2
+  balance tests in sync. `Возвышение` starts only after full-tree behavior is
+  stable or becomes a separate backlog doc.
+- **Параллелить можно:** after the concrete catalog and node schema are fixed,
+  individual hero data entry can be split by hero. Shared schema, migration,
+  ScriptEngine unlock plumbing, battle dispatch and Workshop rendering are
+  sequential and must land before broad data entry. Do not parallelize with
+  Chapter 2 balance tuning until new skill availability is either excluded from
+  balance anchors or merged.
+- **Нельзя делать:** do not rename existing node ids without migration, do not
+  change localStorage key names, do not auto-unlock new ★ skills for old saves
+  except through documented migration rules, do not add local Workshop-only
+  passive/action labels, do not add new ScriptEngine semantics as part of a
+  skill tree data pass, do not make `Возвышение` required for Chapter 2
+  completion, and do not include Chapter 3 heroes/content in this MVP.
+- **Документация:** this doc stays active/needs-architecture until the concrete
+  node catalog appendix exists. When implementation starts, update
+  `docs/ARCHITECTURE.md` for any new core module or public skill-tree schema
+  changes and update `docs/architecture/decision-log.md` if migration or unlock
+  ownership changes. This architecture pass adds a decision-log invariant:
+  stable skill-tree node ids and ★-unlocks are Progression/Profile-owned and
+  consumed by Automation/Combat/UI.
+- **Архитектурные тесты/guardrails:** required before any data rollout:
+  migration tests for old saves with truncated Zара/Кайос/Грим trees and
+  Chapter 1 hero trees; `canUnlock`/prerequisite tests for depth 5; editor
+  availability tests proving ★-unlocked conditions/actions appear only from
+  profile state; battle materialization tests for every new active skill; action
+  display tests proving passive attribute nodes render as attributes rather than
+  raw ids/names; E2E Workshop coverage for a depth-5 branch and locked/unlocked
+  ★ node. `lint:texts`, `lint:process`, `npm test`, targeted Workshop/prep E2E
+  and Chapter 2 balance anchors must stay green.
 
 ## Тест-кейсы
 

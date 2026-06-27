@@ -3,7 +3,7 @@ priority: P1
 epic: campaign
 tags: [gameplay, progression]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # chapter2-balance-progression-pass — плавная сложность Главы 2
@@ -73,11 +73,65 @@ PM разрешает:
 
 ## Архитектурный план
 
-- **PM handoff:** архитектор проверяет, как менять Chapter 2 data после текущих `levelManager` cleanup планов, чтобы не усилить долг в level/session orchestration.
-- **Системный риск:** Глава 2 сейчас живёт в крупных shared files (`levelManager`, `worldMap`, progression/reward data). Балансный slice должен быть data-first и не смешиваться с широким refactor.
-- **Границы для разработки:** не менять ScriptEngine semantics, save schema, core reward pipeline или progression UI. Если нужно добавить уровень, обновить world map, rewards and tests как один content contract.
-- **Ожидаемые решения архитектора:** где фиксировать chapter2 curve data, какие pure fixtures нужны для решаемости, как не конфликтовать со Sprint 61 `levelManager` boundary.
-- **Тестовые ворота:** deterministic anchors по Главе 2 + targeted E2E story progression.
+- **Затронутые системы:** Content Catalog currently embedded in
+  `src/core/levelManager.ts` (`LEVELS` 5-8 enemy composition, stats,
+  mechanics, rewards, hints), `src/core/worldMap.ts` if node count/order or
+  story/side links change, Progression/Profile read-only balance inputs
+  (`src/core/roster.ts`, `src/core/skillTree.ts`, `src/core/equipment.ts` only
+  if reward pacing requires explicit small data changes), Rewards/Post-Battle
+  only as consumer of existing reward definitions, target priority tests,
+  Chapter 2 story E2E/smoke. Future `level-session-orchestration-split` is
+  context, not part of this slice.
+- **Границы:** this is a Chapter 2 content/balance pass, not a
+  `levelManager` architecture split. It may change Chapter 2 level stats,
+  encounter composition, ordering, hints, objective text/rewards and world-map
+  links as one content contract. It must not change ScriptEngine semantics,
+  combat formulas, save keys/schema, reward pipeline shape, workshop UI,
+  Chapter 1 onboarding path, first-auto-win flow, or introduce Chapter 3 /
+  Expeditions. If a new Chapter 2 node is added, the world-map node,
+  level definition, rewards, unlock conditions and tests must be updated in the
+  same dev slice.
+- **Новые/общие модули:** no new module is required for this pass. Do not start
+  `src/core/levelCatalog.ts` extraction here unless the separate Sprint 61
+  boundary has already been selected and merged. Balance fixtures may live in
+  tests. If dev does add a content catalog module despite this plan, it becomes
+  a separate architecture/refactor slice and must update `ARCHITECTURE.md` and
+  the level-session split doc before implementation continues.
+- **Последовательность:** first capture current Chapter 2 anchor behavior in
+  tests/fixtures: early level, middle mechanics, late composition/equipment
+  check and boss. Then tune data one level at a time from L5 to final node,
+  preserving a deterministic baseline party/script assumption in the tests.
+  Then update world-map ordering/rewards/hints if the curve needs a node change.
+  Then run targeted story progression E2E from end of Chapter 1 into Chapter 2
+  and at least one key Chapter 2 node. Finish with docs closeout and manual
+  dogfooding notes for tuning gaps.
+- **Параллелить можно:** encounter data tuning and test fixture writing can run
+  in parallel only after the baseline party/script assumptions are fixed.
+  World-map node changes must be sequential with level definition changes.
+  Do not parallelize with `levelManager` extraction, post-battle reward
+  pipeline, hero-progression-depth, or ScriptEngine target-priority semantics
+  changes.
+- **Нельзя делать:** do not balance around a perfect hidden script, mandatory
+  grind, arena-only progression or a newly introduced progression system. Do
+  not make Chapter 1 harder or change its unlock cadence. Do not change XP
+  formula, global skill point formula, equipment ownership rules or save
+  migrations. Do not use this pass to add the long-term essence sink from
+  `hero-progression-depth`.
+- **Документация:** if level ids, node count/order, rewards or mechanics change,
+  update `docs/ARCHITECTURE.md` Chapter 2/level notes and move this doc to
+  `docs/design/reference/` after delivery. A new decision-log entry is not
+  required for the data-first balance pass itself; existing domain-map rules
+  already define Content Catalog ownership. Add a decision-log entry only if dev
+  introduces a new long-lived progression gate or content catalog boundary.
+- **Архитектурные тесты/guardrails:** add deterministic Chapter 2 balance
+  anchors in `levelManager`/simulation tests: early level is not auto-attack
+  trivial, one level requires target priority, one level exercises
+  buff/status/shield/summon response, final level requires combined build/script
+  choices under the documented baseline. Tests should assert no hidden mandatory
+  side/farm gate by validating story unlock path and expected rewards. E2E must
+  smoke Chapter 1 completion -> Chapter 2 availability -> one tuned Chapter 2
+  battle/result. Existing Chapter 1 smoke, post-battle next-step and world-map
+  persistence tests must stay green.
 
 ## Тест-кейсы
 

@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, workshop, progression, editor]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # workshop-build-hub-followup — Мастерская как место сборки билда
@@ -79,11 +79,67 @@ status: needs-architecture
 
 ## Архитектурный план
 
-- **PM handoff:** архитектор выбирает owner contract для списка действий героя и решает, как переиспользовать existing script editor в workshop tab без второй реализации editor controls.
-- **Системный риск:** Мастерская, подготовка и battle script tab могут начать иметь разные render paths для одного скрипта/списка навыков. Это нельзя множить.
-- **Границы для разработки:** `Скрипт` в Мастерской должен использовать shared editor controls / shared script model. Вкладка `Герой` должна читать skills/actions из того же каталога, что prep/battle UI.
-- **Ожидаемые решения архитектора:** modal vs full-screen recruit layer, visual renderer boundary, stable selectors, save behavior for script edits from workshop.
-- **Тестовые ворота:** E2E на `+ Добавить`, recruit preview before purchase, script tab edits persist, hero tab shows auto-attack and all available skills.
+- **Затронутые системы:** Workshop presentation (`src/ui/workshopScreen.ts`),
+  shared script editor UI (`src/ui/scriptEditorControls.ts`,
+  `src/ui/nodeEditor.ts` as an integration reference only), Automation storage
+  (`src/core/scriptLibrary.ts`, `src/core/scriptEngine.ts` types), Progression /
+  Profile (`src/core/roster.ts`, `src/core/skillTree.ts`), character action and
+  skill display facts (`CHAR_SKILL_DEFS`, dynamic tree-granted skills and/or one
+  new pure action view-model helper), Graphics / Visual Assets
+  (`src/render/visualCatalog.ts`, existing portrait/preview helpers), Text/Copy
+  registry for new labels, workshop E2E.
+- **Границы:** Workshop may host an editor surface, but it does not own script
+  grammar, rule controls, priority controls, analyzer warnings or script
+  persistence semantics. The `Скрипт` tab must use the existing
+  `CharacterScript` + `scriptLibrary` path and shared editor controls; saving
+  from Workshop must be equivalent to saving from prep/bottom script tab.
+  Recruit preview is a roster-level layer opened from `+ Добавить`, not a tab of
+  the currently selected hero. The `Герой` action list is a read-only
+  view-model over canonical auto-attack/base skill/tree-granted active skill
+  data, not a local workshop-only list. Graphics are referenced by
+  `visualId`/existing preview helpers, not by local colors/SVG snippets.
+- **Новые/общие модули:** add at most one pure shared helper if current modules
+  cannot expose the action list without UI coupling, for example
+  `src/core/heroActionCatalog.ts` or `src/core/heroActionViewModel.ts`. It must
+  produce display facts for auto-attack, base skill, active skills, tree-granted
+  skills and passive attribute effects from Progression/Automation sources.
+  Prep, Workshop and script editor consumers should use the same helper or a
+  shared facade. Do not add a workshop-only script editor, recruit renderer,
+  skill-name table or action-name table.
+- **Последовательность:** first define/fix the shared action display contract
+  and tests for a locked hero, unlocked hero and tree-granted skill. Then
+  implement the recruit layer from `+ Добавить` with visual preview via existing
+  visual helpers and current purchase APIs. Then add the `Герой` action list as
+  a consumer of the shared action contract. Then add the `Скрипт` tab using
+  shared editor controls and existing script library save/load. Finish with
+  E2E round-trip: edit in Workshop, open prep, same script and same action list.
+- **Параллелить можно:** recruit preview UI and action-list contract tests can
+  proceed in parallel after the helper API shape is fixed. The `Скрипт` tab
+  must wait until the integration point with shared editor controls is chosen.
+  Do not parallelize with tasks touching `scriptEditorControls.ts`,
+  `scriptLibrary.ts`, `workshopScreen.ts` IA, or Text/Copy id-leakage cleanup
+  unless ownership of exact files is split.
+- **Нельзя делать:** do not create a second editor implementation, a second
+  script save store, a workshop-local grammar/analyzer, a second recruit
+  purchase system, or a local hero/action catalog in `workshopScreen.ts`. Do not
+  change recruitment prices, essence economy, save keys, skill unlock rules,
+  battle skill dispatch or ScriptEngine semantics. Do not expose technical
+  `charId`/`skillId` as visible fallback text; use Content/Text display
+  adapters.
+- **Документация:** if a new shared action helper or visual preview module is
+  added, update `docs/ARCHITECTURE.md`. The action-list owner invariant is
+  recorded in `docs/architecture/decision-log.md` for this architecture pass.
+  After implementation, move this doc to `docs/design/reference/` with
+  `status: done` and an `Исход:` section.
+- **Архитектурные тесты/guardrails:** unit tests for the action display contract
+  must prove that Workshop and prep can show the same auto-attack/base
+  skill/tree-granted skill/passive facts without raw ids. Script persistence
+  tests must prove Workshop edits write the same `automate_rpg_script_library_v1`
+  shape and preserve script versions. E2E must cover `+ Добавить` opening a
+  roster-level recruit layer, recruit preview before purchase, purchase selects
+  the new hero, `Герой` lists auto-attack and all available skills, `Скрипт`
+  edits persist after leaving Workshop and are visible in prep. `lint:texts`
+  and the future Sprint 58 id-leakage checks must remain green.
 
 ## Тест-кейсы
 

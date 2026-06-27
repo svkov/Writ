@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [combat, editor, ui]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # combat-target-feedback-and-priority-regression — видимая цель и проверка приоритетов
@@ -72,11 +72,64 @@ P2: враг с минимальным HP
 
 ## Архитектурный план
 
-- **PM handoff:** архитектор проверяет ownership между ScriptEngine target priority, Combat Runtime action target and Presentation marker, чтобы маркер не стал вторым источником истины.
-- **Системный риск:** visual marker bug и priority regression пересекают core/presentation boundary. UI должен читать selected target/debug trace, а не самостоятельно выбирать target.
-- **Границы для разработки:** не менять semantics unrelated rules, Sprint 49 arbitration, save schema, level balance или enemy data. Regression должен сначала зафиксировать текущее поведение.
-- **Ожидаемые решения архитектора:** canonical owner для "current target per hero", debug payload для flow/marker, stable selector strategy для E2E, разделение selected hero vs selected target vs hover target.
-- **Тестовые ворота:** pure target priority regression + E2E marker visibility across target switches.
+- **Затронутые системы:** Automation target priority
+  (`src/core/scriptEngine.ts`, existing `ScriptEvaluationDebug`,
+  `resolvePriorityTarget`), Combat Runtime action execution
+  (`src/core/battleSystem.ts`, `TargetComponent`), ECS components
+  (`src/core/components.ts` if marker needs a render-only flag), battle renderer
+  (`src/render/renderSystem.ts` and related entity/status layer), flow/debug
+  presentation (`src/ui/flowRenderer.ts`, `src/ui/uiManager.ts`), Text/Copy
+  labels for human-readable debug reasons, `scriptEngine` unit tests and
+  `target-priority-and-actions` E2E.
+- **Границы:** `resolvePriorityTarget` remains the canonical owner of default
+  enemy target selection and writes canonical target/debug state. Presentation
+  may read `TargetComponent.targetId`, selected active hero and
+  `ScriptEvaluationDebug.selectedTargetId/selectedPriorityId`, but must not
+  rank enemies or re-run target priority selectors. The marker is a read-only
+  projection of target/debug state, separate from hover target and manual active
+  hero selection. If the Eytan regression shows an engine bug, fix the
+  ScriptEngine/action plumbing inside the accepted condition-matched-target
+  invariant; if it shows a renderer bug, fix only projection/animation.
+- **Новые/общие модули:** no new target-resolution module. A tiny render helper
+  for marker geometry/animation is acceptable inside `renderSystem.ts` or a
+  render-owned helper only if it consumes `{ entityId, markerKind, pulseState }`
+  snapshots. Do not introduce `targetManager`, `combatTargetService`,
+  UI-local selector helpers or a second debug model. Reuse existing flow/debug
+  contracts; extend `ScriptEvaluationDebug` only if tests prove missing data.
+- **Последовательность:** first write pure regression coverage for Eytan with
+  priorities `P1: class healer`, `P2: lowest HP`: assert selected priority,
+  selected target/action target while healer is alive, and fallback after healer
+  death. Then characterize current marker projection with E2E/debug assertions
+  before visual changes. Then fix engine/action plumbing only if the pure
+  regression fails. Then implement stable marker rendering and target-change
+  pulse from canonical state. Finish by updating flow/debug copy to explain the
+  selected priority without technical ids and by adding E2E coverage for marker
+  persistence across ticks and target switch.
+- **Параллелить можно:** marker visual polish can run after the canonical
+  read-only marker input is fixed. Pure engine regression and flow/debug copy
+  can be split only if the debug payload shape is stable. Do not run in
+  parallel with ScriptEngine semantics, parallel-rule arbitration,
+  condition-matched-target, combat render rewrite or Text/Copy id-leakage work
+  on the same files.
+- **Нельзя делать:** do not change Sprint 49 v3 one-action arbitration,
+  resolver rank, script versions, save schema, level balance, enemy definitions
+  or action budget. Do not mutate `TargetComponent.targetId` from renderer or
+  flow UI. Do not make hover, selected ally and priority target share one CSS or
+  render state. Do not show raw `entityId`, `charId`, class ids or skill ids in
+  player-facing debug.
+- **Документация:** update `docs/ARCHITECTURE.md` only if dev changes public
+  ScriptEngine debug fields, target component semantics, or adds a render
+  helper file. No new decision-log entry is required: the accepted
+  2026-06-25 condition-matched-target invariant and Domain Map already define
+  owner boundaries for target selection vs presentation.
+- **Архитектурные тесты/guardrails:** `scriptEngine.test.ts` must include the
+  Eytan healer-then-lowest-HP regression and a guard that `TargetComponent`
+  canonical target is not recomputed by UI. If action target plumbing changes,
+  retain tests for condition-matched target not mutating canonical target and
+  Sprint 49 arbitration rank/tie-breaker. E2E must verify a visible marker is
+  present while the target is alive, changes after healer death, active-hero
+  highlight is visually/DOM-distinct from target marker, and flow/debug reports
+  a human-readable selected priority/reason.
 
 ## Тест-кейсы
 

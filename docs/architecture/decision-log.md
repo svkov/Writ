@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-27 — Hero actions and skill-tree unlocks share one Progression/Automation contract
+
+- **Статус:** accepted
+- **Контекст:** Lorwok follow-up требует, чтобы Мастерская стала build hub: вкладка `Герой` показывает авто-атаку и все действия героя, вкладка `Скрипт` редактирует тот же скрипт, что prep, а будущая глубина деревьев до 5 добавляет новые ★-условия/действия. Риск — создать workshop-local список навыков, второй editor path или отдельную таблицу unlock-ов, которая разойдётся с подготовкой и боем.
+- **Решение:** список действий героя строится из общего Progression/Automation контракта: base auto-attack, base skill, active skills, tree-granted skills and passive attribute effects берутся из `roster`/`skillTree`/dynamic ScriptEngine skill definitions через shared display/action view-model. Workshop, prep, script editor and battle UI consume this contract; none of them owns a private action catalog.
+- **Инвариант:** visible hero action lists, script editor options and battle skill materialization must agree on the same unlocked profile state. ★-nodes and stable skill-tree node ids are Progression/Profile-owned; Automation exposes unlocked conditions/actions/skills from that state; Combat executes materialized skills; UI renders view-models and never keeps a separate unlock/action list. Existing save keys stay stable, and node-id changes require explicit migration tests.
+- **Затронутые системы:** `src/core/skillTree.ts`, `src/core/roster.ts`, `src/core/scriptEngine.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/core/battleSystem.ts`, `src/core/levelManager.ts`, `src/ui/workshopScreen.ts`, `src/ui/scriptEditorControls.ts`, future shared hero action display helper, Workshop/prep/script E2E.
+- **Ссылки:** [workshop-build-hub-followup](../design/active/workshop-build-hub-followup.md), [hero-progression-depth](../design/active/hero-progression-depth.md), [skill-unlocks](../design/reference/skill-unlocks.md), [script-editor-shared-ui](../design/reference/script-editor-shared-ui.md), [domain-map](domain-map.md)
+
 ## 2026-06-27 — Player-facing copy lives in Text/Copy domain registry
 
 - **Статус:** accepted

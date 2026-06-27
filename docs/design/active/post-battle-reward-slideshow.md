@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, post-battle, progression]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # post-battle-reward-slideshow — победа как серия наградных слайдов
@@ -78,11 +78,71 @@ CTA выбирается по actionable-состоянию:
 
 ## Архитектурный план
 
-- **PM handoff:** архитектор проверяет, как расширить существующий Rewards/Post-Battle view-model, чтобы slide UI не пересчитывал XP, loot, level-up и next-step facts локально.
-- **Системный риск:** post-battle уже имеет owner contract в `rewards-postbattle-view-model`; новый flow должен расширять этот contract, а не создавать второй reward/result pipeline.
-- **Границы для разработки:** не менять XP amounts, loot tables, reward math, unlock rules, save schema или replay schema. Это UX/presentation slice поверх существующих наград.
-- **Ожидаемые решения архитектора:** источник портретов/силуэтов, политика single-loot auto-grant vs real choice, стабильные selectors для E2E, совместимость с defeat/replay/endless result.
-- **Тестовые ворота:** pure reward/view-model golden cases + E2E slide order: XP -> trophies -> summary/next step.
+- **Затронутые системы:** Rewards/Post-Battle
+  (`src/core/postBattleRewards.ts`, existing `RewardSummaryViewModel`),
+  Combat Runtime input contract (`src/core/battleSummary.ts` только как
+  read-only source через reward pipeline), Progression/Profile consumers
+  (`roster` application result уже учтён в reward summary), post-battle
+  presentation (`src/ui/postBattleOverlay.ts`, `src/ui/lootScreen.ts` only as
+  trophy-slide renderer if reused), Graphics / Visual Assets
+  (`src/render/visualCatalog.ts`, `src/ui/heroPortraits.ts` or existing battle
+  silhouette path), Text/Copy registry for new player-facing copy, E2E
+  `post-battle-summary` coverage.
+- **Границы:** slideshow is a presentation state machine over the existing
+  `RewardSummaryViewModel`. UI may group facts into slides and hold local
+  `currentSlide/seenCriticalSlides` state, but must not recalculate XP,
+  essence, objective rewards, loot auto-grant/choice, level-up, unlocks,
+  loss-streak next step, workshop actionable state or defeat zero-reward state.
+  `BattleSummary` remains Combat-owned input; reward facts remain
+  Rewards/Post-Battle; profile mutation remains Progression/Profile. The
+  slideshow must support victory, defeat, replay entrypoint and endless/story
+  compatibility without introducing a second result route.
+- **Новые/общие модули:** prefer extending `RewardSummaryViewModel` with
+  presentation-ready grouped fields only if existing data is insufficient:
+  `partyGrowth[]`, `trophies`, `objectives`, `nextStep`, `statsSummary`.
+  If the slide model becomes non-trivial, add one pure builder near
+  `postBattleRewards.ts`, for example `buildPostBattleSlides(summaryVm)`, but
+  it must accept the reward view-model and return render models only. No
+  `rewardSlideshowEngine`, no new reward application path, no workshop-specific
+  reward helper. Hero visuals come from existing portrait/silhouette/visual
+  catalog helpers, not a local text-avatar map.
+- **Последовательность:** first add/adjust pure reward view-model tests that
+  prove the current summary contains all facts required by the three slides.
+  Then add the slide presentation model/state in `postBattleOverlay` without
+  changing reward math. Then render slide 1 growth, slide 2 trophy/choice,
+  slide 3 objectives/summary/next step. Then wire keyboard handling so
+  `Space`/`Enter` advances only after the current critical slide is visible and
+  cannot close before XP/trophy slides are acknowledged. Finish with defeat and
+  no-loot compatibility, E2E order checks and docs updates.
+- **Параллелить можно:** visual polish for hero portraits/trophy cards can run
+  after the slide data contract is fixed. Keyboard/slide-state work and reward
+  view-model changes must be sequential because they share
+  `postBattleOverlay.ts` and E2E expectations. Do not run in parallel with
+  `rewards-postbattle-view-model`, result/replay orchestration, or
+  `levelManager` cleanup slices touching the same result flow.
+- **Нельзя делать:** do not change XP amounts, essence amounts, loot tables,
+  reward selection policy, unlock rules, save schema, replay schema, enemy or
+  level balance. Do not make `lootScreen` a second mandatory screen. Do not
+  read raw roster/level/combat state from DOM code to fill slides. Do not add
+  new localStorage flags for slideshow completion unless a separate product
+  decision introduces "skip after first view"; per-run slide state is enough
+  for this scope.
+- **Документация:** if dev adds a new `src/core/*Slides*` or visual helper
+  module, update `docs/ARCHITECTURE.md`. After implementation, move this doc to
+  `docs/design/reference/` with `status: done` and an `Исход:` section.
+  `decision-log.md` does not need a new entry for this slice: existing
+  Rewards/Post-Battle and Domain Map invariants already state that UI consumes
+  reward view-models and does not own reward facts.
+- **Архитектурные тесты/guardrails:** unit/contract tests must cover slide model
+  generation from `RewardSummaryViewModel`: victory with party XP/level-up,
+  victory with single auto-granted loot, victory with real loot choice,
+  no-loot victory, defeat zero rewards and next-step CTA. E2E must assert the
+  order `growth -> trophy/choice if present -> summary`, that
+  `Space`/`Enter` advances rather than closes before critical slides, and that
+  the final CTA still follows existing next-step policy. Existing
+  `postBattleRewards.test.ts`, `battleSummary.test.ts`,
+  `post-battle-summary.spec.ts`, loot-choice paths and replay/result smoke must
+  stay green.
 
 ## Тест-кейсы
 
