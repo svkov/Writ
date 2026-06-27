@@ -52,7 +52,8 @@ src/
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
                         #   BattleSummary adapter для result/replay/reward entrypoints,
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
-                        #   праздник первой авто-победы и auto-grant single-loot
+                        #   праздник первой авто-победы, auto-grant single-loot и Chapter 2
+                        #   balance anchors для L7-L10 content curve
     postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
                          #   RewardApplicationResult, RewardSummaryViewModel
                          #   и shared auto-grant single drop vs real choice
