@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import {
+  addStorageInitScript,
   openPreparation,
   unlockedProfileSave,
   waitForAppReady,
@@ -8,11 +9,10 @@ import {
 
 test.describe('Sprint 58 text/id leakage regressions', () => {
   test('prep party map does not leak charId into active hero indicator', async ({ page }) => {
-    await page.addInitScript((saveData) => {
-      localStorage.clear();
-      localStorage.setItem('__noTrack', '1');
-      localStorage.setItem('automate_rpg_roster_v1', JSON.stringify(saveData));
-    }, unlockedProfileSave);
+    await addStorageInitScript(page, {
+      noTrack: true,
+      roster: unlockedProfileSave,
+    });
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
