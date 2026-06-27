@@ -16,6 +16,7 @@ import {
   createEditablePriorityList,
   createRuleArbitrationNote,
 } from './scriptEditorControls';
+import { text, textf } from '../content/texts';
 
 let ruleCounter = 0;
 function makeRuleId(): string { return `rule_${++ruleCounter}`; }
@@ -71,21 +72,21 @@ class NodeEditor {
     container.innerHTML = `
       <div id="char-tabs" style="margin-bottom:10px;gap:4px;flex-wrap:wrap;display:none;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-        <span style="font-weight:bold;font-size:13px;color:#3498db;white-space:nowrap;">⚡ Скрипт</span>
+        <span data-text-id="editor.node.title" style="font-weight:bold;font-size:13px;color:#3498db;white-space:nowrap;">${text('editor.node.title')}</span>
         <div id="view-toggle" style="display:flex;gap:3px;">
-          <button id="view-list-btn" style="${SBTN('background:#3498db;color:#fff;')}">≡ Список</button>
-          <button id="view-flow-btn" style="${SBTN('background:#252525;color:#888;border:1px solid #444;')}">⤷ Поток</button>
+          <button id="view-list-btn" data-text-id="editor.node.viewList" style="${SBTN('background:#3498db;color:#fff;')}">${text('editor.node.viewList')}</button>
+          <button id="view-flow-btn" data-text-id="editor.node.viewFlow" style="${SBTN('background:#252525;color:#888;border:1px solid #444;')}">${text('editor.node.viewFlow')}</button>
         </div>
-        <span id="readonly-badge" style="display:none;font-size:10px;color:#888;background:#252525;border:1px solid #444;border-radius:4px;padding:2px 7px;white-space:nowrap;">только просмотр</span>
+        <span id="readonly-badge" data-text-id="editor.node.readonly" style="display:none;font-size:10px;color:#888;background:#252525;border:1px solid #444;border-radius:4px;padding:2px 7px;white-space:nowrap;">${text('editor.node.readonly')}</span>
       </div>
-      <div style="margin:-2px 0 10px;font-size:11px;color:#8fa4bf;line-height:1.45;">
-        Приоритет атаки выбирает цель. Атака и боевые приёмы применяются к ней.
+      <div data-text-id="editor.node.hint" style="margin:-2px 0 10px;font-size:11px;color:#8fa4bf;line-height:1.45;">
+        ${text('editor.node.hint')}
       </div>
       <div id="priority-summary" style="display:none;flex-direction:column;gap:5px;margin-bottom:10px;"></div>
       <div id="rules-list" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
       <div id="flow-view" style="display:none;flex-direction:column;gap:0;margin-bottom:8px;"></div>
-      <button id="add-rule-btn" style="${BTN('background:#252525;color:#aaa;border:1px dashed #555;width:100%;')}">
-        + Добавить правило
+      <button id="add-rule-btn" data-text-id="editor.node.addRule" style="${BTN('background:#252525;color:#aaa;border:1px dashed #555;width:100%;')}">
+        ${text('editor.node.addRule')}
       </button>
     `;
 
@@ -320,7 +321,8 @@ class NodeEditor {
       if (this.priorityMode) {
         const title = document.createElement('div');
         title.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8ab4d8;';
-        title.textContent = 'ПРИОРИТЕТ АТАКИ';
+        title.textContent = text('editor.node.priorityTitle');
+        title.dataset.textId = 'editor.node.priorityTitle';
         this.prioritySummary.appendChild(title);
         this.prioritySummary.appendChild(createEditablePriorityList({
           priorities: this.targetPriorities,
@@ -336,12 +338,14 @@ class NodeEditor {
       } else if (!this.readOnly) {
         const note = document.createElement('div');
         note.style.cssText = 'font-size:11px;color:#8fa4bf;line-height:1.45;';
-        note.textContent = 'У героя старый пресет без P1/P2.';
+        note.textContent = text('editor.node.legacyPreset');
+        note.dataset.textId = 'editor.node.legacyPreset';
         this.prioritySummary.appendChild(note);
 
         const enable = document.createElement('button');
         enable.dataset.enablePriorityMode = this.selectedCharId ?? 'true';
-        enable.textContent = 'Включить P1/P2';
+        enable.textContent = text('editor.node.enablePriority');
+        enable.dataset.textId = 'editor.node.enablePriority';
         enable.style.cssText = BTN('background:#c6922b;color:#1f1606;align-self:flex-start;');
         enable.addEventListener('click', () => this.enablePriorityMode());
         this.prioritySummary.appendChild(enable);
@@ -387,7 +391,7 @@ class NodeEditor {
     const labelInput = document.createElement('input');
     labelInput.type = 'text';
     labelInput.value = rule.label ?? '';
-    labelInput.placeholder = '✏ Название правила...';
+    labelInput.placeholder = text('editor.node.rulePlaceholder');
     labelInput.disabled = this.readOnly;
     labelInput.style.cssText =
       'order:-1;flex-basis:calc(100% - 48px);margin-left:44px;background:#1d1d1d;color:#ddd;' +
@@ -407,7 +411,8 @@ class NodeEditor {
         (conditionIndex > 0 ? 'flex-basis:100%;margin-left:44px;' : '');
 
       const ifLabel = document.createElement('span');
-      ifLabel.textContent = conditionIndex === 0 ? 'ЕСЛИ' : 'И';
+      ifLabel.textContent = conditionIndex === 0 ? text('editor.node.if') : text('editor.node.and');
+      ifLabel.dataset.textId = conditionIndex === 0 ? 'editor.node.if' : 'editor.node.and';
       ifLabel.style.cssText = LBL;
       conditionRow.appendChild(ifLabel);
       appendConditionControls(conditionRow, {
@@ -417,7 +422,7 @@ class NodeEditor {
         charId: this.selectedCharId ?? '',
         disabled: this.readOnly,
         selectStyle: SEL(),
-        lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
+        lockedSkillTitle: text('editor.node.lockedSkillTitle'),
         onChange: ({ rerender: shouldRerender } = {}) => {
           this.syncRules();
           void shouldRerender;
@@ -442,7 +447,8 @@ class NodeEditor {
 
     if (!this.readOnly && conditions.length < 2) {
       const addConditionBtn = document.createElement('button');
-      addConditionBtn.textContent = '+ Условие';
+      addConditionBtn.textContent = text('editor.node.addCondition');
+      addConditionBtn.dataset.textId = 'editor.node.addCondition';
       addConditionBtn.style.cssText = SBTN('background:#25364a;color:#8ab4d8;');
       addConditionBtn.addEventListener('click', () => {
         rule.conditions = [
@@ -463,7 +469,8 @@ class NodeEditor {
 
     // ТО label
     const toLabel = document.createElement('span');
-    toLabel.textContent = 'ТО';
+    toLabel.textContent = text('editor.node.then');
+    toLabel.dataset.textId = 'editor.node.then';
     toLabel.style.cssText = LBL.replace('#5b8db8', '#5baa7a');
     row.appendChild(toLabel);
 
@@ -474,7 +481,7 @@ class NodeEditor {
       priorityMode: this.priorityMode,
       disabled: this.readOnly,
       selectStyle: SEL(),
-      lockedSkillTitle: 'Навык больше не доступен для этого персонажа',
+      lockedSkillTitle: text('editor.node.lockedSkillTitle'),
       onChange: ({ rerender: shouldRerender } = {}) => {
         this.syncRules();
         void shouldRerender;
@@ -694,22 +701,26 @@ class NodeEditor {
       const step = pathMap.get(ruleId);
       if (!step) {
         ind.textContent = '⚪';
-        ind.title = 'Не проверялось';
+        ind.title = text('editor.node.indicator.notChecked');
       } else if (step.conditionMet) {
         const rejectedReason = rejectedMap.get(ruleId);
         if (ruleId === activeId) {
           ind.textContent = '🟢';
-          ind.title = 'Выполнено';
+          ind.title = text('editor.node.indicator.executed');
         } else if (rejectedReason) {
           ind.textContent = '🟡';
-          ind.title = `Подошло, но отклонено: ${getArbitrationReasonLabel(rejectedReason)}`;
+          ind.title = textf('editor.node.rejectedReason', {
+            reason: getArbitrationReasonLabel(rejectedReason),
+          });
         } else {
           ind.textContent = '🟢';
-          ind.title = 'Условие подошло';
+          ind.title = text('editor.node.indicator.conditionMatched');
         }
       } else {
         ind.textContent = '🔴';
-        ind.title = step.failReason ? `Условие ложно: ${step.failReason}` : 'Условие ложно';
+        ind.title = step.failReason
+          ? textf('editor.node.conditionFalseReason', { reason: step.failReason })
+          : text('editor.node.indicator.conditionFalse');
       }
     });
   }

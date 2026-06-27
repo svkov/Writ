@@ -149,7 +149,7 @@ test.describe('Спринт 19 — Skill unlocks', () => {
     });
 
     expect(lockedState).toMatchObject({
-      statusText: 'Отметка 🔒',
+      statusText: 'Пометка 🔒',
       statusDisabled: true,
       statusTitle: 'Разблокируется: Тень ур.2',
       skillText: '🔒 mark',
@@ -196,7 +196,7 @@ test.describe('Спринт 19 — Skill unlocks', () => {
     });
 
     expect(unlockedState).toMatchObject({
-      statusText: 'Отметка',
+      statusText: 'Пометка',
       statusDisabled: false,
       skillText: '🏹 Отметить цель',
       skillDisabled: false,

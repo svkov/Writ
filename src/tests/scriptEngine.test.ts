@@ -388,7 +388,7 @@ describe('ScriptEngine — evaluateScript', () => {
     scriptEngine.setEntityRules(p.id, [andRule]);
     scriptEngine.start();
     expect(scriptEngine.evaluateScript(p.id)).toBeNull();
-    expect(scriptEngine.getLastEvaluatedPath(p.id)[0].failReason).toContain('HP');
+    expect(scriptEngine.getLastEvaluatedPath(p.id)[0].failReason).toContain('здоровье');
   });
 
   it('возвращает null если скрипт не запущен', () => {
@@ -1100,7 +1100,7 @@ describe('ScriptEngine — EvalStep.failReason', () => {
     expect(path[0].failReason).toBeNull();
   });
 
-  it('скилл на КД — failReason содержит "КД"', () => {
+  it('скилл на cooldown — failReason содержит восстановление', () => {
     const p = makePlayer(); // volley currentCd=5
     scriptEngine.setEntityRules(p.id, [
       rule('r1', cond('skill', 'is_ready', { type: 'skill_id', value: 'volley' }), act('use_skill', { type: 'skill_id', value: 'volley' })),
@@ -1109,7 +1109,7 @@ describe('ScriptEngine — EvalStep.failReason', () => {
     scriptEngine.evaluateScript(p.id);
     const path = scriptEngine.getLastEvaluatedPath(p.id);
     expect(path[0].conditionMet).toBe(false);
-    expect(path[0].failReason).toMatch(/КД/);
+    expect(path[0].failReason).toMatch(/восстановление/);
   });
 
   it('нет цели — failReason "нет цели"', () => {

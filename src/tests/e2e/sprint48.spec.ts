@@ -51,7 +51,7 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
 
     await expect(page.locator('#battle-hotkey-hint')).toContainText('1-5 — герои');
-    await expect(page.locator('#battle-hotkey-hint')).toContainText('Q-T — навыки');
+    await expect(page.locator('#battle-hotkey-hint')).toContainText('Q-T — приёмы');
     await expect(page.locator('.tab-btn[data-tab="skills"]')).toHaveAttribute('data-text-id', 'shell.tab.skills');
     await expect(page.locator('.tab-btn[data-tab="script"]')).toHaveAttribute('data-text-id', 'shell.tab.script');
     await expect(page.locator('.tab-btn[data-tab="party"]')).toHaveAttribute('data-text-id', 'shell.tab.party');

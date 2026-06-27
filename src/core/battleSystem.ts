@@ -37,6 +37,7 @@ import { isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
 import { roster } from './roster';
 import type { EquipmentItem } from './equipment';
 import { replayRecorder } from './replayRecorder';
+import { text, textf } from '../content/texts';
 
 export interface DamageEvent {
   x: number;
@@ -377,7 +378,12 @@ export class BattleSystem {
         if (damage > 0) {
           targetHealth.current = Math.max(0, targetHealth.current - damage);
           console.log(`✨ [${casterName}] использует ${skillName} → [${targetName}]: ${damage} урона`);
-          combatLog.add('skill', `${casterName}: ${skillName} → ${targetName}: ${damage} урона`);
+          combatLog.add('skill', textf('battle.log.skillDamage', {
+            actor: casterName,
+            skill: skillName,
+            target: targetName,
+            amount: damage,
+          }));
           this.emitDamage(actualTarget, damage, 'damage');
           combatStats.recordDamageDealt(caster.id, damage);
           combatStats.recordDamageReceived(actualTarget.id, damage);
@@ -435,7 +441,11 @@ export class BattleSystem {
           targetHealth.current = Math.min(targetHealth.max, targetHealth.current + trace.finalAmount);
 
           console.log(`💚 [${casterName}] лечит [${targetName}]: +${trace.appliedAmount} HP`);
-          combatLog.add('skill', `${casterName} лечит ${targetName}: +${trace.appliedAmount} HP`);
+          combatLog.add('skill', textf('battle.log.heal', {
+            actor: casterName,
+            target: targetName,
+            amount: trace.appliedAmount,
+          }));
           this.recordSkillEvent(caster, skill.id, healTarget);
           this.emitDamage(healTarget, trace.appliedAmount, 'heal');
           combatStats.recordHeal(faction?.side ?? 'enemy');
@@ -464,7 +474,10 @@ export class BattleSystem {
         if (tc) tc.targetId = caster.id;
       }
       console.log(`🛡️ [${casterName}] Провокация! Враги переключились на него`);
-      combatLog.add('skill', `${casterName}: Провокация`);
+      combatLog.add('skill', textf('battle.log.skillNamed', {
+        actor: casterName,
+        skill: text('battle.log.skill.taunt'),
+      }));
       this.recordSkillEvent(caster, skill.id);
       if (this.hasSkillUnlock(caster, SKILL_UNLOCK_KEYS.paladinRalliedCondition)) {
         for (const ally of ecs.getEntities()) {
@@ -484,9 +497,13 @@ export class BattleSystem {
 
       targets.forEach(target => this.applyStatus(target, skill.appliesStatus!));
       const targetNames = targets
-        .map(target => ecs.getComponent<NameComponent>(target, 'name')?.name ?? 'цель')
+        .map(target => ecs.getComponent<NameComponent>(target, 'name')?.name ?? text('battle.log.fallback.target'))
         .join(', ');
-      combatLog.add('skill', `${casterName}: ${this.getEntitySkillDisplayName(caster, skill.id)} → ${targetNames}`);
+      combatLog.add('skill', textf('battle.log.skillTarget', {
+        actor: casterName,
+        skill: this.getEntitySkillDisplayName(caster, skill.id),
+        target: targetNames,
+      }));
       this.recordSkillEvent(caster, skill.id, targets[0]);
       this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -501,8 +518,12 @@ export class BattleSystem {
       if (summonCount >= skill.summon.limit) return;
 
       const summoned = this.createSummonedUnit(caster, skill.summon.template);
-      const targetName = ecs.getComponent<NameComponent>(summoned, 'name')?.name ?? 'Миньон';
-      combatLog.add('skill', `${casterName}: ${this.getEntitySkillDisplayName(caster, skill.id)} → ${targetName}`);
+      const targetName = ecs.getComponent<NameComponent>(summoned, 'name')?.name ?? text('battle.log.fallback.summon');
+      combatLog.add('skill', textf('battle.log.skillTarget', {
+        actor: casterName,
+        skill: this.getEntitySkillDisplayName(caster, skill.id),
+        target: targetName,
+      }));
       this.recordSkillEvent(caster, skill.id, summoned);
       this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -639,7 +660,10 @@ export class BattleSystem {
     nextPhase.grantStatuses?.forEach(status => this.applyStatus(entity, status));
 
     const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? 'Босс';
-    combatLog.add('skill', `${name} меняет фазу: ${nextPhase.label}`);
+    combatLog.add('skill', textf('battle.log.phaseChange', {
+      actor: name,
+      phase: nextPhase.label,
+    }));
   }
 
   private resolveSkillTargets(
@@ -873,7 +897,10 @@ export class BattleSystem {
     ecs.removeComponent(target, 'coverGuard');
     const targetName = ecs.getComponent<NameComponent>(target, 'name')?.name ?? 'Союзник';
     const guardianName = ecs.getComponent<NameComponent>(guardian, 'name')?.name ?? 'Эйтан';
-    combatLog.add('skill', `${guardianName} прикрывает ${targetName}`);
+    combatLog.add('skill', textf('battle.log.cover', {
+      actor: guardianName,
+      target: targetName,
+    }));
     return guardian;
   }
 
@@ -1000,7 +1027,11 @@ export class BattleSystem {
           }
           targetHealth.current = Math.max(0, targetHealth.current - damage);
           console.log(`⚔️ [${attackerName}] атакует [${targetName}]: ${damage} урона. (HP: ${targetHealth.current}/${targetHealth.max})`);
-          combatLog.add('attack', `${attackerName} → ${targetName}: ${damage} урона`);
+          combatLog.add('attack', textf('battle.log.damage', {
+            actor: attackerName,
+            target: targetName,
+            amount: damage,
+          }));
           this.recordAttackEvent(attacker, actualTarget, damage);
           this.emitDamage(actualTarget, damage, 'damage');
           combatStats.recordDamageDealt(attacker.id, damage);
@@ -1055,7 +1086,7 @@ export class BattleSystem {
     combatStats.recordDefeat(name, faction?.side ?? 'enemy');
     if (faction?.side === 'player') this.onAllyDefeated?.();
     console.log(`💀 [${name}] повержен!`);
-    combatLog.add('death', `${name} погиб`);
+    combatLog.add('death', textf('battle.log.death', { target: name }));
     replayRecorder.record({ type: 'death', who: entity.id });
     this.applyKillEquipmentEffects(killer);
 
@@ -1179,7 +1210,12 @@ export class BattleSystem {
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
         console.log(`🎯 [${playerName}] Точный выстрел → [${targetName}]: ${damage} урона`);
-        combatLog.add('skill', `${playerName} Точный выстрел → ${targetName}: ${damage} урона`);
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName,
+          skill: text('battle.log.skill.preciseShot'),
+          target: targetName,
+          amount: damage,
+        }));
         this.emitDamage(actualTarget, damage, 'damage');
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
@@ -1204,7 +1240,10 @@ export class BattleSystem {
         return false;
       }
 
-      combatLog.add('skill', `${playerName}: Залп`);
+      combatLog.add('skill', textf('battle.log.skillNamed', {
+        actor: playerName,
+        skill: text('battle.log.skill.volley'),
+      }));
       this.recordSkillEvent(player, skill.id);
       const toDefeat = new Map<string, Entity>();
       for (const enemy of enemies) {
@@ -1245,7 +1284,7 @@ export class BattleSystem {
       if (!target || !targetHealth || targetHealth.current <= 0) return false;
 
       this.applyStatus(target, { type: 'marked', duration: 6 });
-      combatLog.add('skill', `${playerName} отмечает цель`);
+      combatLog.add('skill', textf('battle.log.mark', { actor: playerName }));
       this.recordSkillEvent(player, skill.id, target);
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -1285,7 +1324,12 @@ export class BattleSystem {
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
-        combatLog.add('skill', `${playerName} Осколки → ${targetName}: ${damage} урона`);
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName,
+          skill: text('battle.log.skill.shrapnel'),
+          target: targetName,
+          amount: damage,
+        }));
         this.emitDamage(actualTarget, damage, 'damage');
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
@@ -1304,7 +1348,10 @@ export class BattleSystem {
 
       this.applyStatus(target, { type: 'shield', duration: 12 });
       const targetName = ecs.getComponent<NameComponent>(target, 'name')?.name || 'Unknown';
-      combatLog.add('skill', `${playerName} накладывает щит на ${targetName}`);
+      combatLog.add('skill', textf('battle.log.shield', {
+        actor: playerName,
+        target: targetName,
+      }));
       this.recordSkillEvent(player, skill.id, target);
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -1321,7 +1368,10 @@ export class BattleSystem {
       }
       ecs.addComponent<CoverGuardComponent>(ally, 'coverGuard', { guardedById: player.id });
       const allyName = ecs.getComponent<NameComponent>(ally, 'name')?.name || 'Unknown';
-      combatLog.add('skill', `${playerName} готов прикрыть ${allyName}`);
+      combatLog.add('skill', textf('battle.log.coverReady', {
+        actor: playerName,
+        target: allyName,
+      }));
       this.recordSkillEvent(player, skill.id, ally);
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -1359,7 +1409,10 @@ export class BattleSystem {
         }
         if (targetHealth.current <= 0) toDefeat.set(actualTarget.id, actualTarget);
       }
-      combatLog.add('skill', `${playerName}: Огненный ливень`);
+      combatLog.add('skill', textf('battle.log.skillNamed', {
+        actor: playerName,
+        skill: text('battle.log.skill.firestorm'),
+      }));
       this.recordSkillEvent(player, skill.id);
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
@@ -1392,7 +1445,10 @@ export class BattleSystem {
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
         this.applyCharacterSkillEffects(player, skill.id, actualTarget, damage);
       }
-      combatLog.add('skill', `${playerName}: Кровавый разлом`);
+      combatLog.add('skill', textf('battle.log.skillNamed', {
+        actor: playerName,
+        skill: text('battle.log.skill.bloodCleave'),
+      }));
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
@@ -1406,7 +1462,7 @@ export class BattleSystem {
       const targetHealth = target ? ecs.getComponent<HealthComponent>(target, 'health') : null;
       if (!target || !targetHealth || targetHealth.current <= 0) return false;
       this.applyStatus(target, { type: 'weakened', duration: 5, power: 1 });
-      combatLog.add('skill', `${playerName} ослабляет цель`);
+      combatLog.add('skill', textf('battle.log.weaken', { actor: playerName }));
       this.recordSkillEvent(player, skill.id, target);
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;

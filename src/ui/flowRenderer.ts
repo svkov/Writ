@@ -9,18 +9,19 @@ import {
 } from '../core/scriptEngine';
 import type { ActionArbitrationReason, CharacterScriptInput, RejectedCandidateDebug, Rule } from '../core/scriptEngine';
 import { createReadonlyPriorityRow } from './scriptEditorControls';
+import { text, textf } from '../content/texts';
 
 export function getArbitrationReasonLabel(reason: ActionArbitrationReason): string {
   const labels: Record<ActionArbitrationReason, string> = {
-    selected: 'выбрано как основное действие',
-    wait_fallback: 'ожидание: нет другого исполнимого действия',
-    skill_unavailable: 'скилл недоступен',
-    skill_on_cooldown: 'скилл на кулдауне',
-    no_valid_target: 'нет валидной цели',
-    basic_attack_on_cooldown: 'базовая атака на кулдауне',
-    switch_target_unsupported_v3: 'смена цели тут не нужна — приоритеты заданы выше',
-    higher_priority_action: 'есть действие выше рангом',
-    same_rank_tie_by_rule_order: 'несколько действий подходят — выбрано первое по порядку',
+    selected: text('editor.arbitrationReason.selected'),
+    wait_fallback: text('editor.arbitrationReason.waitFallback'),
+    skill_unavailable: text('editor.arbitrationReason.skillUnavailable'),
+    skill_on_cooldown: text('editor.arbitrationReason.skillCooldown'),
+    no_valid_target: text('editor.arbitrationReason.noTarget'),
+    basic_attack_on_cooldown: text('editor.arbitrationReason.attackCooldown'),
+    switch_target_unsupported_v3: text('editor.arbitrationReason.switchTargetUnsupported'),
+    higher_priority_action: text('editor.arbitrationReason.higherPriority'),
+    same_rank_tie_by_rule_order: text('editor.arbitrationReason.sameRank'),
   };
   return labels[reason];
 }
@@ -29,7 +30,8 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | 
   if (rules.length === 0) {
     const empty = document.createElement('div');
     empty.style.cssText = 'color:#555;font-size:12px;text-align:center;padding:16px;';
-    empty.textContent = 'Нет действий';
+    empty.textContent = text('editor.flow.emptyActions');
+    empty.dataset.textId = 'editor.flow.emptyActions';
     container.appendChild(empty);
     return;
   }
@@ -61,7 +63,7 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | 
       'background:#1a2233;border:1.5px solid #2c3e50;' +
       'transition:border-color .15s,background .15s;';
     condBlock.innerHTML =
-      `<div style="color:#5b8db8;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">ЕСЛИ</div>` +
+      `<div data-text-id="editor.flow.if" style="color:#5b8db8;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">${text('editor.flow.if')}</div>` +
       condLabel;
 
     const yesArrow = document.createElement('div');
@@ -69,7 +71,7 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | 
     yesArrow.style.cssText =
       'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
       'font-size:9px;color:#444;line-height:1.1;transition:color .15s;gap:1px;';
-    yesArrow.innerHTML = '<span>─</span><span>ДА</span><span>→</span>';
+    yesArrow.innerHTML = `<span>─</span><span data-text-id="editor.flow.yes">${text('editor.flow.yes')}</span><span>→</span>`;
 
     const actBlock = document.createElement('div');
     actBlock.className = 'flow-act';
@@ -78,7 +80,7 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | 
       'background:#1a2a1a;border:1.5px solid #1e3a1e;' +
       'transition:border-color .15s,background .15s;';
     actBlock.innerHTML =
-      `<div style="color:#5baa7a;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">ТОГДА</div>` +
+      `<div data-text-id="editor.flow.then" style="color:#5baa7a;font-size:9px;letter-spacing:.5px;margin-bottom:2px;">${text('editor.flow.then')}</div>` +
       actLabel;
 
     ruleRow.appendChild(condBlock);
@@ -97,7 +99,7 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | 
       connector.dataset.afterRuleId = rule.id;
       connector.style.cssText =
         'padding:1px 0 1px 14px;display:flex;align-items:center;transition:color .15s;';
-      connector.innerHTML = '<span style="color:#333;font-size:10px;line-height:1;">│ НЕТ ↓</span>';
+      connector.innerHTML = `<span style="color:#333;font-size:10px;line-height:1;">│ ${text('editor.flow.no')} ↓</span>`;
       container.appendChild(connector);
     }
   });
@@ -112,7 +114,8 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
     const compat = document.createElement('div');
     compat.dataset.compatFlow = 'true';
     compat.style.cssText = 'margin-bottom:8px;padding:7px 9px;border-radius:8px;background:#2a2417;border:1px solid #775f2b;color:#f0c36a;font-size:11px;line-height:1.35;';
-    compat.textContent = `Старый формат: правила выполняются по очереди`;
+    compat.textContent = text('editor.flow.compat');
+    compat.dataset.textId = 'editor.flow.compat';
     container.appendChild(compat);
   }
 
@@ -121,8 +124,8 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
     explanation.dataset.flowExplanation = 'true';
     explanation.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:10px;padding:9px 10px;border-radius:8px;background:#121924;border:1px solid #304866;color:#cbd7e8;font-size:11px;line-height:1.4;';
     explanation.innerHTML = `
-      <div data-flow-priority-explanation>Цель: ждём первый расчёт приоритета.</div>
-      <div data-flow-rule-explanation>${independent ? 'Все карточки проверяются независимо, выполняется одно действие за тик.' : 'Действие: compat-режим берёт первую подходящую карточку.'}</div>
+      <div data-flow-priority-explanation data-text-id="editor.flow.priority.pending">${text('editor.flow.priority.pending')}</div>
+      <div data-flow-rule-explanation data-text-id="${independent ? 'editor.flow.rule.parallel' : 'editor.flow.rule.legacy'}">${independent ? text('editor.flow.rule.parallel') : text('editor.flow.rule.legacy')}</div>
     `;
     container.appendChild(explanation);
 
@@ -131,13 +134,15 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
 
     const sectionTitle = document.createElement('div');
     sectionTitle.style.cssText = 'font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8ab4d8;';
-    sectionTitle.textContent = 'ПРИОРИТЕТ АТАКИ';
+    sectionTitle.textContent = text('editor.flow.priorityTitle');
+    sectionTitle.dataset.textId = 'editor.flow.priorityTitle';
     prioritySection.appendChild(sectionTitle);
 
     if (script.targetPriorities.length === 0) {
       const empty = document.createElement('div');
       empty.style.cssText = 'color:#666;font-size:12px;padding:10px 12px;border:1px dashed #34495e;border-radius:8px;';
-      empty.textContent = 'Будет использован любой живой враг.';
+      empty.textContent = text('editor.flow.priorityEmpty');
+      empty.dataset.textId = 'editor.flow.priorityEmpty';
       prioritySection.appendChild(empty);
     } else {
       script.targetPriorities.forEach((priority, index) => {
@@ -151,7 +156,8 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
   if (script.rules.length === 0 && !isPriorityScript(script)) {
     const empty = document.createElement('div');
     empty.style.cssText = 'color:#555;font-size:12px;text-align:center;padding:16px;';
-    empty.textContent = 'Нет правил';
+    empty.textContent = text('editor.flow.emptyRules');
+    empty.dataset.textId = 'editor.flow.emptyRules';
     container.appendChild(empty);
     return;
   }
@@ -185,33 +191,34 @@ export function updateFlowExecutionExplanation(
 
   if (priorityLine) {
     if (!details.running) {
-      priorityLine.textContent = 'Цель: скрипт остановлен.';
+      priorityLine.textContent = text('editor.flow.priorityStopped');
     } else if (priorityRow) {
-      const label = priorityRow.dataset.priorityLabel ?? priorityRow.textContent?.trim() ?? 'выбранный приоритет';
-      const target = details.targetName ? ` → ${details.targetName}` : '';
-      priorityLine.textContent = `Цель: выбран ${label}${target}.`;
+      const label = priorityRow.dataset.priorityLabel ?? priorityRow.textContent?.trim() ?? text('editor.flow.priorityFallbackLabel');
+      priorityLine.textContent = textf('editor.flow.prioritySelected', { label, target: details.targetName ?? undefined });
     } else {
-      const target = details.targetName ? ` → ${details.targetName}` : '';
-      priorityLine.textContent = `Цель: подходящий P не найден, fallback берёт любого живого врага${target}.`;
+      priorityLine.textContent = textf('editor.flow.priorityFallbackTarget', { target: details.targetName ?? undefined });
     }
   }
 
   if (ruleLine) {
     if (!details.running) {
-      ruleLine.textContent = 'Действие: скрипт остановлен.';
+      ruleLine.textContent = text('editor.flow.ruleStopped');
     } else if (ruleRow) {
-      const label = ruleRow.dataset.ruleLabel ?? ruleRow.textContent?.trim() ?? 'выбранная карточка';
+      const label = ruleRow.dataset.ruleLabel ?? ruleRow.textContent?.trim() ?? text('editor.flow.ruleSelectedFallbackLabel');
       const matchedCount = details.matchedRuleIds?.length;
       const rejected = details.rejectedCandidates?.length ?? 0;
-      const reason = details.arbitrationReason ? ` (${getArbitrationReasonLabel(details.arbitrationReason)})` : '';
-      const matchedText = typeof matchedCount === 'number' ? ` Подошли: ${matchedCount}.` : '';
-      const rejectedText = rejected > 0 ? ` Отклонено: ${rejected}.` : '';
-      ruleLine.textContent = `Действие: сработала карточка «${label}»${reason}.${matchedText}${rejectedText}`;
+      const reason = details.arbitrationReason ? getArbitrationReasonLabel(details.arbitrationReason) : undefined;
+      ruleLine.textContent = textf('editor.flow.ruleSelected', {
+        label,
+        reason,
+        matched: matchedCount,
+        rejected,
+      });
     } else {
       const matchedCount = details.matchedRuleIds?.length ?? 0;
       ruleLine.textContent = matchedCount > 0
-        ? `Действие: подошли ${matchedCount}, но нет исполнимого действия.`
-        : 'Действие: ни одна карточка пока не подошла.';
+        ? textf('editor.flow.ruleNoExecutable', { count: matchedCount })
+        : text('editor.flow.ruleNoMatch');
     }
   }
 
@@ -223,12 +230,15 @@ export function updateFlowExecutionExplanation(
     const list = document.createElement('div');
     list.dataset.flowRejectedList = 'true';
     list.style.cssText = 'margin-top:4px;display:flex;flex-direction:column;gap:2px;font-size:10px;color:#f2d38b;line-height:1.35;';
-    list.innerHTML = '<div style="font-weight:bold;color:#c6922b;letter-spacing:.04em;margin-bottom:2px;">Отклонённые кандидаты:</div>';
+    list.innerHTML = `<div data-text-id="editor.flow.rejectedTitle" style="font-weight:bold;color:#c6922b;letter-spacing:.04em;margin-bottom:2px;">${text('editor.flow.rejectedTitle')}</div>`;
     rejectedCandidates.forEach(candidate => {
       const ruleLabelEl = container.querySelector<HTMLElement>(`.flow-rule[data-rule-id="${candidate.ruleId}"]`);
       const ruleLabel = ruleLabelEl?.dataset.ruleLabel ?? candidate.ruleId;
       const item = document.createElement('div');
-      item.textContent = `«${ruleLabel}»: ${getArbitrationReasonLabel(candidate.reason)}`;
+      item.textContent = textf('editor.flow.rejectedItem', {
+        label: ruleLabel,
+        reason: getArbitrationReasonLabel(candidate.reason),
+      });
       list.appendChild(item);
     });
     panel.appendChild(list);

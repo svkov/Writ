@@ -86,7 +86,7 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
     await expect.poll(async () => explanation.textContent(), { timeout: 10000 }).toContain('Подошли: 2');
     await expect(explanation).toContainText('Отклонено: 1');
     await expect(page.locator('#battle-script-flow .flow-reject-note').filter({
-      hasText: /есть действие выше рангом|базовая атака на кулдауне|одинаковый ранг/,
+      hasText: /есть действие выше рангом|базовая атака восстанавливается|несколько действий подходят/,
     }).first()).toBeVisible();
   });
 
@@ -142,8 +142,8 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
     await openPreparation(page, 'Дорога разбойников');
     await page.locator('.tab-btn[data-tab="script"]').click();
 
-    await expect(page.locator('[data-legacy-compat="true"]')).toContainText('COMPAT SCRIPT v1');
-    await expect(page.locator('[data-migration-preview="true"]')).toContainText('v3 preview');
+    await expect(page.locator('[data-legacy-compat="true"]')).toContainText('СТАРЫЙ ФОРМАТ v1');
+    await expect(page.locator('[data-migration-preview="true"]')).toContainText('Новый формат');
     await expect.poll(async () => page.evaluate(() => {
       const raw = localStorage.getItem('automate_rpg_script_library_v1');
       return raw ? JSON.parse(raw).archer.presets[0].script.version : null;

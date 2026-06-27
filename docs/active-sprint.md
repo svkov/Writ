@@ -94,24 +94,24 @@ ScriptEngine, arbitration/debug contract и ручного input routing.
 
 **Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
 
-- [ ] **56.1: Analyzer/suggestions copy** — `scriptRuleAnalyzer`, rule templates,
+- [x] **56.1: Analyzer/suggestions copy** — `scriptRuleAnalyzer`, rule templates,
   apply labels и warnings получают text ids/functions.
-- [ ] **56.2: Flow/debug copy** — `flowRenderer`, `scriptEditorControls`,
+- [x] **56.2: Flow/debug copy** — `flowRenderer`, `scriptEditorControls`,
   `nodeEditor` и battle explanation labels получают registry-backed copy.
-- [ ] **56.3: Battle/manual hints** — battle hints, tooltip copy, combat log
+- [x] **56.3: Battle/manual hints** — battle hints, tooltip copy, combat log
   player-facing fragments и hotkey helper copy согласованы с Text/Copy domain;
   `inputSystem` остаётся owner-ом physical codes.
-- [ ] **56.4: E2E cleanup** — editor/battle tests ищут semantic hooks или
+- [x] **56.4: E2E cleanup** — editor/battle tests ищут semantic hooks или
   intentionally stable text ids вместо случайной фразы.
 
 ### Тест-кейсы Sprint 56
 
-- [ ] Analyzer quick-fix/fallback warnings читаются как раньше, но строки идут
+- [x] Analyzer quick-fix/fallback warnings читаются как раньше, но строки идут
       через registry.
-- [ ] Flow view показывает selected/rejected reasons без raw internal labels.
-- [ ] Manual battle hotkeys продолжают работать по `e.code`; copy не меняет
+- [x] Flow view показывает selected/rejected reasons без raw internal labels.
+- [x] Manual battle hotkeys продолжают работать по `e.code`; copy не меняет
       routing.
-- [ ] `sprint43`/`sprint48`/editor targeted E2E зелёные.
+- [x] `sprint43`/`sprint48`/editor targeted E2E зелёные.
 
 ---
 

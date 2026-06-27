@@ -43,7 +43,7 @@ describe('hotkey text registry', () => {
   });
 
   it('does not expose stale hero or tab hints in battle copy', () => {
-    expect(getBattleHotkeyHintCopy()).toBe('Space — атака | Tab / клик — цель | 1-5 — герои | Q-T — навыки | Z — пауза | X — медленнее | C — быстрее');
+    expect(getBattleHotkeyHintCopy()).toBe('Space — атака | Tab / клик — цель | 1-5 — герои | Q-T — приёмы | Z — пауза | X — медленнее | C — быстрее');
     expect(getHeroSelectionHintCopy()).toContain('1-5 — переключить героя');
     expect(getHeroSelectionHintCopy()).not.toContain('Z');
     expect(getBattleHotkeyHintCopy()).not.toContain('Q/W/E');
@@ -58,8 +58,8 @@ describe('hotkey text registry', () => {
   });
 
   it('builds onboarding and confirmation copy from action bindings', () => {
-    expect(getFirstBattleHotkeyTooltipCopy()).toBe('Нажми [Пробел] для атаки. [Tab] — сменить цель, [Q][W] — скиллы.');
-    expect(getHealerTargetingTooltipCopy()).toBe('Нажми Tab или клик по Лекарю, чтобы выбранный герой бил нужную цель. 1-5 — переключить героя, Space — атака, Q-W — навыки.');
+    expect(getFirstBattleHotkeyTooltipCopy()).toBe('Нажми [Пробел] для атаки. [Tab] — сменить цель, [Q][W] — приёмы.');
+    expect(getHealerTargetingTooltipCopy()).toBe('Нажми Tab или клик по Лекарю, чтобы выбранный герой бил нужную цель. 1-5 — переключить героя, Space — атака, Q-W — приёмы.');
     expect(getManualControlDebugCopy()).toBe('Tab / клик — цель | клик по союзнику — выбор | Q — Точный выстрел | W — Залп');
     expect(getPostBattleConfirmHintCopy()).toBe('Пауза на вдох. Нажми Space / Enter, если хочешь сразу посмотреть итоги.');
   });

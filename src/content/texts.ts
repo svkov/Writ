@@ -292,6 +292,226 @@ export const TEXTS = {
   'ruleTemplate.rule.skillReady': 'Если приём готов -> использовать приём',
   'ruleTemplate.rule.attackPriority': 'Атаковать приоритетную цель',
   'ruleTemplate.rule.skillWhenReadySuffix': 'по готовности',
+
+  'editor.subject.skill': 'Приём',
+  'editor.subject.currentEnemy': 'Текущий враг',
+  'editor.subject.anyEnemy': 'Любой враг',
+  'editor.subject.ally': 'Союзник',
+  'editor.subject.self': 'Я',
+  'editor.subject.currentEnemy.short': 'Тек. враг',
+
+  'editor.predicate.ready': 'готов',
+  'editor.predicate.recharging': 'перезаряжается',
+  'editor.predicate.exists': 'существует',
+  'editor.predicate.hpBelow': 'здоровье ниже',
+  'editor.predicate.hpAbove': 'здоровье выше',
+  'editor.predicate.class': 'класс',
+  'editor.predicate.skillTag': 'умеет',
+  'editor.predicate.appliesStatus': 'накладывает',
+  'editor.predicate.hasStatus': 'под эффектом',
+  'editor.predicate.attackType': 'тип атаки',
+  'editor.predicate.hpBelow.short': 'зд. <',
+  'editor.predicate.hpAbove.short': 'зд. >',
+
+  'editor.class.warrior': 'Воин',
+  'editor.class.mage': 'Маг',
+  'editor.class.support': 'Саппорт',
+  'editor.class.archer': 'Лучник',
+  'editor.class.warrior.lower': 'воин',
+  'editor.class.mage.lower': 'маг',
+  'editor.class.support.lower': 'саппорт',
+  'editor.class.archer.lower': 'лучник',
+
+  'editor.skillTag.heal': 'Лечить',
+  'editor.skillTag.buff': 'Усилять',
+  'editor.skillTag.debuff': 'Ослаблять',
+  'editor.skillTag.aoe': 'Бить по области',
+  'editor.skillTag.taunt': 'Провокация',
+  'editor.skillTag.dot': 'Наносить длительный урон',
+  'editor.skillTag.summon': 'Призывать',
+  'editor.skillTag.heal.lower': 'лечить',
+  'editor.skillTag.buff.lower': 'усилять',
+  'editor.skillTag.debuff.lower': 'ослаблять',
+  'editor.skillTag.aoe.lower': 'бить по области',
+  'editor.skillTag.taunt.lower': 'провокация',
+  'editor.skillTag.dot.lower': 'наносить длительный урон',
+  'editor.skillTag.summon.lower': 'призывать',
+
+  'editor.status.stun.lower': 'оглушение',
+  'editor.status.shield.lower': 'щит',
+  'editor.status.burn.lower': 'горение',
+  'editor.status.poison.lower': 'яд',
+  'editor.status.marked.lower': 'отметка',
+  'editor.status.rallied.lower': 'воодушевление',
+  'editor.status.regeneration.lower': 'регенерация',
+  'editor.status.weakened.lower': 'ослабление',
+  'editor.targetStatus.stun': 'оглушённый',
+  'editor.targetStatus.shield': 'со щитом',
+  'editor.targetStatus.burn': 'в огне',
+  'editor.targetStatus.poison': 'отравленный',
+  'editor.targetStatus.marked': 'отмеченный',
+  'editor.targetStatus.rallied': 'воодушевлённый',
+  'editor.targetStatus.regeneration': 'регенерирует',
+  'editor.targetStatus.weakened': 'ослаблен',
+
+  'editor.attackType.melee': 'Ближний бой',
+  'editor.attackType.ranged': 'Дальний бой',
+  'editor.attackType.magic': 'Магия',
+  'editor.attackType.melee.lower': 'ближний бой',
+  'editor.attackType.ranged.lower': 'дальний бой',
+  'editor.attackType.magic.lower': 'магия',
+
+  'editor.action.attackPriority': 'Атаковать приоритетную цель',
+  'editor.action.useSkill': 'Использовать приём',
+  'editor.action.switchTarget': 'Сменить цель',
+  'editor.action.wait': 'Ждать',
+  'editor.action.chooseSkill': '— выбрать приём —',
+  'editor.action.anyEnemy': 'Любой враг',
+  'editor.action.lowestHealth': 'Мин. здоровье',
+  'editor.action.highestHealth': 'Макс. здоровье',
+  'editor.action.anyEnemy.lower': 'любой враг',
+  'editor.action.lowestHealth.lower': 'мин. здоровье',
+  'editor.action.highestHealth.lower': 'макс. здоровье',
+
+  'editor.priorityType.enemyClass': 'Класс врага',
+  'editor.priorityType.skillTag': 'Умеет',
+  'editor.priorityType.statusEffect': 'Под эффектом',
+  'editor.priorityType.appliesStatus': 'Накладывает эффект',
+  'editor.priorityType.attackType': 'Тип атаки',
+  'editor.priorityType.targetPriority': 'Приоритет здоровья / любой',
+  'editor.priorityType.enemyName': 'Имя врага',
+
+  'editor.node.title': '⚡ Скрипт',
+  'editor.node.viewList': '≡ Список',
+  'editor.node.viewFlow': '⤷ Поток',
+  'editor.node.readonly': 'только просмотр',
+  'editor.node.hint': 'Приоритет атаки выбирает цель. Атака и боевые приёмы применяются к ней.',
+  'editor.node.addRule': '+ Добавить правило',
+  'editor.node.priorityTitle': 'ПРИОРИТЕТ АТАКИ',
+  'editor.node.legacyPreset': 'У героя старый пресет без P1/P2.',
+  'editor.node.enablePriority': 'Включить P1/P2',
+  'editor.node.rulePlaceholder': '✏ Название правила...',
+  'editor.node.if': 'ЕСЛИ',
+  'editor.node.and': 'И',
+  'editor.node.then': 'ТО',
+  'editor.node.addCondition': '+ Условие',
+  'editor.node.lockedSkillTitle': 'Приём больше не доступен для этого персонажа',
+  'editor.node.unlockUnavailable': 'Разблокировка недоступна',
+  'editor.node.indicator.notChecked': 'Не проверялось',
+  'editor.node.indicator.executed': 'Выполнено',
+  'editor.node.indicator.conditionMatched': 'Условие подошло',
+  'editor.node.indicator.conditionFalse': 'Условие ложно',
+
+  'editor.select.skillPlaceholder': '— приём —',
+  'editor.priority.add': '+ Добавить P',
+  'editor.arbitration.v3': 'За один тик герой выполняет одно действие. Все карточки проверяются независимо, затем выбирается одно действие и показываются причины отклонения остальных.',
+  'editor.arbitration.legacy': 'Старый формат: за тик срабатывает первая подходящая карточка в списке; цель уже выбрана приоритетами P1, P2...',
+  'editor.compat.title': 'СТАРЫЙ ФОРМАТ',
+  'editor.compat.v1.body': 'Старые правила со «Сменить цель» продолжают работать в прежнем порядке. Новый формат ниже не применяется автоматически.',
+  'editor.compat.v2.body': 'Этот старый скрипт сохраняет последовательную семантику. Новый формат ниже не применяется автоматически.',
+  'editor.compat.apply': 'Применить новый формат',
+
+  'editor.flow.emptyActions': 'Нет действий',
+  'editor.flow.emptyRules': 'Нет правил',
+  'editor.flow.if': 'ЕСЛИ',
+  'editor.flow.then': 'ТОГДА',
+  'editor.flow.yes': 'ДА',
+  'editor.flow.no': 'НЕТ',
+  'editor.flow.compat': 'Старый формат: правила выполняются по очереди',
+  'editor.flow.priority.pending': 'Цель: ждём первый расчёт приоритета.',
+  'editor.flow.rule.parallel': 'Все карточки проверяются независимо, выполняется одно действие за тик.',
+  'editor.flow.rule.legacy': 'Действие: старый режим берёт первую подходящую карточку.',
+  'editor.flow.priorityTitle': 'ПРИОРИТЕТ АТАКИ',
+  'editor.flow.priorityEmpty': 'Будет использован любой живой враг.',
+  'editor.flow.priorityStopped': 'Цель: скрипт остановлен.',
+  'editor.flow.priorityFallbackLabel': 'выбранный приоритет',
+  'editor.flow.priorityFallback': 'Цель: подходящий P не найден, fallback берёт любого живого врага',
+  'editor.flow.ruleStopped': 'Действие: скрипт остановлен.',
+  'editor.flow.ruleSelectedFallbackLabel': 'выбранная карточка',
+  'editor.flow.ruleNoExecutable': 'Действие: подошли {count}, но нет исполнимого действия.',
+  'editor.flow.ruleNoMatch': 'Действие: ни одна карточка пока не подошла.',
+  'editor.flow.rejectedTitle': 'Отклонённые кандидаты:',
+
+  'editor.arbitrationReason.selected': 'выбрано как основное действие',
+  'editor.arbitrationReason.waitFallback': 'ожидание: нет другого исполнимого действия',
+  'editor.arbitrationReason.skillUnavailable': 'приём недоступен',
+  'editor.arbitrationReason.skillCooldown': 'приём восстанавливается',
+  'editor.arbitrationReason.noTarget': 'нет валидной цели',
+  'editor.arbitrationReason.attackCooldown': 'базовая атака восстанавливается',
+  'editor.arbitrationReason.switchTargetUnsupported': 'смена цели тут не нужна — приоритеты заданы выше',
+  'editor.arbitrationReason.higherPriority': 'есть действие выше рангом',
+  'editor.arbitrationReason.sameRank': 'несколько действий подходят — выбрано первое по порядку',
+
+  'editor.analyzer.conditionMissingSkill': 'Условие про приём не выбрало конкретный приём.',
+  'editor.analyzer.actionMissingSkill': 'Действие "использовать приём" не выбрало конкретный приём.',
+  'editor.analyzer.switchTargetWarning': 'Цель выбирают приоритеты (P1, P2...), а не действие «Сменить цель». Это правило останется для старых скриптов.',
+  'editor.analyzer.anyEnemyNeedsPriority': 'Условие "любой враг ..." не выбирает цель для атаки. Добавь P1/P2 с таким же фокусом.',
+  'editor.analyzer.attackAnyEnemy.message': 'Если враг есть, можно атаковать выбранную приоритетами цель.',
+  'editor.analyzer.attackAnyEnemy.apply': 'Атаковать',
+  'editor.analyzer.missingAttackFallback.message': 'Нет запасной атаки на живого врага. Восстановление приёма может оставить героя без действия.',
+  'editor.analyzer.missingAttackFallback.apply': 'Атаковать любого врага',
+  'editor.analyzer.waitWithConcreteActions': 'Ожидание сработает, только если нет исполнимой атаки или приёма.',
+  'editor.analyzer.parallelActionConflict': 'Несколько правил с тем же условием хотят активное действие в один тик. Выберется одно, причина показана в бою.',
+
+  'editor.fail.noLivingEnemies': 'нет живых врагов',
+  'editor.fail.noClass': 'нет нужного класса',
+  'editor.fail.noSkillTag': 'нет с таким умением',
+  'editor.fail.noStatusSource': 'нет с таким эффектом',
+  'editor.fail.noStatus': 'нет под эффектом',
+  'editor.fail.noAttackType': 'нет с таким типом',
+  'editor.fail.conditionFalse': 'условие не выполнено',
+  'editor.fail.entityMissing': 'сущность не найдена',
+  'editor.fail.skillMissingParam': 'приём не выбран',
+  'editor.fail.skillNotFound': 'приём не найден',
+  'editor.fail.skillReady': 'приём готов',
+  'editor.fail.unknownPredicate': 'неизвестный предикат',
+  'editor.fail.noTarget': 'нет цели',
+  'editor.fail.targetNotFound': 'цель не найдена',
+  'editor.fail.targetDead': 'цель мертва',
+  'editor.fail.tagMissing': 'тег не выбран',
+  'editor.fail.statusMissing': 'эффект не выбран',
+  'editor.fail.notApplying': 'не накладывает',
+  'editor.fail.noEffect': 'нет эффекта',
+  'editor.fail.attackTypeMissing': 'тип не выбран',
+  'editor.fail.targetNoAttackType': 'нет типа атаки',
+  'editor.fail.noHealth': 'нет здоровья',
+
+  'hotkey.label.space.localized': 'Пробел',
+  'hotkey.action.basicAttack.label': 'Базовая атака',
+  'hotkey.action.basicAttack.short': 'атака',
+  'hotkey.action.targetCycle.label': 'Сменить цель',
+  'hotkey.action.targetCycle.short': 'цель',
+  'hotkey.action.targetClick.label': 'Выбрать цель кликом',
+  'hotkey.action.targetClick.short': 'цель',
+  'hotkey.action.targetClick.binding': 'клик',
+  'hotkey.action.allyClick.label': 'Выбрать союзника кликом',
+  'hotkey.action.allyClick.short': 'выбор',
+  'hotkey.action.allyClick.binding': 'клик по союзнику',
+  'hotkey.action.pause.label': 'Пауза/продолжить',
+  'hotkey.action.pause.short': 'пауза',
+  'hotkey.action.slowdown.label': 'Медленнее',
+  'hotkey.action.slowdown.short': 'медленнее',
+  'hotkey.action.speedup.label': 'Быстрее',
+  'hotkey.action.speedup.short': 'быстрее',
+  'hotkey.action.confirm.label': 'Подтвердить',
+  'hotkey.action.confirm.short': 'подтвердить',
+  'hotkey.hint.heroes': 'герои',
+  'hotkey.hint.skills': 'приёмы',
+  'hotkey.lesson.speed.title': 'Пауза и скорость боя',
+  'hotkey.lesson.speed.body': 'Удобно пересматривать, как работает твой скрипт.',
+  'hotkey.copy.pauseResume': 'пауза/продолжить на прежней скорости',
+  'hotkey.copy.switchHero': 'переключить героя',
+  'hotkey.copy.preciseShot': 'Точный выстрел',
+  'hotkey.copy.volley': 'Залп',
+
+  'battle.log.fallback.target': 'цель',
+  'battle.log.fallback.summon': 'Миньон',
+  'battle.log.skill.taunt': 'Провокация',
+  'battle.log.skill.preciseShot': 'Точный выстрел',
+  'battle.log.skill.volley': 'Залп',
+  'battle.log.skill.shrapnel': 'Осколки',
+  'battle.log.skill.firestorm': 'Огненный ливень',
+  'battle.log.skill.bloodCleave': 'Кровавый разлом',
 } as const;
 
 export type TextId = keyof typeof TEXTS;
@@ -306,6 +526,162 @@ const TEXT_FORMATTERS = {
     `${amount < 0 ? '-' : '+'}${Math.abs(amount)}с восстановление атаки`,
   'shell.partyStat': ({ label, value }: { label: string; value: number | string }) => `${label} ${value}`,
   'feedback.status.anon': ({ anonId }: { anonId: string }) => `anonId: ${anonId}`,
+  'editor.target.appliesStatus': ({ status }: { status: string }) =>
+    `Кто ${status.toLowerCase() === 'оглушение' ? 'оглушает' : `накладывает ${status.toLowerCase()}`}`,
+  'editor.target.skillTag': ({ tag }: { tag: string }) => `Умеет ${tag.toLowerCase()}`,
+  'editor.condition.skill': ({ skillName, predicate }: { skillName: string; predicate: string }) =>
+    `${skillName} ${predicate}`,
+  'editor.condition.generic': ({
+    subject,
+    predicate,
+    param,
+  }: {
+    subject: string;
+    predicate: string;
+    param?: string;
+  }) => `${subject} ${predicate}${param ? ` ${param}` : ''}`,
+  'editor.action.unknownSkill': ({ skillId }: { skillId: string }) => `Приём ${skillId}`,
+  'editor.action.target': ({ label }: { label: string }) => `Цель → ${label}`,
+  'editor.action.targetAppliesStatus': ({ status }: { status: string }) => `Цель → кто накладывает ${status}`,
+  'editor.action.targetSkillTag': ({ tag }: { tag: string }) => `Цель → умеет ${tag}`,
+  'editor.priority.label': ({ index, label }: { index: number; label: string }) => `P${index}: ${label}`,
+  'editor.compat.preview': ({
+    priorityCount,
+    ruleCount,
+    labels,
+  }: {
+    priorityCount: number;
+    ruleCount: number;
+    labels: string;
+  }) => `Новый формат: P-правил ${priorityCount}, карточек действий ${ruleCount}${labels ? `: ${labels}` : ''}.`,
+  'editor.flow.prioritySelected': ({ label, target }: { label: string; target?: string }) =>
+    `Цель: выбран ${label}${target ? ` → ${target}` : ''}.`,
+  'editor.flow.priorityFallbackTarget': ({ target }: { target?: string }) =>
+    `Цель: подходящий P не найден, fallback берёт любого живого врага${target ? ` → ${target}` : ''}.`,
+  'editor.flow.ruleSelected': ({
+    label,
+    reason,
+    matched,
+    rejected,
+  }: {
+    label: string;
+    reason?: string;
+    matched?: number;
+    rejected?: number;
+  }) => {
+    const reasonText = reason ? ` (${reason})` : '';
+    const matchedText = typeof matched === 'number' ? ` Подошли: ${matched}.` : '';
+    const rejectedText = rejected && rejected > 0 ? ` Отклонено: ${rejected}.` : '';
+    return `Действие: сработала карточка «${label}»${reasonText}.${matchedText}${rejectedText}`;
+  },
+  'editor.flow.ruleNoExecutable': ({ count }: { count: number }) =>
+    `Действие: подошли ${count}, но нет исполнимого действия.`,
+  'editor.flow.rejectedItem': ({ label, reason }: { label: string; reason: string }) => `«${label}»: ${reason}`,
+  'editor.node.rejectedReason': ({ reason }: { reason: string }) => `Подошло, но отклонено: ${reason}`,
+  'editor.node.conditionFalseReason': ({ reason }: { reason: string }) => `Условие ложно: ${reason}`,
+  'editor.analyzer.skillUnavailable': ({ skillName }: { skillName: string }) =>
+    `${skillName} недоступен этому герою.`,
+  'editor.analyzer.useReadySkill.message': ({ skillName }: { skillName: string }) =>
+    `Если проверяешь готовность, следующим шагом обычно используют ${skillName}.`,
+  'editor.analyzer.useSkill.apply': ({ skillName }: { skillName: string }) =>
+    `Использовать ${skillName}`,
+  'editor.analyzer.readyCondition.message': ({ skillName }: { skillName: string }) =>
+    `${skillName} лучше запускать только когда он готов.`,
+  'editor.analyzer.readyCondition.apply': ({ term, predicate }: { term: string; predicate: string }) =>
+    `Добавить "${term} ${predicate}"`,
+  'editor.analyzer.supportSkill.message': ({ skillName }: { skillName: string }) =>
+    `Для союзника с низким здоровьем подходит ${skillName}.`,
+  'editor.analyzer.attackSkill.message': ({ skillName }: { skillName: string }) =>
+    `${skillName} тоже подходит для живой цели, если приём готов.`,
+  'editor.analyzer.useSkillWithoutReady': ({ skillName }: { skillName: string }) =>
+    `${skillName} может уступить другому действию, пока приём восстанавливается. Добавь условие «приём готов».`,
+  'editor.fail.hpBelow': ({ percentage }: { percentage: number }) => `нет цели со здоровьем < ${percentage}%`,
+  'editor.fail.hpAbove': ({ percentage }: { percentage: number }) => `нет цели со здоровьем > ${percentage}%`,
+  'editor.fail.cooldown': ({ seconds }: { seconds: string }) => `восстановление ${seconds}с`,
+  'editor.fail.healthGte': ({ current, target }: { current: number; target: number }) => `здоровье ${current}% ≥ ${target}%`,
+  'editor.fail.healthLte': ({ current, target }: { current: number; target: number }) => `здоровье ${current}% ≤ ${target}%`,
+  'editor.fail.classActual': ({ actual }: { actual: string }) => `класс: ${actual}`,
+  'editor.fail.attackTypeActual': ({ actual }: { actual: string }) => `атака: ${actual}`,
+  'hotkey.hint.fragment': ({ binding, label }: { binding: string; label: string }) => `${binding} — ${label}`,
+  'hotkey.hint.target': ({ cycle, click, label }: { cycle: string; click: string; label: string }) =>
+    `${cycle} / ${click} — ${label}`,
+  'hotkey.lesson.speed.pause': ({ binding, label }: { binding: string; label: string }) =>
+    `${binding} — ${label}.`,
+  'hotkey.lesson.speed.controls': ({
+    slowdownBinding,
+    slowdownLabel,
+    speedupBinding,
+    speedupLabel,
+  }: {
+    slowdownBinding: string;
+    slowdownLabel: string;
+    speedupBinding: string;
+    speedupLabel: string;
+  }) => `${slowdownBinding} — ${slowdownLabel}, ${speedupBinding} — ${speedupLabel}.`,
+  'hotkey.tooltip.firstBattle': ({
+    basicAttack,
+    targetCycle,
+    firstSkill,
+    secondSkill,
+  }: {
+    basicAttack: string;
+    targetCycle: string;
+    firstSkill: string;
+    secondSkill: string;
+  }) => `Нажми [${basicAttack}] для атаки. [${targetCycle}] — сменить цель, [${firstSkill}][${secondSkill}] — приёмы.`,
+  'hotkey.tooltip.healerTarget': ({
+    targetCycle,
+    targetClick,
+    hint,
+  }: {
+    targetCycle: string;
+    targetClick: string;
+    hint: string;
+  }) => `Нажми ${targetCycle} или ${targetClick} по Лекарю, чтобы выбранный герой бил нужную цель. ${hint}.`,
+  'hotkey.confirmHint': ({ binding }: { binding: string }) =>
+    `Пауза на вдох. Нажми ${binding}, если хочешь сразу посмотреть итоги.`,
+  'battle.log.damage': ({
+    actor,
+    target,
+    amount,
+  }: {
+    actor: string;
+    target: string;
+    amount: number;
+  }) => `${actor} → ${target}: ${amount} урона`,
+  'battle.log.skillDamage': ({
+    actor,
+    skill,
+    target,
+    amount,
+  }: {
+    actor: string;
+    skill: string;
+    target: string;
+    amount: number;
+  }) => `${actor}: ${skill} → ${target}: ${amount} урона`,
+  'battle.log.heal': ({
+    actor,
+    target,
+    amount,
+  }: {
+    actor: string;
+    target: string;
+    amount: number;
+  }) => `${actor} лечит ${target}: +${amount} здоровья`,
+  'battle.log.skillTarget': ({ actor, skill, target }: { actor: string; skill: string; target: string }) =>
+    `${actor}: ${skill} → ${target}`,
+  'battle.log.skillNamed': ({ actor, skill }: { actor: string; skill: string }) => `${actor}: ${skill}`,
+  'battle.log.phaseChange': ({ actor, phase }: { actor: string; phase: string }) =>
+    `${actor} меняет фазу: ${phase}`,
+  'battle.log.cover': ({ actor, target }: { actor: string; target: string }) => `${actor} прикрывает ${target}`,
+  'battle.log.death': ({ target }: { target: string }) => `${target} погиб`,
+  'battle.log.mark': ({ actor }: { actor: string }) => `${actor} отмечает цель`,
+  'battle.log.shield': ({ actor, target }: { actor: string; target: string }) =>
+    `${actor} накладывает щит на ${target}`,
+  'battle.log.coverReady': ({ actor, target }: { actor: string; target: string }) =>
+    `${actor} готов прикрыть ${target}`,
+  'battle.log.weaken': ({ actor }: { actor: string }) => `${actor} ослабляет цель`,
 } as const;
 
 type TextFormatId = keyof typeof TEXT_FORMATTERS;

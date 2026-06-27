@@ -11,7 +11,7 @@ import { combatLog } from './combatLog';
 import { combatStats } from './combatStats';
 import { getUnlockHint, getUnlockedSkills, isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
 import { roster } from './roster';
-import { text } from '../content/texts';
+import { text, textf } from '../content/texts';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
@@ -341,11 +341,11 @@ export function getCharacterSkillDefs(charId: string): SkillDef[] {
 // ── Варианты UI ──────────────────────────────────────────────────────────────
 
 export const SUBJECT_OPTIONS: Array<{ value: ConditionSubject; label: string }> = [
-  { value: 'skill',         label: 'Скилл' },
-  { value: 'current_enemy', label: 'Текущий враг' },
-  { value: 'any_enemy',     label: 'Любой враг' },
-  { value: 'ally',          label: 'Союзник' },
-  { value: 'self',          label: 'Я' },
+  { value: 'skill',         label: text('editor.subject.skill') },
+  { value: 'current_enemy', label: text('editor.subject.currentEnemy') },
+  { value: 'any_enemy',     label: text('editor.subject.anyEnemy') },
+  { value: 'ally',          label: text('editor.subject.ally') },
+  { value: 'self',          label: text('editor.subject.self') },
 ];
 
 export const PREDICATES_FOR_SUBJECT: Record<
@@ -353,95 +353,95 @@ export const PREDICATES_FOR_SUBJECT: Record<
   Array<{ value: ConditionPredicate; label: string }>
 > = {
   skill: [
-    { value: 'is_ready',       label: 'готов' },
-    { value: 'is_recharging',  label: 'перезаряжается' },
+    { value: 'is_ready',       label: text('editor.predicate.ready') },
+    { value: 'is_recharging',  label: text('editor.predicate.recharging') },
   ],
   current_enemy: [
-    { value: 'exists',           label: 'существует' },
-    { value: 'hp_below',         label: 'HP ниже' },
-    { value: 'hp_above',         label: 'HP выше' },
-    { value: 'has_class',        label: 'класс' },
-    { value: 'has_skill_tag',    label: 'умеет' },
-    { value: 'applies_status',   label: 'накладывает' },
-    { value: 'has_status',       label: 'под эффектом' },
-    { value: 'has_attack_type',  label: 'тип атаки' },
+    { value: 'exists',           label: text('editor.predicate.exists') },
+    { value: 'hp_below',         label: text('editor.predicate.hpBelow') },
+    { value: 'hp_above',         label: text('editor.predicate.hpAbove') },
+    { value: 'has_class',        label: text('editor.predicate.class') },
+    { value: 'has_skill_tag',    label: text('editor.predicate.skillTag') },
+    { value: 'applies_status',   label: text('editor.predicate.appliesStatus') },
+    { value: 'has_status',       label: text('editor.predicate.hasStatus') },
+    { value: 'has_attack_type',  label: text('editor.predicate.attackType') },
   ],
   any_enemy: [
-    { value: 'exists',           label: 'существует' },
-    { value: 'hp_below',         label: 'HP ниже' },
-    { value: 'has_class',        label: 'класс' },
-    { value: 'has_skill_tag',    label: 'умеет' },
-    { value: 'applies_status',   label: 'накладывает' },
-    { value: 'has_status',       label: 'под эффектом' },
-    { value: 'has_attack_type',  label: 'тип атаки' },
+    { value: 'exists',           label: text('editor.predicate.exists') },
+    { value: 'hp_below',         label: text('editor.predicate.hpBelow') },
+    { value: 'has_class',        label: text('editor.predicate.class') },
+    { value: 'has_skill_tag',    label: text('editor.predicate.skillTag') },
+    { value: 'applies_status',   label: text('editor.predicate.appliesStatus') },
+    { value: 'has_status',       label: text('editor.predicate.hasStatus') },
+    { value: 'has_attack_type',  label: text('editor.predicate.attackType') },
   ],
   ally:  [
-    { value: 'hp_below',   label: 'HP ниже' },
-    { value: 'hp_above',   label: 'HP выше' },
-    { value: 'has_status', label: 'под эффектом' },
+    { value: 'hp_below',   label: text('editor.predicate.hpBelow') },
+    { value: 'hp_above',   label: text('editor.predicate.hpAbove') },
+    { value: 'has_status', label: text('editor.predicate.hasStatus') },
   ],
   self:  [
-    { value: 'hp_below',   label: 'HP ниже' },
-    { value: 'hp_above',   label: 'HP выше' },
-    { value: 'has_status', label: 'под эффектом' },
+    { value: 'hp_below',   label: text('editor.predicate.hpBelow') },
+    { value: 'hp_above',   label: text('editor.predicate.hpAbove') },
+    { value: 'has_status', label: text('editor.predicate.hasStatus') },
   ],
 };
 
 export const CLASS_OPTIONS: Array<{ value: CharacterClass; label: string }> = [
-  { value: 'warrior', label: 'Воин' },
-  { value: 'mage',    label: 'Маг' },
-  { value: 'support', label: 'Саппорт' },
-  { value: 'archer',  label: 'Лучник' },
+  { value: 'warrior', label: text('editor.class.warrior') },
+  { value: 'mage',    label: text('editor.class.mage') },
+  { value: 'support', label: text('editor.class.support') },
+  { value: 'archer',  label: text('editor.class.archer') },
 ];
 
 export const ACTION_TYPE_OPTIONS: Array<{ value: ActionType; label: string }> = [
-  { value: 'attack',        label: 'Атаковать приоритетную цель' },
-  { value: 'use_skill',     label: 'Использовать скилл' },
-  { value: 'switch_target', label: 'Сменить цель' },
-  { value: 'wait',          label: 'Ждать' },
+  { value: 'attack',        label: text('editor.action.attackPriority') },
+  { value: 'use_skill',     label: text('editor.action.useSkill') },
+  { value: 'switch_target', label: text('editor.action.switchTarget') },
+  { value: 'wait',          label: text('editor.action.wait') },
 ];
 
 const BASE_SWITCH_TARGET_PARAM_OPTIONS: Array<{ key: string; label: string; param: ActionParam }> = [
-  { key: 'any',        label: 'Любой враг', param: { type: 'target_priority', value: 'any' } },
-  { key: 'lowest_hp',  label: 'Мин. HP',  param: { type: 'target_priority', value: 'lowest_hp' } },
-  { key: 'highest_hp', label: 'Макс. HP', param: { type: 'target_priority', value: 'highest_hp' } },
-  { key: 'warrior',    label: 'Воин',     param: { type: 'enemy_class',     value: 'warrior' } },
-  { key: 'mage',       label: 'Маг',      param: { type: 'enemy_class',     value: 'mage' } },
-  { key: 'support',    label: 'Саппорт',  param: { type: 'enemy_class',     value: 'support' } },
-  { key: 'archer',     label: 'Лучник',   param: { type: 'enemy_class',     value: 'archer' } },
+  { key: 'any',        label: text('editor.action.anyEnemy'),      param: { type: 'target_priority', value: 'any' } },
+  { key: 'lowest_hp',  label: text('editor.action.lowestHealth'),  param: { type: 'target_priority', value: 'lowest_hp' } },
+  { key: 'highest_hp', label: text('editor.action.highestHealth'), param: { type: 'target_priority', value: 'highest_hp' } },
+  { key: 'warrior',    label: text('editor.class.warrior'),        param: { type: 'enemy_class',     value: 'warrior' } },
+  { key: 'mage',       label: text('editor.class.mage'),           param: { type: 'enemy_class',     value: 'mage' } },
+  { key: 'support',    label: text('editor.class.support'),        param: { type: 'enemy_class',     value: 'support' } },
+  { key: 'archer',     label: text('editor.class.archer'),         param: { type: 'enemy_class',     value: 'archer' } },
 ];
 
 export const TARGET_PRIORITY_TYPE_OPTIONS: Array<{ value: TargetPrioritySelectorType; label: string }> = [
-  { value: 'enemy_class', label: 'Класс врага' },
-  { value: 'skill_tag', label: 'Умеет' },
-  { value: 'status_effect', label: 'Под эффектом' },
-  { value: 'applies_status', label: 'Накладывает эффект' },
-  { value: 'attack_type', label: 'Тип атаки' },
-  { value: 'target_priority', label: 'Приоритет HP / любой' },
-  { value: 'enemy_name', label: 'Имя врага' },
+  { value: 'enemy_class', label: text('editor.priorityType.enemyClass') },
+  { value: 'skill_tag', label: text('editor.priorityType.skillTag') },
+  { value: 'status_effect', label: text('editor.priorityType.statusEffect') },
+  { value: 'applies_status', label: text('editor.priorityType.appliesStatus') },
+  { value: 'attack_type', label: text('editor.priorityType.attackType') },
+  { value: 'target_priority', label: text('editor.priorityType.targetPriority') },
+  { value: 'enemy_name', label: text('editor.priorityType.enemyName') },
 ];
 
 export const PERCENTAGE_OPTIONS = [100, 75, 50, 30, 20];
 
 export const SKILL_TAG_OPTIONS: Array<{ value: SkillTag; label: string }> = [
-  { value: 'heal',   label: 'Лечить' },
-  { value: 'buff',   label: 'Усилять' },
-  { value: 'debuff', label: 'Ослаблять' },
-  { value: 'aoe',    label: 'AoE' },
-  { value: 'taunt',  label: 'Провокация' },
-  { value: 'dot',    label: 'DoT' },
-  { value: 'summon', label: 'Призывать' },
+  { value: 'heal',   label: text('editor.skillTag.heal') },
+  { value: 'buff',   label: text('editor.skillTag.buff') },
+  { value: 'debuff', label: text('editor.skillTag.debuff') },
+  { value: 'aoe',    label: text('editor.skillTag.aoe') },
+  { value: 'taunt',  label: text('editor.skillTag.taunt') },
+  { value: 'dot',    label: text('editor.skillTag.dot') },
+  { value: 'summon', label: text('editor.skillTag.summon') },
 ];
 
 export const STATUS_EFFECT_OPTIONS: Array<{ value: StatusEffect; label: string }> = [
-  { value: 'stun',   label: 'Оглушение' },
-  { value: 'shield', label: 'Щит' },
-  { value: 'burn',   label: 'Горение' },
-  { value: 'poison', label: 'Яд' },
-  { value: 'marked', label: 'Отметка' },
-  { value: 'rallied', label: 'Воодушевление' },
-  { value: 'regeneration', label: 'Регенерация' },
-  { value: 'weakened', label: 'Ослабление' },
+  { value: 'stun',   label: text('status.stun.label') },
+  { value: 'shield', label: text('status.shield.label') },
+  { value: 'burn',   label: text('status.burn.label') },
+  { value: 'poison', label: text('status.poison.label') },
+  { value: 'marked', label: text('status.marked.label') },
+  { value: 'rallied', label: text('status.rallied.label') },
+  { value: 'regeneration', label: text('status.regeneration.label') },
+  { value: 'weakened', label: text('status.weakened.label') },
 ];
 
 export const APPLIED_STATUS_OPTIONS = STATUS_EFFECT_OPTIONS.filter(option =>
@@ -452,44 +452,54 @@ export const APPLIED_STATUS_OPTIONS = STATUS_EFFECT_OPTIONS.filter(option =>
 );
 
 export const ATTACK_TYPE_OPTIONS: Array<{ value: AttackType; label: string }> = [
-  { value: 'melee',  label: 'Ближний бой' },
-  { value: 'ranged', label: 'Дальний бой' },
-  { value: 'magic',  label: 'Магия' },
+  { value: 'melee',  label: text('editor.attackType.melee') },
+  { value: 'ranged', label: text('editor.attackType.ranged') },
+  { value: 'magic',  label: text('editor.attackType.magic') },
 ];
 
 const CLASS_LABELS: Record<CharacterClass, string> = {
-  warrior: 'воин', mage: 'маг', support: 'саппорт', archer: 'лучник',
+  warrior: text('editor.class.warrior.lower'),
+  mage: text('editor.class.mage.lower'),
+  support: text('editor.class.support.lower'),
+  archer: text('editor.class.archer.lower'),
 };
 
 const TAG_LABELS: Record<SkillTag, string> = {
-  heal: 'лечить', buff: 'усилять', debuff: 'ослаблять',
-  aoe: 'AoE', taunt: 'провокация', dot: 'DoT', summon: 'призывать',
+  heal: text('editor.skillTag.heal.lower'),
+  buff: text('editor.skillTag.buff.lower'),
+  debuff: text('editor.skillTag.debuff.lower'),
+  aoe: text('editor.skillTag.aoe.lower'),
+  taunt: text('editor.skillTag.taunt.lower'),
+  dot: text('editor.skillTag.dot.lower'),
+  summon: text('editor.skillTag.summon.lower'),
 };
 
 const STATUS_LABELS: Record<StatusEffect, string> = {
-  stun: 'оглушение',
-  shield: 'щит',
-  burn: 'горение',
-  poison: 'яд',
-  marked: 'отметка',
-  rallied: 'воодушевление',
-  regeneration: 'регенерация',
-  weakened: 'ослабление',
+  stun: text('editor.status.stun.lower'),
+  shield: text('editor.status.shield.lower'),
+  burn: text('editor.status.burn.lower'),
+  poison: text('editor.status.poison.lower'),
+  marked: text('editor.status.marked.lower'),
+  rallied: text('editor.status.rallied.lower'),
+  regeneration: text('editor.status.regeneration.lower'),
+  weakened: text('editor.status.weakened.lower'),
 };
 
 const TARGET_STATUS_LABELS: Record<StatusEffect, string> = {
-  stun: 'оглушённый',
-  shield: 'со щитом',
-  burn: 'в огне',
-  poison: 'отравленный',
-  marked: 'отмеченный',
-  rallied: 'воодушевлённый',
-  regeneration: 'регенерирует',
-  weakened: 'ослаблен',
+  stun: text('editor.targetStatus.stun'),
+  shield: text('editor.targetStatus.shield'),
+  burn: text('editor.targetStatus.burn'),
+  poison: text('editor.targetStatus.poison'),
+  marked: text('editor.targetStatus.marked'),
+  rallied: text('editor.targetStatus.rallied'),
+  regeneration: text('editor.targetStatus.regeneration'),
+  weakened: text('editor.targetStatus.weakened'),
 };
 
 const ATTACK_TYPE_LABELS: Record<AttackType, string> = {
-  melee: 'ближний бой', ranged: 'дальний бой', magic: 'магия',
+  melee: text('editor.attackType.melee.lower'),
+  ranged: text('editor.attackType.ranged.lower'),
+  magic: text('editor.attackType.magic.lower'),
 };
 
 export function getSwitchTargetParamOptions(enemyNames: string[] = []): Array<{ key: string; label: string; param: ActionParam }> {
@@ -504,7 +514,7 @@ export function getSwitchTargetParamOptions(enemyNames: string[] = []): Array<{ 
     ...enemyNameOptions,
     ...APPLIED_STATUS_OPTIONS.map((status) => ({
       key: `applies_status:${status.value}`,
-      label: `Кто ${status.label.toLowerCase() === 'оглушение' ? 'оглушает' : `накладывает ${status.label.toLowerCase()}`}`,
+      label: textf('editor.target.appliesStatus', { status: status.label }),
       param: { type: 'applies_status', value: status.value } as ActionParam,
     })),
     ...ATTACK_TYPE_OPTIONS.map((attackType) => ({
@@ -514,7 +524,7 @@ export function getSwitchTargetParamOptions(enemyNames: string[] = []): Array<{ 
     })),
     ...SKILL_TAG_OPTIONS.map((tag) => ({
       key: `skill_tag:${tag.value}`,
-      label: `Умеет ${tag.label.toLowerCase()}`,
+      label: textf('editor.target.skillTag', { tag: tag.label }),
       param: { type: 'skill_tag', value: tag.value } as ActionParam,
     })),
     ...APPLIED_STATUS_OPTIONS.map((status) => ({
@@ -580,7 +590,7 @@ export function getConditionStatusOptions(charId: string, subject: ConditionSubj
       value: option.value,
       label: option.label,
       disabled: true,
-      title: getUnlockHint(charId, requirement.key) ?? 'Разблокировка недоступна',
+      title: getUnlockHint(charId, requirement.key) ?? text('editor.node.unlockUnavailable'),
     };
   });
 }
@@ -593,11 +603,20 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
     const skills = getCharacterSkillDefs(charId ?? '');
     const def = skills.find(s => s.id === skillId);
     const name = def ? `${def.icon} ${def.name}` : (skillId || '?');
-    return `${name} ${cond.predicate === 'is_recharging' ? 'перезаряжается' : 'готов'}`;
+    return textf('editor.condition.skill', {
+      skillName: name,
+      predicate: cond.predicate === 'is_recharging'
+        ? text('editor.predicate.recharging')
+        : text('editor.predicate.ready'),
+    });
   }
 
   const subjLabels: Record<ConditionSubject, string> = {
-    current_enemy: 'Тек. враг', any_enemy: 'Любой враг', ally: 'Союзник', self: 'Я', skill: 'Скилл',
+    current_enemy: text('editor.subject.currentEnemy.short'),
+    any_enemy: text('editor.subject.anyEnemy'),
+    ally: text('editor.subject.ally'),
+    self: text('editor.subject.self'),
+    skill: text('editor.subject.skill'),
   };
   const subjLabel = subjLabels[cond.subject] ?? cond.subject;
 
@@ -609,48 +628,63 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
   else if (cond.param?.type === 'attack_type') paramLabel = ATTACK_TYPE_LABELS[cond.param.value] ?? cond.param.value;
 
   const predLabels: Record<ConditionPredicate, string> = {
-    is_ready: 'готов', is_recharging: 'перезаряжается', exists: 'существует', has_class: 'класс',
-    hp_below: 'HP <', hp_above: 'HP >', has_skill_tag: 'умеет', applies_status: 'накладывает',
-    has_status: 'под эффектом', has_attack_type: 'тип атаки',
+    is_ready: text('editor.predicate.ready'),
+    is_recharging: text('editor.predicate.recharging'),
+    exists: text('editor.predicate.exists'),
+    has_class: text('editor.predicate.class'),
+    hp_below: text('editor.predicate.hpBelow.short'),
+    hp_above: text('editor.predicate.hpAbove.short'),
+    has_skill_tag: text('editor.predicate.skillTag'),
+    applies_status: text('editor.predicate.appliesStatus'),
+    has_status: text('editor.predicate.hasStatus'),
+    has_attack_type: text('editor.predicate.attackType'),
   };
   const predLabel = predLabels[cond.predicate] ?? cond.predicate;
 
-  return `${subjLabel} ${predLabel}${paramLabel ? ' ' + paramLabel : ''}`;
+  return textf('editor.condition.generic', { subject: subjLabel, predicate: predLabel, param: paramLabel });
 }
 
 export function getActionLabel(action: ActionBlock, charId?: string): string {
   switch (action.type) {
-    case 'attack': return 'Атаковать приоритетную цель';
-    case 'wait':   return 'Ждать';
+    case 'attack': return text('editor.action.attackPriority');
+    case 'wait':   return text('editor.action.wait');
     case 'use_skill': {
       const skillId = action.param?.type === 'skill_id' ? action.param.value : '';
       const def = getCharacterSkillDefs(charId ?? '').find(s => s.id === skillId);
-      return def ? `${def.icon} ${def.name}` : (skillId ? `Скилл ${skillId}` : '— выбрать скилл —');
+      return def ? `${def.icon} ${def.name}` : (skillId
+        ? textf('editor.action.unknownSkill', { skillId })
+        : text('editor.action.chooseSkill'));
     }
     case 'switch_target': {
       if (action.param?.type === 'target_priority') {
-        if (action.param.value === 'any') return 'Цель → любой враг';
-        return action.param.value === 'lowest_hp' ? 'Цель → Мин. HP' : 'Цель → Макс. HP';
+        if (action.param.value === 'any') {
+          return textf('editor.action.target', { label: text('editor.action.anyEnemy.lower') });
+        }
+        return textf('editor.action.target', {
+          label: action.param.value === 'lowest_hp'
+            ? text('editor.action.lowestHealth')
+            : text('editor.action.highestHealth'),
+        });
       }
       if (action.param?.type === 'enemy_class') {
-        return `Цель → ${CLASS_LABELS[action.param.value] ?? action.param.value}`;
+        return textf('editor.action.target', { label: CLASS_LABELS[action.param.value] ?? action.param.value });
       }
       if (action.param?.type === 'enemy_name') {
-        return `Цель → ${action.param.value}`;
+        return textf('editor.action.target', { label: action.param.value });
       }
       if (action.param?.type === 'applies_status') {
-        return `Цель → кто накладывает ${STATUS_LABELS[action.param.value] ?? action.param.value}`;
+        return textf('editor.action.targetAppliesStatus', { status: STATUS_LABELS[action.param.value] ?? action.param.value });
       }
       if (action.param?.type === 'attack_type') {
-        return `Цель → ${ATTACK_TYPE_LABELS[action.param.value] ?? action.param.value}`;
+        return textf('editor.action.target', { label: ATTACK_TYPE_LABELS[action.param.value] ?? action.param.value });
       }
       if (action.param?.type === 'skill_tag') {
-        return `Цель → умеет ${TAG_LABELS[action.param.value] ?? action.param.value}`;
+        return textf('editor.action.targetSkillTag', { tag: TAG_LABELS[action.param.value] ?? action.param.value });
       }
       if (action.param?.type === 'status_effect') {
-        return `Цель → ${TARGET_STATUS_LABELS[action.param.value] ?? action.param.value}`;
+        return textf('editor.action.target', { label: TARGET_STATUS_LABELS[action.param.value] ?? action.param.value });
       }
-      return 'Сменить цель';
+      return text('editor.action.switchTarget');
     }
   }
 }
@@ -665,8 +699,10 @@ export function getTargetPrioritySelectorLabel(
   if (selector.type === 'applies_status') return `накладывает ${STATUS_LABELS[selector.value] ?? selector.value}`;
   if (selector.type === 'attack_type') return ATTACK_TYPE_LABELS[selector.value] ?? selector.value;
   if (selector.type === 'enemy_name') return enemyNames.includes(selector.value) ? selector.value : selector.value;
-  if (selector.value === 'any') return 'любой враг';
-  return selector.value === 'lowest_hp' ? 'мин. HP' : 'макс. HP';
+  if (selector.value === 'any') return text('editor.action.anyEnemy.lower');
+  return selector.value === 'lowest_hp'
+    ? text('editor.action.lowestHealth.lower')
+    : text('editor.action.highestHealth.lower');
 }
 
 export function getTargetPriorityLabel(
@@ -674,7 +710,10 @@ export function getTargetPriorityLabel(
   index: number,
   enemyNames: string[] = [],
 ): string {
-  return priority.label?.trim() || `P${index + 1}: ${getTargetPrioritySelectorLabel(priority.selector, enemyNames)}`;
+  return priority.label?.trim() || textf('editor.priority.label', {
+    index: index + 1,
+    label: getTargetPrioritySelectorLabel(priority.selector, enemyNames),
+  });
 }
 
 export function getDefaultTargetPrioritySelector(type: TargetPrioritySelectorType = 'enemy_class'): TargetPrioritySelector {
@@ -1302,14 +1341,17 @@ class ScriptEngine {
   }
 
   private anyEnemyFailReason(cond: ConditionBlock): string {
-    if (cond.predicate === 'exists') return 'нет живых врагов';
-    if (cond.predicate === 'hp_below') { const pct = cond.param?.type === 'percentage' ? cond.param.value : 50; return `нет с HP < ${pct}%`; }
-    if (cond.predicate === 'has_class') return 'нет нужного класса';
-    if (cond.predicate === 'has_skill_tag') return 'нет с таким умением';
-    if (cond.predicate === 'applies_status') return 'нет с таким эффектом';
-    if (cond.predicate === 'has_status') return 'нет под эффектом';
-    if (cond.predicate === 'has_attack_type') return 'нет с таким типом';
-    return 'условие не выполнено';
+    if (cond.predicate === 'exists') return text('editor.fail.noLivingEnemies');
+    if (cond.predicate === 'hp_below') {
+      const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
+      return textf('editor.fail.hpBelow', { percentage: pct });
+    }
+    if (cond.predicate === 'has_class') return text('editor.fail.noClass');
+    if (cond.predicate === 'has_skill_tag') return text('editor.fail.noSkillTag');
+    if (cond.predicate === 'applies_status') return text('editor.fail.noStatusSource');
+    if (cond.predicate === 'has_status') return text('editor.fail.noStatus');
+    if (cond.predicate === 'has_attack_type') return text('editor.fail.noAttackType');
+    return text('editor.fail.conditionFalse');
   }
 
   private checkConditionDetailed(entityId: string, cond: ConditionBlock): { met: boolean; reason: string | null } {
@@ -1317,74 +1359,74 @@ class ScriptEngine {
     const fail = (reason: string): { met: boolean; reason: string | null } => ({ met: false, reason });
 
     const entity = ecs.getEntity(entityId);
-    if (!entity) return fail('сущность не найдена');
+    if (!entity) return fail(text('editor.fail.entityMissing'));
 
     switch (cond.subject) {
       case 'skill': {
         const skillId = cond.param?.type === 'skill_id' ? cond.param.value : null;
-        if (!skillId) return fail('скилл не выбран');
+        if (!skillId) return fail(text('editor.fail.skillMissingParam'));
         const skillCooldown = getEntitySkillCooldown(entity, skillId);
-        if (!skillCooldown) return fail('скилл не найден');
+        if (!skillCooldown) return fail(text('editor.fail.skillNotFound'));
         if (cond.predicate === 'is_ready') {
-          return skillCooldown.currentCd <= 0 ? ok() : fail(`КД ${skillCooldown.currentCd.toFixed(1)}с`);
+          return skillCooldown.currentCd <= 0 ? ok() : fail(textf('editor.fail.cooldown', { seconds: skillCooldown.currentCd.toFixed(1) }));
         }
         if (cond.predicate === 'is_recharging') {
-          return skillCooldown.currentCd > 0 ? ok() : fail('скилл готов');
+          return skillCooldown.currentCd > 0 ? ok() : fail(text('editor.fail.skillReady'));
         }
-        return fail('неизвестный предикат');
+        return fail(text('editor.fail.unknownPredicate'));
       }
 
       case 'current_enemy': {
         const tc = ecs.getComponent<TargetComponent>(entity, 'target');
         const targetId = tc?.targetId;
-        if (!targetId) return fail('нет цели');
+        if (!targetId) return fail(text('editor.fail.noTarget'));
         const target = ecs.getEntity(targetId);
-        if (!target) return fail('цель не найдена');
+        if (!target) return fail(text('editor.fail.targetNotFound'));
         const hp = ecs.getComponent<HealthComponent>(target, 'health');
-        if (!hp || hp.current <= 0) return fail('цель мертва');
+        if (!hp || hp.current <= 0) return fail(text('editor.fail.targetDead'));
 
         if (cond.predicate === 'exists') return ok();
         if (cond.predicate === 'hp_below') {
           const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
           const cur = Math.round((hp.current / hp.max) * 100);
-          return cur < pct ? ok() : fail(`HP ${cur}% ≥ ${pct}%`);
+          return cur < pct ? ok() : fail(textf('editor.fail.healthGte', { current: cur, target: pct }));
         }
         if (cond.predicate === 'hp_above') {
           const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
           const cur = Math.round((hp.current / hp.max) * 100);
-          return cur > pct ? ok() : fail(`HP ${cur}% ≤ ${pct}%`);
+          return cur > pct ? ok() : fail(textf('editor.fail.healthLte', { current: cur, target: pct }));
         }
         if (cond.predicate === 'has_class') {
           const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
           const cc = ecs.getComponent<CharacterClassComponent>(target, 'characterClass');
-          return cc?.characterClass === cls ? ok() : fail(`класс: ${cc?.characterClass ?? '?'}`);
+          return cc?.characterClass === cls ? ok() : fail(textf('editor.fail.classActual', { actual: cc?.characterClass ?? '?' }));
         }
         if (cond.predicate === 'has_skill_tag') {
           const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
-          if (!tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return fail('тег не выбран'); }
+          if (!tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return fail(text('editor.fail.tagMissing')); }
           const skill = ecs.getComponent<SkillComponent>(target, 'skill');
-          return (skill?.tags?.includes(tag) ?? false) ? ok() : fail('нет умения');
+          return (skill?.tags?.includes(tag) ?? false) ? ok() : fail(text('editor.fail.noSkillTag'));
         }
         if (cond.predicate === 'applies_status') {
           const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
-          if (!statusVal) { console.warn('[script] applies_status: status_effect param is missing'); return fail('эффект не выбран'); }
+          if (!statusVal) { console.warn('[script] applies_status: status_effect param is missing'); return fail(text('editor.fail.statusMissing')); }
           const skill = ecs.getComponent<SkillComponent>(target, 'skill');
-          return enemyAppliesStatus(skill, statusVal) ? ok() : fail('не накладывает');
+          return enemyAppliesStatus(skill, statusVal) ? ok() : fail(text('editor.fail.notApplying'));
         }
         if (cond.predicate === 'has_status') {
           const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
-          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
+          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail(text('editor.fail.statusMissing')); }
           const se = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
-          return enemyHasStatus(se, statusVal) ? ok() : fail('нет эффекта');
+          return enemyHasStatus(se, statusVal) ? ok() : fail(text('editor.fail.noEffect'));
         }
         if (cond.predicate === 'has_attack_type') {
           const at = cond.param?.type === 'attack_type' ? cond.param.value : null;
-          if (!at) { console.warn('[script] has_attack_type: attack_type param is missing'); return fail('тип не выбран'); }
+          if (!at) { console.warn('[script] has_attack_type: attack_type param is missing'); return fail(text('editor.fail.attackTypeMissing')); }
           const cc = ecs.getComponent<CharacterClassComponent>(target, 'characterClass');
-          if (!cc) { console.warn(`[script] has_attack_type: target ${targetId} has no characterClass component`); return fail('нет типа атаки'); }
-          return cc.attackType === at ? ok() : fail(`атака: ${cc.attackType ?? '?'}`);
+          if (!cc) { console.warn(`[script] has_attack_type: target ${targetId} has no characterClass component`); return fail(text('editor.fail.targetNoAttackType')); }
+          return cc.attackType === at ? ok() : fail(textf('editor.fail.attackTypeActual', { actual: cc.attackType ?? '?' }));
         }
-        return fail('неизвестный предикат');
+        return fail(text('editor.fail.unknownPredicate'));
       }
 
       case 'any_enemy': {
@@ -1393,10 +1435,10 @@ class ScriptEngine {
         const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
         const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
         const attackTypeVal = cond.param?.type === 'attack_type' ? cond.param.value : null;
-        if (cond.predicate === 'has_skill_tag' && !tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return fail('тег не выбран'); }
-        if (cond.predicate === 'applies_status' && !statusVal) { console.warn('[script] applies_status: status_effect param is missing'); return fail('эффект не выбран'); }
-        if (cond.predicate === 'has_status' && !statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
-        if (cond.predicate === 'has_attack_type' && !attackTypeVal) { console.warn('[script] has_attack_type: attack_type param is missing'); return fail('тип не выбран'); }
+        if (cond.predicate === 'has_skill_tag' && !tag) { console.warn('[script] has_skill_tag: skill_tag param is missing'); return fail(text('editor.fail.tagMissing')); }
+        if (cond.predicate === 'applies_status' && !statusVal) { console.warn('[script] applies_status: status_effect param is missing'); return fail(text('editor.fail.statusMissing')); }
+        if (cond.predicate === 'has_status' && !statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail(text('editor.fail.statusMissing')); }
+        if (cond.predicate === 'has_attack_type' && !attackTypeVal) { console.warn('[script] has_attack_type: attack_type param is missing'); return fail(text('editor.fail.attackTypeMissing')); }
         const met = ecs.getEntities().some(e => {
           const f = ecs.getComponent<FactionComponent>(e, 'faction');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
@@ -1411,21 +1453,21 @@ class ScriptEngine {
           return false;
         });
         if (met) return ok();
-        if (cond.predicate === 'exists') return fail('нет живых врагов');
-        if (cond.predicate === 'hp_below') return fail(`нет с HP < ${pct}%`);
-        if (cond.predicate === 'has_class') return fail('нет нужного класса');
-        if (cond.predicate === 'has_skill_tag') return fail('нет с таким умением');
-        if (cond.predicate === 'applies_status') return fail('нет с таким эффектом');
-        if (cond.predicate === 'has_status') return fail('нет под эффектом');
-        if (cond.predicate === 'has_attack_type') return fail('нет с таким типом');
-        return fail('условие не выполнено');
+        if (cond.predicate === 'exists') return fail(text('editor.fail.noLivingEnemies'));
+        if (cond.predicate === 'hp_below') return fail(textf('editor.fail.hpBelow', { percentage: pct }));
+        if (cond.predicate === 'has_class') return fail(text('editor.fail.noClass'));
+        if (cond.predicate === 'has_skill_tag') return fail(text('editor.fail.noSkillTag'));
+        if (cond.predicate === 'applies_status') return fail(text('editor.fail.noStatusSource'));
+        if (cond.predicate === 'has_status') return fail(text('editor.fail.noStatus'));
+        if (cond.predicate === 'has_attack_type') return fail(text('editor.fail.noAttackType'));
+        return fail(text('editor.fail.conditionFalse'));
       }
 
       case 'ally': {
         const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
-        if (cond.predicate === 'has_status' && !statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
+        if (cond.predicate === 'has_status' && !statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail(text('editor.fail.statusMissing')); }
         const met = ecs.getEntities().some(e => {
           const f = ecs.getComponent<FactionComponent>(e, 'faction');
           const h = ecs.getComponent<HealthComponent>(e, 'health');
@@ -1436,26 +1478,26 @@ class ScriptEngine {
           return false;
         });
         if (met) return ok();
-        if (cond.predicate === 'hp_below') return fail(`нет с HP < ${pct}%`);
-        if (cond.predicate === 'hp_above') return fail(`нет с HP > ${pct}%`);
-        if (cond.predicate === 'has_status') return fail('нет под эффектом');
-        return fail('условие не выполнено');
+        if (cond.predicate === 'hp_below') return fail(textf('editor.fail.hpBelow', { percentage: pct }));
+        if (cond.predicate === 'hp_above') return fail(textf('editor.fail.hpAbove', { percentage: pct }));
+        if (cond.predicate === 'has_status') return fail(text('editor.fail.noStatus'));
+        return fail(text('editor.fail.conditionFalse'));
       }
 
       case 'self': {
         const hp = ecs.getComponent<HealthComponent>(entity, 'health');
-        if (!hp) return fail('нет HP');
+        if (!hp) return fail(text('editor.fail.noHealth'));
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         const cur = Math.round((hp.current / hp.max) * 100);
-        if (cond.predicate === 'hp_below') return cur < pct ? ok() : fail(`HP ${cur}% ≥ ${pct}%`);
-        if (cond.predicate === 'hp_above') return cur > pct ? ok() : fail(`HP ${cur}% ≤ ${pct}%`);
+        if (cond.predicate === 'hp_below') return cur < pct ? ok() : fail(textf('editor.fail.healthGte', { current: cur, target: pct }));
+        if (cond.predicate === 'hp_above') return cur > pct ? ok() : fail(textf('editor.fail.healthLte', { current: cur, target: pct }));
         if (cond.predicate === 'has_status') {
           const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
-          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail('эффект не выбран'); }
+          if (!statusVal) { console.warn('[script] has_status: status_effect param is missing'); return fail(text('editor.fail.statusMissing')); }
           const se = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
-          return (se?.effects.some(e => e.type === statusVal) ?? false) ? ok() : fail('нет эффекта');
+          return (se?.effects.some(e => e.type === statusVal) ?? false) ? ok() : fail(text('editor.fail.noEffect'));
         }
-        return fail('неизвестный предикат');
+        return fail(text('editor.fail.unknownPredicate'));
       }
     }
   }

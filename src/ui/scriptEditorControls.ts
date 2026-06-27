@@ -35,11 +35,12 @@ import type {
   CharacterScript,
 } from '../core/scriptEngine';
 import type { AttackType, CharacterClass, SkillTag, StatusEffect } from '../core/components';
+import { text, textf } from '../content/texts';
 
 const TARGET_PRIORITY_VALUE_OPTIONS = [
-  { value: 'any', label: 'Любой враг' },
-  { value: 'lowest_hp', label: 'Мин. HP' },
-  { value: 'highest_hp', label: 'Макс. HP' },
+  { value: 'any', label: text('editor.action.anyEnemy') },
+  { value: 'lowest_hp', label: text('editor.action.lowestHealth') },
+  { value: 'highest_hp', label: text('editor.action.highestHealth') },
 ];
 
 const MAX_TARGET_PRIORITIES = 10;
@@ -231,7 +232,8 @@ export function createEditablePriorityList(options: {
   if (!disabled && priorities.length < MAX_TARGET_PRIORITIES) {
     const addButton = document.createElement('button');
     addButton.dataset.prepAddPriority = 'true';
-    addButton.textContent = '+ Добавить P';
+    addButton.textContent = text('editor.priority.add');
+    addButton.dataset.textId = 'editor.priority.add';
     addButton.style.cssText = mode === 'compact'
       ? 'border:none;cursor:pointer;border-radius:10px;font-weight:bold;font-size:12px;padding:9px 12px;background:#213752;color:#cfe7ff;border:1px dashed #43617f;margin-top:8px;'
       : 'border:none;cursor:pointer;border-radius:4px;font-weight:bold;font-size:12px;padding:8px 12px;background:#213752;color:#cfe7ff;border:1px dashed #43617f;margin-top:8px;';
@@ -290,8 +292,9 @@ export function createRuleArbitrationNote(compact = false, scriptVersion: 2 | 3 
     ? 'padding:9px 10px;border-radius:10px;background:#162233;border:1px solid #324866;color:#d7e5f5;font-size:11px;line-height:1.5;'
     : 'padding:10px 12px;border-radius:8px;background:#182235;border:1px solid #304866;color:#cbd7e8;font-size:12px;line-height:1.5;';
   note.textContent = scriptVersion === 3
-    ? 'За один тик герой выполняет одно действие. Все карточки проверяются независимо, затем выбирается одно действие и показываются причины отклонения остальных.'
-    : 'Старый формат: за тик срабатывает первая подходящая карточка в списке; цель уже выбрана приоритетами P1, P2...';
+    ? text('editor.arbitration.v3')
+    : text('editor.arbitration.legacy');
+  note.dataset.textId = scriptVersion === 3 ? 'editor.arbitration.v3' : 'editor.arbitration.legacy';
   return note;
 }
 
@@ -314,13 +317,14 @@ export function createCompatMigrationBanner(options: {
 
   const title = document.createElement('div');
   title.style.cssText = 'font-size:11px;font-weight:bold;color:#f0c36a;letter-spacing:.05em;margin-bottom:6px;';
-  title.textContent = `COMPAT SCRIPT v${script.version}`;
+  title.textContent = `${text('editor.compat.title')} v${script.version}`;
   panel.appendChild(title);
 
   const body = document.createElement('div');
   body.textContent = script.version === 1
-    ? 'Старые правила со «Сменить цель» продолжают работать в прежнем порядке. v3-preview ниже не применяется автоматически.'
-    : 'Этот v2 script сохраняет последовательную compat-семантику. v3-preview ниже не применяется автоматически.';
+    ? text('editor.compat.v1.body')
+    : text('editor.compat.v2.body');
+  body.dataset.textId = script.version === 1 ? 'editor.compat.v1.body' : 'editor.compat.v2.body';
   panel.appendChild(body);
 
   const previewBox = document.createElement('div');
@@ -328,13 +332,18 @@ export function createCompatMigrationBanner(options: {
   previewBox.style.cssText = 'margin-top:8px;padding:8px;border-radius:8px;background:#1b1a14;border:1px solid #5f4d25;color:#f3dfab;';
   const priorityCount = preview.targetPriorities.length;
   const ruleLabels = preview.rules.slice(0, 3).map(rule => getRuleLabel(rule, charId));
-  previewBox.textContent = `v3 preview: P-правил ${priorityCount}, action cards ${preview.rules.length}${ruleLabels.length ? `: ${ruleLabels.join('; ')}` : ''}.`;
+  previewBox.textContent = textf('editor.compat.preview', {
+    priorityCount,
+    ruleCount: preview.rules.length,
+    labels: ruleLabels.join('; '),
+  });
   panel.appendChild(previewBox);
 
   if (onApply) {
     const apply = document.createElement('button');
     apply.dataset.migrateLegacy = 'true';
-    apply.textContent = 'Применить v3';
+    apply.textContent = text('editor.compat.apply');
+    apply.dataset.textId = 'editor.compat.apply';
     apply.style.cssText = 'margin-top:8px;border:none;cursor:pointer;border-radius:7px;font-weight:bold;font-size:11px;padding:6px 9px;background:#c6922b;color:#1f1606;';
     apply.addEventListener('click', () => onApply(preview));
     panel.appendChild(apply);
@@ -465,7 +474,7 @@ function createConditionParamControl(options: {
   if (subject === 'skill' && (predicate === 'is_ready' || predicate === 'is_recharging')) {
     const select = createSelect(selectStyle, disabled);
     select.dataset.control = 'condition-param';
-    appendOption(select, '', '— скилл —', !param);
+    appendOption(select, '', text('editor.select.skillPlaceholder'), !param);
     appendSkillOptions(select, charId, param?.type === 'skill_id' ? param.value : null, lockedSkillTitle);
     select.addEventListener('change', () => {
       condition.param = select.value ? { type: 'skill_id', value: select.value } : null;
@@ -618,7 +627,7 @@ function createActionParamControl(options: {
   if (type === 'use_skill') {
     const select = createSelect(selectStyle, disabled);
     select.dataset.control = 'action-param';
-    appendOption(select, '', '— скилл —', !param);
+    appendOption(select, '', text('editor.select.skillPlaceholder'), !param);
     appendSkillOptions(select, charId, param?.type === 'skill_id' ? param.value : null, lockedSkillTitle);
     select.addEventListener('change', () => {
       rule.action.param = select.value ? { type: 'skill_id', value: select.value } : null;

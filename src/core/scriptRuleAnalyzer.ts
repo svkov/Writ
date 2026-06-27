@@ -3,6 +3,7 @@ import {
   getRuleConditions,
   getSkillDisplayName,
 } from './scriptEngine';
+import { text, textf } from '../content/texts';
 import type {
   ActionBlock,
   CharacterScript,
@@ -169,13 +170,13 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
     if (condition.subject !== 'skill') return;
     const skillId = getSkillIdFromCondition(condition);
     if (!skillId) {
-      pushImpossible(`condition-${index}-missing-skill`, 'Условие про скилл не выбрало конкретный скилл.');
+      pushImpossible(`condition-${index}-missing-skill`, text('editor.analyzer.conditionMissingSkill'));
       return;
     }
     if (!hasSkill(skills, skillId)) {
       pushImpossible(
         `condition-${index}-skill-unavailable-${skillId}`,
-        `${getSkillDisplayName(skillId, context.charId)} недоступен этому герою.`,
+        textf('editor.analyzer.skillUnavailable', { skillName: getSkillDisplayName(skillId, context.charId) }),
       );
     }
   });
@@ -183,11 +184,11 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
   const actionSkillId = getSkillIdFromAction(rule.action);
   if (rule.action.type === 'use_skill') {
     if (!actionSkillId) {
-      pushImpossible('action-missing-skill', 'Действие "использовать скилл" не выбрало конкретный скилл.');
+      pushImpossible('action-missing-skill', text('editor.analyzer.actionMissingSkill'));
     } else if (!hasSkill(skills, actionSkillId)) {
       pushImpossible(
         `action-skill-unavailable-${actionSkillId}`,
-        `${getSkillDisplayName(actionSkillId, context.charId)} недоступен этому герою.`,
+        textf('editor.analyzer.skillUnavailable', { skillName: getSkillDisplayName(actionSkillId, context.charId) }),
       );
     }
   }
@@ -195,15 +196,16 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
   if (isV3 && rule.action.type === 'switch_target') {
     warnings.push({
       id: 'v3-switch-target',
-      message: 'Цель выбирают приоритеты (P1, P2...), а не действие «Сменить цель». Это правило останется для старых скриптов.',
+      message: text('editor.analyzer.switchTargetWarning'),
       severity: 'warning',
     });
   }
 
   if (isV3 && actionSkillId && hasSkill(skills, actionSkillId) && !includesReadyCondition(rule, actionSkillId)) {
+    const skillName = getSkillDisplayName(actionSkillId, context.charId);
     warnings.push({
       id: `v3-use-skill-without-ready-${actionSkillId}`,
-      message: `${getSkillDisplayName(actionSkillId, context.charId)} может уступить другому действию, пока скилл на кулдауне. Добавь условие «скилл готов».`,
+      message: textf('editor.analyzer.useSkillWithoutReady', { skillName }),
       severity: 'warning',
     });
   }
@@ -211,7 +213,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
   if (isV3 && isConcreteAction(rule) && conditions.some(isAnyEnemyTargetingCondition) && (context.targetPriorities?.length ?? 0) === 0) {
     warnings.push({
       id: 'v3-any-enemy-needs-priority',
-      message: 'Условие "любой враг ..." не выбирает цель для атаки. Добавь P1/P2 с таким же фокусом.',
+      message: text('editor.analyzer.anyEnemyNeedsPriority'),
       severity: 'warning',
     });
   }
@@ -226,8 +228,12 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
       suggestions.push({
         id: `use-ready-skill-${readySkillId}`,
         kind: 'set_use_skill_action',
-        message: `Если проверяешь готовность, следующим шагом обычно используют ${getSkillDisplayName(readySkillId, context.charId)}.`,
-        applyLabel: `Использовать ${getSkillDisplayName(readySkillId, context.charId)}`,
+        message: textf('editor.analyzer.useReadySkill.message', {
+          skillName: getSkillDisplayName(readySkillId, context.charId),
+        }),
+        applyLabel: textf('editor.analyzer.useSkill.apply', {
+          skillName: getSkillDisplayName(readySkillId, context.charId),
+        }),
         action: { type: 'use_skill', param: { type: 'skill_id', value: readySkillId } },
       });
     }
@@ -239,8 +245,13 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
       suggestions.push({
         id: `ready-condition-${actionSkillId}`,
         kind: 'add_ready_condition',
-        message: `${getSkillDisplayName(actionSkillId, context.charId)} лучше запускать только когда он готов.`,
-        applyLabel: `Добавить "скилл готов"`,
+        message: textf('editor.analyzer.readyCondition.message', {
+          skillName: getSkillDisplayName(actionSkillId, context.charId),
+        }),
+        applyLabel: textf('editor.analyzer.readyCondition.apply', {
+          term: text('term.skill.combat'),
+          predicate: text('editor.predicate.ready'),
+        }),
         addCondition: {
           subject: 'skill',
           predicate: 'is_ready',
@@ -260,8 +271,8 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
         suggestions.push({
           id,
           kind: 'set_support_skill_action',
-          message: `Для низкого HP союзника подходит ${skill.name}.`,
-          applyLabel: `Использовать ${skill.name}`,
+          message: textf('editor.analyzer.supportSkill.message', { skillName: skill.name }),
+          applyLabel: textf('editor.analyzer.useSkill.apply', { skillName: skill.name }),
           action: { type: 'use_skill', param: { type: 'skill_id', value: skill.id } },
         });
       });
@@ -271,8 +282,8 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
     suggestions.push({
       id: 'attack-any-enemy',
       kind: 'set_attack_action',
-      message: 'Если враг есть, можно атаковать выбранную приоритетами цель.',
-      applyLabel: 'Атаковать',
+      message: text('editor.analyzer.attackAnyEnemy.message'),
+      applyLabel: text('editor.analyzer.attackAnyEnemy.apply'),
       action: { type: 'attack', param: null },
     });
 
@@ -281,8 +292,8 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
       suggestions.push({
         id: `attack-skill-${attackSkill.id}`,
         kind: 'set_attack_skill_action',
-        message: `${attackSkill.name} тоже подходит для живой цели, если скилл готов.`,
-        applyLabel: `Использовать ${attackSkill.name}`,
+        message: textf('editor.analyzer.attackSkill.message', { skillName: attackSkill.name }),
+        applyLabel: textf('editor.analyzer.useSkill.apply', { skillName: attackSkill.name }),
         action: { type: 'use_skill', param: { type: 'skill_id', value: attackSkill.id } },
       });
     }
@@ -297,9 +308,9 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
     if (rule.id === enabledRules[0]?.id && !hasFallbackAttack) {
       warnings.push({
         id: 'v3-missing-attack-fallback',
-        message: 'Нет запасной атаки на живого врага. Кулдаун скилла может оставить героя без действия.',
+        message: text('editor.analyzer.missingAttackFallback.message'),
         severity: 'warning',
-        applyLabel: 'Атаковать любого врага',
+        applyLabel: text('editor.analyzer.missingAttackFallback.apply'),
         applyAction: {
           addRule: {
             enabled: true,
@@ -313,7 +324,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
     if (rule.action.type === 'wait' && enabledRules.some(isConcreteAction)) {
       warnings.push({
         id: 'v3-wait-with-concrete-actions',
-        message: 'Ожидание сработает, только если нет исполнимой атаки или приёма.',
+        message: text('editor.analyzer.waitWithConcreteActions'),
         severity: 'warning',
       });
     }
@@ -327,7 +338,7 @@ export function analyzeRule(rule: Rule, context: ScriptRuleAnalyzerContext): Scr
       if (sameConditionConcreteRules.length > 0) {
         warnings.push({
           id: 'v3-parallel-action-conflict',
-          message: 'Несколько правил с тем же условием хотят активное действие в один тик. Выберется одно, причина показана в бою.',
+          message: text('editor.analyzer.parallelActionConflict'),
           severity: 'warning',
         });
       }
