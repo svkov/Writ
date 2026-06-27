@@ -20,6 +20,12 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-26 · Спринт 50-52
+
+- **[test-stale]** sprint25 E2E ожидал `Убийство лечит носителя на 10 HP`, но Sprint 51 (F-4 copy pass) изменил описание bloodstone на `на 10 Здоровья`. Тест упал на полном прогоне после merge 50+51+52. Починено обновлением ожидания. Корень: copy-pass меняет player-facing текст, а E2E привязан к конкретной строке, а не к `data-text-id` · воспроизв.: всегда после copy-pass · где: `src/tests/e2e/sprint25.spec.ts:131` · проверено: да · статус: fixed · действие: коммит `0ed28a2 fix: sprint25 E2E — update bloodstone description to Russian`; повторяет известный паттерн рассинхрона тест↔copy. Полный E2E 121/121 PASS
+- **[test-stale]** sprint46 E2E ожидал `Compat v2`, но Sprint 51 копировка изменила текст compat-banner на `Старый формат: правила выполняются по очереди`. Починено dev-агентом Sprint 52 в коммите `b70afec` · воспроизв.: всегда после copy-pass · где: `src/tests/e2e/sprint46.spec.ts:110` · проверено: да · статус: fixed · действие: тот же корень, что sprint25. Подтверждает, что E2E на конкретных строках — хрупкие перед text-registry (F-4 backlog)
+- **[tooling]** lefthook pre-commit design-docs check блокирует коммит при `git mv active → reference`, если frontmatter `status: ready` ещё не изменён на `done` в том же staged-изменении · воспроизв.: всегда при переносе · где: lefthook + `scripts/check-design-docs.mjs` · проверено: да · статус: wontfix · действие: известное правило — stage frontmatter-правку в том же коммите, что и `git mv`. Не требует новых инструкций
+
 ## 2026-06-24 · Спринт 46
 
 - **[code-smell]** L2 prep path не всегда давал стабильный `characterClass` metadata в `enemyCards` для guided priority lesson, хотя mission summary уже содержал `Лекарь`/`Громила`; lesson мог не появиться в focused E2E. Добавлен локальный fallback по mission summary только для explanatory copy, без изменения боевой модели врагов · воспроизв.: раз · где: `src/ui/arenaPrepScreen.ts`, `src/tests/e2e/sprint46.spec.ts` · проверено: да · статус: fixed · действие: коммит `32d3efa feat: guided target priorities`, после него full E2E 106/106 PASS
