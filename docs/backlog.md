@@ -82,7 +82,7 @@
 | Глава 3 + сквозной баланс | [chapter-3](design/backlog/chapter-3.md) · [balance-pass](design/backlog/balance-pass.md) |
 | Боевой джус и лицо меты | [combat-juice](design/backlog/combat-juice.md) · [meta-map-visuals](design/backlog/meta-map-visuals.md) · [art-direction](design/backlog/art-direction.md) |
 | Экспедиции (XL, мета-драйвер) | [expeditions](design/backlog/expeditions.md) |
-| Глубина прогрессии | [hero-progression-depth](design/backlog/hero-progression-depth.md) |
+| Глубина прогрессии | [hero-progression-depth](design/active/hero-progression-depth.md) — PM/architect handoff после PT 2026-06-27 |
 | QoL / инфра | [advanced-sandbox](design/backlog/advanced-sandbox.md) · [character-art-pass](design/backlog/character-art-pass.md) · [build-code-splitting](design/backlog/build-code-splitting.md) · [endless-mode-progression](design/backlog/endless-mode-progression.md) |
 | Архитектурные границы | [layered-domain-boundaries](design/backlog/layered-domain-boundaries.md) |
 
@@ -138,8 +138,8 @@
 
 ## Прогрессия
 
-- **Полные деревья и докачка героев** — достроить усечённые деревья Гл.2 до паритета с Гл.1 + «Возвышение» как сток Эссенции
-  → [design/backlog/hero-progression-depth.md](design/backlog/hero-progression-depth.md)
+- **Ветки прокачки до глубины 5** — достроить деревья всех героев до реальных билдовых выборов; пассивные атрибутные эффекты показывать как атрибуты без лишних названий
+  → [design/active/hero-progression-depth.md](design/active/hero-progression-depth.md)
 - **Приятный инвентарь и экипировка** — карточки предметов, фильтры, иконки, owner badge и сравнение статов
   → [design/backlog/inventory-ui-redesign.md](design/backlog/inventory-ui-redesign.md)
 - **Мастерская 2.0** — персонаж на экране, графичное дерево навыков, окно призывов/гача-рекрутов, глоссарий врагов
