@@ -1,4 +1,5 @@
 import { Application, Container, Graphics } from 'pixi.js';
+import { setText, type TextId } from '../content/texts';
 import { getTitleMenuActions, TitleAction } from '../core/titleFlow';
 import { CharacterRenderer } from '../render/characterRenderer';
 
@@ -127,11 +128,12 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
 
     const heroRail = document.createElement('div');
     heroRail.style.cssText = 'display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;pointer-events:none;';
-    [
-      ['archer', 'Лира', 'точный фокус'],
-      ['healer', 'Фрея', 'лечит по правилу'],
-      ['paladin', 'Эйтан', 'держит строй'],
-    ].forEach(([charId, name, line]) => {
+    const titleHeroes: Array<{ charId: string; nameId: TextId; lineId: TextId }> = [
+      { charId: 'archer', nameId: 'title.hero.archer.name', lineId: 'title.hero.archer.line' },
+      { charId: 'healer', nameId: 'title.hero.healer.name', lineId: 'title.hero.healer.line' },
+      { charId: 'paladin', nameId: 'title.hero.paladin.name', lineId: 'title.hero.paladin.line' },
+    ];
+    titleHeroes.forEach(({ charId, nameId, lineId }) => {
       const chip = document.createElement('div');
       chip.setAttribute('data-title-hero', charId);
       chip.style.cssText = [
@@ -141,10 +143,13 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
         'border:1px solid rgba(255,255,255,0.08)',
         'min-width:118px',
       ].join(';');
-      chip.innerHTML = `
-        <div style="font-size:13px;font-weight:700;letter-spacing:.04em;">${name}</div>
-        <div style="font-size:11px;color:#8fb5d8;line-height:1.45;margin-top:4px;">${line}</div>
-      `;
+      const name = document.createElement('div');
+      setText(name, nameId);
+      name.style.cssText = 'font-size:13px;font-weight:700;letter-spacing:.04em;';
+      const line = document.createElement('div');
+      setText(line, lineId);
+      line.style.cssText = 'font-size:11px;color:#8fb5d8;line-height:1.45;margin-top:4px;';
+      chip.append(name, line);
       heroRail.appendChild(chip);
     });
     surface.appendChild(heroRail);
@@ -153,13 +158,13 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
     mainBlock.style.cssText = 'display:flex;flex-direction:column;gap:18px;max-width:460px;pointer-events:none;';
 
     const eyebrow = document.createElement('div');
-    eyebrow.textContent = 'AUTOMATION TACTICS RPG';
+    setText(eyebrow, 'title.eyebrow');
     eyebrow.style.cssText = 'font-size:12px;letter-spacing:.28em;color:#7bb8f0;font-family:system-ui,-apple-system,sans-serif;font-weight:700;';
     mainBlock.appendChild(eyebrow);
 
     const logo = document.createElement('div');
     logo.dataset.titleLogo = 'true';
-    logo.textContent = 'WRIT';
+    setText(logo, 'title.logo');
     logo.style.cssText = [
       'font-size:clamp(64px,12vw,132px)',
       'font-weight:700',
@@ -172,12 +177,12 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
 
     const oneLiner = document.createElement('div');
     oneLiner.dataset.titleOneliner = 'true';
-    oneLiner.textContent = 'Пиши своей пати приказы боя, а потом смотри, как она побеждает за тебя.';
+    setText(oneLiner, 'title.oneLiner');
     oneLiner.style.cssText = 'font-size:20px;line-height:1.5;color:#e8f1fb;max-width:28ch;';
     mainBlock.appendChild(oneLiner);
 
     const subline = document.createElement('div');
-    subline.textContent = 'Сначала проживи цену ручного боя. Потом преврати её в работающий скрипт.';
+    setText(subline, 'title.subline');
     subline.style.cssText = 'font-size:13px;line-height:1.65;color:#91a9c6;font-family:system-ui,-apple-system,sans-serif;max-width:42ch;';
     mainBlock.appendChild(subline);
 
@@ -236,9 +241,11 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
 
       const label = document.createElement('span');
       label.textContent = action.label;
+      label.dataset.textId = action.labelTextId;
       label.style.cssText = 'font-size:17px;font-weight:800;';
       const hint = document.createElement('span');
       hint.textContent = action.hint;
+      hint.dataset.textId = action.hintTextId;
       hint.style.cssText = `font-size:12px;line-height:1.5;opacity:${action.primary ? '0.8' : '0.74'};`;
       button.append(label, hint);
       menu.appendChild(button);

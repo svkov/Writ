@@ -33,7 +33,7 @@ test.describe('Спринт 33 — scroll stability smoke', () => {
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
 
-    const worldMapHeading = page.locator('text=ГЛАВА 1 — Разрушенный тракт');
+    const worldMapHeading = page.locator('[data-text-id="worldmap.chapter.1.title"]');
     await exerciseScroll(page, worldMapHeading);
 
     await openPreparation(page, 'Дорога разбойников');
@@ -42,7 +42,7 @@ test.describe('Спринт 33 — scroll stability smoke', () => {
 
     await page.getByRole('button', { name: 'Назад' }).click();
     await waitForWorldMap(page, 'ГЛАВА 1');
-    await page.getByRole('button', { name: '🔨 Мастерская' }).click();
+    await page.locator('[data-world-map-action="workshop"]').click();
     const workshopHero = page.locator('[data-workshop-hero="true"]');
     await expect(workshopHero).toBeVisible();
     await exerciseScroll(page, workshopHero);

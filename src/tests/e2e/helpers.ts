@@ -225,19 +225,17 @@ async function dismissStartOverlays(page: Page) {
 
 export async function waitForWorldMap(page: Page, chapterHeading = 'ГЛАВА 1') {
   await dismissTitleScreen(page);
-  await page.waitForFunction(
-    (heading: string) => document.body.innerText.includes(heading),
-    chapterHeading,
-    { timeout: 30000 },
-  );
+  if (chapterHeading === 'ГЛАВА') {
+    await page.waitForSelector('[data-world-map-screen="true"]', { timeout: 30000 });
+    return;
+  }
+  const chapter = chapterHeading.includes('2') ? '2' : '1';
+  await page.waitForSelector(`[data-world-map-screen="true"][data-world-map-chapter="${chapter}"]`, { timeout: 30000 });
 }
 
 export async function openPreparation(page: Page, nodeName = 'Дорога') {
   await dismissTitleScreen(page);
-  await page.waitForFunction(
-    () => document.body.innerText.includes('ГЛАВА'),
-    { timeout: 10000 },
-  );
+  await page.waitForSelector('[data-world-map-screen="true"]', { timeout: 10000 });
   await dismissStartOverlays(page);
 
   let startVisible = false;
@@ -249,10 +247,7 @@ export async function openPreparation(page: Page, nodeName = 'Дорога') {
     }, nodeName);
     await page.waitForTimeout(400);
 
-    startVisible = await page.evaluate(() =>
-      [...document.querySelectorAll('button')]
-        .some(button => button.textContent?.trim() === 'НАЧАТЬ'),
-    );
+    startVisible = await page.locator('[data-world-map-start="true"]').count().then(count => count > 0);
     if (startVisible) break;
   }
 
@@ -261,9 +256,7 @@ export async function openPreparation(page: Page, nodeName = 'Дорога') {
   }
 
   await page.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')]
-      .find(button => button.textContent?.trim() === 'НАЧАТЬ');
-    (btn as HTMLElement | undefined)?.click();
+    (document.querySelector('[data-world-map-start="true"]') as HTMLElement | null)?.click();
   });
   await page.waitForTimeout(1200);
   await page.waitForFunction(() =>
@@ -451,14 +444,13 @@ export async function forceVictory(page: Page) {
 export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВА 1') {
   await page.locator('#result-btn').click();
   let workshopVisible = false;
+  const chapter = chapterHeading.includes('2') ? '2' : '1';
   for (let attempt = 0; attempt < 12; attempt += 1) {
     workshopVisible = await page.evaluate(() =>
       document.body.innerText.includes('МАСТЕРСКАЯ'),
     );
-    const worldMapVisible = await page.evaluate(
-      (heading: string) => document.body.innerText.includes(heading),
-      chapterHeading,
-    );
+    const worldMapVisible = await page.locator(`[data-world-map-screen="true"][data-world-map-chapter="${chapter}"]`).count()
+      .then(count => count > 0);
     if (workshopVisible || worldMapVisible) break;
     await page.waitForTimeout(100);
   }

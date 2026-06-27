@@ -17,6 +17,7 @@
     "lint:feedback": "node scripts/check-feedback-log.mjs",
     "lint:exports": "node scripts/check-unused-exports.mjs",
     "domain:hotkey-copy": "node scripts/domain-hotkey-copy-scan.mjs",
+    "domain:text-copy-report": "node scripts/domain-text-copy-report.mjs",
     "domain:storage-report": "node scripts/domain-storage-report.mjs",
     "domain:import-boundary-report": "node scripts/domain-import-boundary-report.mjs",
     "domain:import-boundary": "node scripts/domain-import-boundary-report.mjs --enforce",

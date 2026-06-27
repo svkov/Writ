@@ -30,15 +30,10 @@ async function openPreparation(page: Page) {
     const node = nodes.find((candidate) => candidate.textContent?.includes('Дорога')) ?? nodes[0];
     node?.click();
   });
-  await page.waitForFunction(
-    () => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'НАЧАТЬ'),
-    { timeout: 2000 },
-  );
+  await page.waitForSelector('[data-world-map-start="true"]', { timeout: 2000 });
 
   await page.evaluate(() => {
-    const startBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === 'НАЧАТЬ');
-    startBtn?.click();
+    (document.querySelector('[data-world-map-start="true"]') as HTMLElement | null)?.click();
   });
   await page.waitForSelector('[data-prep-threats="true"]');
 }

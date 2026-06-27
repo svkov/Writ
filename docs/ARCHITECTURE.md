@@ -7,6 +7,10 @@ src/
   analytics/
     funnelHooks.ts     # локальный event-bus funnel-событий: editor_opened / first_auto_win / chapter1_complete
     track.ts           # клиентский трекер: anonId, localStorage buffer/retry, sendBeacon/fetch keepalive, /feedback
+  content/
+    texts.ts            # Text/Copy domain registry: typed TextId, text(), textf()
+                        #   и data-text-id helpers для player-facing copy;
+                        #   Sprint 54 report-mode foundation без enforce scanner
   core/
     ecs.ts              # ECS (Entity-Component-System) — синглтон `ecs`
     components.ts       # интерфейсы компонентов (Transform, Health, Stats, Target, ...)

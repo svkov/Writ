@@ -1,5 +1,6 @@
 import { worldMap, WorldNode, NodeState, NodeType, NODE_ICONS, NODE_TYPE_LABELS } from '../core/worldMap';
 import { getLevelEncounterViewModel } from '../core/levelManager';
+import { setText, setTextf } from '../content/texts';
 
 const TYPE_COLORS: Record<NodeType, string> = {
   story: '#3498db',
@@ -28,6 +29,8 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
     let selectedNodeId: string | null = suggestedNodeId;
 
     const overlay = document.createElement('div');
+    overlay.dataset.worldMapScreen = 'true';
+    overlay.dataset.worldMapChapter = String(worldMap.currentChapter);
     overlay.style.cssText = [
       'position:fixed', 'inset:0', 'background:#0d0d1a', 'z-index:500',
       'display:flex', 'flex-direction:column',
@@ -39,24 +42,26 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
     header.style.cssText = 'padding:18px 24px 14px;border-bottom:1px solid #222;flex-shrink:0;';
     const h1 = document.createElement('div');
     h1.style.cssText = 'font-size:20px;font-weight:bold;color:#f1c40f;';
-    h1.textContent = worldMap.currentChapter === 2 ? 'ГЛАВА 2 — Пепел и болота' : 'ГЛАВА 1 — Разрушенный тракт';
+    setText(h1, worldMap.currentChapter === 2 ? 'worldmap.chapter.2.title' : 'worldmap.chapter.1.title');
     header.appendChild(h1);
     const h2 = document.createElement('div');
     h2.style.cssText = 'font-size:13px;color:#555;margin-top:3px;';
-    h2.textContent = 'Выбери миссию';
+    setText(h2, 'worldmap.subtitle');
     header.appendChild(h2);
     const btnGroup = document.createElement('div');
     btnGroup.style.cssText = 'position:absolute;right:24px;top:14px;display:flex;gap:8px;';
 
     const workshopBtn = document.createElement('button');
-    workshopBtn.textContent = '🔨 Мастерская';
+    setText(workshopBtn, 'worldmap.action.workshop');
+    workshopBtn.dataset.worldMapAction = 'workshop';
     workshopBtn.style.cssText =
       'background:#101823;color:#9fb5cf;border:1px solid #29405a;border-radius:7px;padding:9px 14px;font-weight:bold;cursor:pointer;';
     workshopBtn.addEventListener('click', () => { overlay.remove(); resolve('workshop'); });
     btnGroup.appendChild(workshopBtn);
 
     const sandboxBtn = document.createElement('button');
-    sandboxBtn.textContent = '🧪 Тест-стенд';
+    setText(sandboxBtn, 'worldmap.action.sandbox');
+    sandboxBtn.dataset.worldMapAction = 'sandbox';
     sandboxBtn.style.cssText =
       'background:#8e44ad;color:#fff;border:0;border-radius:7px;padding:9px 14px;font-weight:bold;cursor:pointer;';
     sandboxBtn.addEventListener('click', () => { overlay.remove(); resolve('sandbox'); });
@@ -95,7 +100,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       if (!selectedNodeId) {
         const hint = document.createElement('div');
         hint.style.cssText = 'color:#333;font-size:13px;text-align:center;margin-top:48px;line-height:1.6;';
-        hint.textContent = 'Нажми на миссию\nчтобы увидеть детали';
+        setText(hint, 'worldmap.detail.empty');
         detailPanel.appendChild(hint);
         return;
       }
@@ -125,9 +130,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
         const optional = document.createElement('div');
         optional.dataset.worldmapOptional = 'true';
         optional.style.cssText = 'padding:8px 10px;border-radius:10px;background:#1b2532;border:1px solid #33445d;color:#c7d8eb;font-size:12px;line-height:1.45;margin-bottom:14px;';
-        optional.textContent = node.type === 'farm'
-          ? 'Необязательная тренировка: основной путь к Крепости и Командиру её не требует.'
-          : 'Необязательная ветка: основной путь не блокируется этим квестом.';
+        setText(optional, node.type === 'farm' ? 'worldmap.optional.farm' : 'worldmap.optional.side');
         detailPanel.appendChild(optional);
       }
 
@@ -142,14 +145,14 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       if (selectedNodeId === suggestedNodeId && state === 'available') {
         const nextStep = document.createElement('div');
         nextStep.style.cssText = 'display:inline-flex;align-self:flex-start;padding:6px 10px;border-radius:999px;background:#14263d;border:1px solid #2f8cff;font-size:11px;font-weight:bold;color:#8fd3ff;margin-bottom:14px;';
-        nextStep.textContent = 'СЛЕДУЮЩАЯ МИССИЯ';
+        setText(nextStep, 'worldmap.nextMission');
         detailPanel.appendChild(nextStep);
       }
 
       // Enemies
       const eLabel = document.createElement('div');
       eLabel.style.cssText = 'color:#555;font-size:10px;font-weight:bold;letter-spacing:.08em;margin-bottom:4px;';
-      eLabel.textContent = 'ПРОТИВНИКИ';
+      setText(eLabel, 'worldmap.enemiesLabel');
       detailPanel.appendChild(eLabel);
       const eEl = document.createElement('div');
       eEl.style.cssText = 'color:#ccc;font-size:13px;margin-bottom:20px;';
@@ -200,12 +203,13 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
         hint.style.cssText = 'color:#444;font-size:12px;font-style:italic;line-height:1.5;';
         if (uc.type === 'complete') {
           const parent = worldMap.getNodeById(uc.nodeId);
-          hint.textContent = `Для разблокировки пройди «${parent?.name ?? uc.nodeId}»`;
+          setTextf(hint, 'worldmap.locked.complete', { missionName: parent?.name ?? uc.nodeId });
         }
         detailPanel.appendChild(hint);
       } else {
         const startBtn = document.createElement('button');
-        startBtn.textContent = 'НАЧАТЬ';
+        setText(startBtn, 'worldmap.action.start');
+        startBtn.dataset.worldMapStart = 'true';
         startBtn.style.cssText = [
           'background:#27ae60', 'color:#fff', 'border:none',
           'padding:13px 20px', 'border-radius:8px', 'font-size:15px',
@@ -246,6 +250,9 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       }
 
       const el = document.createElement('div');
+      el.dataset.worldMapNode = node.id;
+      el.dataset.worldMapNodeState = state;
+      el.dataset.worldMapNodeType = node.type;
       el.style.cssText = [
         'width:115px', 'padding:10px 12px', 'border-radius:10px', 'box-sizing:border-box',
         `border:2px solid ${borderColor}`, `background:${bgColor}`, `opacity:${opacity}`,

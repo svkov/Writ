@@ -268,9 +268,7 @@ test.describe('Sprint 42 — arena-prep fixes v4', () => {
     await page.waitForTimeout(500);
 
     await page.evaluate(() => {
-      const btn = [...document.querySelectorAll('button')]
-        .find(b => b.textContent?.trim() === 'НАЧАТЬ');
-      (btn as HTMLElement | undefined)?.click();
+      (document.querySelector('[data-world-map-start="true"]') as HTMLElement | null)?.click();
     });
     await page.waitForTimeout(1500);
 

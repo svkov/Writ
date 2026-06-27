@@ -31,30 +31,30 @@
 
 **Design-doc:** [text-copy-domain-registry](design/active/text-copy-domain-registry.md) — `ready`
 
-- [ ] **54.1: Text registry contract** — завести `src/content/texts.ts` с
+- [x] **54.1: Text registry contract** — завести `src/content/texts.ts` с
   `TextId`, `text()`, `textf` и unit tests; при новом `src/content/` обновить
   `docs/ARCHITECTURE.md`.
-- [ ] **54.2: Copy inventory report** — добавить `scripts/domain-text-copy-report.mjs`,
+- [x] **54.2: Copy inventory report** — добавить `scripts/domain-text-copy-report.mjs`,
   который группирует production string literals по зоне: shell/static UI,
   content dictionaries, editor diagnostics, battle/result copy, narrative,
   dev/debug exceptions.
-- [ ] **54.3: Report-mode guardrail** — добавить `npm run domain:text-copy-report`
+- [x] **54.3: Report-mode guardrail** — добавить `npm run domain:text-copy-report`
   без enforce; зафиксировать allowlist categories и первые deletion criteria.
-- [ ] **54.4: Минимальный shell slice** — перенести title/top-level shell/world-map
+- [x] **54.4: Минимальный shell slice** — перенести title/top-level shell/world-map
   sample strings через registry, чтобы доказать `data-text-id`/selector contract.
-- [ ] **54.5: Тестовые селекторы** — для мигрированного slice заменить хрупкие
+- [x] **54.5: Тестовые селекторы** — для мигрированного slice заменить хрупкие
   E2E exact-text checks на `data-text-id` или semantic selectors там, где
   формулировка не является предметом теста.
 
 ### Тест-кейсы Sprint 54
 
-- [ ] `text()` типизирует ids и не допускает неизвестный id в TS.
-- [ ] `textf` покрывает хотя бы один параметризованный пример без локального
+- [x] `text()` типизирует ids и не допускает неизвестный id в TS.
+- [x] `textf` покрывает хотя бы один параметризованный пример без локального
       string assembly в UI.
-- [ ] Copy inventory report выводит production файлы и категории без падения.
-- [ ] На title/world-map sample slice видны те же строки, но source теперь
+- [x] Copy inventory report выводит production файлы и категории без падения.
+- [x] На title/world-map sample slice видны те же строки, но source теперь
       registry + `data-text-id` для ключевого copy.
-- [ ] `npm run lint:docs`, `npm run lint:process`, `npm test`, `npm run build`
+- [x] `npm run lint:docs`, `npm run lint:process`, `npm test`, `npm run build`
       зелёные; targeted E2E по title/world-map зелёный.
 
 ---

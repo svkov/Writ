@@ -1,3 +1,5 @@
+import { text, type TextId } from '../content/texts';
+
 export type TitleAction = 'continue' | 'new' | 'sandbox';
 
 interface TitleActionDef {
@@ -5,6 +7,8 @@ interface TitleActionDef {
   label: string;
   hint: string;
   primary: boolean;
+  labelTextId: TextId;
+  hintTextId: TextId;
 }
 
 export function getTitleMenuActions(hasSavedProfile: boolean): TitleActionDef[] {
@@ -12,24 +16,30 @@ export function getTitleMenuActions(hasSavedProfile: boolean): TitleActionDef[] 
   if (hasSavedProfile) {
     actions.push({
       id: 'continue',
-      label: 'Продолжить',
-      hint: 'Вернуться на карту мира и текущему ростеру.',
+      label: text('title.action.continue.label'),
+      hint: text('title.action.continue.hint'),
       primary: true,
+      labelTextId: 'title.action.continue.label',
+      hintTextId: 'title.action.continue.hint',
     });
   }
 
   actions.push({
     id: 'new',
-    label: 'Новая игра',
-    hint: 'Сбросить профиль и начать путь заново.',
+    label: text('title.action.new.label'),
+    hint: text('title.action.new.hint'),
     primary: !hasSavedProfile,
+    labelTextId: 'title.action.new.label',
+    hintTextId: 'title.action.new.hint',
   });
 
   actions.push({
     id: 'sandbox',
-    label: 'Тест-стенд',
-    hint: 'Быстрый бой без прогрессии, чтобы проверить идеи.',
+    label: text('title.action.sandbox.label'),
+    hint: text('title.action.sandbox.hint'),
     primary: false,
+    labelTextId: 'title.action.sandbox.label',
+    hintTextId: 'title.action.sandbox.hint',
   });
 
   return actions;

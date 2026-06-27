@@ -43,18 +43,18 @@ test.describe('Спринт 29 — титул и лицо героев', () => {
     await waitForApp(page);
 
     await expect(page.locator('[data-title-screen="true"]')).toBeVisible();
-    await expect(page.locator('[data-title-logo="true"]')).toContainText('WRIT');
-    await expect(page.locator('[data-title-oneliner="true"]')).toContainText('Пиши своей пати приказы боя');
+    await expect(page.locator('[data-title-logo="true"][data-text-id="title.logo"]')).toBeVisible();
+    await expect(page.locator('[data-title-oneliner="true"][data-text-id="title.oneLiner"]')).toBeVisible();
     await expect(page.locator('[data-title-action="continue"]')).toHaveCount(0);
-    await expect(page.locator('[data-title-action="new"]')).toBeVisible();
-    await expect(page.locator('[data-title-action="sandbox"]')).toBeVisible();
+    await expect(page.locator('[data-title-action="new"] [data-text-id="title.action.new.label"]')).toBeVisible();
+    await expect(page.locator('[data-title-action="sandbox"] [data-text-id="title.action.sandbox.label"]')).toBeVisible();
     await expect.poll(() => page.title()).toBe('Writ');
 
     await page.evaluate(() => {
       (document.querySelector('[data-title-action="new"]') as HTMLButtonElement | null)?.click();
     });
     await expect(page.locator('[data-title-screen="true"]')).toHaveCount(0);
-    await expect(page.locator('text=ГЛАВА 1')).toBeVisible();
+    await expect(page.locator('[data-world-map-screen="true"][data-world-map-chapter="1"]')).toBeVisible();
   });
 
   test('сохранённый профиль даёт Continue, а мастерская показывает превью всех шести героев', async ({ page }) => {
