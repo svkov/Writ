@@ -40,7 +40,7 @@ export class WorldMapManager {
   }
 
   get currentChapter(): 1 | 2 {
-    const chapter2Unlocked = ['s5', 'side2', 's6', 's7', 's8', 'endless1'].some(nodeId => {
+    const chapter2Unlocked = ['s5', 'side2', 's6', 'side3', 's7', 's8', 'endless1'].some(nodeId => {
       const state = this.nodeStates.get(nodeId);
       return state === 'available' || state === 'completed' || state === 'failed';
     });

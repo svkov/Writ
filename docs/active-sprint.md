@@ -100,7 +100,7 @@ progression/storage/script unlock scope.
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
 | 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `ready` for Sprint 70+ data/runtime work; Sprint 68 catalog gate and Sprint 69 Lyra vertical slice закрыты |
-| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md) + [map-side-route-content-comeback-regression](design/active/map-side-route-content-comeback-regression.md) | Sprint 73 delivered; Sprint 74 follow-up is `ready`: side-route content, comeback hints and no-grind regression only |
+| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md) + [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md) | Sprint 73 and Sprint 74 follow-up delivered |
 
 #### Рекомендуемое количество спринтов
 
@@ -117,7 +117,7 @@ progression/storage/script unlock scope.
 | Progression | 71 | Chapter 1 hero parity + balance polish | после 70 or parallel by hero only after schema stable |
 | Progression | 72 | Branch ascension/Essence sink | after depth-5 trees and balance anchors |
 | Map | 73 | Map graph architecture + one optional branch vertical slice | закрыто; reference-контекст для Sprint 74 |
-| Map | 74 | [Side-route content, comeback hints and no-grind regression](design/active/map-side-route-content-comeback-regression.md) | после 73; `ready`, узкий content/regression slice поверх Sprint 73 boundary |
+| Map | 74 | [Side-route content, comeback hints and no-grind regression](design/reference/map-side-route-content-comeback-regression.md) | закрыто; reference-контекст для future map/content tuning |
 
 **Итого после закрытого 62-closeout:** 5 core-loop dev sprints + 5
 progression/map development sprints + 1 no-code progression catalog sprint. Календарно
@@ -157,12 +157,11 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
   remains in numeric balance and subjective branch attractiveness, not in
   missing architecture/catalog.
 - `map-branching-comeback-routes` delivered Sprint 73 graph/catalog split + one
-  optional branch vertical slice. Runtime progression rewards from side routes
-  remain blocked until the progression catalog gate is merged. Sprint 74 is
-  ready through
-  [map-side-route-content-comeback-regression](design/active/map-side-route-content-comeback-regression.md):
-  add/tune side-route content and comeback hints, keep no-grind regressions
-  green, and do not add new progression currency/skill-tree reward runtime.
+  optional branch vertical slice. Sprint 74 delivered
+  [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md):
+  one more Chapter 2 side route, clearer comeback hints and no-grind
+  regression. Runtime progression rewards from side routes remain blocked until
+  the progression catalog/runtime gate is merged.
 
 ### Ворота после Core loop 2.0
 

@@ -111,6 +111,8 @@ export const TEXTS = {
   'worldmap.node.side2.enemies': '2 Болотника + Шаман',
   'worldmap.node.s6.name': 'Пещера эха',
   'worldmap.node.s6.enemies': 'Камнеспин + Призыватель',
+  'worldmap.node.side3.name': 'Кузня разлома',
+  'worldmap.node.side3.enemies': 'Бронебойщик + Щитовик',
   'worldmap.node.s7.name': 'Вулканический пролом',
   'worldmap.node.s7.enemies': 'Бронебойщик + Щитовик',
   'worldmap.node.s8.name': 'Маршал бездны',
@@ -118,6 +120,7 @@ export const TEXTS = {
   'worldmap.node.endless1.name': 'Натиск',
   'worldmap.node.endless1.enemies': 'Бесконечные волны знакомых врагов',
   'worldmap.rewardLink.hunterBow': 'приоритетный фокус и трофейный лук для Лиры',
+  'worldmap.rewardLink.pathfinderBow': 'короткое окно прорыва щита и лук следопыта для Лиры',
 
   'sandbox.title': 'ТЕСТ-СТЕНД',
   'sandbox.party.label': 'МОЙ ОТРЯД',

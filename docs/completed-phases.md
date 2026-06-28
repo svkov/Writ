@@ -6,6 +6,44 @@
 
 ---
 
+## Sprint 74 — Map side-route content and comeback regression
+
+**Тема:** расширить Sprint 73 map boundary одним узким Chapter 2 side route
+without new progression economy, save key or second map/reward owner.
+
+- [x] **Second side route** — `side3` / "Кузня разлома" unlocks after `s6`
+  and links to the `s7` shield wall.
+- [x] **Route metadata** — `lessonTag`, `comebackTargetNodeIds` and
+  `rewardLink` live in `worldMapCatalog.ts`, while `WorldMapManager` remains
+  state/persistence owner.
+- [x] **Comeback hints** — defeat on `s7` can point to "Кузня разлома";
+  victory on `side3` points back to "Вулканический пролом".
+- [x] **No-grind guardrail** — story spine remains reachable without completing
+  side routes or repeating the same node.
+- [x] **Док-гигиена** — follow-up design doc перенесён в
+  [reference/map-side-route-content-comeback-regression.md](design/reference/map-side-route-content-comeback-regression.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 74
+
+- [x] `side3` has stable lesson/reward/comeback metadata.
+- [x] Comeback candidate for `s7` is optional and retry stays available.
+- [x] Side-route victory returns the player to the linked main node.
+- [x] Chapter 1 remains linear and Chapter 2 story spine does not require
+  completing side routes.
+- [x] Old world-map saves without `side3` state remain compatible.
+
+**Проверки:** `npm test -- src/tests/worldMap.test.ts src/tests/levelManager.test.ts`
+PASS · `npm run build` PASS · fresh Vite
+`npm run test:e2e -- src/tests/e2e/map-branching-comeback.spec.ts` 3/3 PASS.
+Full lint/pre-commit results live in the sprint commit report.
+
+**Ручная feel-проверка:** после поражения на "Вулканический пролом" игрок
+должен назвать "Кузня разлома" как альтернативный путь к инструменту против
+щитов, а не как обязательный фарм.
+
+---
+
 ## Sprint 69 — Progression architecture + Lyra vertical slice
 
 **Тема:** заложить versioned Progression/Profile schema для depth-5 деревьев и

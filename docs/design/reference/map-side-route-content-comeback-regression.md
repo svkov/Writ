@@ -3,10 +3,14 @@ priority: P2
 epic: core-loop-2
 tags: [map, gameplay, progression]
 size: M
-status: ready
+status: done
 ---
 
 # map-side-route-content-comeback-regression — Sprint 74 side-route follow-up
+
+> Исход: закрыто в Sprint 74. Добавлен второй Chapter 2 side route `side3`
+> ("Кузня разлома") with shield-window comeback metadata, linked result hints
+> and no-grind regressions on the existing Sprint 73 map catalog boundary.
 
 ## Проблема
 
