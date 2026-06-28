@@ -100,7 +100,7 @@ progression/storage/script unlock scope.
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
 | 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `ready`, Sprint 68 catalog-complete gate закрыт |
-| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md) | `needs-architecture` |
+| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md) | `ready` |
 
 #### Рекомендуемое количество спринтов
 
@@ -156,8 +156,10 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
   `ready` for Sprint 69 architecture + Лира vertical slice. Manual/product risk
   remains in numeric balance and subjective branch attractiveness, not in
   missing architecture/catalog.
-- `map-branching-comeback-routes` remains `needs-architecture`: map needs graph
-  split/code boundary before dev.
+- `map-branching-comeback-routes` passed architect gate and is `ready` for
+  Sprint 73/74 with a narrow graph/catalog split + one optional branch vertical
+  slice. Runtime progression rewards from side routes remain blocked until the
+  progression catalog gate is merged.
 
 ### Ворота после Core loop 2.0
 
