@@ -31,6 +31,7 @@ whisper-cli -m <ggml-model.bin> -f /tmp/playtest-audio.wav -l ru -otxt -osrt -of
 
 | Дата | Кто | Персона | Контекст | Находки |
 |------|-----|---------|----------|---------|
+| [2026-06-28](2026-06-28-owner-post-product-package.md) | owner | разработчик/owner, опытный | проверка после merge product package sprint batch в main | повторы F-18/F-84/F-92 |
 | [2026-06-28](2026-06-28-owner-post-sprints58-60.md) | owner | разработчик/owner, опытный | ручная проверка после интеграции Sprint 58-60 + lorwok follow-up P1 | F-89…F-93 + повторы F-3/F-84 |
 | [2026-06-27](2026-06-27-lorwok.md) | lorwok | целевая ниша/опытный | внешний/дружественный follow-up после Core loop 2.0 итераций | F-84…F-88 + повторы F-3/F-7/F-18/F-43 |
 | [2026-06-24](2026-06-24-owner-sprint49-followup.md) | owner | разработчик/owner, опытный | ручная проверка после Sprint 48/49: UI cleanup + parallel rules | F-78…F-83 + positive signal |

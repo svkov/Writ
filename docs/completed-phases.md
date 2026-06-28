@@ -6,6 +6,43 @@
 
 ---
 
+## Post-merge playtest follow-up — 2026-06-28
+
+**Тема:** закрыть owner-сигналы после product package merge: missing hero depth
+parity, sparse/easy late Chapter 2 and Workshop script editor lag versus prep.
+
+- [x] **Lossless intake** — raw report saved as
+  [2026-06-28-owner-post-product-package.md](playtests/2026-06-28-owner-post-product-package.md)
+  and linked to F-18/F-84/F-92 without duplicate feedback IDs.
+- [x] **Progression parity** — Фрея and Эйтан now have depth-5 branches; a
+  regression test asserts `[1,2,3,4,5]` for every branch of all six heroes.
+- [x] **Chapter 2 density pass** — late Chapter 2 encounters are no longer
+  sparse two-enemy fights; L7-L10 use 4/4/4/5 enemies and final boss is tuned
+  for a six-hero roster.
+- [x] **Workshop/prep parity follow-up** — Workshop condition/action controls
+  and analyzer quick-fixes now rerender immediately, matching preparation
+  behavior for skill-ready same-skill autofill and stale warning removal.
+
+### Тест-кейсы post-merge follow-up
+
+- [x] All hero branches reach depth 5 with ordered prerequisites.
+- [x] Late Chapter 2 encounter counts stay `[4,4,4,5]`; final boss card exposes
+  `Маршал бездны` with 720 HP.
+- [x] L10 final fight regression uses the expected six-hero roster.
+- [x] Workshop skill-ready condition immediately mirrors prep by setting
+  `use_skill` to the same skill.
+- [x] Workshop analyzer quick-fix removes the warning immediately after apply.
+
+**Проверки:** `npm test` PASS (442/442) · `npm run build` PASS ·
+`npm run lint:exports` PASS · `npm run lint:docs` PASS ·
+`npm run lint:process` PASS · `npm run lint:feedback` PASS · fresh Vite
+targeted `npm run test:e2e -- src/tests/e2e/editor-surface-contract.spec.ts src/tests/e2e/chapter2-balance-progression.spec.ts src/tests/e2e/progression-vertical.spec.ts`
+PASS (8/8). Full `npm run test:e2e` got 143/144 with one
+`forceVictory` navigation-context flake in `sprint44.spec.ts`; immediate rerun
+of that exact test PASS (1/1).
+
+---
+
 ## Sprint 65 — Manual control role after automation
 
 **Тема:** после открытия автоматизации scripts остаются управлением по

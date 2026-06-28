@@ -973,7 +973,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
             charId,
             selectStyle: SCRIPT_SELECT_STYLE,
             lockedSkillTitle: text('editor.node.lockedSkillTitle'),
-            onChange: ({ rerender } = {}) => persist(rerender ?? false),
+            onChange: () => persist(true),
           });
           if (conditionIndex > 0) {
             const removeCondition = document.createElement('button');
@@ -1023,7 +1023,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           priorityMode,
           selectStyle: SCRIPT_SELECT_STYLE,
           lockedSkillTitle: text('editor.node.lockedSkillTitle'),
-          onChange: ({ rerender } = {}) => persist(rerender ?? false),
+          onChange: () => persist(true),
         });
 
         appendRuleAnalyzerFeedback(row, {
@@ -1033,7 +1033,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           allRules: rules,
           targetPriorities,
           compact: true,
-          onChange: ({ rerender } = {}) => persist(rerender ?? false),
+          onChange: () => persist(true),
         });
 
         const deleteRule = document.createElement('button');

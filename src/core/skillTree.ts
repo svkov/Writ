@@ -303,6 +303,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
             unlocksCondition: SKILL_UNLOCK_KEYS.healerShieldCondition,
             appliesStatus: 'shield',
           },
+          { id: 'healer_light_3', name: 'Мягкий барьер', description: 'Щит веры держит слабого союзника в бою дольше', tier: 3, branch: 'light', bonus: { def: 2 } },
+          { id: 'healer_light_4', name: 'Быстрая молитва', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'light', bonus: { cd: -0.2 } },
+          { id: 'healer_light_5', name: 'Светлый обет', description: 'Капстоун ветки щита: Фрея лучше переживает затяжной бой', tier: 5, branch: 'light', bonus: { hp: 20 } },
         ],
       },
       {
@@ -319,6 +322,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
             unlocksCondition: SKILL_UNLOCK_KEYS.healerRegenerationCondition,
             appliesStatus: 'regeneration',
           },
+          { id: 'healer_nature_3', name: 'Длинное дыхание', description: textf('stat.bonus.health', { amount: 20 }), tier: 3, branch: 'nature', bonus: { hp: 20 } },
+          { id: 'healer_nature_4', name: 'Спокойный ритм', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'nature', bonus: { cd: -0.2 } },
+          { id: 'healer_nature_5', name: 'Живой круг', description: 'Капстоун ветки восстановления: Фрея надёжнее поддерживает всю группу', tier: 5, branch: 'nature', bonus: { def: 2 } },
         ],
       },
       {
@@ -326,6 +332,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
         nodes: [
           { id: 'healer_dark_1', name: 'Тёмное касание', description: textf('stat.bonus.damage', { amount: 2 }),        tier: 1, branch: 'dark', bonus: { atk: 2 } },
           { id: 'healer_dark_2', name: 'Истощение',       description: textf('stat.bonus.attackRecovery', { amount: -0.3 }), tier: 2, branch: 'dark', bonus: { cd: -0.3 } },
+          { id: 'healer_dark_3', name: 'Сдержанный вред', description: textf('stat.bonus.damage', { amount: 2 }), tier: 3, branch: 'dark', bonus: { atk: 2 } },
+          { id: 'healer_dark_4', name: 'Тень между ударами', description: textf('stat.bonus.defense', { amount: 2 }), tier: 4, branch: 'dark', bonus: { def: 2 } },
+          { id: 'healer_dark_5', name: 'Чёрная милость', description: 'Капстоун боевой ветки: Фрея может помогать уроном, не теряя роль поддержки', tier: 5, branch: 'dark', bonus: { hp: 15 } },
         ],
       },
     ],
@@ -338,6 +347,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
         nodes: [
           { id: 'paladin_shield_1', name: 'Железная шкура', description: textf('stat.bonus.defense', { amount: 5 }), tier: 1, branch: 'shield', bonus: { def: 5 } },
           { id: 'paladin_shield_2', name: 'Несокрушимый',   description: textf('stat.bonus.health', { amount: 40 }), tier: 2, branch: 'shield', bonus: { hp: 40 } },
+          { id: 'paladin_shield_3', name: 'Стойка стены', description: textf('stat.bonus.defense', { amount: 3 }), tier: 3, branch: 'shield', bonus: { def: 3 } },
+          { id: 'paladin_shield_4', name: 'Глухая оборона', description: textf('stat.bonus.health', { amount: 25 }), tier: 4, branch: 'shield', bonus: { hp: 25 } },
+          { id: 'paladin_shield_5', name: 'Не сдвинуть', description: 'Капстоун танка: Эйтан держит строй в длинной драке', tier: 5, branch: 'shield', bonus: { def: 3 } },
         ],
       },
       {
@@ -345,6 +357,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
         nodes: [
           { id: 'paladin_wrath_1', name: 'Контрудар', description: textf('stat.bonus.damage', { amount: 2 }), tier: 1, branch: 'wrath', bonus: { atk: 2 } },
           { id: 'paladin_wrath_2', name: 'Отражение', description: textf('stat.bonus.damage', { amount: 3 }), tier: 2, branch: 'wrath', bonus: { atk: 3 } },
+          { id: 'paladin_wrath_3', name: 'Слом строя', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 3, branch: 'wrath', bonus: { cd: -0.2 } },
+          { id: 'paladin_wrath_4', name: 'Праведный натиск', description: textf('stat.bonus.damage', { amount: 3 }), tier: 4, branch: 'wrath', bonus: { atk: 3 } },
+          { id: 'paladin_wrath_5', name: 'Судный шаг', description: 'Капстоун боевой ветки: Эйтан быстрее закрывает опасные цели', tier: 5, branch: 'wrath', bonus: { hp: 15 } },
         ],
       },
       {
@@ -361,6 +376,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
             appliesStatus: 'rallied',
           },
           { id: 'paladin_command_2', name: 'Вдохновение',  description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'command', bonus: { cd: -0.2 } },
+          { id: 'paladin_command_3', name: 'Держать линию', description: textf('stat.bonus.defense', { amount: 2 }), tier: 3, branch: 'command', bonus: { def: 2 } },
+          { id: 'paladin_command_4', name: 'Сигнал к атаке', description: textf('stat.bonus.damage', { amount: 2 }), tier: 4, branch: 'command', bonus: { atk: 2 } },
+          { id: 'paladin_command_5', name: 'Военный порядок', description: 'Капстоун командования: скрипты лучше используют окно воодушевления', tier: 5, branch: 'command', bonus: { cd: -0.2 } },
         ],
       },
       {
@@ -383,6 +401,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
             unlocksAction: SKILL_UNLOCK_KEYS.paladinCoverAction,
           },
           { id: 'paladin_guard_2', name: 'Жертвенность', description: textf('stat.bonus.health', { amount: 20 }), tier: 2, branch: 'guard', bonus: { hp: 20 } },
+          { id: 'paladin_guard_3', name: 'Шаг навстречу', description: textf('stat.bonus.defense', { amount: 3 }), tier: 3, branch: 'guard', bonus: { def: 3 } },
+          { id: 'paladin_guard_4', name: 'Цена долга', description: textf('stat.bonus.health', { amount: 25 }), tier: 4, branch: 'guard', bonus: { hp: 25 } },
+          { id: 'paladin_guard_5', name: 'Последний заслон', description: 'Капстоун защиты союзников: Эйтан надёжнее страхует слабую цель', tier: 5, branch: 'guard', bonus: { def: 2 } },
         ],
       },
     ],

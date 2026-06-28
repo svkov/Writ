@@ -4,6 +4,7 @@ import {
   canUnlock,
   describeSkillNode,
   getNode,
+  getTree,
   getUnlockHint,
   getUnlockedSkills,
   isUnlocked,
@@ -141,6 +142,18 @@ describe('skillTree unlock helpers', () => {
       depth: 5,
       prerequisiteId: 'grim_bond_4',
     });
+  });
+
+  it('задаёт depth-5 progression для всех персонажей и веток', () => {
+    for (const charId of ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim']) {
+      const tree = getTree(charId);
+      expect(tree, charId).toBeTruthy();
+      for (const branch of tree!.branches) {
+        const depths = branch.nodes.map(node => node.depth);
+        expect(Math.max(...depths), `${charId}/${branch.id}`).toBe(5);
+        expect(depths, `${charId}/${branch.id}`).toEqual([1, 2, 3, 4, 5]);
+      }
+    }
   });
 
   it('canUnlock блокирует пропуск depth 3/4 у Chapter 2 веток', () => {

@@ -23,6 +23,21 @@ const skillOnlyScript = {
   ],
 } as const;
 
+const attackFallbackScript = {
+  version: 3,
+  targetPriorities: [
+    { id: 'p-any', enabled: true, selector: { type: 'target_priority', value: 'any' } },
+  ],
+  rules: [
+    {
+      id: 'attack-fallback',
+      enabled: true,
+      condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+      action: { type: 'attack', param: null },
+    },
+  ],
+} as const;
+
 test.describe('Sprint 63 — editor surface contract', () => {
   test('pre-unlock Workshop shows locked Script surface without editable controls', async ({ page }) => {
     await addStorageInitScript(page, {
@@ -82,6 +97,38 @@ test.describe('Sprint 63 — editor surface contract', () => {
     await expect(prepEditor.locator('.rule-row').first().locator('[data-control="action-param"]')).toHaveValue('precise_shot');
   });
 
+  test('Workshop mirrors prep autogrow for skill-ready condition immediately', async ({ page }) => {
+    await addStorageInitScript(page, {
+      roster: unlockedProfileSave,
+      scriptLibrary: {
+        archer: {
+          active: 'default',
+          presets: [{ id: 'default', name: 'Основной', script: attackFallbackScript }],
+        },
+      },
+      noTrack: true,
+    });
+
+    await waitForAppReady(page);
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+    await page.locator('[data-prep-workshop="true"]').click();
+    await page.locator('[data-workshop-tab="script"]').click();
+
+    const workshop = page.locator('[data-workshop-script="true"] ~ div');
+    let workshopRule = workshop.locator('.rule-row').first();
+    await expect(workshopRule.locator('[data-control="action-type"]')).toHaveValue('attack');
+
+    await workshopRule.locator('[data-control="condition-subject"]').selectOption('skill');
+    workshopRule = workshop.locator('.rule-row').first();
+    await workshopRule.locator('[data-control="condition-param"]').selectOption('precise_shot');
+
+    workshopRule = workshop.locator('.rule-row').first();
+    await expect(workshopRule.locator('[data-control="condition-param"]')).toHaveValue('precise_shot');
+    await expect(workshopRule.locator('[data-control="action-type"]')).toHaveValue('use_skill');
+    await expect(workshopRule.locator('[data-control="action-param"]')).toHaveValue('precise_shot');
+  });
+
   test('analyzer warning and quick-fix are rendered through the same controls in prep and Workshop', async ({ page }) => {
     await addStorageInitScript(page, {
       roster: unlockedProfileSave,
@@ -107,6 +154,9 @@ test.describe('Sprint 63 — editor surface contract', () => {
     await page.locator('[data-workshop-tab="script"]').click();
     const workshopWarning = page.locator('[data-workshop-script="true"] ~ div [data-rule-warning="v3-missing-attack-fallback"]');
     await expect(workshopWarning).toBeVisible();
-    await expect(page.locator('[data-workshop-script="true"] ~ div [data-rule-warning-apply="v3-missing-attack-fallback"]')).toBeVisible();
+    const workshopQuickFix = page.locator('[data-workshop-script="true"] ~ div [data-rule-warning-apply="v3-missing-attack-fallback"]');
+    await expect(workshopQuickFix).toBeVisible();
+    await workshopQuickFix.click();
+    await expect(workshopWarning).toHaveCount(0);
   });
 });

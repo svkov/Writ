@@ -27,6 +27,11 @@ dev-sprint и свернут в будущий graph/level boundary для но�
 отдавать tech-lead после короткого closeout/revalidate, а прогрессию героев и
 новую карту обсуждать как отдельные параллельные product/design tracks.
 
+Post-merge owner follow-up 2026-06-28 по F-18/F-84/F-92 закрывается отдельным
+dev worktree: raw playtest saved, Chapter 1 hero depth parity, late Chapter 2
+density pass and Workshop/prep editor parity regression. Подробный closeout —
+в [completed-phases](completed-phases.md#post-merge-playtest-follow-up--2026-06-28).
+
 ## Roadmap
 
 Доменная миграция A-K в основном закрыта и стала reference-контекстом:
