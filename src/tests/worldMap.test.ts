@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WorldMapManager, WORLDMAP_STORAGE_KEY } from '../core/worldMap';
+import { WORLD_NODES } from '../core/worldMapCatalog';
 
 // Создаём fresh экземпляр с фейковым хранилищем для каждого теста
 function makeStorage(): Map<string, string> {
@@ -16,6 +17,26 @@ function makeMap(store?: Map<string, string>) {
 }
 
 describe('worldMap chapter 2 progression', () => {
+  it('catalog keeps stable graph facts valid', () => {
+    const ids = WORLD_NODES.map(node => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    for (const node of WORLD_NODES) {
+      if (node.unlockCondition.type === 'complete') {
+        expect(ids).toContain(node.unlockCondition.nodeId);
+      }
+      for (const comebackTargetId of node.route?.comebackTargetNodeIds ?? []) {
+        expect(ids).toContain(comebackTargetId);
+      }
+    }
+
+    expect(WORLD_NODES.find(node => node.id === 'side2')?.route).toMatchObject({
+      lessonTag: 'focus-support-before-sustain',
+      comebackTargetNodeIds: ['s6'],
+      rewardLink: { type: 'item', id: 'hunter_bow' },
+    });
+  });
+
   it('ведёт Chapter 1 main path через новые L3/L4/L5/L6 без обязательной арены', () => {
     const wm = makeMap();
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s1');
@@ -72,6 +93,31 @@ describe('worldMap chapter 2 progression', () => {
     expect(wm.currentChapter).toBe(2);
   });
 
+  it('ведёт story spine Главы 2 без завершения side2 или повторного farm', () => {
+    const wm = makeMap();
+    for (const nodeId of ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5', 's6', 's7']) {
+      expect(wm.getSuggestedMainPathNode()?.id).toBe(nodeId);
+      wm.markCompleted(nodeId);
+    }
+
+    expect(wm.getState('side1')).toBe('available');
+    expect(wm.getState('farm1')).toBe('available');
+    expect(wm.getState('side2')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s8');
+  });
+
+  it('показывает comeback candidate для проваленного main wall и target после side victory', () => {
+    const wm = makeMap();
+    ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5'].forEach(nodeId => wm.markCompleted(nodeId));
+    wm.markFailed('s6');
+
+    expect(wm.getComebackCandidatesFor('s6').map(node => node.id)).toEqual(['side2']);
+    expect(wm.hasComebackMarker('side2')).toBe(true);
+
+    wm.markCompleted('side2');
+    expect(wm.getComebackTargetFor('side2')?.id).toBe('s6');
+  });
+
   it('открывает Натиск только после финального узла истории', () => {
     const wm = makeMap();
     expect(wm.getState('endless1')).toBe('locked');
@@ -112,6 +158,27 @@ describe('worldMap persistence', () => {
 
     expect(wm.getState('s4b')).toBe('available');
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s4b');
+  });
+
+  it('сохраняет совместимость старого сейва без side2 metadata/state', () => {
+    const store = makeStorage();
+    store.set(WORLDMAP_STORAGE_KEY, JSON.stringify({
+      nodes: {
+        s1: 'completed',
+        s2: 'completed',
+        s3: 'completed',
+        s4: 'completed',
+        s4b: 'completed',
+        boss1: 'completed',
+        s5: 'completed',
+      },
+    }));
+
+    const wm = makeMap(store);
+
+    expect(wm.getState('side2')).toBe('available');
+    expect(wm.getState('s6')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s6');
   });
 
   it('reset() сбрасывает состояние в памяти и персистит дефолт', () => {

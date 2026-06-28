@@ -134,6 +134,25 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
         detailPanel.appendChild(optional);
       }
 
+      if (node.route) {
+        const route = document.createElement('div');
+        route.dataset.worldMapRoute = node.id;
+        route.dataset.worldMapLessonTag = node.route.lessonTag;
+        route.dataset.worldMapRewardLink = node.route.rewardLink.id;
+        route.dataset.worldMapComebackTarget = node.route.comebackTargetNodeIds.join(',');
+        route.style.cssText = 'padding:10px;border-radius:10px;background:#171b25;border:1px solid #344560;color:#d6e5f8;font-size:12px;line-height:1.45;margin-bottom:14px;';
+        route.textContent = node.route.rewardLink.label;
+        detailPanel.appendChild(route);
+      }
+
+      if (worldMap.hasComebackMarker(node.id)) {
+        const comeback = document.createElement('div');
+        comeback.dataset.worldMapComeback = node.id;
+        comeback.style.cssText = 'padding:8px 10px;border-radius:10px;background:#2a1f10;border:1px solid #b7782e;color:#ffd699;font-size:12px;font-weight:bold;line-height:1.4;margin-bottom:14px;';
+        comeback.textContent = text('worldmap.comeback.marker');
+        detailPanel.appendChild(comeback);
+      }
+
       // State
       const stateEl = document.createElement('div');
       let stateText = STATE_TEXT[state];
@@ -253,6 +272,14 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       el.dataset.worldMapNode = node.id;
       el.dataset.worldMapNodeState = state;
       el.dataset.worldMapNodeType = node.type;
+      if (node.route) {
+        el.dataset.worldMapLessonTag = node.route.lessonTag;
+        el.dataset.worldMapRewardLink = node.route.rewardLink.id;
+        el.dataset.worldMapComebackTarget = node.route.comebackTargetNodeIds.join(',');
+      }
+      if (worldMap.hasComebackMarker(node.id)) {
+        el.dataset.worldMapComeback = 'true';
+      }
       el.style.cssText = [
         'width:115px', 'padding:10px 12px', 'border-radius:10px', 'box-sizing:border-box',
         `border:2px solid ${borderColor}`, `background:${bgColor}`, `opacity:${opacity}`,
@@ -296,6 +323,13 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
         optionalEl.style.cssText = `font-size:9px;margin-top:3px;color:${state === 'locked' ? '#3a3a3a' : '#9fb2c9'};`;
         setText(optionalEl, 'worldmap.optional.nodeLabel');
         el.appendChild(optionalEl);
+      }
+
+      if (worldMap.hasComebackMarker(node.id)) {
+        const comebackEl = document.createElement('div');
+        comebackEl.style.cssText = 'font-size:9px;margin-top:3px;color:#ffd699;font-weight:bold;';
+        setText(comebackEl, 'worldmap.comeback.nodeLabel');
+        el.appendChild(comebackEl);
       }
 
       if (state !== 'locked') {

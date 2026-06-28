@@ -6,6 +6,47 @@
 
 ---
 
+## Sprint 73 — Map graph architecture + optional branch vertical slice
+
+**Тема:** карта получила чистый graph/catalog boundary и один вертикальный
+optional route в Главе 2 без обязательного гринда или нового save key.
+
+- [x] **Graph/catalog split** — `src/core/worldMapCatalog.ts` владеет node ids,
+  unlock parents, main/side placement and route metadata; `WorldMapManager`
+  остался state/persistence facade over `automate_rpg_worldmap_v1`.
+- [x] **Chapter 2 side route slice** — `side2` получил
+  `lessonTag`, `comebackTargetNodeIds` and `rewardLink`; defeat на связанном
+  main node может предложить route, но retry остаётся primary action.
+- [x] **Comeback flow** — победа на side route добавляет result next-step назад
+  к linked main node, а map UI показывает stable hooks/marker.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/map-branching-comeback-routes.md](design/reference/map-branching-comeback-routes.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 73
+
+- [x] Unique node ids, existing unlock parents, existing comeback targets.
+- [x] Chapter 1 main path remains linear before Chapter 2 branch content.
+- [x] Chapter 2 story spine reaches `s8` without completing `side2` or repeated farm.
+- [x] Old world-map saves without `side2` state remain compatible.
+- [x] Defeat on linked main wall suggests `side2` without blocking retry.
+- [x] Side-route victory points back to linked main node.
+- [x] Map UI exposes stable route/comeback hooks.
+
+**Проверки:** `npm test` 410/410 PASS · `npm run build` PASS ·
+`npm run lint:docs` PASS · `npm run lint:exports` PASS ·
+`npm run lint:process` PASS · targeted fresh Vite
+`npm run test:e2e -- src/tests/e2e/map-branching-comeback.spec.ts` 2/2 PASS.
+Full `npm run test:e2e` на fresh Vite не зелёный в этом окружении:
+90/136 PASS, 46 FAIL; часть падений `ERR_CONNECTION_REFUSED` после SIGTERM
+Vite, остальные в legacy arena/workshop/post-battle specs вне Sprint 73 scope.
+
+**Ручная feel-проверка:** проиграть `Пещера эха`, спросить игрока "куда пойдёшь
+дальше и почему"; здоровый ответ должен назвать `Затонувший алтарь` как
+альтернативу/инструмент, а не повторный фарм того же боя.
+
+---
+
 ## Sprint 66 — Post-battle reward slideshow
 
 **Тема:** победа стала пошаговой наградной сценой: рост пати, трофей/выбор и
@@ -107,7 +148,7 @@ Sprint 58-60 считаются уже реализованными/не тре�
   prep imports с owner/reason/migration notes.
 - [x] **Sprint 61: Level/session orchestration slice** — не запускался как
   самостоятельная разработка; scope не потерян, а перенесён в
-  [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md)
+  [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md)
   and будущий graph/catalog boundary. Кодовый старт только после отдельного
   architect gate.
 - [x] **Active board cleanup** — `active-sprint.md` больше не держит 58-61 как

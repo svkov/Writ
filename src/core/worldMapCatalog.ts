@@ -1,0 +1,168 @@
+import { text } from '../content/texts';
+
+export type NodeType = 'story' | 'side' | 'boss' | 'farm';
+export type NodeState = 'locked' | 'available' | 'completed' | 'failed';
+export type UnlockCondition =
+  | { type: 'complete'; nodeId: string }
+  | { type: 'always' };
+
+export interface WorldRouteRewardLink {
+  type: 'item' | 'char' | 'branch' | 'skill_tree_node' | 'text';
+  id: string;
+  label: string;
+}
+
+export interface WorldRouteMetadata {
+  lessonTag: string;
+  comebackTargetNodeIds: string[];
+  rewardLink: WorldRouteRewardLink;
+}
+
+export interface WorldNode {
+  id: string;
+  type: NodeType;
+  name: string;
+  enemies: string;
+  levelId: number;
+  col: number;
+  row: number;
+  unlockCondition: UnlockCondition;
+  repeatable: boolean;
+  route?: WorldRouteMetadata;
+}
+
+export const NODE_ICONS: Record<NodeType, string> = {
+  story: '⚔️',
+  side:  '📜',
+  boss:  '💀',
+  farm:  '🔄',
+};
+
+export const NODE_TYPE_LABELS: Record<NodeType, string> = {
+  story: text('worldmap.nodeType.story'),
+  side:  text('worldmap.nodeType.side'),
+  boss:  text('worldmap.nodeType.boss'),
+  farm:  text('worldmap.nodeType.farm'),
+};
+
+export const WORLD_NODES: WorldNode[] = [
+  {
+    id: 's1', type: 'story', name: text('worldmap.node.s1.name'),
+    enemies: text('worldmap.node.s1.enemies'), levelId: 1,
+    col: 0, row: 0,
+    unlockCondition: { type: 'always' },
+    repeatable: false,
+  },
+  {
+    id: 's2', type: 'story', name: text('worldmap.node.s2.name'),
+    enemies: text('worldmap.node.s2.enemies'), levelId: 2,
+    col: 0, row: 1,
+    unlockCondition: { type: 'complete', nodeId: 's1' },
+    repeatable: false,
+  },
+  {
+    id: 'side1', type: 'side', name: text('worldmap.node.side1.name'),
+    enemies: text('worldmap.node.side1.enemies'), levelId: 2,
+    col: 1, row: 1,
+    unlockCondition: { type: 'complete', nodeId: 's2' },
+    repeatable: false,
+  },
+  {
+    id: 's3', type: 'story', name: text('worldmap.node.s3.name'),
+    enemies: text('worldmap.node.s3.enemies'), levelId: 3,
+    col: 0, row: 2,
+    unlockCondition: { type: 'complete', nodeId: 's2' },
+    repeatable: false,
+  },
+  {
+    id: 'farm1', type: 'farm', name: text('worldmap.node.farm1.name'),
+    enemies: text('worldmap.node.farm1.enemies'), levelId: 3,
+    col: 1, row: 2,
+    unlockCondition: { type: 'complete', nodeId: 's3' },
+    repeatable: true,
+  },
+  {
+    id: 's4', type: 'story', name: text('worldmap.node.s4.name'),
+    enemies: text('worldmap.node.s4.enemies'), levelId: 4,
+    col: 0, row: 3,
+    unlockCondition: { type: 'complete', nodeId: 's3' },
+    repeatable: false,
+  },
+  {
+    id: 's4b', type: 'story', name: text('worldmap.node.s4b.name'),
+    enemies: text('worldmap.node.s4b.enemies'), levelId: 5,
+    col: 0, row: 4,
+    unlockCondition: { type: 'complete', nodeId: 's4' },
+    repeatable: false,
+  },
+  {
+    id: 'boss1', type: 'boss', name: text('worldmap.node.boss1.name'),
+    enemies: text('worldmap.node.boss1.enemies'), levelId: 6,
+    col: 0, row: 5,
+    unlockCondition: { type: 'complete', nodeId: 's4b' },
+    repeatable: false,
+  },
+  {
+    id: 's5', type: 'story', name: text('worldmap.node.s5.name'),
+    enemies: text('worldmap.node.s5.enemies'), levelId: 7,
+    col: 0, row: 6,
+    unlockCondition: { type: 'complete', nodeId: 'boss1' },
+    repeatable: false,
+  },
+  {
+    id: 'side2', type: 'side', name: text('worldmap.node.side2.name'),
+    enemies: text('worldmap.node.side2.enemies'), levelId: 7,
+    col: 1, row: 6,
+    unlockCondition: { type: 'complete', nodeId: 's5' },
+    repeatable: false,
+    route: {
+      lessonTag: 'focus-support-before-sustain',
+      comebackTargetNodeIds: ['s6'],
+      rewardLink: {
+        type: 'item',
+        id: 'hunter_bow',
+        label: text('worldmap.rewardLink.hunterBow'),
+      },
+    },
+  },
+  {
+    id: 's6', type: 'story', name: text('worldmap.node.s6.name'),
+    enemies: text('worldmap.node.s6.enemies'), levelId: 8,
+    col: 0, row: 7,
+    unlockCondition: { type: 'complete', nodeId: 's5' },
+    repeatable: false,
+  },
+  {
+    id: 's7', type: 'story', name: text('worldmap.node.s7.name'),
+    enemies: text('worldmap.node.s7.enemies'), levelId: 9,
+    col: 0, row: 8,
+    unlockCondition: { type: 'complete', nodeId: 's6' },
+    repeatable: false,
+  },
+  {
+    id: 's8', type: 'boss', name: text('worldmap.node.s8.name'),
+    enemies: text('worldmap.node.s8.enemies'), levelId: 10,
+    col: 0, row: 9,
+    unlockCondition: { type: 'complete', nodeId: 's7' },
+    repeatable: false,
+  },
+  {
+    id: 'endless1', type: 'farm', name: text('worldmap.node.endless1.name'),
+    enemies: text('worldmap.node.endless1.enemies'), levelId: 999,
+    col: 1, row: 9,
+    unlockCondition: { type: 'complete', nodeId: 's8' },
+    repeatable: true,
+  },
+];
+
+export function getWorldNodeById(id: string): WorldNode | undefined {
+  return WORLD_NODES.find(node => node.id === id);
+}
+
+export function getComebackRoutesForTarget(nodeId: string): WorldNode[] {
+  return WORLD_NODES.filter(node => node.route?.comebackTargetNodeIds.includes(nodeId));
+}
+
+export function isMainPathNode(node: WorldNode): boolean {
+  return node.col === 0 && (node.type === 'story' || node.type === 'boss');
+}
