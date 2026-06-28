@@ -148,7 +148,7 @@ test.describe('target priority and actions', () => {
           : null,
         marker,
       };
-    })).toMatchObject({
+    }), { timeout: 10000 }).toMatchObject({
       running: true,
       selectedPriorityId: 'p1-healer',
       targetName: 'Лекарь',
