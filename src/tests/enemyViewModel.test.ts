@@ -66,7 +66,7 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
   it('фиксирует Chapter 2 boss card без изменения boss facts', () => {
     const encounter = getLevelEncounterViewModel(10);
 
-    expect(encounter.summary).toBe('Пламенный вестник + Маршал бездны');
+    expect(encounter.summary).toBe('Пламенный вестник + Щитовик + Шаман + Призыватель + Маршал бездны');
     expect(encounter.enemies).toEqual([
       {
         name: 'Маршал бездны',
@@ -74,9 +74,9 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
         summary: 'Меняет стойку по здоровью: сначала жжёт, потом уходит в призыв и щит, а в финале травит.',
         focusHint: 'Смотри на текущую фазу и меняй тип ответа по уязвимости босса.',
         count: 1,
-        hp: 480,
-        atk: 28,
-        def: 15,
+        hp: 720,
+        atk: 32,
+        def: 17,
         characterClass: 'mage',
         attackType: 'magic',
         rank: 'boss',

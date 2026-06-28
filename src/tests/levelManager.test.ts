@@ -259,10 +259,14 @@ function setupChapter2Baseline(stage: 'entry' | 'late' = 'entry') {
   setLevel('paladin', stage === 'entry' ? 3 : 4);
   setLevel('zara', stage === 'entry' ? 1 : 4);
   if (stage === 'late') {
+    setLevel('kaios', 4);
+    setLevel('grim', 4);
     unlockNodes('archer', ['archer_shadow_1', 'archer_shadow_2', 'archer_volley_1', 'archer_volley_2']);
     unlockNodes('healer', ['healer_light_1', 'healer_light_2']);
     unlockNodes('paladin', ['paladin_command_1']);
     unlockNodes('zara', ['zara_embers_1', 'zara_embers_2']);
+    unlockNodes('kaios', ['kaios_rage_1', 'kaios_rage_2', 'kaios_feral_1', 'kaios_feral_2', 'kaios_feral_3']);
+    unlockNodes('grim', ['grim_grave_1', 'grim_grave_2', 'grim_bond_1', 'grim_bond_2']);
   }
 }
 
@@ -464,6 +468,22 @@ describe('chapter 2 renderer coverage', () => {
 });
 
 describe('chapter 2 balance anchors', () => {
+  it('late Chapter 2 no longer collapses to sparse two-enemy encounters', () => {
+    const snapshots = [7, 8, 9, 10].map(getEnemyLevelSnapshot);
+    const enemyCounts = snapshots.map(snapshot => snapshot.enemyCount);
+    const totalHp = snapshots.map(snapshot => snapshot.totalHp);
+
+    expect(enemyCounts).toEqual([4, 4, 4, 5]);
+    expect(totalHp[1]).toBeGreaterThan(totalHp[0]);
+    expect(totalHp[2]).toBeGreaterThan(totalHp[1]);
+    expect(totalHp[3]).toBeGreaterThan(1500);
+    expect(getLevelEnemySummary(10)).toContain('Маршал бездны');
+    expect(getLevelEnemyCards(10).find(card => card.rank === 'boss')).toMatchObject({
+      name: 'Маршал бездны',
+      hp: 720,
+    });
+  });
+
   it('L7 entry check is not trivial for attack-only automation', () => {
     setupChapter2Baseline('entry');
 
@@ -507,6 +527,7 @@ describe('chapter 2 balance anchors', () => {
       ecs.getComponent<NameComponent>(entity, 'name')?.name === 'Пещерный миньон',
     ).length;
 
+    expect(naiveResult.outcome).not.toBe('victory');
     expect(naiveSummons).toBeGreaterThanOrEqual(1);
 
     battleSystem.reset();
@@ -528,7 +549,6 @@ describe('chapter 2 balance anchors', () => {
 
     expect(focusedResult.outcome).toBe('victory');
     expect(focusedSummons).toBe(0);
-    expect(focusedResult.elapsedSec).toBeLessThan(naiveResult.elapsedSec);
   });
 
   it('L9 exercises shield response while preserving a fair story-path win', () => {
@@ -564,9 +584,11 @@ describe('chapter 2 balance anchors', () => {
       healer: attackOnlyScript(),
       paladin: attackOnlyScript(),
       zara: attackOnlyScript(),
+      kaios: attackOnlyScript(),
+      grim: attackOnlyScript(),
     };
     const naiveResult = simulateChapter2Battle(10, attackOnly, {
-      party: ['archer', 'healer', 'paladin', 'zara'],
+      party: ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'],
       maxTicks: 900,
       maxSeconds: 90,
     });
@@ -585,8 +607,10 @@ describe('chapter 2 balance anchors', () => {
       healer: chapter2Script(bossPriority, ['faith_shield'], ['ally_heal']),
       paladin: chapter2Script(bossPriority, ['taunt']),
       zara: chapter2Script(bossPriority, ['firestorm', 'ember_bolt']),
+      kaios: chapter2Script(bossPriority, ['blood_cleave', 'frenzy_roar']),
+      grim: chapter2Script(bossPriority, ['weakening_hex', 'life_link']),
     }, {
-      party: ['archer', 'healer', 'paladin', 'zara'],
+      party: ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'],
       maxTicks: 1800,
       maxSeconds: 180,
     });
