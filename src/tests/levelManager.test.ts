@@ -611,6 +611,7 @@ describe('chapter 2 balance anchors', () => {
     expect(wm.getState('side2')).toBe('available');
     wm.markCompleted('s6');
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s7');
+    expect(wm.getState('side3')).toBe('available');
     wm.markCompleted('s7');
 
     expect(wm.getState('s8')).toBe('available');
@@ -668,6 +669,49 @@ describe('chapter 2 balance anchors', () => {
     expect(viewModel.summaryLines.join('\n')).toContain('Пещера эха');
     expect(viewModel.summaryLines.join('\n')).toContain('приоритетный фокус');
     expect(viewModel.nextStep.label).toBe('Вернуться: Пещера эха');
+    expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
+  });
+
+  it('second side-route defeat hint and victory return stay in result flow metadata', async () => {
+    ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5', 's6'].forEach(nodeId => worldMap.markCompleted(nodeId));
+    let resultViewModel: RewardSummaryViewModel | null = null;
+    let retriedLevelId: number | null = null;
+    levelManager.init({
+      onBeforeLoad: () => {},
+      onHeroCreated: () => {},
+      onShowPostBattle: async ({ viewModel }) => {
+        resultViewModel = viewModel;
+        return { lootChoice: null };
+      },
+      onRetry: (levelId) => {
+        retriedLevelId = levelId;
+        worldMap.markFailed('s7');
+      },
+      onNextLevel: () => {
+        worldMap.markCompleted('side3');
+      },
+    });
+
+    levelManager.loadLevel(9, ['archer'], 'Вулканический пролом', 's7', { startBattle: false });
+    await (levelManager as unknown as { handleDefeat: () => Promise<void> }).handleDefeat();
+
+    let viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.primaryLabel).toBe('Попробовать снова');
+    expect(viewModel.summaryLines.join('\n')).toContain('Кузня разлома');
+    expect(viewModel.summaryLines.join('\n')).toContain('лук следопыта');
+    expect(viewModel.nextStep.label).toBe('Боковой маршрут: Кузня разлома');
+    expect(retriedLevelId).toBe(9);
+
+    resultViewModel = null;
+    setLevel('archer', 5);
+    roster.getState('archer')!.skillPoints = 0;
+    levelManager.loadLevel(9, ['archer'], 'Кузня разлома', 'side3', { startBattle: false });
+    await (levelManager as unknown as { handleVictory: () => Promise<void> }).handleVictory();
+
+    viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.summaryLines.join('\n')).toContain('Вулканический пролом');
+    expect(viewModel.summaryLines.join('\n')).toContain('окно прорыва щита');
+    expect(viewModel.nextStep.label).toBe('Вернуться: Вулканический пролом');
     expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
   });
 });

@@ -133,6 +133,22 @@ export const WORLD_NODES: WorldNode[] = [
     repeatable: false,
   },
   {
+    id: 'side3', type: 'side', name: text('worldmap.node.side3.name'),
+    enemies: text('worldmap.node.side3.enemies'), levelId: 9,
+    col: 1, row: 7,
+    unlockCondition: { type: 'complete', nodeId: 's6' },
+    repeatable: false,
+    route: {
+      lessonTag: 'burst-through-shield-window',
+      comebackTargetNodeIds: ['s7'],
+      rewardLink: {
+        type: 'item',
+        id: 'pathfinder_bow',
+        label: text('worldmap.rewardLink.pathfinderBow'),
+      },
+    },
+  },
+  {
     id: 's7', type: 'story', name: text('worldmap.node.s7.name'),
     enemies: text('worldmap.node.s7.enemies'), levelId: 9,
     col: 0, row: 8,
