@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-28 — Depth-5 hero progression catalog is a versioned Progression/Profile contract
+
+- **Статус:** accepted
+- **Контекст:** Sprint 68 закрывает no-code catalog gate для `hero-progression-depth`: деревья всех существующих героев расширяются до depth 5, появляются новые ★-unlocks, active skill ids, branch capstones and future branch ascension. Риск — начать broad data entry или Workshop-only unlocks до schema/migration slice, потеряв старые `unlockedNodes` из saves or создав вторую таблицу доступности.
+- **Решение:** depth-5 progression is a versioned Progression/Profile catalog contract. Stable node ids, branch ids, costs, prerequisites, grants, copy and migration rules фиксируются в design catalog до dev. Existing node ids remain canonical unless an explicit migration maps/refunds them. Sprint 69 must implement schema/migration + one hero vertical slice before Chapter 2/Chapter 1 broad data rollout.
+- **Инвариант:** `src/core/skillTree.ts` or its catalog facade owns node ids, branch ids, costs/prerequisites, unlock grants and migration normalization for `CharacterState.unlockedNodes`. Automation, Combat and UI only consume unlocked profile state through shared contracts; they do not keep local unlock/action catalogs. Unknown old node ids are not silently dropped: they are either preserved as orphaned migration data or refunded by documented tests. Branch ascension is post-capstone Progression/Profile data and cannot become a hidden Chapter 2 grind gate.
+- **Затронутые системы:** `src/core/skillTree.ts`, future `src/core/skillTreeCatalog.ts` or migration facade, `src/core/roster.ts` save payload `automate_rpg_roster_v1`, `src/core/scriptEngine.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/core/battleSystem.ts`, `src/core/levelManager.ts`, `src/core/heroActionViewModel.ts`, `src/ui/workshopScreen.ts`, Text/Copy registry, `skillTree`/migration/script/battle/Workshop tests.
+- **Ссылки:** [hero-progression-depth](../design/active/hero-progression-depth.md), [skill-unlocks](../design/reference/skill-unlocks.md), [skill-tree](../design/reference/skill-tree.md), [workshop-build-hub-followup](../design/reference/workshop-build-hub-followup.md), [domain-map](domain-map.md)
+
 ## 2026-06-28 — Editable script surfaces use one host contract
 
 - **Статус:** accepted
