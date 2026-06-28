@@ -142,7 +142,7 @@ Sources: [target-priority-and-actions](target-priority-and-actions.md),
 [script-editor-shared-ui](script-editor-shared-ui.md),
 [parallel-default-rule-semantics](parallel-default-rule-semantics.md),
 [editor-automation-trust](editor-automation-trust.md),
-[editor-surface-contract](../active/editor-surface-contract.md).
+[editor-surface-contract](editor-surface-contract.md).
 
 Status: existing baseline for priority/actions; adopted direction for shared
 Workshop/prep editor surface.

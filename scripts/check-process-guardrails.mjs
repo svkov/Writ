@@ -37,6 +37,18 @@ function listMarkdownFiles(path) {
     .sort();
 }
 
+function listSourceFiles(path) {
+  const directory = resolve(root, path);
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory, { withFileTypes: true })
+    .flatMap((entry) => {
+      const child = `${path}/${entry.name}`;
+      if (entry.isDirectory()) return listSourceFiles(child);
+      return entry.isFile() && entry.name.endsWith(".ts") ? [child] : [];
+    })
+    .sort();
+}
+
 function hasSection(text, title) {
   return new RegExp(`^##\\s+${title}\\s*$`, "m").test(text);
 }
@@ -180,9 +192,30 @@ function checkDomainHotkeyCopyScanner() {
   errors.push(`domain hotkey/action copy scanner failed:\n${output}`);
 }
 
+function checkScriptEditorSurfaceGuardrail() {
+  const allowedFiles = new Set([
+    "src/ui/scriptEditorControls.ts",
+    "src/ui/scriptEditorSurface.ts",
+    "src/ui/nodeEditor.ts",
+    "src/ui/workshopScreen.ts",
+    "src/ui/preparationScreen.ts",
+  ]);
+  const editableControlPattern = /\b(createEditablePriorityList|appendConditionControls|appendActionControls)\b|data-control=["'](?:condition-|action-|priority-)/;
+
+  for (const file of listSourceFiles("src")) {
+    if (file.startsWith("src/tests/")) continue;
+    if (allowedFiles.has(file)) continue;
+    const text = readText(file);
+    if (editableControlPattern.test(text)) {
+      errors.push(`${file}: editable script controls must go through scriptEditorControls/scriptEditorSurface host contract.`);
+    }
+  }
+}
+
 checkArchitectureGate();
 checkCodebaseAuditor();
 checkDomainHotkeyCopyScanner();
+checkScriptEditorSurfaceGuardrail();
 
 if (errors.length > 0) {
   console.error("Process guardrails check failed:");

@@ -37,7 +37,7 @@ import { analyticsTracker } from './analytics/track';
 import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
-import type { CharacterScriptInput } from './core/scriptEngine';
+import type { CharacterScript, CharacterScriptInput } from './core/scriptEngine';
 import { isVisualGalleryRoute, showVisualGalleryScreen } from './ui/visualGalleryScreen';
 import { showDialogue } from './ui/dialogueBox';
 import { showBattleStatsScreen } from './ui/battleStatsScreen';
@@ -97,6 +97,13 @@ function getAutomationLockReason(levelId: number): string {
     return textf('main.automationLock.mid', { hint: getHeroSelectionHintCopy() });
   }
   return textf('main.automationLock.final', { hint: getHeroSelectionHintCopy() });
+}
+
+function commitPlanningScript(charId: string, script: CharacterScript) {
+  if (planningPreviewActive) {
+    planningScripts.set(charId, script);
+  }
+  scriptLibrary.updateActiveRules(charId, script);
 }
 
 async function init() {
@@ -213,6 +220,9 @@ async function init() {
     const charId = levelManager.getCharIdForEntity(entityId);
     if (charId) focusPartyMember(charId);
   };
+  nodeEditor.onScriptChanged = (charId, script) => {
+    commitPlanningScript(charId, script);
+  };
   combatLogPanel.init();
 
   let currentNodeId: string | null = null;
@@ -272,6 +282,7 @@ async function init() {
         updateScriptForChar: (charId, script) => {
           planningScripts = nodeEditor.getCharScripts();
           planningScripts.set(charId, script);
+          scriptLibrary.updateActiveRules(charId, script);
           nodeEditor.setCharScripts(planningScripts);
           focusPartyMember(charId);
         },
@@ -282,10 +293,13 @@ async function init() {
             initialSection: workshopOptions?.initialSection,
             initialCharId: workshopOptions?.initialCharId,
             enemyNames: getLevelEnemyNames(node.levelId),
+            automationUnlocked: planningAutomationUnlocked,
+            automationLockReason: planningAutomationLockReason,
             getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
             onScriptChanged: (charId, script) => {
               planningScripts = nodeEditor.getCharScripts();
               planningScripts.set(charId, script);
+              scriptLibrary.updateActiveRules(charId, script);
               nodeEditor.setCharScripts(planningScripts);
               focusPartyMember(charId);
             },
@@ -356,6 +370,7 @@ async function init() {
       updateScriptForChar: (charId, script) => {
         planningScripts = nodeEditor.getCharScripts();
         planningScripts.set(charId, script);
+        scriptLibrary.updateActiveRules(charId, script);
         nodeEditor.setCharScripts(planningScripts);
         focusPartyMember(charId);
       },
@@ -366,10 +381,13 @@ async function init() {
           initialSection: workshopOptions?.initialSection,
           initialCharId: workshopOptions?.initialCharId,
           enemyNames: getLevelEnemyNames(node.levelId),
+          automationUnlocked: planningAutomationUnlocked,
+          automationLockReason: planningAutomationLockReason,
           getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
           onScriptChanged: (charId, script) => {
             planningScripts = nodeEditor.getCharScripts();
             planningScripts.set(charId, script);
+            scriptLibrary.updateActiveRules(charId, script);
             nodeEditor.setCharScripts(planningScripts);
             focusPartyMember(charId);
           },

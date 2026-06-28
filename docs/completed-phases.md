@@ -6,6 +6,52 @@
 
 ---
 
+## Sprint 63 — editor-surface-contract
+
+**Тема:** единый embeddable editor surface contract между Workshop и arena prep:
+pre-unlock Workshop не раскрывает editable IF/THEN editor, а unlocked Workshop и
+prep пишут один active script preset с одинаковыми analyzer/quick-fix controls.
+
+- [x] **Surface contract** — добавлен `src/ui/scriptEditorSurface.ts`: lock/read-only
+  snapshot, normalized `CharacterScript` read/commit and immediate canonical
+  active-preset persistence.
+- [x] **Workshop lock gate** — вкладка `Скрипт` видима до automation unlock, но
+  открывает locked explanation state без `.rule-row`, priority controls or add-rule.
+- [x] **Prep/Workshop round-trip** — `nodeEditor.onScriptChanged` сохраняет prep
+  edits сразу в `scriptLibrary`, Workshop edits update prep session and the same
+  `automate_rpg_script_library_v1` active preset.
+- [x] **Process guardrail** — `lint:process` reports new editable
+  condition/action/priority controls outside the allowed shared editor surface
+  modules.
+- [x] **Док-гигиена 63** — design-doc перенесён в
+  [reference/editor-surface-contract.md](design/reference/editor-surface-contract.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 63
+
+- [x] До unlock automation Мастерская не открывает полноценный `Скрипт` editor.
+- [x] Locked state в Мастерской не использует технические ids и объясняет, что
+      automation откроется по прогрессии.
+- [x] После unlock вкладка `Скрипт` в Мастерской открывает editor выбранного
+      героя через shared controls.
+- [x] Изменение priority/rule в Workshop видно в prep после перехода к бою.
+- [x] Изменение priority/rule в prep видно в Workshop после возврата.
+- [x] Analyzer warning + quick-fix отображаются одинаково в Workshop и prep.
+- [x] Нельзя добавить local condition/action/priority controls вне shared
+      contract без тестового/линтерного сигнала.
+
+**Проверки:** `npm test` 404/404 PASS · `npm run build` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · fresh Vite
+`http://localhost:5173/` · `npm run test:e2e -- --grep "Sprint 63|Герой показывает все действия"` 4/4 PASS.
+
+**Ручной playtest:** открыть Мастерскую до unlock и проверить, воспринимается ли
+locked `Скрипт` tab как будущая возможность, а не баг; после unlock изменить
+правило в Мастерской, перейти в prep и подтвердить, что это тот же скрипт.
+
+→ [reference/editor-surface-contract.md](design/reference/editor-surface-contract.md)
+
+---
+
 ## Sprint 58-61 — Codebase audit follow-up closeout
 
 **Тема:** закрыть старую рабочую доску после аудита 2026-06-27 и освободить

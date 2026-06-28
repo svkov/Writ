@@ -101,6 +101,9 @@ src/
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
                         #   подсветка ноды; два вида: «≡ Список» / «⤷ Поток»;
                         #   в бою read-only, по умолчанию Поток
+    scriptEditorSurface.ts # explicit host contract for editable script surfaces:
+                        #   lock/read-only snapshot, normalized get/commit and
+                        #   immediate active-preset persistence for Workshop/prep
     flowRenderer.ts     # renderFlowDiagram(rules, container, charId?) — используется
                         #   nodeEditor и preparationScreen; charId нужен для имён скиллов
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии

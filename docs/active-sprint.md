@@ -67,7 +67,7 @@ follow-up. Не добавлять задачи в текущий спринт �
 | Док | Приоритет | Зачем |
 |-----|-----------|-------|
 | [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | P1 | Победа как понятная серия payoff-слайдов: XP пати, трофеи, итоги и следующий шаг. |
-| [editor-surface-contract](design/active/editor-surface-contract.md) | P1 | Один embeddable editor contract для Workshop/prep и unlock gate; architect gate пройден, `ready`. |
+| [editor-surface-contract](design/reference/editor-surface-contract.md) | P1 | Закрыто в Sprint 63: один embeddable editor contract для Workshop/prep и unlock gate. |
 | [combat-target-feedback-and-priority-regression](design/reference/combat-target-feedback-and-priority-regression.md) | P1 | Reopen/follow-up: стабильный marker без двойного выделения и regression на Эйтана `Лекарь -> минимум HP`. |
 | [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
 | [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P2 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения; брать после trust/payoff или отдельным targeted pass. |
@@ -94,7 +94,7 @@ progression/storage/script unlock scope.
 
 | # | Направление | Док | Статус PM |
 |---|-------------|-----|-----------|
-| 1 | Editor surface contract | [editor-surface-contract](design/active/editor-surface-contract.md) | `ready`, можно отдавать tech-lead после текущего closeout |
+| 1 | Editor surface contract | [editor-surface-contract](design/reference/editor-surface-contract.md) | `done` в Sprint 63 |
 | 2 | Battle flow/readability | [battle-flow-readability-followup](design/active/battle-flow-readability-followup.md) | `ready` |
 | 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | `ready` |
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
@@ -106,7 +106,7 @@ progression/storage/script unlock scope.
 
 | Track | Спринт | Scope | Можно параллелить |
 |-------|--------|-------|-------------------|
-| Core | 63 | `editor-surface-contract`: Workshop/prep one editor surface and pre-unlock locked tab | не параллелить с 58/60 editor/prep work |
+| Core | 63 | `editor-surface-contract`: Workshop/prep one editor surface and pre-unlock locked tab | закрыт; reference-контекст для 64/67 |
 | Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | code worktree лучше после merge 63, если 63 трогает `uiManager.ts`, `flowRenderer.ts`, battle flow or editor/prep surfaces |
 | Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | после 64 contracts; touches battle/session |
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
@@ -145,9 +145,9 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 
 #### Handoff gates
 
-- `editor-surface-contract` and `post-battle-reward-slideshow` already have
-  Feel Contract + architecture plan and can be the first tech-lead candidates
-  after closeout.
+- `editor-surface-contract` закрыт в Sprint 63 and remains reference context.
+  `post-battle-reward-slideshow` already has Feel Contract + architecture plan
+  and can be a tech-lead candidate after closeout.
 - `battle-flow-readability-followup`, `manual-control-role-after-automation` and
   `workshop-attention-badges` прошли PM/architect gate after explicit MVP
   choices and are `ready`.
