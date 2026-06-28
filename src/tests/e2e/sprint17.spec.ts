@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { dismissTitleScreen, fastGoto, forceVictory, loadBattleDirect } from './helpers';
+import { closeResultOverlay, dismissTitleScreen, fastGoto, forceVictory, loadBattleDirect } from './helpers';
 
 /** Ждёт появления карты мира (после старта или возврата с уровня) */
 async function waitForWorldMap(page: import('playwright/test').Page) {
@@ -28,8 +28,7 @@ test.describe('Спринт 17 — Прогрессионный хаб', () => {
     await expect(page.locator('#result-detail')).toContainText('очко умений');
     await expect(page.locator('#levelup-bonuses')).toHaveCount(0);
 
-    await page.locator('#result-btn').click();
-    await expect(page.locator('#result-overlay')).toBeHidden();
+    await closeResultOverlay(page);
   });
 
   test('кнопка Мастерская открывает workshop со списком персонажей', async ({ page }) => {

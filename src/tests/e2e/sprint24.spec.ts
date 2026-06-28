@@ -1,6 +1,7 @@
 import { expect, test } from 'playwright/test';
 import {
   addStorageInitScript,
+  advancePostBattleToSlide,
   closeResultOverlay,
   forceVictory,
   loadBattleDirect,
@@ -209,6 +210,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
 
     await expect(page.locator('#result-overlay')).toBeVisible();
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
+    await advancePostBattleToSlide(page, 'summary');
     await expect(page.locator('#result-detail')).toContainText('skip-симуляцию');
 
     const progress = await page.evaluate(async () => {

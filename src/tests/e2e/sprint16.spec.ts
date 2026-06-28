@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { forceVictory, loadBattleDirect } from './helpers';
+import { advancePostBattleToSlide, forceVictory, loadBattleDirect } from './helpers';
 
 /** Дожидается итогового story-overlay, закрывая возможные нарративные диалоги. */
 async function waitForStoryResult(
@@ -40,6 +40,7 @@ test.describe('Спринт 16 — Аналитика и визуал', () => {
 
     // Ждём единый result overlay и переключаемся в статистику внутри него
     await waitForStoryResult(page, '#result-overlay');
+    await advancePostBattleToSlide(page, 'summary');
     await page.getByRole('button', { name: 'Статистика' }).click();
 
     // Единый overlay виден и содержит деталь статистики
@@ -56,6 +57,7 @@ test.describe('Спринт 16 — Аналитика и визуал', () => {
     await forceVictory(page);
 
     await waitForStoryResult(page, '#result-overlay');
+    await advancePostBattleToSlide(page, 'summary');
     await page.getByRole('button', { name: 'Статистика' }).click();
 
     // Должна быть хотя бы одна строка с именем персонажа

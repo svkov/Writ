@@ -1,5 +1,5 @@
 import { expect, Page, test } from 'playwright/test';
-import { fastGoto } from './helpers';
+import { advancePostBattleToSlide, closeResultOverlay, fastGoto } from './helpers';
 
 type PrepSetup = {
   reset?: boolean;
@@ -148,15 +148,14 @@ test.describe('Спринт 20 — Equipment and loot', () => {
 
     await loadBattleForLoot(page);
     await page.waitForSelector('#result-overlay', { state: 'visible', timeout: 30000 });
+    await advancePostBattleToSlide(page, 'loot');
 
     const pickedItemId = await page.locator('[data-loot-card]').first().getAttribute('data-loot-card');
     expect(pickedItemId).toBeTruthy();
     await page.evaluate(() => {
       (document.querySelector('[data-loot-card]') as HTMLButtonElement | null)?.click();
     });
-    await page.evaluate(() => {
-      (document.getElementById('result-btn') as HTMLButtonElement | null)?.click();
-    });
+    await closeResultOverlay(page);
     await expect(page.locator('#result-overlay')).toBeHidden();
 
     await expect.poll(async () => {
@@ -184,11 +183,10 @@ test.describe('Спринт 20 — Equipment and loot', () => {
     await loadBattleForLoot(page);
     await page.waitForSelector('#result-overlay', { state: 'visible', timeout: 30000 });
     await expect(page.getByRole('button', { name: 'Пропустить трофей' })).toHaveCount(0);
+    await advancePostBattleToSlide(page, 'loot');
     const pickedItemId = await page.locator('[data-loot-card]').first().getAttribute('data-loot-card');
     expect(pickedItemId).toBeTruthy();
-    await page.evaluate(() => {
-      (document.getElementById('result-btn') as HTMLButtonElement | null)?.click();
-    });
+    await closeResultOverlay(page);
     await expect(page.locator('#result-overlay')).toBeHidden();
 
     await expect.poll(async () => {

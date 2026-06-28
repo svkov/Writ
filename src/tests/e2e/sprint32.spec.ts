@@ -1,6 +1,7 @@
 import { expect, test } from 'playwright/test';
 import {
   addStorageInitScript,
+  advancePostBattleToSlide,
   dismissTitleScreen,
   e2eStorageKeys,
   fastGoto,
@@ -175,7 +176,7 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
           nextStep: {
             label: 'Дальше →',
             description: 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.',
-            ctaText: 'Primary CTA: Дальше →',
+            ctaText: 'Дальше: Дальше →',
           },
         },
       }).then((result: { lootChoice: string | null }) => {
@@ -184,11 +185,12 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
     });
 
     await expect(page.locator('#result-overlay')).toBeVisible();
+    await advancePostBattleToSlide(page, 'loot');
     await expect(page.locator('#result-detail')).toContainText('ТРОФЕЙ / НАГРАДА');
     await expect(page.locator('[data-loot-card="hunter_bow"]')).toHaveCSS('border-top-color', 'rgb(47, 140, 255)');
     await expect(page.locator('#result-btn')).toBeEnabled();
-    await page.waitForTimeout(300);
-    await page.keyboard.press('Enter');
+    await page.locator('#result-btn').click();
+    await page.locator('#result-btn').click();
 
     await expect.poll(async () => page.evaluate(() =>
       (window as Window & { __S32_LOOT_CHOICE__?: unknown }).__S32_LOOT_CHOICE__,
