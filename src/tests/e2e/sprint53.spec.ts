@@ -55,9 +55,9 @@ test.describe('Sprint 53 — battle speed hotkeys onboarding', () => {
       // @ts-expect-error browser-side Vite source import
       const { uiManager } = await import('/src/ui/uiManager.ts');
       return uiManager.timeScale;
-    })).toBe(1);
+    })).toBe(0);
 
-    await pressPhysical(page, 'KeyC');
+    await pressPhysical(page, 'KeyZ');
     await expect(overlay).toHaveCount(0);
     await expect.poll(async () => page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
@@ -65,6 +65,13 @@ test.describe('Sprint 53 — battle speed hotkeys onboarding', () => {
       return roster.hasSeenSpeedHotkeysLesson();
     })).toBe(true);
 
+    await expect.poll(async () => page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { uiManager } = await import('/src/ui/uiManager.ts');
+      return uiManager.timeScale;
+    })).toBe(1);
+
+    await pressPhysical(page, 'KeyC');
     await expect.poll(async () => page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
       const { uiManager } = await import('/src/ui/uiManager.ts');

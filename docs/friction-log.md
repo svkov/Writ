@@ -20,6 +20,10 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-28 · Спринт 64
+
+- **[test-flaky]** полный `npm run test:e2e` нестабилен как единый gate в текущей среде: при ручном fresh Vite (`pkill -f vite` → `npm run dev` → `npm run test:e2e`) dev-server получил SIGTERM во время прогона, после чего пачка тестов падала `ERR_CONNECTION_REFUSED`; при Playwright-managed webServer сервер держался дольше, но full-suite всё равно завершился 96/135 PASS с 39 failures в старых arena-prep/post-battle/manual/editor flow сценариях. Релевантный Sprint 64 grep-срез `Combat log|Debug indicators|Sprint 49|Sprint 53|target priority|Sprint 56 text copy` проходит 19/19 PASS в Playwright-managed режиме · воспроизв.: два полных прогона в Sprint 64 worktree · где: `npm run test:e2e`, `playwright.config.ts` webServer/reuseExistingServer and long cross-flow suite · проверено: да · статус: open · действие: не чинить в battle-flow спринте; нужен отдельный DX follow-up по стабильному full-suite режиму и/или разбиению long cross-flow tests.
+
 ## 2026-06-26 · Спринт 50-52
 
 - **[test-stale]** sprint25 E2E ожидал `Убийство лечит носителя на 10 HP`, но Sprint 51 (F-4 copy pass) изменил описание bloodstone на `на 10 Здоровья`. Тест упал на полном прогоне после merge 50+51+52. Починено обновлением ожидания. Корень: copy-pass меняет player-facing текст, а E2E привязан к конкретной строке, а не к `data-text-id` · воспроизв.: всегда после copy-pass · где: `src/tests/e2e/sprint25.spec.ts:131` · проверено: да · статус: fixed · действие: коммит `0ed28a2 fix: sprint25 E2E — update bloodstone description to Russian`; повторяет известный паттерн рассинхрона тест↔copy. Полный E2E 121/121 PASS

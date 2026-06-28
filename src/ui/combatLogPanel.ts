@@ -61,8 +61,14 @@ class CombatLogPanel {
   }
 
   private applyExpandedState() {
-    if (this.panel) this.panel.style.height = this.expanded ? '160px' : '46px';
-    if (this.toggleBtn) this.toggleBtn.textContent = this.expanded ? '▼ свернуть' : '▲ развернуть';
+    if (this.panel) {
+      this.panel.style.height = this.expanded ? '160px' : '46px';
+      this.panel.dataset.combatLogExpanded = String(this.expanded);
+    }
+    if (this.toggleBtn) {
+      this.toggleBtn.textContent = this.expanded ? '▼ свернуть' : '▲ развернуть';
+      this.toggleBtn.dataset.combatLogToggle = 'true';
+    }
   }
 
   update() {
