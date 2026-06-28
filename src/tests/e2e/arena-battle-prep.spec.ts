@@ -35,6 +35,14 @@ async function clickSceneEntity(page: Page, entityName: string) {
   await page.locator('canvas').click({ position: point });
 }
 
+async function openScriptListTab(page: Page) {
+  await page.locator('.tab-btn[data-tab="script"]').click();
+  const listButton = page.getByRole('button', { name: /Список/ }).first();
+  if (await listButton.isVisible().catch(() => false)) {
+    await listButton.click();
+  }
+}
+
 test.describe('arena battle prep', () => {
   test('main script editor редактирует priority model для Лиры и второго героя', async ({ page }) => {
     const save = structuredClone(unlockedProfileSave);
@@ -57,14 +65,14 @@ test.describe('arena battle prep', () => {
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
-    await openPreparation(page, 'Разбойничий лагерь');
+    await openPreparation(page, 'Лагерь с лекарем');
 
     await expect(page.locator('#battle-script-flow [data-prep-actions-panel="true"]')).toBeVisible();
     await expect(page.locator('#battle-script-flow [data-hero-script-inspector]')).toHaveCount(0);
     await expect(page.locator('#battle-script-flow')).not.toContainText('ПРИОРИТЕТЫ ЦЕЛЕЙ');
     await expect(page.locator('#battle-script-flow')).not.toContainText('ПРАВИЛА');
 
-    await page.locator('.tab-btn[data-tab="script"]').click();
+    await openScriptListTab(page);
     const editor = page.locator('#tab-script');
 
     const archerP1 = editor.locator('[data-priority-row="1"]');
@@ -118,7 +126,7 @@ test.describe('arena battle prep', () => {
     await waitForWorldMap(page, 'ГЛАВА 1');
     await openPreparation(page, 'Дорога разбойников');
 
-    await page.locator('.tab-btn[data-tab="script"]').click();
+    await openScriptListTab(page);
     await page.locator('#tab-script .rule-row').first().locator('[data-control="condition-subject"]').selectOption('skill');
     const skillPredicate = page.locator('#tab-script .rule-row').first().locator('select').nth(1);
     await expect(skillPredicate).toContainText('готов');
@@ -429,7 +437,7 @@ test.describe('arena battle prep', () => {
     await expect(rightPanel.locator('[data-prep-template]')).toHaveCount(0);
     await expect(rightPanel.locator('[data-right-panel-editor-preview-only="true"]')).toHaveCount(0);
 
-    await page.locator('.tab-btn[data-tab="script"]').click();
+    await openScriptListTab(page);
     await expect(page.locator('#tab-script [data-priority-row="1"]')).toBeVisible();
     await expect(page.locator('#tab-script .rule-row').first()).toBeVisible();
     await page.locator('#add-rule-btn').click();
@@ -495,7 +503,7 @@ test.describe('arena battle prep', () => {
     await expect(healerCard).toHaveAttribute('data-focused', 'true');
     await expect(healerCard.locator('[data-prep-toggle="healer"]')).toHaveText('✓');
     await expect(page.locator('#tab-party [data-prep-char="archer"] [data-prep-toggle="archer"]')).toHaveText('✓');
-    await page.locator('.tab-btn[data-tab="script"]').click();
+    await openScriptListTab(page);
     await expect(page.locator('#tab-script .rule-row').first().locator('[data-control="action-type"]')).toHaveValue('use_skill');
     await expect(page.locator('#tab-script .rule-row').first().locator('[data-control="action-param"]')).toHaveValue('ally_heal');
 
@@ -717,7 +725,7 @@ test.describe('arena battle prep', () => {
 
     await waitForAppReady(page);
     await waitForWorldMap(page, 'ГЛАВА 1');
-    await openPreparation(page, 'Разбойничий лагерь');
+    await openPreparation(page, 'Логово громил');
 
     // 5 героев выбрано по умолчанию (archer + healer + paladin + zara + kaios).
     const selectedCount = await page.locator('#tab-party [data-prep-toggle]').count();

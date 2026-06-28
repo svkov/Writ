@@ -1,5 +1,5 @@
 import { AttackType, CharacterClass } from './components';
-import { canUnlock, applyNodeBonus, getTree, normalizeUnlockedNodes, type SkillNode } from './skillTree';
+import { canUnlock, applyNodeBonus, getTree, normalizeUnlockedNodes, setSkillTreeStateProvider, type SkillNode } from './skillTree';
 import {
   applyEquipmentStats,
   canEquipItem,
@@ -817,3 +817,4 @@ export class Roster {
 }
 
 export const roster = new Roster(typeof localStorage === 'undefined' ? undefined : localStorage);
+setSkillTreeStateProvider((charId) => roster.getState(charId));

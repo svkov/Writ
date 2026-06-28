@@ -511,6 +511,9 @@ async function init() {
       currentParty = party;
       nodeEditor.setEnemyNames(getLevelEnemyNames(levelManager.currentLevel));
       nodeEditor.setParty(party);
+      if (planningScripts.size > 0) {
+        nodeEditor.setCharScripts(planningScripts);
+      }
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
       inputSystem.setBattleParty(party.map(member => member.entityId));

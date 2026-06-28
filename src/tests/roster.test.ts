@@ -169,6 +169,50 @@ describe('Скилл-дерево', () => {
 });
 
 describe('Миграция unlockedNodes', () => {
+  it('не сбрасывает saved profile при загрузке unlocked automation state', () => {
+    const storage = createStorage({
+      [ROSTER_STORAGE_KEY]: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 50,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+          {
+            id: 'healer',
+            level: 1,
+            xp: 0,
+            maxHp: 80,
+            atk: 5,
+            def: 3,
+            cd: 2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+        firstAutoWinShown: true,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.isAutomationUnlocked()).toBe(true);
+    expect(migratedRoster.getUnlocked().map(state => state.id)).toEqual(['archer', 'healer']);
+    expect(migratedRoster.getState('archer')?.xp).toBe(50);
+  });
+
   it('сохраняет old canonical node ids и новые Лирины nodes из старого save', () => {
     const storage = createStorage({
       [ROSTER_STORAGE_KEY]: JSON.stringify({

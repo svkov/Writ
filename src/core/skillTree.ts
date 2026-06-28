@@ -1,5 +1,5 @@
 import { StatusEffect } from './components';
-import { CharacterState, roster } from './roster';
+import type { CharacterState } from './roster';
 import { text, textf } from '../content/texts';
 
 export interface SkillNodeBonus {
@@ -471,6 +471,12 @@ const NODE_MAP = new Map<string, SkillNode>(
   TREES.flatMap(t => t.branches.flatMap(b => b.nodes)).map(n => [n.id, n])
 );
 
+let characterStateProvider: ((charId: string) => CharacterState | undefined) | null = null;
+
+export function setSkillTreeStateProvider(provider: (charId: string) => CharacterState | undefined): void {
+  characterStateProvider = provider;
+}
+
 export interface NormalizedUnlockedNodes {
   unlockedNodes: string[];
   orphanedUnlockedNodes: string[];
@@ -535,7 +541,7 @@ export function describeSkillNode(node: SkillNode): string[] {
 }
 
 function getState(charId: string): CharacterState | undefined {
-  return roster.getState(charId);
+  return characterStateProvider?.(charId);
 }
 
 export function canUnlock(charState: CharacterState, nodeId: string): boolean {
