@@ -100,7 +100,7 @@ progression/storage/script unlock scope.
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
 | 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `needs-architecture`, нужен catalog-complete pass |
-| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md) | `needs-architecture` |
+| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md) | `ready` |
 
 #### Рекомендуемое количество спринтов
 
@@ -151,9 +151,12 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 - `battle-flow-readability-followup`, `manual-control-role-after-automation` and
   `workshop-attention-badges` прошли PM/architect gate after explicit MVP
   choices and are `ready`.
-- `hero-progression-depth` and `map-branching-comeback-routes` remain
-  `needs-architecture`: progression needs catalog-complete; map needs graph
-  split/code boundary before dev.
+- `hero-progression-depth` remains `needs-architecture`: progression needs
+  catalog-complete before dev.
+- `map-branching-comeback-routes` passed architect gate and is `ready` for
+  Sprint 73/74 with a narrow graph/catalog split + one optional branch vertical
+  slice. Runtime progression rewards from side routes remain blocked until the
+  progression catalog gate is merged.
 - `hero-progression-depth` additionally needs game-design catalog completion:
   exact nodes/costs/grants/migration, not only architecture.
 

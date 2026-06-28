@@ -54,6 +54,11 @@ src/
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
                         #   праздник первой авто-победы, auto-grant single-loot и Chapter 2
                         #   balance anchors для L7-L10 content curve
+    worldMap.ts         # World Map manager: current node catalog, node states,
+                        #   availability/progression helpers and
+                        #   automate_rpg_worldmap_v1 persistence. При расширении
+                        #   branching routes graph/catalog facts must split into
+                        #   a pure catalog neighbor; this file stays state facade.
     postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
                          #   RewardApplicationResult, RewardSummaryViewModel
                          #   и shared auto-grant single drop vs real choice
@@ -120,6 +125,10 @@ src/
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
     visualGalleryScreen.ts # dev-gallery `?gallery=visuals`: все visual catalog
                         #   entries/variants через production CharacterRenderer/EntityStatusLayer path
+    worldMapScreen.ts   # World Map presentation: renders node graph/detail panel
+                        #   from worldMap/view-model facts and stable
+                        #   data-world-map-* hooks; does not own availability,
+                        #   comeback routing or reward facts.
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья, найм рекрутов
                         #   за Эссенцию, список действий героя и вкладка script через
                         #   shared script editor controls + scriptLibrary
@@ -201,6 +210,33 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 Стрелок имеет стартовые `activeSkills` (`precise_shot`, `volley`).
 Лекарь/Паладин и рекруты имеют базовый `SkillComponent`; tree-навыки других героев добавляются в `activeSkills`.
 В ручном режиме выбранный active hero определяет, чья базовая атака и skill slots выполняются.
+
+## Карта мира и граф уровней
+
+`worldMap.ts` сейчас является stateful facade для карты мира: хранит
+`WorldNode` catalog, `NodeState`, unlock helpers, `getSuggestedMainPathNode()`
+and localStorage key `automate_rpg_worldmap_v1`. `worldMapScreen.ts` только
+рендерит состояние карты и detail panel; `levelManager.ts` стартует выбранный
+node through `loadLevel(levelId, selectedCharIds, displayName, nodeId)` and
+uses `currentNodeId` in result flow.
+
+Boundary for branching routes:
+
+- graph topology, node ids, node types, unlock conditions, main/side/comeback
+  relations and route lesson metadata are Content Catalog facts;
+- `WorldMapManager` owns only node-state transitions and persistence;
+- `levelManager` owns battle/session orchestration and may consume map/profile
+  facts to build post-battle next-step metadata, but does not own map
+  availability;
+- `postBattleRewards.ts` owns reward math and `RewardSummaryViewModel`; map
+  comeback hints are flow metadata, not a second reward pipeline;
+- `worldMapScreen.ts` must not infer availability or comeback targets from DOM
+  labels, colors, row/column layout or local UI memory.
+
+При Sprint 73 branching expansion graph/catalog facts should be extracted into
+a pure catalog neighbor such as `worldMapCatalog.ts`, while `worldMap.ts`
+remains the public state/persistence facade. Existing Chapter 1 linear path and
+no-mandatory-side/farm rule stay protected by world-map tests.
 
 ## Режимы управления
 
@@ -314,6 +350,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `battleSummary.test.ts` | Immutable BattleSummary contract: clone/freeze, runtime adapter flags/objectives/stats/party HP/D5a traces |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
+| `worldMap.test.ts` | Доступность узлов карты, main path без обязательного side/farm, persistence/migration |
 | `endlessModeManager.test.ts` | Генерация волн Натиска и localStorage-рекорды |
 | `replayPlayer.test.ts` | Восстановление replay-state и timeline marks |
 | `ruleTemplates.test.ts` | Стартовые шаблоны правил и их состав |

@@ -3,7 +3,7 @@ priority: P2
 epic: core-loop-2
 tags: [gameplay, progression, ui]
 size: XL
-status: needs-architecture
+status: ready
 ---
 
 # map-branching-comeback-routes — разветвление карты без обязательного гринда
@@ -155,34 +155,109 @@ why?" Healthy answer names a path/tool, not "I guess I farm this same fight".
 
 ## Архитектурный план
 
-- **Затронутые системы:** Level catalog/session orchestration, World Map
-  persistence and presentation, Rewards/Post-Battle next-step policy,
-  Progression/Profile, Content Catalog, Text/Copy.
-- **Границы:** level catalog owns graph topology and availability; world map UI
-  renders graph states; reward pipeline owns reward facts; progression profile
-  owns completed/unlocked route state. UI cannot infer route availability from
-  DOM or local labels.
-- **Новые/общие модули:** this should likely wait for or align with the narrow
-  `level-session-orchestration-split`: extract graph/catalog facts before broad
-  content branching. If a pure `levelGraph`/`worldMapGraph` module is introduced,
-  it must be catalog-only and not own session runtime.
-- **Последовательность:** first architecture split for level graph/catalog if
-  needed; then one branch vertical slice with a single side node and comeback
-  hint; then side reward contract that links route lesson to hero/branch reward;
-  then visual states; then broader Chapter 2 content.
-- **Параллелить можно:** content design for side nodes and map visual copy can
-  run in parallel with hero progression, after graph schema is fixed. Do not
-  parallelize code with `levelManager` cleanup in another worktree.
-- **Нельзя делать:** no procedural expedition system, no new save key if existing
-  world map persistence can represent node state, no mandatory repeat count, no
-  Chapter 1 main-path mandatory repeat gate.
-- **Tuning/feel guardrails:** optional routes are alternatives and learning
-  opportunities, not hidden requirements.
-- **Документация:** update `ARCHITECTURE.md` and `decision-log.md` if level graph
-  ownership changes. Keep this doc separate from future Expeditions.
-- **Архитектурные тесты/guardrails:** unit tests for graph availability and
-  no-repeat requirements; E2E story path, side route completion, loss hint and
-  comeback marker.
+- **Статус gate:** `ready` для Sprint 73/74 при узкой резке: Sprint 73 делает
+  graph/catalog split and one optional branch vertical slice; Sprint 74
+  расширяет side-route content, comeback hints and no-grind regression only
+  after Sprint 73 boundary is merged. Если dev хочет добавлять новую валюту,
+  branch material, ★-unlock or skill-tree reward, scope возвращается в
+  `blocked` до progression catalog gate.
+- **Затронутые системы:** Content Catalog / map graph facts currently embedded
+  in `src/core/worldMap.ts`; World Map state and persistence
+  (`automate_rpg_worldmap_v1`, `WorldMapManager` node states); level/session
+  orchestration in `src/core/levelManager.ts` (`currentNodeId`,
+  `loadLevel`, victory/defeat flow, `BattleSummary` adapter);
+  Rewards/Post-Battle next-step view-model (`src/core/postBattleRewards.ts`
+  consumes flow metadata, reward math remains there); Progression/Profile
+  read-only signals (`roster.getConsecutiveLosses`, workshop actionable state,
+  owned items/equipment APIs); Text/Copy registry; `src/ui/worldMapScreen.ts`
+  as presentation only; `src/tests/worldMap.test.ts`,
+  `src/tests/levelManager.test.ts`, targeted map E2E.
+- **Границы:** graph topology, node ids, node types, unlock conditions,
+  main/side/comeback relations and route lesson metadata are Content Catalog
+  facts. `WorldMapManager` owns only node state transitions and persistence:
+  `locked | available | completed | failed`, plus derived availability from
+  catalog facts. `levelManager` may start a selected node and build result
+  flow from catalog/profile snapshots, but must not become a second owner of
+  map availability. `worldMapScreen` renders a map/view-model and stable
+  `data-world-map-*` hooks; it must not infer availability, comeback target or
+  route lesson from DOM labels, colors or row/column layout. Rewards/Post-Battle
+  owns reward facts and `RewardSummaryViewModel`; comeback copy/route target is
+  flow metadata supplied to it, not duplicated reward math. Progression/Profile
+  owns character/tree/item state; map route metadata may reference existing
+  `itemId`, `charId`, `branchId` or future `nodeId`, but cannot mutate or
+  invent progression unlock semantics locally.
+- **Новые/общие модули:** extract a pure graph/catalog layer before adding broad
+  branch content. Preferred shape: `src/core/worldMapCatalog.ts` (or a similarly
+  named pure neighbor) exports `WorldNode` catalog, lookup helpers and
+  route/comeback metadata; existing `src/core/worldMap.ts` stays the public
+  stateful manager facade and persistence owner. Do not create `mapEngine`,
+  `routeEngine`, a second `levelManager`, a new router, or a separate save key
+  unless the existing `automate_rpg_worldmap_v1` cannot represent the new
+  state. If a new source file is introduced, dev must update
+  `docs/ARCHITECTURE.md`.
+- **Side route content ownership:** every optional branch used for comeback must
+  have catalog metadata that ties together `lessonTag` (what combat problem it
+  teaches), optional `comebackTargetNodeIds`, and `rewardLink`
+  (`itemId`, `charId`, `branchId`, `skillTreeNodeId` or text token). The route
+  metadata explains why the route matters; actual rewards remain in their
+  existing owners: level reward definitions, equipment catalog, roster/skillTree
+  and reward application APIs. Until `hero-progression-depth` has a complete
+  catalog, Sprint 73 vertical slice should use an existing equipment/essence or
+  copy-level reward link, not a new progression branch currency.
+- **Comeback hint data flow:** on defeat, Combat Runtime produces
+  `BattleSummary`; `levelManager.handleDefeat` records the existing
+  Progression/Profile loss-streak and asks the map catalog/manager for available
+  comeback candidates linked to the failed `currentNodeId`; it then passes
+  explicit next-step metadata into `buildRewardSummaryViewModel`. The hint can
+  name Workshop and/or one side route, but retry remains available and no route
+  is marked mandatory. On the map, comeback markers are derived from persisted
+  node state (`failed`/`completed`) plus catalog `comebackTargetNodeIds`, not
+  from UI-local memory. On side-route victory, `WorldMapManager.markCompleted`
+  persists the side node and the post-battle next-step points back to the
+  linked main node if it is available/failed.
+- **Последовательность:** first add characterization tests for the current graph:
+  Chapter 1 linear path, Chapter 2 main path, optional `side2`, persistence and
+  no mandatory side/farm repeat. Then extract graph/catalog facts with no
+  behavior change and keep existing tests green. Then add one Chapter 2 branch
+  vertical slice: catalog route metadata, explicit reward link using existing
+  reward/progression owners, defeat hint, map comeback marker and post-side
+  return next-step. Then add/adjust targeted E2E. Sprint 74 may add more
+  side-route content and copy only after this contract is stable.
+- **Параллелить можно:** PM/game-design can draft side-route lesson/reward
+  content and map copy while dev extracts graph/catalog, provided they use the
+  fixed metadata shape above. Visual/copy polish in `worldMapScreen` can run
+  after catalog selectors are stable. Hero progression catalog work can continue
+  in parallel as docs/data design, but runtime code cannot depend on new
+  progression rewards until the progression gate is merged.
+- **Нельзя делать:** no Expeditions/procedural map system, no mandatory repeat
+  count, no hidden side/farm gate for Chapter 1 or Chapter 2 main path, no new
+  save key for simple route completion/comeback markers, no random invisible
+  stat reward as the only side-route payoff, no UI-only route availability or
+  comeback inference, no ScriptEngine/combat formula changes, no
+  `postBattleRewards.ts` reward-math fork, no broad `levelManager` rewrite
+  mixed with content expansion.
+- **Tuning/feel guardrails:** tunable data is the number/placement of side
+  routes, `lessonTag`, linked comeback target, copy intensity, node type,
+  reward strength and marker visibility. The invariant is fixed: optional route
+  is an alternative learning/payoff path, not an availability prerequisite for
+  the main path. Chapter 1 linear hook invariant stays unchanged.
+- **Документация:** this gate adds a decision-log invariant for map graph/catalog
+  ownership. Dev must update `docs/ARCHITECTURE.md` when extracting a new
+  catalog module or changing public map contracts, and must move this doc to
+  `docs/design/reference/` with `Исход:` after delivery. Future Expeditions or
+  procedural map generation need a separate backlog/active design-doc.
+- **Архитектурные тесты/guardrails:** unit tests in `worldMap.test.ts` must
+  validate unique node ids, existing unlock parents, story main path reachability
+  without side/farm nodes, no rule that requires completing the same node
+  multiple times, comeback links pointing to existing nodes, and persistence
+  compatibility for existing saves. `levelManager`/reward tests must prove:
+  defeat on a linked main wall can surface a side-route hint without blocking
+  retry; side-route victory marks the route complete and returns the player to
+  the linked main node; reward facts still come from `PostBattleRewardPlan`.
+  E2E must cover Chapter 1 unchanged, Chapter 2 map with one optional branch,
+  loss hint, side completion and comeback marker/next-step. Existing
+  world-map persistence, post-battle summary, Chapter 1 smoke and Chapter 2
+  balance anchors must stay green.
 
 ## Тест-кейсы
 

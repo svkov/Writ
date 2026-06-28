@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-28 — Map graph facts are catalog-owned, map state stays in WorldMapManager
+
+- **Статус:** accepted
+- **Контекст:** Product package vNext adds Chapter 2 optional branches and comeback hints after a loss. Existing `src/core/worldMap.ts` combines node catalog, availability helpers and persisted node state, while `src/core/levelManager.ts` owns battle/session result flow. Without a boundary, map branching could turn into a second level manager, UI-only route logic or a hidden progression gate.
+- **Решение:** map graph/catalog facts are owned by Content Catalog: node ids, node types, unlock conditions, main/side/comeback relations, route lesson tags and route reward links. `WorldMapManager` remains the state/persistence facade for node states and derived availability. `levelManager` consumes selected node/catalog/profile facts to start battles and pass post-battle next-step metadata; it does not own map availability. `worldMapScreen` renders facts and stable `data-world-map-*` hooks only. Rewards/Post-Battle keeps reward math and summary view-model ownership; comeback route copy/target is flow metadata, not a reward pipeline fork.
+- **Инвариант:** optional side routes are never mandatory availability gates for the story main path unless a future design-doc explicitly changes that invariant. Comeback hints may recommend Workshop or a side route, but retry remains available and route completion state stays in `automate_rpg_worldmap_v1`. UI must not infer route availability/comeback target from labels, colors, row/column layout or local memory. If graph/catalog extraction creates a new module, it is pure catalog/helpers; state and persistence stay behind `WorldMapManager`.
+- **Затронутые системы:** `src/core/worldMap.ts`, future `src/core/worldMapCatalog.ts` or equivalent pure catalog neighbor, `src/core/levelManager.ts`, `src/core/postBattleRewards.ts`, `src/ui/worldMapScreen.ts`, `src/tests/worldMap.test.ts`, map E2E, Text/Copy registry, `docs/ARCHITECTURE.md`.
+- **Ссылки:** [map-branching-comeback-routes](../design/active/map-branching-comeback-routes.md), [world-map](../design/reference/world-map.md), [world-map-persistence](../design/reference/world-map-persistence.md), [chapter1-linear-progression-gate](../design/reference/chapter1-linear-progression-gate.md), [domain-map](domain-map.md)
+
 ## 2026-06-28 — Editable script surfaces use one host contract
 
 - **Статус:** accepted
