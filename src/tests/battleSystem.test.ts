@@ -428,6 +428,47 @@ describe('BattleSystem — activateSkill', () => {
     const skills = ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills;
     expect(skills[1].currentCd).toBe(12);
   });
+
+  it('Пронзающий выстрел игнорирует часть защиты текущей цели', () => {
+    const player = makePlayer(40);
+    ecs.addComponent<CharIdComponent>(player, 'charId', { charId: 'archer' });
+    ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills.push({
+      id: 'piercing_shot',
+      name: 'Пронзающий выстрел',
+      icon: '',
+      cooldown: 8,
+      currentCd: 0,
+    });
+    const enemy = makeUnit({ name: 'Бронник', side: 'enemy', hp: 500, atk: 0, def: 100 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(player.id, 2)).toBe(true);
+
+    const expectedDmg = Math.floor((1.35 * 40) * 100 / (100 + 50));
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(500 - expectedDmg);
+    expect(ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills[2].currentCd).toBe(8);
+  });
+
+  it('Прижать наносит урон и накладывает stun', () => {
+    const player = makePlayer(30);
+    ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills.push({
+      id: 'pinning_shot',
+      name: 'Прижать',
+      icon: '',
+      cooldown: 9,
+      currentCd: 0,
+    });
+    const enemy = makeUnit({ name: 'Кастер', side: 'enemy', hp: 200, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(player.id, 2)).toBe(true);
+
+    const expectedDmg = Math.floor(0.8 * 30);
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(200 - expectedDmg);
+    expect(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects')?.effects)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ type: 'stun' })]));
+    expect(ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills[2].currentCd).toBe(9);
+  });
 });
 
 describe('BattleSystem — навык лечения', () => {

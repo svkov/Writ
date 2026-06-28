@@ -33,7 +33,7 @@ import {
   DamageCalculationTrace,
   DamageModifierInput,
 } from './combatTrace';
-import { isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
+import { isNodeUnlocked, isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
 import { roster } from './roster';
 import type { EquipmentItem } from './equipment';
 import { replayRecorder } from './replayRecorder';
@@ -1335,6 +1335,88 @@ export class BattleSystem {
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
       }
+
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      if (targetHealth.current <= 0) this.onEntityDefeated(actualTarget, player);
+      return true;
+    } else if (skill.id === 'piercing_shot') {
+      const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
+      if (!targetComp?.targetId) return false;
+      const target = ecs.getEntity(targetComp.targetId);
+      if (!target) return false;
+      const actualTarget = this.resolveGuardedTarget(target);
+      const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
+      const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
+      if (!targetHealth || !targetStats || targetHealth.current <= 0) return false;
+
+      const charId = ecs.getComponent<CharIdComponent>(player, 'charId')?.charId ?? '';
+      const hasCapstone = isNodeUnlocked(charId, 'archer_accuracy_5');
+      const wounded = targetHealth.current / targetHealth.max <= 0.35;
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: (hasCapstone && wounded ? 1.65 : 1.35) * stats.atk,
+        defense: Math.max(0, targetStats.def * 0.5),
+      });
+      const damage = trace.appliedAmount;
+      this.recordSkillEvent(player, skill.id, actualTarget);
+      if (damage > 0) {
+        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName,
+          skill: text('battle.log.skill.piercingShot'),
+          target: targetName,
+          amount: damage,
+        }));
+        this.emitDamage(actualTarget, damage, 'damage');
+        combatStats.recordDamageDealt(player.id, damage);
+        combatStats.recordDamageReceived(actualTarget.id, damage);
+        this.applyOnHitEquipmentEffects(player, actualTarget, damage);
+      }
+
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      if (targetHealth.current <= 0) this.onEntityDefeated(actualTarget, player);
+      return true;
+    } else if (skill.id === 'pinning_shot') {
+      const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
+      if (!targetComp?.targetId) return false;
+      const target = ecs.getEntity(targetComp.targetId);
+      if (!target) return false;
+      const actualTarget = this.resolveGuardedTarget(target);
+      const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
+      const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
+      if (!targetHealth || !targetStats || targetHealth.current <= 0) return false;
+
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: 0.8 * stats.atk,
+        defense: targetStats.def,
+      });
+      const damage = trace.appliedAmount;
+      this.recordSkillEvent(player, skill.id, actualTarget);
+      if (damage > 0) {
+        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName,
+          skill: text('battle.log.skill.pinningShot'),
+          target: targetName,
+          amount: damage,
+        }));
+        this.emitDamage(actualTarget, damage, 'damage');
+        combatStats.recordDamageDealt(player.id, damage);
+        combatStats.recordDamageReceived(actualTarget.id, damage);
+        this.applyOnHitEquipmentEffects(player, actualTarget, damage);
+      }
+      this.applyStatus(actualTarget, { type: 'stun', duration: 1.5 });
 
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;

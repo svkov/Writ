@@ -617,9 +617,14 @@ describe('levelManager sprint 19 materialization', () => {
     roster.unlock('paladin');
 
     const archer = roster.getState('archer')!;
-    archer.skillPoints = 4;
+    archer.skillPoints = 9;
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    roster.unlockSkillNode('archer', 'archer_accuracy_2');
+    roster.unlockSkillNode('archer', 'archer_accuracy_3');
     roster.unlockSkillNode('archer', 'archer_shadow_1');
     roster.unlockSkillNode('archer', 'archer_shadow_2');
+    roster.unlockSkillNode('archer', 'archer_shadow_3');
+    roster.unlockSkillNode('archer', 'archer_shadow_4');
     roster.unlockSkillNode('archer', 'archer_volley_1');
     roster.unlockSkillNode('archer', 'archer_volley_2');
 
@@ -645,7 +650,7 @@ describe('levelManager sprint 19 materialization', () => {
 
     const archerSkillIds = ecs.getComponent<ActiveSkillsComponent>(archerEntity!, 'activeSkills')?.skills.map(skill => skill.id);
     expect(archerSkillIds?.slice(0, 2)).toEqual(['precise_shot', 'volley']);
-    expect(archerSkillIds?.slice(2)).toEqual(expect.arrayContaining(['shrapnel', 'mark']));
+    expect(archerSkillIds?.slice(2)).toEqual(expect.arrayContaining(['shrapnel', 'mark', 'piercing_shot', 'pinning_shot']));
     expect(ecs.getComponent<ActiveSkillsComponent>(healerEntity!, 'activeSkills')?.skills.map(skill => skill.id))
       .toEqual(['faith_shield']);
     expect(ecs.getComponent<ActiveSkillsComponent>(paladinEntity!, 'activeSkills')?.skills.map(skill => skill.id))

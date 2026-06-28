@@ -9,6 +9,10 @@ export interface SkillNodeBonus {
   cd?: number; // negative = reduce cooldown
 }
 
+export interface SkillNodeCost {
+  skillPoints: number;
+}
+
 export interface UnlockedSkillDef {
   id: string;
   name: string;
@@ -21,7 +25,10 @@ export interface SkillNode {
   id: string;
   name: string;
   description: string;
-  tier: number; // 1 or 2
+  tier: number; // legacy UI label; depth is the progression source of truth
+  depth: number;
+  cost: SkillNodeCost;
+  prerequisiteId?: string;
   branch: string;
   bonus: SkillNodeBonus;
   grantsSkill?: UnlockedSkillDef;
@@ -41,9 +48,30 @@ export interface CharacterSkillTree {
   branches: SkillBranch[];
 }
 
+type SkillNodeInput = Omit<SkillNode, 'depth' | 'cost' | 'prerequisiteId'> & {
+  depth?: number;
+  cost?: SkillNodeCost;
+  prerequisiteId?: string;
+};
+
+interface SkillBranchInput {
+  id: string;
+  name: string;
+  nodes: SkillNodeInput[];
+}
+
+interface CharacterSkillTreeInput {
+  charId: string;
+  branches: SkillBranchInput[];
+}
+
 export const SKILL_UNLOCK_KEYS = {
   archerMarkedCondition: 'condition:marked',
   archerShrapnelAction: 'action:shrapnel',
+  archerPiercingShotAction: 'action:piercing_shot',
+  archerEnemyHpBelow35Condition: 'condition:enemy_hp_below_35',
+  archerEnemyHasNoMarkCondition: 'condition:enemy_has_no_mark',
+  archerPinningShotAction: 'action:pinning_shot',
   healerShieldCondition: 'condition:shielded_ally',
   healerRegenerationCondition: 'condition:regeneration',
   paladinRalliedCondition: 'condition:rallied',
@@ -52,6 +80,8 @@ export const SKILL_UNLOCK_KEYS = {
 
 const CONDITION_UNLOCK_LABELS: Record<string, string> = {
   [SKILL_UNLOCK_KEYS.archerMarkedCondition]: text('skilltree.condition.marked'),
+  [SKILL_UNLOCK_KEYS.archerEnemyHpBelow35Condition]: text('skilltree.condition.enemyHpBelow35'),
+  [SKILL_UNLOCK_KEYS.archerEnemyHasNoMarkCondition]: text('skilltree.condition.enemyHasNoMark'),
   [SKILL_UNLOCK_KEYS.healerShieldCondition]: text('skilltree.condition.shieldedAlly'),
   [SKILL_UNLOCK_KEYS.healerRegenerationCondition]: text('skilltree.condition.regeneration'),
   [SKILL_UNLOCK_KEYS.paladinRalliedCondition]: text('skilltree.condition.rallied'),
@@ -68,7 +98,22 @@ const STATUS_LABELS: Record<StatusEffect, string> = {
   weakened: text('status.weakened.label'),
 };
 
-const TREES: CharacterSkillTree[] = [
+function withProgressionSchema(trees: CharacterSkillTreeInput[]): CharacterSkillTree[] {
+  return trees.map(tree => ({
+    ...tree,
+    branches: tree.branches.map(branch => ({
+      ...branch,
+      nodes: branch.nodes.map((node, index) => ({
+        ...node,
+        depth: node.depth ?? node.tier ?? index + 1,
+        cost: node.cost ?? { skillPoints: 1 },
+        prerequisiteId: node.prerequisiteId ?? (index > 0 ? branch.nodes[index - 1]?.id : undefined),
+      })),
+    })),
+  }));
+}
+
+const TREES: CharacterSkillTree[] = withProgressionSchema([
   {
     charId: 'archer',
     branches: [
@@ -77,6 +122,39 @@ const TREES: CharacterSkillTree[] = [
         nodes: [
           { id: 'archer_accuracy_1', name: 'Острый глаз',         description: textf('stat.bonus.damage', { amount: 2 }),        tier: 1, branch: 'accuracy', bonus: { atk: 2 } },
           { id: 'archer_accuracy_2', name: 'Снайперский прицел',  description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'accuracy', bonus: { cd: -0.2 } },
+          {
+            id: 'archer_accuracy_3',
+            name: 'Пронзающий выстрел',
+            description: '★ Удар по текущей цели игнорирует часть защиты',
+            tier: 3,
+            branch: 'accuracy',
+            bonus: {},
+            grantsSkill: {
+              id: 'piercing_shot',
+              name: text('skill.piercing_shot.name'),
+              icon: '🎯',
+              cooldown: 8,
+              description: text('skill.piercing_shot.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.archerPiercingShotAction,
+          },
+          {
+            id: 'archer_accuracy_4',
+            name: 'Прицел добивания',
+            description: 'Открывает условие "враг ранен"',
+            tier: 4,
+            branch: 'accuracy',
+            bonus: { atk: 2 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.archerEnemyHpBelow35Condition,
+          },
+          {
+            id: 'archer_accuracy_5',
+            name: 'Глаз охотника',
+            description: 'Пронзающий выстрел быстрее добивает раненую цель',
+            tier: 5,
+            branch: 'accuracy',
+            bonus: {},
+          },
         ],
       },
       {
@@ -98,6 +176,24 @@ const TREES: CharacterSkillTree[] = [
               description: text('skill.shrapnel.desc'),
             },
             unlocksAction: SKILL_UNLOCK_KEYS.archerShrapnelAction,
+          },
+          {
+            id: 'archer_volley_3',
+            name: 'Пристрелка залпом',
+            description: 'Залп помечает основную цель для команды',
+            tier: 3,
+            branch: 'volley',
+            bonus: {},
+            appliesStatus: 'marked',
+          },
+          { id: 'archer_volley_4', name: 'Быстрый перезаряд', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'volley', bonus: { cd: -0.2 } },
+          {
+            id: 'archer_volley_5',
+            name: 'Каскад осколков',
+            description: 'Осколки цепляют отмеченные цели разлётом',
+            tier: 5,
+            branch: 'volley',
+            bonus: {},
           },
         ],
       },
@@ -121,6 +217,40 @@ const TREES: CharacterSkillTree[] = [
             },
             unlocksCondition: SKILL_UNLOCK_KEYS.archerMarkedCondition,
             appliesStatus: 'marked',
+          },
+          {
+            id: 'archer_shadow_3',
+            name: 'Смена позиции',
+            description: 'Можно искать цель без метки',
+            tier: 3,
+            branch: 'shadow',
+            bonus: { cd: -0.1 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.archerEnemyHasNoMarkCondition,
+          },
+          {
+            id: 'archer_shadow_4',
+            name: 'Прижать',
+            description: '★ Коротко оглушает опасного врага',
+            tier: 4,
+            branch: 'shadow',
+            bonus: {},
+            grantsSkill: {
+              id: 'pinning_shot',
+              name: text('skill.pinning_shot.name'),
+              icon: '📌',
+              cooldown: 9,
+              description: text('skill.pinning_shot.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.archerPinningShotAction,
+            appliesStatus: 'stun',
+          },
+          {
+            id: 'archer_shadow_5',
+            name: 'Теневая охота',
+            description: 'Атаки по отмеченной цели ускоряют контроль',
+            tier: 5,
+            branch: 'shadow',
+            bonus: {},
           },
         ],
       },
@@ -335,11 +465,16 @@ const TREES: CharacterSkillTree[] = [
       },
     ],
   },
-];
+]);
 
 const NODE_MAP = new Map<string, SkillNode>(
   TREES.flatMap(t => t.branches.flatMap(b => b.nodes)).map(n => [n.id, n])
 );
+
+export interface NormalizedUnlockedNodes {
+  unlockedNodes: string[];
+  orphanedUnlockedNodes: string[];
+}
 
 export function getTree(charId: string): CharacterSkillTree | undefined {
   return TREES.find(t => t.charId === charId);
@@ -404,21 +539,20 @@ function getState(charId: string): CharacterState | undefined {
 }
 
 export function canUnlock(charState: CharacterState, nodeId: string): boolean {
-  if (charState.skillPoints <= 0) return false;
   if (charState.unlockedNodes.includes(nodeId)) return false;
 
   const node = NODE_MAP.get(nodeId);
   if (!node) return false;
+  if (charState.skillPoints < node.cost.skillPoints) return false;
 
-  if (node.tier === 1) return true;
+  if (!node.prerequisiteId) return true;
 
-  // Tier 2: require same-branch tier 1 to be unlocked
   const tree = TREES.find(t => t.charId === charState.id);
   if (!tree) return false;
   const branch = tree.branches.find(b => b.id === node.branch);
   if (!branch) return false;
-  const tier1 = branch.nodes.find(n => n.tier === 1);
-  return tier1 ? charState.unlockedNodes.includes(tier1.id) : false;
+  return branch.nodes.some(candidate => candidate.id === node.prerequisiteId) &&
+    charState.unlockedNodes.includes(node.prerequisiteId);
 }
 
 function nodeMatchesUnlockKey(node: SkillNode, key: string): boolean {
@@ -435,12 +569,55 @@ export function isUnlocked(charId: string, key: string): boolean {
     .some((node): node is SkillNode => !!node && nodeMatchesUnlockKey(node, key));
 }
 
+export function isNodeUnlocked(charId: string, nodeId: string): boolean {
+  return getState(charId)?.unlockedNodes.includes(nodeId) ?? false;
+}
+
 export function getUnlockedSkills(charId: string): UnlockedSkillDef[] {
   const state = getState(charId);
   if (!state) return [];
-  return state.unlockedNodes
-    .map(nodeId => NODE_MAP.get(nodeId)?.grantsSkill)
+  return getCharacterUnlockedSkillsFromNodes(charId, state.unlockedNodes);
+}
+
+export function getCharacterUnlockedSkillsFromNodes(
+  charId: string,
+  unlockedNodes: string[],
+): UnlockedSkillDef[] {
+  const unlockedNodeSet = new Set(unlockedNodes);
+  return unlockedNodes
+    .map(nodeId => {
+      const skill = NODE_MAP.get(nodeId)?.grantsSkill;
+      if (!skill) return null;
+      if (charId === 'archer' && skill.id === 'piercing_shot' && unlockedNodeSet.has('archer_accuracy_5')) {
+        return {
+          ...skill,
+          cooldown: Math.max(1, skill.cooldown - 2),
+          description: text('skill.piercing_shot.capstoneDesc'),
+        };
+      }
+      return skill;
+    })
     .filter((skill): skill is UnlockedSkillDef => !!skill);
+}
+
+export function normalizeUnlockedNodes(charId: string, unlockedNodes: unknown): NormalizedUnlockedNodes {
+  if (!Array.isArray(unlockedNodes)) {
+    return { unlockedNodes: [], orphanedUnlockedNodes: [] };
+  }
+
+  const tree = getTree(charId);
+  const knownForChar = new Set(tree?.branches.flatMap(branch => branch.nodes.map(node => node.id)) ?? []);
+  const normalized: string[] = [];
+  const orphaned: string[] = [];
+  const seen = new Set<string>();
+  for (const nodeId of unlockedNodes) {
+    if (typeof nodeId !== 'string' || seen.has(nodeId)) continue;
+    seen.add(nodeId);
+    if (knownForChar.has(nodeId)) normalized.push(nodeId);
+    else orphaned.push(nodeId);
+  }
+
+  return { unlockedNodes: normalized, orphanedUnlockedNodes: orphaned };
 }
 
 export function getUnlockHint(charId: string, key: string): string | null {

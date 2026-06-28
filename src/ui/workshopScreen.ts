@@ -332,10 +332,10 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       if (!state || !tree) return text('workshop.requirement.heroUnavailable');
       if (state.unlockedNodes.includes(node.id)) return text('workshop.requirement.learned');
       if (canUnlock(state, node.id)) return text('workshop.requirement.available');
-      if (state.skillPoints <= 0) return text('workshop.requirement.needPoint');
-      if (node.tier === 2) {
+      if (state.skillPoints < node.cost.skillPoints) return text('workshop.requirement.needPoint');
+      if (node.prerequisiteId) {
         const branch = tree.branches.find(candidate => candidate.id === node.branch);
-        const prereq = branch?.nodes.find(candidate => candidate.tier === 1);
+        const prereq = branch?.nodes.find(candidate => candidate.id === node.prerequisiteId);
         if (prereq && !state.unlockedNodes.includes(prereq.id)) {
           return textf('workshop.requirement.prereq', { name: prereq.name });
         }
@@ -762,7 +762,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
             : text('workshop.skillState.locked');
 
         const heading = document.createElement('div');
-        heading.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${branchName.toUpperCase()} · T${activeNode.tier}</div><div style="font-size:22px;font-weight:bold;color:#fff;margin-top:6px;">${activeNode.name}</div><div style="font-size:12px;color:#8fa4bf;margin-top:4px;">${stateLabel}</div>`;
+        heading.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${branchName.toUpperCase()} · D${activeNode.depth} · ${activeNode.cost.skillPoints} SP</div><div style="font-size:22px;font-weight:bold;color:#fff;margin-top:6px;">${activeNode.name}</div><div style="font-size:12px;color:#8fa4bf;margin-top:4px;">${stateLabel}</div>`;
         detailCard.appendChild(heading);
 
         const requirement = document.createElement('div');

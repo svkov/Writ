@@ -6,6 +6,44 @@
 
 ---
 
+## Sprint 69 — Progression architecture + Lyra vertical slice
+
+**Тема:** заложить versioned Progression/Profile schema для depth-5 деревьев и
+доказать вертикальный срез на Лире без broad Chapter 2 data entry.
+
+- [x] **Depth schema** — `SkillNode.depth`, `cost.skillPoints` and
+  `prerequisiteId` добавлены в Progression catalog, `canUnlock` работает по
+  prerequisite chain.
+- [x] **Save migration** — `normalizeUnlockedNodes()` сохраняет canonical old
+  ids and moves unknown old ids into `orphanedUnlockedNodes` instead of silently
+  dropping them.
+- [x] **Lyra catalog** — ветки `accuracy`, `volley`, `shadow` доведены до
+  depth 5 with stable ids from `hero-progression-depth`.
+- [x] **Automation/Battle wiring** — `piercing_shot`, `pinning_shot` and
+  `enemy_hp_below_35` consume shared Progression/Automation contracts; no
+  Workshop-local action catalog added.
+- [x] **Docs** — `hero-progression-depth` remains active for Sprint 70+ and now
+  records Sprint 69 delivery status.
+
+### Тест-кейсы Sprint 69
+
+- [x] Old saves with canonical/unknown `unlockedNodes` migrate without silent id loss.
+- [x] Лира depth-5 prerequisites block skipping depth 3/4.
+- [x] `enemy_hp_below_35` and new Lyra active skills appear only from profile state.
+- [x] `piercing_shot` and `pinning_shot` materialize in battle and execute.
+- [x] Workshop shows Lyra depth-5 schema, shared action facts and passive
+  attributes without raw ids.
+- [x] Prep context sees unlocked 35% condition and Lyra active skill facts.
+
+**Проверки:** `npm test` PASS · `npm run build` PASS · targeted
+`npm run test:e2e -- --grep "Sprint 69 progression vertical slice"` PASS.
+Full lint/e2e results live in the sprint commit report.
+
+**Remaining Sprint 70+:** Зара/Кайос/Грим depth-5 data, Фрея/Эйтан parity,
+Lyra balance polish and branch ascension/Essence sink runtime.
+
+---
+
 ## Sprint 66 — Post-battle reward slideshow
 
 **Тема:** победа стала пошаговой наградной сценой: рост пати, трофей/выбор и

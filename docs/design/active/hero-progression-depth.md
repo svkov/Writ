@@ -256,7 +256,9 @@ contract не выполнен.
 1. **Sprint 69 — architecture + Лира vertical slice:** добавить depth/cost schema,
    migration normalizer, Text/Copy tokens, tests, затем реализовать все ветки
    Лиры как proof that Workshop, ScriptEngine, BattleSystem and action view-model
-   consume one catalog. No broad Chapter 2 data entry.
+   consume one catalog. No broad Chapter 2 data entry. **Delivered in Sprint 69**
+   as schema/migration + Lyra-only vertical slice; doc remains active for
+   Sprint 70+ data/runtime work.
 2. **Sprint 70 — Chapter 2 hero data slice:** Зара/Кайос/Грим depth 5 after
    schema is stable. Any new `summon_alive`/low-HP action contracts land through
    shared ScriptEngine/Analyzer tests, not hero-local branches.
@@ -441,12 +443,38 @@ semantics, it must narrow the vertical slice to Лира and leave the key locke
 the catalog. It must not implement a Workshop-only condition or visible fake
 unlock.
 
+## Sprint 69 delivery status
+
+- [x] Added depth/cost/prerequisite schema to `SkillNode` and kept existing
+  node ids canonical.
+- [x] Added save normalization for `unlockedNodes`; unknown old ids are
+  preserved in `orphanedUnlockedNodes` instead of being dropped silently.
+- [x] Implemented Lyra-only depth-5 catalog for `accuracy`, `volley` and
+  `shadow`; no broad Chapter 2 data entry for Зара/Кайос/Грим.
+- [x] Wired new Lyra active skills `piercing_shot` and `pinning_shot` through
+  shared Progression/Automation/Battle contracts.
+- [x] Added editor availability for `condition:enemy_hp_below_35` via the
+  existing `hp_below` predicate; left `condition:enemy_has_no_mark` as a locked
+  catalog key because negative status checks need a future ScriptEngine
+  semantic.
+- [x] Workshop uses the existing shared action/passive view-model; no
+  Workshop-local unlock/action catalog was added.
+- [ ] Sprint 70+: Зара/Кайос/Грим depth-5 data and their new runtime condition
+  contracts.
+- [ ] Sprint 71+: Фрея/Эйтан parity and Lyra number/balance polish.
+- [ ] Sprint 72+: branch ascension / Essence sink runtime.
+
 ## Тест-кейсы
 
-- [ ] У каждого героя ветки доведены до глубины 5 или явно задокументировано, почему ветка короче.
-- [ ] У каждого героя есть минимум 2 осмысленных маршрута прокачки.
-- [ ] ★-узел открывает соответствующее условие/действие в редакторе.
-- [ ] Атрибутный passive node отображается как атрибут, без лишнего названия.
-- [ ] Старые сейвы с усечёнными деревьями мигрируют без потери вложенных очков.
-- [ ] Новые active skills доступны в бою и могут использоваться скриптом.
-- [ ] Если вводится «Возвышение», нехватка Эссенции корректно блокирует покупку, а цена растёт.
+- [x] Sprint 69: Лира доведена до depth 5; остальные герои остаются
+  запланированы на Sprint 70/71.
+- [x] Sprint 69: у Лиры есть минимум 2 маршрута (`accuracy`, `volley`,
+  `shadow`) in the implemented catalog.
+- [x] Sprint 69: ★-узлы Лиры открывают соответствующее условие/действие в
+  editor availability tests.
+- [x] Sprint 69: атрибутные passive nodes отображаются как атрибуты, без raw ids.
+- [x] Sprint 69: старые сейвы/unknown nodes мигрируют без молчаливой потери ids.
+- [x] Sprint 69: новые Lyra active skills доступны в бою и materialized through
+  `levelManager`.
+- [ ] Sprint 72: если вводится «Возвышение», нехватка Эссенции корректно
+  блокирует покупку, а цена растёт.

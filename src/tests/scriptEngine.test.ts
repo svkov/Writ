@@ -7,6 +7,7 @@ import {
   ActionBlock,
   getActionLabel,
   getCharacterSkillDefs,
+  getConditionPercentageOptions,
   getConditionStatusOptions,
   getSkillDisplayName,
   getRuleLabel,
@@ -159,6 +160,46 @@ describe('ScriptEngine — dynamic skill defs', () => {
     roster.unlockSkillNode('archer', 'archer_shadow_2');
 
     expect(getCharacterSkillDefs('archer').map(skill => skill.id)).toContain('mark');
+  });
+
+  it('показывает новые Лирины active skills только после depth unlock', () => {
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).not.toContain('piercing_shot');
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).not.toContain('pinning_shot');
+
+    const archer = roster.getState('archer')!;
+    archer.skillPoints = 7;
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    roster.unlockSkillNode('archer', 'archer_accuracy_2');
+    roster.unlockSkillNode('archer', 'archer_accuracy_3');
+    roster.unlockSkillNode('archer', 'archer_shadow_1');
+    roster.unlockSkillNode('archer', 'archer_shadow_2');
+    roster.unlockSkillNode('archer', 'archer_shadow_3');
+    roster.unlockSkillNode('archer', 'archer_shadow_4');
+
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).toEqual(expect.arrayContaining([
+      'piercing_shot',
+      'pinning_shot',
+    ]));
+  });
+
+  it('держит hp_below 35% заблокированным до depth-4 узла Лиры', () => {
+    const before = getConditionPercentageOptions('archer', 'current_enemy', 'hp_below')
+      .find(option => option.value === 35);
+    expect(before).toMatchObject({
+      disabled: true,
+      title: 'Разблокируется: Точность ур.4',
+    });
+
+    const archer = roster.getState('archer')!;
+    archer.skillPoints = 4;
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    roster.unlockSkillNode('archer', 'archer_accuracy_2');
+    roster.unlockSkillNode('archer', 'archer_accuracy_3');
+    roster.unlockSkillNode('archer', 'archer_accuracy_4');
+
+    const after = getConditionPercentageOptions('archer', 'current_enemy', 'hp_below')
+      .find(option => option.value === 35);
+    expect(after).toMatchObject({ disabled: false });
   });
 
   it('держит status option "Отметка" заблокированным до открытия узла', () => {

@@ -1,5 +1,5 @@
 import { AttackType, CharacterClass } from './components';
-import { canUnlock, applyNodeBonus, getTree, type SkillNode } from './skillTree';
+import { canUnlock, applyNodeBonus, getTree, normalizeUnlockedNodes, type SkillNode } from './skillTree';
 import {
   applyEquipmentStats,
   canEquipItem,
@@ -46,6 +46,7 @@ export interface CharacterState {
   unlocked: boolean;
   skillPoints: number;
   unlockedNodes: string[];
+  orphanedUnlockedNodes?: string[];
   equipment: EquipmentLoadout;
 }
 
@@ -274,6 +275,7 @@ export class Roster {
         unlocked: def.unlockAfterLevel === 0,
         skillPoints: 0,
         unlockedNodes: [],
+        orphanedUnlockedNodes: [],
         equipment: createEmptyLoadout(),
       });
     }
@@ -453,8 +455,10 @@ export class Roster {
   unlockSkillNode(charId: string, nodeId: string): boolean {
     const state = this.states.get(charId);
     if (!state) return false;
+    const tree = getTree(charId);
+    const node = tree?.branches.flatMap(branch => branch.nodes).find(candidate => candidate.id === nodeId);
     if (!canUnlock(state, nodeId)) return false;
-    state.skillPoints--;
+    state.skillPoints -= node?.cost.skillPoints ?? 1;
     state.unlockedNodes.push(nodeId);
     applyNodeBonus(state, nodeId);
     this.save();
@@ -705,6 +709,7 @@ export class Roster {
       const restoredStates = new Map<string, CharacterState>();
       for (const def of CHARACTER_DEFS) {
         const saved = parsed.states.find(state => state.id === def.id);
+        const normalizedNodes = normalizeUnlockedNodes(def.id, saved?.unlockedNodes);
         restoredStates.set(def.id, {
           id: def.id,
           level: saved?.level ?? 1,
@@ -715,7 +720,8 @@ export class Roster {
           cd: saved?.cd ?? def.baseCd,
           unlocked: saved?.unlocked ?? def.unlockAfterLevel === 0,
           skillPoints: saved?.skillPoints ?? 0,
-          unlockedNodes: Array.isArray(saved?.unlockedNodes) ? [...saved!.unlockedNodes] : [],
+          unlockedNodes: normalizedNodes.unlockedNodes,
+          orphanedUnlockedNodes: normalizedNodes.orphanedUnlockedNodes,
           equipment: {
             weapon: getEquipmentItem(saved?.equipment?.weapon)?.slot === 'weapon' ? saved?.equipment?.weapon ?? null : null,
             armor: getEquipmentItem(saved?.equipment?.armor)?.slot === 'armor' ? saved?.equipment?.armor ?? null : null,

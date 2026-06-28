@@ -74,6 +74,10 @@ src/
                         #   ownerDomain, version, reset/migration policy, scope
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
+    skillTree.ts        # Progression/Profile catalog: stable skill node ids,
+                        #   branch depth/cost/prerequisite schema, unlock grants,
+                        #   unlockedNodes migration normalization and orphaned
+                        #   unknown node preservation for save compatibility
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
                         #   equipment per hero, Эссенция и покупка рекрутов; синглтон `roster`
     titleFlow.ts        # чистая модель стартового меню титула: действия Continue / New Game / Sandbox
@@ -201,6 +205,15 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 
 Спринт 52 добавил:
 - `consecutiveLossesByLevel: Record<number, number>` в профиле — consecutive losses per level (Progression/Profile domain state). Инкрементируется при проигрыше на уровне (`recordLoss`), сбрасывается при победе на нём (`recordVictory`). Persistится в `automate_rpg_roster_v1`. При 2+ loss-streak `levelManager.handleDefeat` меняет `primaryLabel` на «В мастерскую» (даже без `nextWorkshopAction`), направляя к усилению, но не блокируя main path (decision-log 2026-06-25).
+
+Sprint 69 добавил:
+- `SkillNode.depth`, `cost.skillPoints`, `prerequisiteId` в `skillTree.ts`;
+- `normalizeUnlockedNodes()` для загрузки старых `CharacterState.unlockedNodes`;
+- `CharacterState.orphanedUnlockedNodes?: string[]` — unknown old node ids не
+  удаляются молча при migration, а сохраняются рядом с нормализованным списком;
+- Лира получила depth-5 vertical slice (`accuracy`, `volley`, `shadow`) с
+  новыми active skills `piercing_shot` and `pinning_shot`, которые идут через
+  тот же Progression/Automation contract, что Workshop/prep/editor/battle.
 
 Спринт 22 не меняет ростер во время Натиска:
 - рекорды endless mode живут отдельно в `endlessModeManager`
