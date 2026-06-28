@@ -1040,7 +1040,7 @@ const TEXT_FORMATTERS = {
     `Эссенция: ${essence}${essenceBonus > 0 ? ` (+${essenceBonus} за задачи)` : ''}`,
   'result.levelUpLine': ({ characterName, text }: { characterName: string; text: string }) =>
     `${characterName}: ${text}`,
-  'result.primaryCta': ({ label }: { label: string }) => `Primary CTA: ${label}`,
+  'result.primaryCta': ({ label }: { label: string }) => `Дальше: ${label}`,
   'result.time': ({ time }: { time: string }) => `Время: ${time}`,
   'result.partyHp': ({ current, max }: { current: number; max: number }) =>
     `Здоровье отряда: ${current}/${max}`,

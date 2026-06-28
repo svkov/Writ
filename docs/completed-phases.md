@@ -6,6 +6,43 @@
 
 ---
 
+## Sprint 66 — Post-battle reward slideshow
+
+**Тема:** победа стала пошаговой наградной сценой: рост пати, трофей/выбор и
+итоговый следующий шаг живут в одном result overlay без старого dense summary
+как первого впечатления.
+
+- [x] **Reward slides** — `postBattleOverlay` показывает outcome title отдельно
+  от slide title and keeps order `growth -> loot/choice -> summary`.
+- [x] **Keyboard policy** — ранний `Space`/`Enter` ускоряет critical animation,
+  но не закрывает reward flow до просмотра XP/trophy slides.
+- [x] **Legacy compatibility** — старые result/replay/loot paths, trophy choice,
+  first-auto-win and Chapter smoke flows use the same overlay contract.
+- [x] **E2E harness cleanup** — старый locked mark copy expectation обновлён под
+  player-facing label, а target-priority debug assertion больше не зависит от
+  race on `selectedAction`.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/post-battle-reward-slideshow.md](design/reference/post-battle-reward-slideshow.md)
+  с `Исход`.
+
+### Тест-кейсы Sprint 66
+
+- [x] Победа сначала показывает рост пати с портретами/силуэтами.
+- [x] XP полоски достаточно медленные для чтения and can be accelerated.
+- [x] Одиночный трофей показывается как полученный предмет без fake-choice.
+- [x] Карточка трофея показывает rarity/class-role fit.
+- [x] Итоговый слайд показывает задачи, короткую статистику and primary CTA.
+- [x] Подробная статистика остаётся secondary action and does not replace reward slides.
+- [x] `Space`/`Enter` не закрывает flow до просмотра critical reward slides.
+
+**Проверки:** `npm test` PASS · `npm run build` PASS · `npm run test:e2e`
+131/131 PASS on fresh Vite · pre-commit PASS.
+
+**Ручная feel-проверка:** глазами подтвердить, что 900ms XP animation, trophy
+card and final CTA ощущаются как наградная сцена, а не как лишняя задержка.
+
+---
+
 ## Sprint 63 — editor-surface-contract
 
 **Тема:** единый embeddable editor surface contract между Workshop и arena prep:
@@ -49,7 +86,6 @@ locked `Скрипт` tab как будущая возможность, а не 
 правило в Мастерской, перейти в prep и подтвердить, что это тот же скрипт.
 
 → [reference/editor-surface-contract.md](design/reference/editor-surface-contract.md)
-
 ---
 
 ## Sprint 58-61 — Codebase audit follow-up closeout

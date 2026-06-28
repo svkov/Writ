@@ -528,11 +528,39 @@ export async function forceVictory(page: Page) {
   await waitForResultOverlay(page);
 }
 
+export async function advancePostBattleToSlide(page: Page, slideId: 'growth' | 'loot' | 'summary') {
+  await waitForResultOverlay(page);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const currentSlide = await page.locator('#result-detail').getAttribute('data-postbattle-slide');
+    if (currentSlide === slideId) return;
+    await page.locator('#result-btn').click({ force: true });
+    await page.waitForFunction(
+      ({ expected, previous }) => {
+        const overlay = document.getElementById('result-overlay');
+        const detail = document.getElementById('result-detail');
+        const overlayVisible = !!overlay && window.getComputedStyle(overlay).display !== 'none';
+        const slide = detail?.dataset.postbattleSlide ?? null;
+        return !overlayVisible || slide === expected || slide !== previous;
+      },
+      { expected: slideId, previous: currentSlide },
+      { timeout: 1000 },
+    ).catch(() => undefined);
+  }
+  await page.locator(`#result-detail[data-postbattle-slide="${slideId}"]`).waitFor({ state: 'visible', timeout: 5000 });
+}
+
 export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВА 1') {
-  await page.locator('#result-btn').click();
   let workshopVisible = false;
   const chapter = chapterHeading.includes('2') ? '2' : '1';
-  for (let attempt = 0; attempt < 12; attempt += 1) {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const overlayVisible = await page.evaluate(() => {
+      const el = document.getElementById('result-overlay');
+      return !!el && window.getComputedStyle(el).display !== 'none';
+    });
+    if (overlayVisible) {
+      await page.locator('#result-btn').click();
+      await page.waitForTimeout(80);
+    }
     workshopVisible = await page.evaluate(() =>
       document.body.innerText.includes('МАСТЕРСКАЯ'),
     );

@@ -1,5 +1,7 @@
 import { expect, test } from 'playwright/test';
 import {
+  advancePostBattleToSlide,
+  closeResultOverlay,
   e2eStorageKeys,
   forceVictory,
   loadBattleDirect,
@@ -160,8 +162,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
 
     await page.keyboard.press('Space');
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
-    await page.waitForTimeout(300);
-    await page.keyboard.press('Enter');
+    await closeResultOverlay(page);
     await expect(page.locator('#result-overlay')).toBeHidden();
   });
 
@@ -286,6 +287,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
     await forceVictory(page);
 
     await expect(page.getByRole('button', { name: /Трофей/ })).toHaveCount(0);
+    await advancePostBattleToSlide(page, 'loot');
     await expect(page.locator('#result-detail')).toContainText('ТРОФЕЙ / НАГРАДА');
 
     await expect.poll(async () => {
@@ -296,8 +298,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
       });
     }).toBe(true);
 
-    await page.waitForTimeout(300);
-    await page.keyboard.press('Enter');
+    await closeResultOverlay(page);
     await expect(page.locator('#result-overlay')).toBeHidden();
   });
 });

@@ -152,7 +152,7 @@ test.describe('Спринт 19 — Skill unlocks', () => {
       statusText: 'Пометка 🔒',
       statusDisabled: true,
       statusTitle: 'Разблокируется: Тень ур.2',
-      skillText: '🔒 mark',
+      skillText: '🔒 Отметить цель',
       skillDisabled: true,
     });
   });

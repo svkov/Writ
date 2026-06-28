@@ -8,7 +8,11 @@ import {
 } from './helpers';
 
 async function pressPostBattleConfirm(page: Page, key: 'Space' | 'Enter' = 'Space') {
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(950);
+  await page.keyboard.press(key);
+}
+
+async function pressPostBattleConfirmEarly(page: Page, key: 'Space' | 'Enter' = 'Space') {
   await page.keyboard.press(key);
 }
 
@@ -88,7 +92,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
           nextStep: {
             label: 'Быстрый апгрейд готов',
             description: 'Фрея: изучи следующий доступный узел в разделе «Умения».',
-            ctaText: 'Primary CTA: В мастерскую',
+            ctaText: 'Дальше: В мастерскую',
           },
           slides: [
             { id: 'growth', title: 'Рост отряда', critical: true },
@@ -104,6 +108,10 @@ test.describe('Спринт 36 — post-battle summary', () => {
     await expect(page.locator('[data-character-preview="healer"]')).toBeVisible();
     await expect(page.locator('[data-postbattle-card="loot"]')).toHaveCount(0);
     await expect(page.locator('.bstats-name')).toHaveCount(0);
+
+    await pressPostBattleConfirmEarly(page, 'Space');
+    await expect(page.locator('#result-detail[data-postbattle-slide="growth"]')).toBeVisible();
+    await expect(page.locator('#result-box')).toHaveAttribute('data-postbattle-animation-accelerated', 'true');
 
     await pressPostBattleConfirm(page, 'Space');
     await expect(page.locator('#result-overlay')).toBeVisible();

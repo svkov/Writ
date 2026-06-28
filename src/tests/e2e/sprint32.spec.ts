@@ -1,6 +1,7 @@
 import { expect, test } from 'playwright/test';
 import {
   addStorageInitScript,
+  advancePostBattleToSlide,
   dismissTitleScreen,
   e2eStorageKeys,
   fastGoto,
@@ -175,8 +176,12 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
           nextStep: {
             label: 'Дальше →',
             description: 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.',
-            ctaText: 'Primary CTA: Дальше →',
+            ctaText: 'Дальше: Дальше →',
           },
+          slides: [
+            { id: 'loot', title: 'Трофей / награда', critical: true },
+            { id: 'summary', title: 'Итоги боя', critical: false },
+          ],
         },
       }).then((result: { lootChoice: string | null }) => {
         (window as Window & { __S32_LOOT_CHOICE__?: unknown }).__S32_LOOT_CHOICE__ = result;
@@ -184,9 +189,13 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
     });
 
     await expect(page.locator('#result-overlay')).toBeVisible();
+    await advancePostBattleToSlide(page, 'loot');
     await expect(page.locator('#result-detail')).toContainText('ТРОФЕЙ / НАГРАДА');
     await expect(page.locator('[data-loot-card="hunter_bow"]')).toHaveCSS('border-top-color', 'rgb(47, 140, 255)');
     await expect(page.locator('#result-btn')).toBeEnabled();
+    await page.waitForTimeout(950);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#result-detail[data-postbattle-slide="summary"]')).toBeVisible();
     await page.waitForTimeout(300);
     await page.keyboard.press('Enter');
 

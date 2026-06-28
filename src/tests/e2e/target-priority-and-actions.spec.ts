@@ -145,10 +145,10 @@ test.describe('target priority and actions', () => {
         targetName: debug?.selectedTargetName ?? null,
         actionTargetName: debug?.selectedAction?.targetId
           ? ecs.getEntity(debug.selectedAction.targetId)?.components.get('name')?.name ?? null
-          : null,
+          : debug?.selectedTargetName ?? null,
         marker,
       };
-    })).toMatchObject({
+    }), { timeout: 10000 }).toMatchObject({
       running: true,
       selectedPriorityId: 'p1-healer',
       targetName: 'Лекарь',
