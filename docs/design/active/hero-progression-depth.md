@@ -459,10 +459,23 @@ unlock.
   semantic.
 - [x] Workshop uses the existing shared action/passive view-model; no
   Workshop-local unlock/action catalog was added.
-- [ ] Sprint 70+: Зара/Кайос/Грим depth-5 data and their new runtime condition
-  contracts.
+- [x] Sprint 70: implemented Зара/Кайос/Грим depth-5 data and their shared
+  runtime condition/action contracts without adding hero-local unlock catalogs.
 - [ ] Sprint 71+: Фрея/Эйтан parity and Lyra number/balance polish.
 - [ ] Sprint 72+: branch ascension / Essence sink runtime.
+
+## Sprint 70 delivery status
+
+- [x] Implemented Chapter 2 depth-5 branches for Зара, Кайос and Грим using the
+  Sprint 68 catalog ids and prerequisites.
+- [x] Added Chapter 2 ★ unlocks through shared `SKILL_UNLOCK_KEYS`,
+  ScriptEngine availability and BattleSystem active-skill materialization.
+- [x] Kept old Chapter 2 node ids canonical and covered unknown/cross-hero ids
+  through the existing normalization path.
+- [x] Added tests for depth-5 prerequisites, status/action gating and new active
+  skills; browser E2E uses Зара as representative Workshop/prep surface.
+- [x] Did not implement Chapter 1 parity, broad balance polish or
+  `Возвышение ветки`; those remain Sprint 71/72 scope.
 
 ## Тест-кейсы
 
@@ -476,5 +489,10 @@ unlock.
 - [x] Sprint 69: старые сейвы/unknown nodes мигрируют без молчаливой потери ids.
 - [x] Sprint 69: новые Lyra active skills доступны в бою и materialized through
   `levelManager`.
+- [x] Sprint 70: Зара/Кайос/Грим доведены до depth 5 with prerequisite chains.
+- [x] Sprint 70: Chapter 2 ★-узлы открывают documented active skills/status
+  conditions through shared ScriptEngine/BattleSystem contracts.
+- [x] Sprint 70: Workshop/prep E2E sees Zara depth-5 branch facts and unlocked
+  action/condition options without raw ids.
 - [ ] Sprint 72: если вводится «Возвышение», нехватка Эссенции корректно
   блокирует покупку, а цена растёт.

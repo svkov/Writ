@@ -115,4 +115,75 @@ describe('skillTree unlock helpers', () => {
       orphanedUnlockedNodes: ['old_archer_mystery', 'zara_embers_1'],
     });
   });
+
+  it('normalizer сохраняет старые Chapter 2 узлы и сиротит чужие ids', () => {
+    expect(normalizeUnlockedNodes('zara', [
+      'zara_embers_1',
+      'zara_embers_2',
+      'old_zara_ember_cap',
+      'kaios_rage_1',
+    ])).toEqual({
+      unlockedNodes: ['zara_embers_1', 'zara_embers_2'],
+      orphanedUnlockedNodes: ['old_zara_ember_cap', 'kaios_rage_1'],
+    });
+  });
+
+  it('задаёт Chapter 2 depth-5 каталоги для Зары, Кайоса и Грима', () => {
+    expect(getNode('zara_control_5')).toMatchObject({
+      depth: 5,
+      prerequisiteId: 'zara_control_4',
+    });
+    expect(getNode('kaios_stalwart_5')).toMatchObject({
+      depth: 5,
+      prerequisiteId: 'kaios_stalwart_4',
+    });
+    expect(getNode('grim_bond_5')).toMatchObject({
+      depth: 5,
+      prerequisiteId: 'grim_bond_4',
+    });
+  });
+
+  it('canUnlock блокирует пропуск depth 3/4 у Chapter 2 веток', () => {
+    const zara = roster.getState('zara')!;
+    zara.skillPoints = 5;
+    expect(canUnlock(zara, 'zara_venom_5')).toBe(false);
+    expect(roster.unlockSkillNode('zara', 'zara_venom_1')).toBe(true);
+    expect(roster.unlockSkillNode('zara', 'zara_venom_2')).toBe(true);
+    expect(canUnlock(zara, 'zara_venom_5')).toBe(false);
+    expect(roster.unlockSkillNode('zara', 'zara_venom_3')).toBe(true);
+    expect(roster.unlockSkillNode('zara', 'zara_venom_4')).toBe(true);
+    expect(canUnlock(zara, 'zara_venom_5')).toBe(true);
+  });
+
+  it('Chapter 2 ★-узлы открывают documented active skill facts', () => {
+    const zara = roster.getState('zara')!;
+    zara.skillPoints = 5;
+    roster.unlockSkillNode('zara', 'zara_venom_1');
+    roster.unlockSkillNode('zara', 'zara_venom_2');
+    expect(getUnlockedSkills('zara').map(skill => skill.id)).not.toContain('decay_bolt');
+    roster.unlockSkillNode('zara', 'zara_venom_3');
+    expect(getUnlockedSkills('zara').map(skill => skill.id)).toContain('decay_bolt');
+
+    const grim = roster.getState('grim')!;
+    grim.skillPoints = 4;
+    roster.unlockSkillNode('grim', 'grim_bond_1');
+    roster.unlockSkillNode('grim', 'grim_bond_2');
+    expect(getUnlockedSkills('grim').map(skill => skill.id)).toContain('life_link');
+  });
+
+  it('Chapter 2 capstone меняет materialized skill fact without new runtime schema', () => {
+    const kaios = roster.getState('kaios')!;
+    kaios.skillPoints = 5;
+    roster.unlockSkillNode('kaios', 'kaios_rage_1');
+    roster.unlockSkillNode('kaios', 'kaios_rage_2');
+    expect(getUnlockedSkills('kaios').find(skill => skill.id === 'blood_cleave')?.cooldown).toBe(9);
+
+    roster.unlockSkillNode('kaios', 'kaios_rage_3');
+    roster.unlockSkillNode('kaios', 'kaios_rage_4');
+    roster.unlockSkillNode('kaios', 'kaios_rage_5');
+    expect(getUnlockedSkills('kaios').find(skill => skill.id === 'blood_cleave')).toMatchObject({
+      cooldown: 7,
+      description: 'Быстрее возвращается на критическом здоровье',
+    });
+  });
 });

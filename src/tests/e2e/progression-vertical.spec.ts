@@ -49,6 +49,33 @@ async function seedLyraProgression(page: Page) {
   }, lyraDepthProfile.states.find(state => state.id === 'archer')?.unlockedNodes ?? []);
 }
 
+async function seedZaraDepthProgression(page: Page) {
+  await page.evaluate(async () => {
+    // @ts-expect-error browser-side Vite source import
+    const { roster } = await import('/src/core/roster.ts');
+    roster.reset();
+    roster.unlockAutomation();
+    roster.addEssence(500);
+    roster.recruit('zara');
+    const zara = roster.getState('zara');
+    if (zara) {
+      zara.level = 6;
+      zara.skillPoints = 8;
+      zara.unlocked = true;
+      [
+        'zara_embers_1',
+        'zara_embers_2',
+        'zara_embers_3',
+        'zara_embers_4',
+        'zara_embers_5',
+        'zara_venom_1',
+        'zara_venom_2',
+        'zara_venom_3',
+      ].forEach(nodeId => roster.unlockSkillNode('zara', nodeId));
+    }
+  });
+}
+
 async function openWorkshop(page: Page, initialSection: 'characters' | 'skills' | 'script') {
   await page.evaluate(async (section) => {
     // @ts-expect-error browser-side Vite source import
@@ -114,5 +141,53 @@ test.describe('Sprint 69 progression vertical slice', () => {
       piercingExists: true,
       piercingCooldown: 6,
     });
+  });
+});
+
+test.describe('Sprint 70 Chapter 2 progression data slice', () => {
+  test('Workshop and prep see Zara depth-5 branch facts', async ({ page }) => {
+    await waitForAppReady(page);
+    await seedZaraDepthProgression(page);
+    await page.reload();
+    await waitForWorldMap(page, 'ГЛАВА 1');
+    await openPreparation(page, 'Дорога разбойников');
+    await expect(page.locator('[data-prep-char="zara"]')).toContainText('Зара');
+    const prepFacts = await page.evaluate(async () => {
+      const scriptEngineModule = await (
+        // @ts-expect-error browser-side Vite source import
+        import('/src/core/scriptEngine.ts')
+      );
+      const { getCharacterSkillDefs, getConditionStatusOptions } = scriptEngineModule;
+      const burn = getConditionStatusOptions('zara', 'current_enemy')
+        .find((option: { value: string }) => option.value === 'burn');
+      const decay = getCharacterSkillDefs('zara')
+        .find((skill: { id: string }) => skill.id === 'decay_bolt');
+      return {
+        burnExists: Boolean(burn),
+        burnDisabled: burn?.disabled ?? null,
+        decayExists: Boolean(decay),
+      };
+    });
+
+    expect(prepFacts).toEqual({
+      burnExists: true,
+      burnDisabled: false,
+      decayExists: true,
+    });
+
+    await openWorkshop(page, 'characters');
+    await page.locator('[data-workshop-roster="zara"]').click();
+    await page.locator('[data-workshop-tab="skills"]').click();
+    await page.waitForSelector('[data-skill-node="zara_embers_5"]');
+
+    await page.locator('[data-skill-node="zara_embers_5"]').click();
+    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('УГЛИ · D5 · 1 SP');
+    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('Пожар');
+    await expect(page.locator('[data-skill-node-detail="true"]')).not.toContainText('zara_embers_5');
+
+    await page.locator('[data-workshop-tab="characters"]').click();
+    const actions = page.locator('[data-hero-action-list="true"]');
+    await expect(actions).toContainText('Огненный ливень');
+    await expect(actions).toContainText('Тленный болт');
   });
 });

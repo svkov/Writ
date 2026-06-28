@@ -753,19 +753,36 @@ describe('levelManager sprint 19 materialization', () => {
     expect(roster.recruit('grim')).toBe(true);
 
     const zara = roster.getState('zara')!;
-    zara.skillPoints = 2;
+    zara.skillPoints = 10;
     roster.unlockSkillNode('zara', 'zara_embers_1');
     roster.unlockSkillNode('zara', 'zara_embers_2');
+    roster.unlockSkillNode('zara', 'zara_control_1');
+    roster.unlockSkillNode('zara', 'zara_control_2');
+    roster.unlockSkillNode('zara', 'zara_venom_1');
+    roster.unlockSkillNode('zara', 'zara_venom_2');
+    roster.unlockSkillNode('zara', 'zara_venom_3');
 
     const kaios = roster.getState('kaios')!;
-    kaios.skillPoints = 2;
+    kaios.skillPoints = 10;
     roster.unlockSkillNode('kaios', 'kaios_rage_1');
     roster.unlockSkillNode('kaios', 'kaios_rage_2');
+    roster.unlockSkillNode('kaios', 'kaios_feral_1');
+    roster.unlockSkillNode('kaios', 'kaios_feral_2');
+    roster.unlockSkillNode('kaios', 'kaios_feral_3');
+    roster.unlockSkillNode('kaios', 'kaios_stalwart_1');
+    roster.unlockSkillNode('kaios', 'kaios_stalwart_2');
+    roster.unlockSkillNode('kaios', 'kaios_stalwart_3');
 
     const grim = roster.getState('grim')!;
-    grim.skillPoints = 2;
+    grim.skillPoints = 10;
     roster.unlockSkillNode('grim', 'grim_grave_1');
     roster.unlockSkillNode('grim', 'grim_grave_2');
+    roster.unlockSkillNode('grim', 'grim_bone_1');
+    roster.unlockSkillNode('grim', 'grim_bone_2');
+    roster.unlockSkillNode('grim', 'grim_bone_3');
+    roster.unlockSkillNode('grim', 'grim_bone_4');
+    roster.unlockSkillNode('grim', 'grim_bond_1');
+    roster.unlockSkillNode('grim', 'grim_bond_2');
 
     levelManager.loadLevel(7, ['zara', 'kaios', 'grim'], 'Тест', 'chapter2');
 
@@ -783,11 +800,11 @@ describe('levelManager sprint 19 materialization', () => {
     expect(ecs.getComponent<SkillComponent>(grimEntity!, 'skill')?.id).toBe('bone_guard');
 
     expect(ecs.getComponent<ActiveSkillsComponent>(zaraEntity!, 'activeSkills')?.skills.map(skill => skill.id))
-      .toContain('firestorm');
+      .toEqual(expect.arrayContaining(['firestorm', 'ash_bind', 'decay_bolt']));
     expect(ecs.getComponent<ActiveSkillsComponent>(kaiosEntity!, 'activeSkills')?.skills.map(skill => skill.id))
-      .toContain('blood_cleave');
+      .toEqual(expect.arrayContaining(['blood_cleave', 'frenzy_roar', 'iron_gut']));
     expect(ecs.getComponent<ActiveSkillsComponent>(grimEntity!, 'activeSkills')?.skills.map(skill => skill.id))
-      .toContain('weakening_hex');
+      .toEqual(expect.arrayContaining(['weakening_hex', 'bone_spikes', 'life_link']));
   });
 
   it('назначает ряды по классу при создании пачки', () => {

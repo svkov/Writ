@@ -6,6 +6,44 @@
 
 ---
 
+## Sprint 70 — Chapter 2 hero depth-5 data slice
+
+**Тема:** после Sprint 69 Lyra vertical slice довести Зару, Кайоса and Грима до
+depth 5 using the shared Progression/Automation/Battle contracts.
+
+- [x] **Зара** — ветки `embers`, `venom`, `zara_control` доведены до depth 5,
+  with burning/poisoned conditions and `decay_bolt`/`ash_bind` action facts.
+- [x] **Кайос** — ветки `rage`, `feral`, `kaios_stalwart` доведены до depth 5,
+  including low-HP `blood_cleave` behavior and capstone materialization.
+- [x] **Грим** — ветки `grave`, `bone`, `grim_bond` доведены до depth 5,
+  including weakened/summon/link action and condition facts.
+- [x] **Shared contracts** — new Chapter 2 unlocks go through
+  `SKILL_UNLOCK_KEYS`, ScriptEngine availability and BattleSystem skills, not
+  Workshop-local catalogs.
+- [x] **Scope control** — Chapter 1 parity, broad balance polish and
+  `Возвышение ветки` remain Sprint 71/72.
+
+### Тест-кейсы Sprint 70
+
+- [x] Old/cross-hero Chapter 2 unlocked node ids normalize without silent loss.
+- [x] Зара/Кайос/Грим depth-5 prerequisites block skipping depth 3/4.
+- [x] Chapter 2 ★ nodes expose active skills/status conditions only from
+  profile state.
+- [x] New active skills materialize and execute in battle tests.
+- [x] Workshop/prep E2E sees Zara depth-5 branch facts and unlocked
+  action/condition options.
+
+**Проверки:** `npm test -- src/tests/skillTree.test.ts src/tests/scriptEngine.test.ts src/tests/battleSystem.test.ts src/tests/levelManager.test.ts`
+PASS · `npm run build` PASS · fresh Vite
+`npm run test:e2e -- src/tests/e2e/progression-vertical.spec.ts` 3/3 PASS.
+Full lint/pre-commit results live in the sprint commit report.
+
+**Ручная feel-проверка:** дать игроку Зару/Кайоса/Грима с ограниченными очками
+и спросить, какую ветку он берёт раньше и почему. Здоровый ответ должен
+ссылаться на стиль/новый script action, not "просто купил всё доступное".
+
+---
+
 ## Sprint 69 — Progression architecture + Lyra vertical slice
 
 **Тема:** заложить versioned Progression/Profile schema для depth-5 деревьев и
