@@ -8,6 +8,15 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-28 — Map side-route follow-ups cannot mint local progression rewards
+
+- **Статус:** accepted
+- **Контекст:** Sprint 73 delivered map graph/catalog ownership and one optional Chapter 2 branch. Sprint 74 is a narrow follow-up for side-route content, comeback hints and no-grind regression. The architectural risk is letting map content create a local progression currency, skill-tree reward runtime or unlock table before the broader progression catalog/runtime gate is merged.
+- **Решение:** side-route reward identity must reference existing owners: equipment/reward facts, existing Essence/XP support, profile facts or copy-level future build relevance. Map catalog may keep `rewardLink` metadata, but it does not apply new progression semantics. New branch materials, skill-tree node grants, currencies or unlock mutations require the progression runtime gate and a separate ready design-doc.
+- **Инвариант:** map side routes teach and point to tools; they do not own progression rewards. `worldMapCatalog.ts` can link a route lesson to an existing reward/profile fact, while `postBattleRewards.ts`, `roster.ts` and `skillTree.ts` remain the only owners of reward application and progression state. Until the progression gate lands, Sprint 74 map work cannot introduce a new currency, skill-tree reward runtime, hidden branch material or map-local unlock table.
+- **Затронутые системы:** `src/core/worldMapCatalog.ts`, `src/core/worldMap.ts`, `src/core/levelManager.ts`, `src/core/postBattleRewards.ts`, `src/core/roster.ts`, `src/core/skillTree.ts`, map unit tests, map E2E, `docs/ARCHITECTURE.md`.
+- **Ссылки:** [map-side-route-content-comeback-regression](../design/active/map-side-route-content-comeback-regression.md), [map-branching-comeback-routes](../design/reference/map-branching-comeback-routes.md), [hero-progression-depth](../design/active/hero-progression-depth.md)
+
 ## 2026-06-28 — Depth-5 hero progression catalog is a versioned Progression/Profile contract
 
 - **Статус:** accepted
@@ -24,7 +33,7 @@
 - **Решение:** map graph/catalog facts are owned by Content Catalog: node ids, node types, unlock conditions, main/side/comeback relations, route lesson tags and route reward links. `WorldMapManager` remains the state/persistence facade for node states and derived availability. `levelManager` consumes selected node/catalog/profile facts to start battles and pass post-battle next-step metadata; it does not own map availability. `worldMapScreen` renders facts and stable `data-world-map-*` hooks only. Rewards/Post-Battle keeps reward math and summary view-model ownership; comeback route copy/target is flow metadata, not a reward pipeline fork.
 - **Инвариант:** optional side routes are never mandatory availability gates for the story main path unless a future design-doc explicitly changes that invariant. Comeback hints may recommend Workshop or a side route, but retry remains available and route completion state stays in `automate_rpg_worldmap_v1`. UI must not infer route availability/comeback target from labels, colors, row/column layout or local memory. If graph/catalog extraction creates a new module, it is pure catalog/helpers; state and persistence stay behind `WorldMapManager`.
 - **Затронутые системы:** `src/core/worldMap.ts`, future `src/core/worldMapCatalog.ts` or equivalent pure catalog neighbor, `src/core/levelManager.ts`, `src/core/postBattleRewards.ts`, `src/ui/worldMapScreen.ts`, `src/tests/worldMap.test.ts`, map E2E, Text/Copy registry, `docs/ARCHITECTURE.md`.
-- **Ссылки:** [map-branching-comeback-routes](../design/active/map-branching-comeback-routes.md), [world-map](../design/reference/world-map.md), [world-map-persistence](../design/reference/world-map-persistence.md), [chapter1-linear-progression-gate](../design/reference/chapter1-linear-progression-gate.md), [domain-map](domain-map.md)
+- **Ссылки:** [map-branching-comeback-routes](../design/reference/map-branching-comeback-routes.md), [world-map](../design/reference/world-map.md), [world-map-persistence](../design/reference/world-map-persistence.md), [chapter1-linear-progression-gate](../design/reference/chapter1-linear-progression-gate.md), [domain-map](domain-map.md)
 
 ## 2026-06-28 — Editable script surfaces use one host contract
 
