@@ -53,4 +53,12 @@ describe('shouldCelebrateFirstAutoWin', () => {
     expect(shouldCelebrateFirstAutoWin(baseProfile, { ...baseContext, runMode: 'sandbox' })).toBe(false);
     expect(shouldCelebrateFirstAutoWin(baseProfile, { ...baseContext, runMode: 'endless' })).toBe(false);
   });
+
+  it('не празднует L4 auto-run после ручного перехвата в этом же бою', () => {
+    expect(shouldCelebrateFirstAutoWin(baseProfile, {
+      ...baseContext,
+      wonWithoutInput: false,
+      scriptRunning: true,
+    })).toBe(false);
+  });
 });

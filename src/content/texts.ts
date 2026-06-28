@@ -48,6 +48,8 @@ export const TEXTS = {
   'shell.activeHero.label': 'Активный герой',
   'shell.activeHero.click': 'клик',
   'shell.automationLocked.title': '🔒 АВТОМАТИЗАЦИЯ',
+  'shell.manualOverride.title': 'Ручной перехват',
+  'shell.manualOverride.body': 'Выбери действие активного героя — после него бой продолжит скрипт.',
 
   'title.hero.archer.name': 'Лира',
   'title.hero.archer.line': 'точный фокус',
@@ -598,6 +600,7 @@ export const TEXTS = {
   'result.objectives.empty': 'Дополнительных задач на этом уровне не было.',
   'result.nextStep.victory': 'Награда уже на руках: возвращайся в цикл и выбирай следующий шаг.',
   'result.nextStep.defeat': 'Разбери статистику, скорректируй план и попробуй ещё раз.',
+  'level.summary.manualOverrideUsed': 'В бою был ручной перехват: победа честная, но первая авто-победа не засчитывается.',
 
   'workshop.section.characters': 'Герой',
   'workshop.section.skills': 'Умения',

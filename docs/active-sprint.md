@@ -97,7 +97,7 @@ progression/storage/script unlock scope.
 | 1 | Editor surface contract | [editor-surface-contract](design/reference/editor-surface-contract.md) | `done` в Sprint 63 |
 | 2 | Battle flow/readability | [battle-flow-readability-followup](design/reference/battle-flow-readability-followup.md) | `done` в Sprint 64 |
 | 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
-| 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
+| 4 | Manual control role after automation | [manual-control-role-after-automation](design/reference/manual-control-role-after-automation.md) | `done` в Sprint 65 |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
 | 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `ready` for Sprint 70+ data/runtime work; Sprint 68 catalog gate and Sprint 69 Lyra vertical slice закрыты |
 | 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md) + [map-side-route-content-comeback-regression](design/active/map-side-route-content-comeback-regression.md) | Sprint 73 delivered; Sprint 74 follow-up is `ready`: side-route content, comeback hints and no-grind regression only |
@@ -108,7 +108,7 @@ progression/storage/script unlock scope.
 |-------|--------|-------|-------------------|
 | Core | 63 | `editor-surface-contract`: Workshop/prep one editor surface and pre-unlock locked tab | закрыт; reference-контекст для 64/67 |
 | Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | закрыт; reference-контекст для battle readability/manual-control follow-ups |
-| Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | после 64 contracts; touches battle/session |
+| Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | закрыт; reference-контекст для battle/manual follow-ups |
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
 | Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | после 63 и после 66 next-step contract; не параллелить с Workshop/editor work |
 | Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/active/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
@@ -149,8 +149,11 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 - `editor-surface-contract` закрыт в Sprint 63 and remains reference context.
   `battle-flow-readability-followup` закрыт в Sprint 64; `post-battle-reward-slideshow`
   закрыт в Sprint 66.
-- `manual-control-role-after-automation` and `workshop-attention-badges` прошли
-  PM/architect gate after explicit MVP choices and are `ready`.
+- `manual-control-role-after-automation` закрыт в Sprint 65: scripts остаются
+  default после unlock, ручной перехват работает через паузу на одно действие,
+  first-auto-win не засчитывает бои с manual input.
+  `workshop-attention-badges` прошёл PM/architect gate after explicit MVP
+  choices and is `ready`.
 - `hero-progression-depth` прошёл catalog-complete gate in Sprint 68 and Sprint
   69 architecture + Лира vertical slice. It remains active for Sprint 70+
   Chapter 2/Chapter 1 data rollout and branch ascension. Manual/product risk

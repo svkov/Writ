@@ -193,22 +193,32 @@ async function init() {
     uiManager.completeSpeedHotkeysLesson();
   };
 
+  const resumeAfterManualOverride = () => {
+    if (planningPreviewActive) return;
+    if (!scriptEngine.isRunning()) return;
+    if (uiManager.timeScale !== 0) return;
+    const saved = playerSettings.getBattleSpeed();
+    uiManager.setTimeScale(saved === 0 ? 1 : saved, false);
+  };
+
+  inputSystem.onManualActionExecuted = resumeAfterManualOverride;
+
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
   uiManager.onPassiveSkillActivate = (entityId) => {
     if (planningPreviewActive) return;
-    battleSystem.activateEntitySkill(entityId);
+    if (battleSystem.activateEntitySkill(entityId)) resumeAfterManualOverride();
   };
 
   // Клик по активному слоту — запуск древесного/активного навыка выбранного героя
   uiManager.onActiveSkillActivate = (entityId, skillIndex) => {
     if (planningPreviewActive) return;
-    battleSystem.activateSkill(entityId, skillIndex);
+    if (battleSystem.activateSkill(entityId, skillIndex)) resumeAfterManualOverride();
   };
 
   // Клик по слоту базовой атаки (Лира) — ручная атака
   uiManager.onBasicAttack = (entityId) => {
     if (planningPreviewActive) return;
-    battleSystem.triggerBasicAttack(entityId);
+    if (battleSystem.triggerBasicAttack(entityId)) resumeAfterManualOverride();
   };
 
   // Клик по союзнику в вкладке E — то же что клик на поле
