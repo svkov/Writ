@@ -16,7 +16,7 @@ import type { EntityBattleStats, LevelObjective } from './combatStats';
 import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
 import { rollLootItems } from './equipment';
-import { worldMap } from './worldMap';
+import { worldMap, type WorldNode } from './worldMap';
 import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import type { ReplayData } from './replayRecorder';
@@ -1436,9 +1436,15 @@ class LevelManager {
     replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
     const completedObjectives = rewardPlan.objectives.filter(objective => objective.status === 'completed').length;
     const nextWorkshopAction = roster.getNextWorkshopActionable();
-    const nextMainPathNode = this.currentNodeId
+    const comebackTargetNode = this.currentNodeId
+      ? worldMap.getComebackTargetFor(this.currentNodeId)
+      : null;
+    const nextMainPathNode = comebackTargetNode ?? (this.currentNodeId
       ? worldMap.getSuggestedMainPathNode(this.currentNodeId)
-      : worldMap.getSuggestedMainPathNode();
+      : worldMap.getSuggestedMainPathNode());
+    const routeMetadata = this.currentNodeId
+      ? worldMap.getNodeById(this.currentNodeId)?.route
+      : undefined;
     const nextBattleDescription = nextMainPathNode
       ? textf('level.nextBattle.description', { name: nextMainPathNode.name })
       : text('level.nextBattle.noUpgrade');
@@ -1452,6 +1458,8 @@ class LevelManager {
         }),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
         ...(def.victoryHint ? [def.victoryHint] : []),
+        ...(routeMetadata ? [textf('level.sideRoute.rewardLink', { reward: routeMetadata.rewardLink.label })] : []),
+        ...(comebackTargetNode ? [textf('level.sideRoute.returnHint', { name: comebackTargetNode.name })] : []),
       ],
       nextStep: nextWorkshopAction
         ? {
@@ -1465,9 +1473,13 @@ class LevelManager {
         }
         : {
           label: nextMainPathNode
-            ? textf('level.nextBattle.label', { name: nextMainPathNode.name })
+            ? comebackTargetNode
+              ? textf('level.sideRoute.returnLabel', { name: nextMainPathNode.name })
+              : textf('level.nextBattle.label', { name: nextMainPathNode.name })
             : text('level.summary.canContinue'),
-          description: nextBattleDescription,
+          description: comebackTargetNode
+            ? textf('level.sideRoute.returnDescription', { name: comebackTargetNode.name })
+            : nextBattleDescription,
         },
       celebration: celebrateFirstAutoWin ? {
         title: text('level.celebration.autoWin.title'),
@@ -1585,11 +1597,15 @@ class LevelManager {
     const consecutiveLosses = roster.getConsecutiveLosses(this.currentLevel);
     const suggestWorkshopOnLossStreak = consecutiveLosses >= 2;
     const nextWorkshopAction = suggestWorkshopOnLossStreak ? roster.getNextWorkshopActionable() : null;
+    const comebackCandidate = this.currentNodeId
+      ? worldMap.getComebackCandidatesFor(this.currentNodeId)[0] ?? null
+      : null;
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
       primaryLabel: suggestWorkshopOnLossStreak ? text('level.primary.workshop') : text('level.primary.retry'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
         ...(def?.defeatHint ? [textf('level.defeat.hint', { hint: def.defeatHint })] : []),
+        ...(comebackCandidate ? [this.formatComebackHint(comebackCandidate)] : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_loss').map((line) => line.text),
       ],
       ...(suggestWorkshopOnLossStreak ? {
@@ -1598,6 +1614,11 @@ class LevelManager {
           description: nextWorkshopAction
             ? nextWorkshopAction.description
             : text('level.defeat.workshopHint'),
+        },
+      } : comebackCandidate ? {
+        nextStep: {
+          label: textf('level.comeback.label', { name: comebackCandidate.name }),
+          description: this.formatComebackHint(comebackCandidate),
         },
       } : {}),
     });
@@ -1619,6 +1640,13 @@ class LevelManager {
       },
     });
     this.callbacks?.onRetry?.(this.currentLevel);
+  }
+
+  private formatComebackHint(routeNode: WorldNode): string {
+    return textf('level.comeback.description', {
+      name: routeNode.name,
+      reward: routeNode.route?.rewardLink.label ?? text('level.comeback.genericReward'),
+    });
   }
 
   private consumePendingResultNotes(): string[] {

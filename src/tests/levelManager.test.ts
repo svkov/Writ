@@ -24,7 +24,8 @@ import {
 } from '../core/levelManager';
 import { roster } from '../core/roster';
 import { scriptEngine, type CharacterScriptInput, type Rule, type TargetPriorityRule } from '../core/scriptEngine';
-import { WorldMapManager } from '../core/worldMap';
+import { WorldMapManager, worldMap } from '../core/worldMap';
+import type { RewardSummaryViewModel } from '../core/postBattleRewards';
 import { hasProceduralRenderer } from '../render/characterRenderer';
 
 beforeEach(() => {
@@ -33,6 +34,7 @@ beforeEach(() => {
   roster.reset();
   scriptEngine.stop();
   scriptEngine.clearAll();
+  worldMap.reset(true);
   vi.spyOn(Math, 'random').mockReturnValue(0);
   vi.spyOn(console, 'log').mockImplementation(() => {});
   levelManager.init({
@@ -234,6 +236,11 @@ function setLevel(charId: string, level: number) {
   state.xp = 0;
   state.skillPoints = Math.max(0, level - 1);
   state.unlockedNodes = [];
+}
+
+function expectRewardViewModel(viewModel: RewardSummaryViewModel | null): RewardSummaryViewModel {
+  expect(viewModel).not.toBeNull();
+  return viewModel as RewardSummaryViewModel;
 }
 
 function unlockNodes(charId: string, nodeIds: string[]) {
@@ -608,6 +615,60 @@ describe('chapter 2 balance anchors', () => {
 
     expect(wm.getState('s8')).toBe('available');
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s8');
+  });
+
+  it('defeat on Chapter 2 wall suggests optional side route without blocking retry', async () => {
+    ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5'].forEach(nodeId => worldMap.markCompleted(nodeId));
+    let resultViewModel: RewardSummaryViewModel | null = null;
+    let retriedLevelId: number | null = null;
+    levelManager.init({
+      onBeforeLoad: () => {},
+      onHeroCreated: () => {},
+      onShowPostBattle: async ({ viewModel }) => {
+        resultViewModel = viewModel;
+        return { lootChoice: null };
+      },
+      onRetry: (levelId) => {
+        retriedLevelId = levelId;
+      },
+    });
+
+    levelManager.loadLevel(8, ['archer'], 'Пещера эха', 's6', { startBattle: false });
+    await (levelManager as unknown as { handleDefeat: () => Promise<void> }).handleDefeat();
+
+    const viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.primaryLabel).toBe('Попробовать снова');
+    expect(viewModel.summaryLines.join('\n')).toContain('Затонувший алтарь');
+    expect(viewModel.nextStep.label).toBe('Боковой маршрут: Затонувший алтарь');
+    expect(retriedLevelId).toBe(8);
+  });
+
+  it('side-route victory points back to linked main node through result metadata', async () => {
+    ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5'].forEach(nodeId => worldMap.markCompleted(nodeId));
+    worldMap.markFailed('s6');
+    setLevel('archer', 5);
+    roster.getState('archer')!.skillPoints = 0;
+    let resultViewModel: RewardSummaryViewModel | null = null;
+    levelManager.init({
+      onBeforeLoad: () => {},
+      onHeroCreated: () => {},
+      onShowPostBattle: async ({ viewModel }) => {
+        resultViewModel = viewModel;
+        return { lootChoice: null };
+      },
+      onNextLevel: (levelId) => {
+        expect(levelId).toBe(7);
+      },
+    });
+
+    levelManager.loadLevel(7, ['archer'], 'Затонувший алтарь', 'side2', { startBattle: false });
+    await (levelManager as unknown as { handleVictory: () => Promise<void> }).handleVictory();
+
+    const viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.summaryLines.join('\n')).toContain('Пещера эха');
+    expect(viewModel.summaryLines.join('\n')).toContain('приоритетный фокус');
+    expect(viewModel.nextStep.label).toBe('Вернуться: Пещера эха');
+    expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
   });
 });
 

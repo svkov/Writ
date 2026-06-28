@@ -54,11 +54,13 @@ src/
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
                         #   праздник первой авто-победы, auto-grant single-loot и Chapter 2
                         #   balance anchors для L7-L10 content curve
-    worldMap.ts         # World Map manager: current node catalog, node states,
-                        #   availability/progression helpers and
-                        #   automate_rpg_worldmap_v1 persistence. При расширении
-                        #   branching routes graph/catalog facts must split into
-                        #   a pure catalog neighbor; this file stays state facade.
+    worldMap.ts         # World Map manager: node states,
+                        #   availability/progression/comeback helpers and
+                        #   automate_rpg_worldmap_v1 persistence; state facade
+                        #   over pure graph facts from worldMapCatalog.ts
+    worldMapCatalog.ts  # pure Content Catalog facts for world map graph:
+                        #   node ids/types, unlock parents, main/side placement,
+                        #   lessonTag/comebackTargetNodeIds/rewardLink metadata
     postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
                          #   RewardApplicationResult, RewardSummaryViewModel
                          #   и shared auto-grant single drop vs real choice
@@ -229,12 +231,15 @@ Sprint 69 добавил:
 
 ## Карта мира и граф уровней
 
-`worldMap.ts` сейчас является stateful facade для карты мира: хранит
-`WorldNode` catalog, `NodeState`, unlock helpers, `getSuggestedMainPathNode()`
-and localStorage key `automate_rpg_worldmap_v1`. `worldMapScreen.ts` только
-рендерит состояние карты и detail panel; `levelManager.ts` стартует выбранный
-node through `loadLevel(levelId, selectedCharIds, displayName, nodeId)` and
-uses `currentNodeId` in result flow.
+`worldMapCatalog.ts` является pure Content Catalog для карты мира: хранит
+`WorldNode` facts, unlock parents, main/side placement and route metadata
+(`lessonTag`, `comebackTargetNodeIds`, `rewardLink`). `worldMap.ts` остаётся
+stateful facade: хранит `NodeState`, unlock helpers, `getSuggestedMainPathNode()`,
+comeback selectors and localStorage key `automate_rpg_worldmap_v1`.
+`worldMapScreen.ts` только рендерит состояние карты and detail panel;
+`levelManager.ts` стартует выбранный node through
+`loadLevel(levelId, selectedCharIds, displayName, nodeId)` and uses
+`currentNodeId` in result flow.
 
 Boundary for branching routes:
 
@@ -249,10 +254,10 @@ Boundary for branching routes:
 - `worldMapScreen.ts` must not infer availability or comeback targets from DOM
   labels, colors, row/column layout or local UI memory.
 
-При Sprint 73 branching expansion graph/catalog facts should be extracted into
-a pure catalog neighbor such as `worldMapCatalog.ts`, while `worldMap.ts`
-remains the public state/persistence facade. Existing Chapter 1 linear path and
-no-mandatory-side/farm rule stay protected by world-map tests.
+Sprint 73 extracts graph/catalog facts into `worldMapCatalog.ts`, while
+`worldMap.ts` remains the public state/persistence facade. Existing Chapter 1
+linear path, no-mandatory-side/farm rule, comeback link validity and save
+compatibility stay protected by world-map tests.
 
 ## Режимы управления
 

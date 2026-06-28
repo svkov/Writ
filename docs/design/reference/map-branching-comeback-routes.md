@@ -3,7 +3,7 @@ priority: P2
 epic: core-loop-2
 tags: [gameplay, progression, ui]
 size: XL
-status: ready
+status: done
 ---
 
 # map-branching-comeback-routes — разветвление карты без обязательного гринда
@@ -278,3 +278,12 @@ why?" Healthy answer names a path/tool, not "I guess I farm this same fight".
 - Chosen reward model: mixed route. Боковой маршрут учит боевую проблему, а
   награда связана с героем/веткой/предметом, который помогает решить похожую
   проблему на main path.
+
+## Исход
+
+Сработало для Sprint 73 code slice: graph/catalog facts вынесены в
+`worldMapCatalog.ts`, `WorldMapManager` остался владельцем state/persistence,
+`side2` получил `lessonTag`/`comebackTargetNodeIds`/`rewardLink`, defeat flow
+может предложить боковой маршрут без блокировки retry, а victory на side route
+указывает обратно на связанный main node. Broad side-route content, tuning and
+ручная feel-проверка выбора маршрута остаются для Sprint 74.

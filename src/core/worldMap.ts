@@ -1,138 +1,23 @@
 import { WORLD_MAP_STORAGE_KEY } from './storageRegistry';
-import { text } from '../content/texts';
+import {
+  NODE_ICONS as CATALOG_NODE_ICONS,
+  NODE_TYPE_LABELS as CATALOG_NODE_TYPE_LABELS,
+  WORLD_NODES,
+  getComebackRoutesForTarget,
+  getWorldNodeById,
+  isMainPathNode,
+  type NodeState,
+  type NodeType,
+  type UnlockCondition,
+  type WorldNode,
+  type WorldRouteMetadata,
+  type WorldRouteRewardLink,
+} from './worldMapCatalog';
 
-export type NodeType = 'story' | 'side' | 'boss' | 'farm';
-export type NodeState = 'locked' | 'available' | 'completed' | 'failed';
-export type UnlockCondition =
-  | { type: 'complete'; nodeId: string }
-  | { type: 'always' };
-
-export interface WorldNode {
-  id: string;
-  type: NodeType;
-  name: string;
-  enemies: string;
-  levelId: number;
-  col: number;   // 0 = главный путь, 1 = ветка
-  row: number;   // ряд в графе
-  unlockCondition: UnlockCondition;
-  repeatable: boolean;
-}
-
-export const NODE_ICONS: Record<NodeType, string> = {
-  story: '⚔️',
-  side:  '📜',
-  boss:  '💀',
-  farm:  '🔄',
-};
-
-export const NODE_TYPE_LABELS: Record<NodeType, string> = {
-  story: text('worldmap.nodeType.story'),
-  side:  text('worldmap.nodeType.side'),
-  boss:  text('worldmap.nodeType.boss'),
-  farm:  text('worldmap.nodeType.farm'),
-};
-
-const WORLD_NODES: WorldNode[] = [
-  {
-    id: 's1', type: 'story', name: text('worldmap.node.s1.name'),
-    enemies: text('worldmap.node.s1.enemies'), levelId: 1,
-    col: 0, row: 0,
-    unlockCondition: { type: 'always' },
-    repeatable: false,
-  },
-  {
-    id: 's2', type: 'story', name: text('worldmap.node.s2.name'),
-    enemies: text('worldmap.node.s2.enemies'), levelId: 2,
-    col: 0, row: 1,
-    unlockCondition: { type: 'complete', nodeId: 's1' },
-    repeatable: false,
-  },
-  {
-    id: 'side1', type: 'side', name: text('worldmap.node.side1.name'),
-    enemies: text('worldmap.node.side1.enemies'), levelId: 2,
-    col: 1, row: 1,
-    unlockCondition: { type: 'complete', nodeId: 's2' },
-    repeatable: false,
-  },
-  {
-    id: 's3', type: 'story', name: text('worldmap.node.s3.name'),
-    enemies: text('worldmap.node.s3.enemies'), levelId: 3,
-    col: 0, row: 2,
-    unlockCondition: { type: 'complete', nodeId: 's2' },
-    repeatable: false,
-  },
-  {
-    id: 'farm1', type: 'farm', name: text('worldmap.node.farm1.name'),
-    enemies: text('worldmap.node.farm1.enemies'), levelId: 3,
-    col: 1, row: 2,
-    unlockCondition: { type: 'complete', nodeId: 's3' },
-    repeatable: true,
-  },
-  {
-    id: 's4', type: 'story', name: text('worldmap.node.s4.name'),
-    enemies: text('worldmap.node.s4.enemies'), levelId: 4,
-    col: 0, row: 3,
-    unlockCondition: { type: 'complete', nodeId: 's3' },
-    repeatable: false,
-  },
-  {
-    id: 's4b', type: 'story', name: text('worldmap.node.s4b.name'),
-    enemies: text('worldmap.node.s4b.enemies'), levelId: 5,
-    col: 0, row: 4,
-    unlockCondition: { type: 'complete', nodeId: 's4' },
-    repeatable: false,
-  },
-  {
-    id: 'boss1', type: 'boss', name: text('worldmap.node.boss1.name'),
-    enemies: text('worldmap.node.boss1.enemies'), levelId: 6,
-    col: 0, row: 5,
-    unlockCondition: { type: 'complete', nodeId: 's4b' },
-    repeatable: false,
-  },
-  {
-    id: 's5', type: 'story', name: text('worldmap.node.s5.name'),
-    enemies: text('worldmap.node.s5.enemies'), levelId: 7,
-    col: 0, row: 6,
-    unlockCondition: { type: 'complete', nodeId: 'boss1' },
-    repeatable: false,
-  },
-  {
-    id: 'side2', type: 'side', name: text('worldmap.node.side2.name'),
-    enemies: text('worldmap.node.side2.enemies'), levelId: 7,
-    col: 1, row: 6,
-    unlockCondition: { type: 'complete', nodeId: 's5' },
-    repeatable: false,
-  },
-  {
-    id: 's6', type: 'story', name: text('worldmap.node.s6.name'),
-    enemies: text('worldmap.node.s6.enemies'), levelId: 8,
-    col: 0, row: 7,
-    unlockCondition: { type: 'complete', nodeId: 's5' },
-    repeatable: false,
-  },
-  {
-    id: 's7', type: 'story', name: text('worldmap.node.s7.name'),
-    enemies: text('worldmap.node.s7.enemies'), levelId: 9,
-    col: 0, row: 8,
-    unlockCondition: { type: 'complete', nodeId: 's6' },
-    repeatable: false,
-  },
-  {
-    id: 's8', type: 'boss', name: text('worldmap.node.s8.name'),
-    enemies: text('worldmap.node.s8.enemies'), levelId: 10,
-    col: 0, row: 9,
-    unlockCondition: { type: 'complete', nodeId: 's7' },
-    repeatable: false,
-  },
-  {
-    id: 'endless1', type: 'farm', name: text('worldmap.node.endless1.name'),
-    enemies: text('worldmap.node.endless1.enemies'), levelId: 999,
-    col: 1, row: 9,
-    unlockCondition: { type: 'complete', nodeId: 's8' },
-    repeatable: true,
-  },
-];
+export { WORLD_NODES };
+export type { NodeState, NodeType, UnlockCondition, WorldNode, WorldRouteMetadata, WorldRouteRewardLink };
+export const NODE_ICONS = CATALOG_NODE_ICONS;
+export const NODE_TYPE_LABELS = CATALOG_NODE_TYPE_LABELS;
 
 interface WorldMapSaveData {
   nodes: Record<string, NodeState>;
@@ -180,15 +65,37 @@ export class WorldMapManager {
   getNodes(): WorldNode[] { return WORLD_NODES; }
 
   getNodeById(id: string): WorldNode | undefined {
-    return WORLD_NODES.find(n => n.id === id);
+    return getWorldNodeById(id);
   }
 
   getSuggestedMainPathNode(completedNodeId?: string): WorldNode | null {
     return WORLD_NODES.find((node) =>
-      node.col === 0 &&
-      (node.type === 'story' || node.type === 'boss') &&
+      isMainPathNode(node) &&
       this.getProjectedState(node, completedNodeId) === 'available'
     ) ?? null;
+  }
+
+  getComebackCandidatesFor(targetNodeId: string): WorldNode[] {
+    return getComebackRoutesForTarget(targetNodeId)
+      .filter(node => this.getState(node.id) === 'available');
+  }
+
+  getComebackTargetFor(routeNodeId: string): WorldNode | null {
+    const route = this.getNodeById(routeNodeId)?.route;
+    if (!route) return null;
+    const targets = route.comebackTargetNodeIds
+      .map(targetId => this.getNodeById(targetId))
+      .filter((node): node is WorldNode => Boolean(node));
+    return targets.find(node => this.getState(node.id) !== 'locked') ?? null;
+  }
+
+  hasComebackMarker(nodeId: string): boolean {
+    const node = this.getNodeById(nodeId);
+    if (!node?.route) return false;
+    return node.route.comebackTargetNodeIds.some((targetId) => {
+      const targetState = this.getState(targetId);
+      return targetState === 'failed' || targetState === 'available';
+    });
   }
 
   getState(nodeId: string): NodeState {

@@ -75,6 +75,8 @@ export const TEXTS = {
   'worldmap.optional.farm': 'Необязательная тренировка: основной путь к Крепости и Командиру её не требует.',
   'worldmap.optional.side': 'Необязательная ветка: основной путь не блокируется этим квестом.',
   'worldmap.optional.nodeLabel': 'необязательно',
+  'worldmap.comeback.marker': 'Маршрут связан с боем, где ты застрял. После него возвращайся на основной путь.',
+  'worldmap.comeback.nodeLabel': 'возврат',
   'worldmap.nextMission': 'СЛЕДУЮЩАЯ МИССИЯ',
   'worldmap.enemiesLabel': 'ПРОТИВНИКИ',
   'worldmap.action.start': 'НАЧАТЬ',
@@ -115,6 +117,7 @@ export const TEXTS = {
   'worldmap.node.s8.enemies': 'Пламенный вестник + Маршал бездны',
   'worldmap.node.endless1.name': 'Натиск',
   'worldmap.node.endless1.enemies': 'Бесконечные волны знакомых врагов',
+  'worldmap.rewardLink.hunterBow': 'приоритетный фокус и трофейный лук для Лиры',
 
   'sandbox.title': 'ТЕСТ-СТЕНД',
   'sandbox.party.label': 'МОЙ ОТРЯД',
@@ -710,6 +713,7 @@ export const TEXTS = {
   'level.celebration.autoWin.body': 'Пати победила по твоему скрипту, без единого ручного действия.',
   'level.defeat.upgradeLabel': 'Усилься и возвращайся',
   'level.defeat.workshopHint': 'Поражения повторяются. Загляни в Мастерскую — прокачай приёмы или экипировку. Или сразись на Арене для опыта.',
+  'level.comeback.genericReward': 'инструмент для следующего боя',
   'level.label.endless': 'Натиск',
   'level.enemy.thug': 'Громила',
   'level.enemy.thug2': 'Громила 2',
@@ -1068,6 +1072,14 @@ const TEXT_FORMATTERS = {
   'level.nextWorkshop.description': ({ action, battle }: { action: string; battle: string }) =>
     `${action} Затем возвращайся к бою «${battle}».`,
   'level.nextBattle.label': ({ name }: { name: string }) => `Следующий бой: ${name}`,
+  'level.comeback.label': ({ name }: { name: string }) => `Боковой маршрут: ${name}`,
+  'level.comeback.description': ({ name, reward }: { name: string; reward: string }) =>
+    `Можно не упираться в этот бой: маршрут «${name}» тренирует похожую проблему и связан с наградой «${reward}». Повторить текущий бой всё ещё можно сразу.`,
+  'level.sideRoute.rewardLink': ({ reward }: { reward: string }) => `Награда маршрута связана с задачей: ${reward}.`,
+  'level.sideRoute.returnHint': ({ name }: { name: string }) => `Теперь карта ведёт обратно к бою «${name}».`,
+  'level.sideRoute.returnLabel': ({ name }: { name: string }) => `Вернуться: ${name}`,
+  'level.sideRoute.returnDescription': ({ name }: { name: string }) =>
+    `Боковой маршрут закрыт. Возвращайся к «${name}» с новым инструментом и тем же правом выбрать другой путь.`,
   'level.label.number': ({ level }: { level: number }) => `Уровень ${level}`,
   'level.defeat.resultLabel.endless': ({ wave }: { wave: number }) => `Натиск · поражение на волне ${wave}`,
   'level.defeat.hint': ({ hint }: { hint: string }) => `Подсказка: ${hint}`,
