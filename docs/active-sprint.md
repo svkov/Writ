@@ -99,7 +99,7 @@ progression/storage/script unlock scope.
 | 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
-| 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `ready`, Sprint 68 catalog-complete gate закрыт |
+| 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `ready` for Sprint 70+ data/runtime work; Sprint 68 catalog gate and Sprint 69 Lyra vertical slice закрыты |
 | 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md) | `ready` |
 
 #### Рекомендуемое количество спринтов
@@ -112,7 +112,7 @@ progression/storage/script unlock scope.
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
 | Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | после 63 и после 66 next-step contract; не параллелить с Workshop/editor work |
 | Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/active/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
-| Progression | 69 | Progression architecture + one hero vertical slice | ready after 68; не параллелить с `skillTree`/ScriptEngine changes |
+| Progression | 69 | Progression architecture + one hero vertical slice | закрыто: schema/migration + Лира vertical slice; см. [completed-phases](completed-phases.md#sprint-69--progression-architecture--lyra-vertical-slice) |
 | Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | после 69, data-heavy |
 | Progression | 71 | Chapter 1 hero parity + balance polish | после 70 or parallel by hero only after schema stable |
 | Progression | 72 | Branch ascension/Essence sink | after depth-5 trees and balance anchors |
@@ -151,8 +151,9 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
   закрыт в Sprint 66.
 - `manual-control-role-after-automation` and `workshop-attention-badges` прошли
   PM/architect gate after explicit MVP choices and are `ready`.
-- `hero-progression-depth` прошёл catalog-complete gate in Sprint 68 and is
-  `ready` for Sprint 69 architecture + Лира vertical slice. Manual/product risk
+- `hero-progression-depth` прошёл catalog-complete gate in Sprint 68 and Sprint
+  69 architecture + Лира vertical slice. It remains active for Sprint 70+
+  Chapter 2/Chapter 1 data rollout and branch ascension. Manual/product risk
   remains in numeric balance and subjective branch attractiveness, not in
   missing architecture/catalog.
 - `map-branching-comeback-routes` passed architect gate and is `ready` for

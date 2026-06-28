@@ -6,6 +6,7 @@ import {
   createParallelMigrationPreview,
   getCharacterSkillDefs,
   getSkillDisplayName,
+  getConditionPercentageOptions,
   getConditionStatusOptions,
   getDefaultParam,
   getDefaultTargetPrioritySelector,
@@ -13,7 +14,6 @@ import {
   getRuleLabel,
   getSwitchTargetParamOptions,
   getTargetPriorityLabel,
-  PERCENTAGE_OPTIONS,
   PREDICATES_FOR_SUBJECT,
   SKILL_TAG_OPTIONS,
   SUBJECT_OPTIONS,
@@ -500,7 +500,15 @@ function createConditionParamControl(options: {
   if (predicate === 'hp_below' || predicate === 'hp_above') {
     const select = createSelect(selectStyle, disabled);
     select.dataset.control = 'condition-param';
-    PERCENTAGE_OPTIONS.forEach(percentage => appendOption(select, String(percentage), `${percentage}%`, param?.type === 'percentage' && param.value === percentage));
+    getConditionPercentageOptions(charId, subject, predicate).forEach(option => {
+      const item = document.createElement('option');
+      item.value = String(option.value);
+      item.textContent = option.disabled ? `${option.label} 🔒` : option.label;
+      item.selected = param?.type === 'percentage' && param.value === option.value;
+      item.disabled = option.disabled;
+      if (option.title) item.title = option.title;
+      select.appendChild(item);
+    });
     select.addEventListener('change', () => {
       condition.param = { type: 'percentage', value: +select.value };
       setRuleConditionAndAutogrow(rule, conditionIndex, condition);

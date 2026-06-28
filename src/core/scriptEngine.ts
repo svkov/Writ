@@ -299,6 +299,8 @@ export const SKILL_DISPLAY_NAMES: Record<string, string> = {
   firestorm: text('skill.firestorm.name'),
   blood_cleave: text('skill.blood_cleave.name'),
   weakening_hex: text('skill.weakening_hex.name'),
+  piercing_shot: text('skill.piercing_shot.name'),
+  pinning_shot: text('skill.pinning_shot.name'),
   heal_ally: text('skill.heal_ally.name'),
   status_stun: text('skill.status_stun.name'),
   status_burn: text('skill.status_burn.name'),
@@ -565,6 +567,29 @@ export interface StatusEffectOptionView {
   title?: string;
 }
 
+interface PercentageOptionRequirement {
+  key: string;
+  subjects: ConditionSubject[];
+  predicates: ConditionPredicate[];
+  value: number;
+}
+
+const CONDITION_PERCENTAGE_REQUIREMENTS: PercentageOptionRequirement[] = [
+  {
+    key: SKILL_UNLOCK_KEYS.archerEnemyHpBelow35Condition,
+    subjects: ['current_enemy', 'any_enemy'],
+    predicates: ['hp_below'],
+    value: 35,
+  },
+];
+
+export interface PercentageOptionView {
+  value: number;
+  label: string;
+  disabled: boolean;
+  title?: string;
+}
+
 export function getConditionStatusOptions(charId: string, subject: ConditionSubject): StatusEffectOptionView[] {
   return STATUS_EFFECT_OPTIONS.map(option => {
     const requirement = CONDITION_STATUS_REQUIREMENTS.find(candidate =>
@@ -585,6 +610,37 @@ export function getConditionStatusOptions(charId: string, subject: ConditionSubj
       title: getUnlockHint(charId, requirement.key) ?? text('editor.node.unlockUnavailable'),
     };
   });
+}
+
+export function getConditionPercentageOptions(
+  charId: string,
+  subject: ConditionSubject,
+  predicate: ConditionPredicate,
+): PercentageOptionView[] {
+  const options: PercentageOptionView[] = PERCENTAGE_OPTIONS.map(value => ({
+    value,
+    label: `${value}%`,
+    disabled: false,
+  }));
+
+  CONDITION_PERCENTAGE_REQUIREMENTS
+    .filter(requirement =>
+      requirement.subjects.includes(subject) &&
+      requirement.predicates.includes(predicate) &&
+      !options.some(option => option.value === requirement.value),
+    )
+    .forEach(requirement => {
+      options.push({
+        value: requirement.value,
+        label: `${requirement.value}%`,
+        disabled: !isUnlocked(charId, requirement.key),
+        title: isUnlocked(charId, requirement.key)
+          ? undefined
+          : getUnlockHint(charId, requirement.key) ?? text('editor.node.unlockUnavailable'),
+      });
+    });
+
+  return options.sort((a, b) => b.value - a.value);
 }
 
 // ── Лейблы для flow view ─────────────────────────────────────────────────────
