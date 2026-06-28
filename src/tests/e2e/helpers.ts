@@ -533,8 +533,18 @@ export async function advancePostBattleToSlide(page: Page, slideId: 'growth' | '
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const currentSlide = await page.locator('#result-detail').getAttribute('data-postbattle-slide');
     if (currentSlide === slideId) return;
-    await page.locator('#result-btn').click();
-    await page.waitForTimeout(80);
+    await page.locator('#result-btn').click({ force: true });
+    await page.waitForFunction(
+      ({ expected, previous }) => {
+        const overlay = document.getElementById('result-overlay');
+        const detail = document.getElementById('result-detail');
+        const overlayVisible = !!overlay && window.getComputedStyle(overlay).display !== 'none';
+        const slide = detail?.dataset.postbattleSlide ?? null;
+        return !overlayVisible || slide === expected || slide !== previous;
+      },
+      { expected: slideId, previous: currentSlide },
+      { timeout: 1000 },
+    ).catch(() => undefined);
   }
   await page.locator(`#result-detail[data-postbattle-slide="${slideId}"]`).waitFor({ state: 'visible', timeout: 5000 });
 }
