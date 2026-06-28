@@ -69,9 +69,63 @@ status: needs-architecture
 
 ### D. Сток Эссенции: докачка после полного дерева
 
-Когда дерево героя выкачано полностью или ветка доведена до capstone, открывается long-term sink: например, «Возвышение» за крупную сумму Эссенции. Оно должно давать малые затухающие бонусы или расширение потолка, но не ломать баланс Главы 2.
+Когда ветка доведена до capstone, открывается простой sink «Возвышение ветки»:
+дальнейшие вложения Эссенции усиливают именно выбранный стиль героя, а не дают
+безликий глобальный `+stat`. Это должно поддерживать билдовую идентичность и
+не ломать баланс Главы 2.
 
-Этот sink — не MVP первой реализации глубины 5. Если он конфликтует с балансом, отделить в follow-up.
+MVP должен заложить этот sink, но держать его простым: один повторяемый или
+ступенчатый upgrade после capstone с растущей ценой, без новых runtime semantics.
+Если числа начинают ломать Chapter 2 anchors, силу эффекта снижать, а не
+расширять систему.
+
+## Feel Contract
+
+**Intended feel.** Прокачка даёт билдовую идентичность: игрок выбирает ветку не
+потому, что это следующая доступная кнопка, а потому что она меняет стиль героя,
+доступные automation options и дальнейшее вложение Эссенции. Capstone должен
+быть заметным "вау"-узлом, после которого `Возвышение ветки` продолжает этот
+стиль.
+
+**Anti-goals.**
+
+- Не делать дерево, которое игрок просто выкупает слева направо без выбора.
+- Не оставлять новых героев беднее старых по automation/build возможностям.
+- Не перегружать простые пассивки фэнтези-названиями вместо понятных атрибутов.
+- Не превращать capstone в обязательный auto-pick для всех билдов.
+- Не добавлять скрытый grind или бесконечный power creep через Возвышение.
+- Не ломать старые сейвы и не переименовывать node ids без migration mapping.
+
+**Tuning surface.**
+
+- Количество веток, глубина и prerequisites.
+- Costs, Essence income and branch ascension price scaling.
+- ★ unlock cadence: какие условия/действия/активные навыки открываются на ветке.
+- Capstone power/utility ratio and branch identity copy.
+- Passive display: простые passive nodes показываются как атрибуты, а не как
+  лишние именованные эффекты.
+- Migration mapping for old truncated trees.
+
+**Feel regression scenarios.**
+
+- Для каждого героя есть минимум два маршрута, и игрок может объяснить, почему
+  он выбрал один раньше другого.
+- ★-узел открывает заметную новую automation option в редакторе или действие в
+  бою.
+- Capstone ощущается как сильная идентичность ветки, но не делает остальные
+  ветки бесполезными.
+- `Возвышение ветки` после capstone усиливает выбранный стиль, а не становится
+  обязательным фармом для прохождения Главы 2.
+- Старый save с усечёнными деревьями мигрирует без потери вложенных очков.
+- Passive attribute node читается как атрибут без raw ids and noisy fantasy name.
+
+**Playtest brief.**
+
+Дать игроку ограниченные очки/Эссенцию и попросить выбрать развитие для героя:
+какую ветку он берёт, почему, что ждёт от capstone и куда вложит Эссенцию после
+него. После выбора проверить, поменялись ли script/action decisions. Если ответ
+"просто купил всё доступное" или Возвышение выглядит как обязательный фарм,
+contract не выполнен.
 
 ## Затронутые файлы
 
@@ -164,6 +218,69 @@ status: needs-architecture
   raw ids/names; E2E Workshop coverage for a depth-5 branch and locked/unlocked
   ★ node. `lint:texts`, `lint:process`, `npm test`, targeted Workshop/prep E2E
   and Chapter 2 balance anchors must stay green.
+
+## Content catalog draft
+
+Этот раздел не заменяет финальный balance data, но задаёт формат, в котором
+гейм-дизайнер должен закрыть контент перед dev. Цель — не дать разработчику
+придумывать node ids, цены and ★-unlocks по ходу реализации.
+
+### Catalog contract
+
+Для каждого героя и ветки нужен один блок:
+
+```text
+heroId:
+  branchId:
+    identity: <one-sentence build fantasy in plain Russian>
+    depth1: nodeId, cost, prerequisite, grant, display
+    depth2: nodeId, cost, prerequisite, grant, display
+    depth3: star nodeId, cost, prerequisite, grant, editor/action unlock
+    depth4: nodeId, cost, prerequisite, grant, synergy
+    depth5: capstone nodeId, cost, prerequisite, grant, capstone copy
+    ascension: cost curve, repeat/step limit, branch-style effect
+    migration: old node ids -> new node ids/refund
+    copyToken: player-facing title/description source in Text/Copy registry
+    unlockContract: exact editor condition/action, battle action or status grant
+    balanceAnchor: chapter/encounter where this node is expected to matter
+    acceptanceExample: what changes in the next script or battle after purchase
+    routeLink: optional map side route that teaches or rewards this branch tool
+```
+
+`display` для простых passive nodes должен быть атрибутом (`ATK +5`,
+`КД -1с`, `HP +30`) без отдельного фэнтези-названия. Именуются новые активные
+действия, новые условия редактора, стильные passive effects and capstones.
+
+`routeLink` нужен для выбранной смешанной модели карты: если боковой маршрут
+учит counter-play или даёт веточный материал, каталог прогрессии должен
+показывать, какой герой/ветка превращает этот урок в инструмент. Это не делает
+узел обязательным для прохождения; это связывает карту, награду and билд.
+
+### First content pass by hero
+
+| Герой | Ветки | First-pass design goal |
+|-------|-------|------------------------|
+| Лира | Меткость / Осколки / Контроль | Один маршрут про focus-fire, один про AoE/статусы, один про управление целью. |
+| Фрея | Свет / Природа / Защита | Один маршрут про burst heal, один про regeneration/долгую драку, один про shield/anti-burst. |
+| Эйтан | Страж / Командир / Дуэль | Один маршрут про tanking, один про party buffs/агро, один про priority-target pressure. |
+| Зара | Пламя / Тлен / Контроль | Горение, отложенный урон and control windows; ★ unlock around status-aware scripts. |
+| Кайос | Ярость / Кровь / Стойкость | Low-HP risk, self-sustain and frontline stability; ★ unlock around self HP / vampiric action. |
+| Грим | Некрос / Порча / Связь | Summon, debuff and ally-link support; ★ unlock around summon state and debuff targeting. |
+
+### Sprint split
+
+1. **Progression Catalog Sprint (PM/Game Design, no code):** fill exact node ids,
+   costs, prerequisites, grants, copy, migration and capstone/ascension rules.
+   Output: this doc becomes catalog-complete and architect can mark code slice
+   `ready`.
+2. **Progression Architecture Slice:** migration/normalization tests, skill-tree
+   catalog boundary and one hero vertical slice. Output: schema proven without
+   broad data entry.
+3. **Progression Data Slice A:** Chapter 2 heroes Зара/Кайос/Грим to depth 5.
+   This is isolated data + skill materialization after schema lands.
+4. **Progression Data Slice B:** Chapter 1 heroes parity and balance polish.
+5. **Ascension Slice:** `Возвышение ветки` as post-capstone Essence sink, only
+   after depth-5 trees are stable and Chapter 2 balance anchors are checked.
 
 ## Тест-кейсы
 

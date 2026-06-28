@@ -51,6 +51,11 @@ surface/boundaries/regression, Tech-lead проверяет feel acceptance, Dev
 `onboarding` или задачами, закрывающими 🔴/🟡 пункты `feedback-log.md` на
 ступенях `→редактор`, `→авто-победа`, `→конец Гл.1`.
 
+Перед новым Feel Contract свериться с reference baseline:
+[`docs/design/reference/game-feel-baseline.md`](design/reference/game-feel-baseline.md).
+Он фиксирует feel-инварианты уже существующих механик; новый док должен либо
+следовать им, либо явно описать, почему меняет ощущение.
+
 Перед переводом такой задачи в `ready` должен быть явный **Feel Contract**:
 
 - **Intended feel** — что игрок должен почувствовать или понять.

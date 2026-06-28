@@ -95,6 +95,51 @@ Workshop и prep должны быть двумя host adapters над одни�
   condition/action/priority controls вне shared editor contract;
 - docs update, объясняющий как встраивать editor в новую surface.
 
+## Feel Contract
+
+**Intended feel.** Мастерская не выглядит пустой или сломанной до unlock
+automation, но и не спойлерит полноценный IF/THEN editor раньше момента, когда
+игрок понял потребность в автоматизации. После unlock вкладка `Скрипт` в
+Мастерской и prep ощущаются как один и тот же редактор одного и того же скрипта.
+
+**Anti-goals.**
+
+- Не показывать editable IF/THEN editor до unlock automation.
+- Не скрывать будущую возможность так глубоко, чтобы Мастерская казалась
+  неполной.
+- Не создавать разные save/label/analyzer поведения между Workshop и prep.
+- Не вводить `dirty/apply` модель в одном surface, если другой сохраняет сразу.
+- Не показывать raw `charId`, `skillId`, rule ids или внутренние labels.
+
+**Tuning surface.**
+
+- Locked tab policy: вкладка `Скрипт` видна как disabled tab с коротким
+  player-facing объяснением, почему она пока недоступна.
+- Locked copy and CTA: текст может отправлять игрока обратно в core loop, но не
+  раскрывает полноценный редактор.
+- Save behavior: immediate save при изменении правила/приоритета; UI не требует
+  отдельной кнопки "сохранить".
+- Analyzer/quick-fix presentation: warnings, labels and disabled states должны
+  совпадать между Workshop и prep.
+
+**Feel regression scenarios.**
+
+- До unlock automation вкладка `Скрипт` видна, но disabled, и не содержит
+  editable rule/priority controls.
+- Locked state объясняет, что скрипты откроются по прогрессии, без технических
+  терминов и ids.
+- После unlock игрок меняет priority/rule в Workshop и видит тот же скрипт в
+  prep.
+- Игрок меняет priority/rule в prep и видит тот же скрипт в Workshop.
+- Analyzer warning + quick-fix отображаются одинаково на обеих surfaces.
+
+**Playtest brief.**
+
+Попросить игрока открыть Мастерскую до unlock и объяснить, что означает вкладка
+`Скрипт`. После unlock попросить изменить правило в Мастерской, перейти в prep и
+сказать, тот ли это скрипт. Если игрок воспринимает disabled tab как баг или
+находит два разных редактора, contract не выполнен.
+
 ## Реализация
 
 Вероятные узлы:

@@ -6,6 +6,45 @@
 
 ---
 
+## Sprint 58-61 — Codebase audit follow-up closeout
+
+**Тема:** закрыть старую рабочую доску после аудита 2026-06-27 и освободить
+`active-sprint.md` под следующий продуктовый пакет. User closeout 2026-06-28:
+Sprint 58-60 считаются уже реализованными/не требующими дальнейшего dev-slot в
+ближайшей очереди; Sprint 61 не стартовал как отдельный dev-sprint и свернут в
+будущую архитектурную проработку новой карты / level graph.
+
+- [x] **Sprint 58: Text/Copy report scope and id leakage cleanup** — закрыт для
+  текущего planning cycle. Ближайшая продуктовая очередь не блокируется этим
+  follow-up; Text/Copy enforce guardrails остаются в `lint:process`.
+- [x] **Sprint 59: Storage E2E helper migration** — закрыт для текущего planning
+  cycle. Storage guardrails остаются reference-контекстом
+  [persistence-registry](design/reference/persistence-registry.md).
+- [x] **Sprint 60: Deprecated prep import guardrail** — закрыт для текущего
+  planning cycle. `lint:process` продолжает показывать allowlisted deprecated
+  prep imports с owner/reason/migration notes.
+- [x] **Sprint 61: Level/session orchestration slice** — не запускался как
+  самостоятельная разработка; scope не потерян, а перенесён в
+  [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md)
+  and будущий graph/catalog boundary. Кодовый старт только после отдельного
+  architect gate.
+- [x] **Active board cleanup** — `active-sprint.md` больше не держит 58-61 как
+  текущий пакет; следующие dev-кандидаты берутся из Product package vNext.
+
+### Проверки Sprint 58-61 closeout
+
+- [x] `npm run lint:docs` PASS.
+- [x] `npm run lint:process` PASS, включая import-boundary and Text/Copy scanner.
+- [x] PM/architect/game-feel review сформировал Product package vNext вместо
+      продолжения audit-доски.
+
+**Ограничение closeout:** это PM-closeout рабочей доски, а не новая техническая
+приёмка кода 58-60. Если появится конкретный regress-сигнал по Text/Copy,
+storage or deprecated prep, заводить новый narrow design-doc, а не
+восстанавливать старый пакет целиком.
+
+---
+
 ## Sprint 54-57 — Text/Copy domain registry
 
 **Тема:** полный перенос player-facing copy в Text/Copy domain перед широким

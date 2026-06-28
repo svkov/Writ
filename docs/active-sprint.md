@@ -18,179 +18,27 @@
 Последний аудит — [codebase inventory 2026-06-27](audits/codebase-inventory/2026-06-27.md).
 Sprint 54-57 Text/Copy package закрыт и переехал в
 [completed-phases](completed-phases.md#sprint-54-57--textcopy-domain-registry).
-Текущий пакет — follow-up после аудита: сначала code-fix planning, затем
-последовательные dev-спринты.
+Codebase audit follow-up 58-61 закрыт и убран с рабочей доски:
+[completed-phases](completed-phases.md#sprint-58-61--codebase-audit-follow-up-closeout).
+58-60 считаются закрытыми по user closeout 2026-06-28; 61 не стартовал как
+dev-sprint и свернут в будущий graph/level boundary для новой карты.
 
-## Codebase audit follow-up — planning
-
-**Статус:** planning-only. Продуктовый код не менять, пока code-fix спринт не
-получит отдельный worktree и dev/tech-lead запуск.
-
-**Цель:** превратить findings аудита 2026-06-27 в безопасную очередь исправлений:
-Text/Copy scope, storage E2E helpers, deprecated prep path и следующий узкий
-`levelManager` slice. Docs closeout уже выполнен; этот раздел — рабочая доска
-для следующей разработки.
-
-### Planning tasks
-
-- [x] **Docs closeout:** Sprint 54-57 удалён из текущего спринта, архивирован в
-  `completed-phases`, а `text-copy-domain-registry` переведён в reference.
-- [x] **Domain docs refresh:** `domain-inventory` и `domain-migration-roadmap`
-  отделяют implemented baseline от remaining debt.
-- [x] **Backlog refresh:** `text-registry-and-plain-language` помечен как
-  superseded/delivered context, а не готовая dev-задача.
-- [x] **Architecture refresh:** `ARCHITECTURE.md` отражает, что `lint:texts` уже
-  enforce guardrail, а `domain:text-copy-report` остаётся inventory/report mode.
-- [ ] **Code sprint handoff:** передать tech-lead один из спринтов ниже в
-  отдельный worktree; не запускать несколько спринтов, если они трогают общие
-  файлы.
-
-### Sprint 58 — Text/Copy report scope and id leakage cleanup
-
-**Цель:** закрыть разрыв между инвариантом Text/Copy и текущим enforce scope:
-`lint:texts` уже зелёный, но `domain:text-copy-report` ещё находит active-looking
-copy в поверхностях вне enforce list. Отдельный класс долга — technical runtime
-ids как visible fallback: строка может приходить из `charId`/`skillId`/enum, а
-не из hardcoded copy, и всё равно быть player-facing багом.
-
-**Design-doc:** [text-copy-domain-registry](design/reference/text-copy-domain-registry.md) — `done`, follow-up from audit.
-
-- [ ] **58.1: Report triage** — запустить `npm run domain:text-copy-report`,
-  разбить найденные литералы на player-facing, dev/debug, deprecated/test и
-  owner-noted exceptions.
-- [ ] **58.2: Narrow owner notes** — для исключений добавить removal reason,
-  owner и критерий перевода в registry; не расширять allowlist wildcard-ами.
-- [ ] **58.3: Enforce scope expansion** — расширить `lint:texts` только на зоны,
-  где triage доказал отсутствие шума.
-- [ ] **58.4: Id leakage pass** — проверить visible fallbacks, где `charId`,
-  `skillId`, status/enum ids или runtime ids попадают в `textContent`/labels.
-  Seed-баг: `src/ui/uiManager.ts::renderActiveHeroIndicator(charId, entityId)`
-  ищет имя через `partyMemberEls.get(entityId)`, а prep
-  `fillPartyTabForPrep()` индексирует `partyMemberEls` по `card.charId`, поэтому
-  fallback показывает `Активный герой archer` вместо `Лира`.
-- [ ] **58.5: Display adapter contract** — завести или выбрать helper вроде
-  `getCharacterDisplayName(charId)` / Text+Content adapter; `charId` допустим в
-  `data-*`, saves, routing, tests and debug, но не как visible fallback.
-- [ ] **58.6: Copy/id regression** — targeted E2E/semantic selector checks для
-  затронутых title/world/prep/battle/result/workshop surfaces.
-
-### Тест-кейсы Sprint 58
-
-- [ ] `npm run domain:text-copy-report` выводит понятные categories и owner notes.
-- [ ] `npm run lint:texts` остаётся зелёным после расширения scope.
-- [ ] Новые player-facing строки не проходят мимо `src/content/texts.ts`.
-- [ ] Prep/workshop skills screen показывает `Активный герой Лира`, а не
-      `Активный герой archer`.
-- [ ] Player-facing UI не использует `charId`, `skillId`, status/enum ids как
-      fallback-текст; такие ids остаются только в `data-*`, storage, routing,
-      tests или debug.
-- [ ] `npm run lint:process`, `npm test`, `npm run build` зелёные; targeted E2E
-      по изменённым surfaces зелёный на fresh Vite.
-
----
-
-### Sprint 59 — Storage E2E helper migration
-
-**Цель:** убрать второй owner storage literals из E2E и оставить raw
-`localStorage` seeds только через registry-backed helpers/constants.
-
-**Design-doc:** [persistence-registry](design/reference/persistence-registry.md) — `done`, follow-up from audit.
-
-- [ ] **59.1: Seed inventory** — пройти `src/tests/e2e` и helpers по raw storage
-  keys, сравнить с `domain:storage-report`.
-- [ ] **59.2: Helper contract** — завести/расширить E2E helpers для profile,
-  world map, script library, player settings, analytics/no-track и tooltip keys.
-- [ ] **59.3: Legacy key cleanup** — обработать allowlisted
-  `automate_rpg_world_v1`: удалить fixture или оставить narrow exception с
-  owner/removal reason.
-- [ ] **59.4: Reset/reload regression** — проверить New Game reset, corrupt save
-  fallback и reload behavior без смены key names/payload schema.
-
-### Тест-кейсы Sprint 59
-
-- [ ] `npm run domain:storage-report` не показывает unknown production keys.
-- [ ] E2E storage seeds используют registry constants/helpers.
-- [ ] Legacy `automate_rpg_world_v1` либо удалён из тестов, либо документирован
-      как временный E2E fixture.
-- [ ] `npm test`, `npm run build`, targeted New Game/reset/reload E2E зелёные.
-
----
-
-### Sprint 60 — Deprecated prep import guardrail
-
-**Цель:** остановить рост deprecated `src/ui/preparationScreen.ts` как второй
-behaviorful prep path и подготовить его removal/adaptation без потери E2E
-coverage.
-
-**Design-doc:** [prep-view-model](design/reference/prep-view-model.md) — `done`, follow-up from audit.
-
-- [ ] **60.1: Direct import inventory** — зафиксировать все прямые imports
-  `showPreparationScreen` / `preparationScreen.ts` из `src/tests` и runtime.
-- [ ] **60.2: Guardrail/report** — добавить report или enforce-mode, который
-  запрещает новые direct imports вне узкой allowlist.
-- [ ] **60.3: Coverage migration plan** — для `target-priority-and-actions`,
-  `rule-templates`, старых sprint specs определить замену: arena-prep E2E,
-  nodeEditor/shared editor contract tests или pure analyzer tests.
-- [ ] **60.4: First migration slice** — перенести один стабильный spec off
-  deprecated prep и доказать, что coverage не просела.
-
-### Тест-кейсы Sprint 60
-
-- [ ] Новый direct import deprecated prep падает на guardrail/report check.
-- [ ] Один migrated spec проходит через production arena-prep или shared
-      contract path.
-- [ ] `npm run lint:process`, targeted editor/prep E2E и `npm run build` зелёные.
-
----
-
-### Sprint 61 — Level/session orchestration slice
-
-**Цель:** начать следующий узкий `levelManager` cleanup только после 58-60:
-выделить один owner-boundary, не делать broad refactor 1700+ строк.
-
-**Design-doc:** [level-session-orchestration-split](design/backlog/level-session-orchestration-split.md) — `draft`, needs architect refresh before dev.
-
-- [ ] **61.1: Pick one boundary** — выбрать только один slice: level catalog,
-  replay/endless session payloads или progression/result orchestration.
-- [ ] **61.2: Characterization first** — добавить regression/fixtures на текущее
-  поведение выбранного boundary.
-- [ ] **61.3: Thin extraction** — вынести минимальный pure module/adapter без
-  изменения balance, rewards, world-map progression или save schema.
-- [ ] **61.4: Docs sync** — обновить `ARCHITECTURE.md`, design-doc и при новом
-  инварианте `decision-log.md`.
-
-### Тест-кейсы Sprint 61
-
-- [ ] Existing title -> world -> prep -> battle -> result flow не меняется.
-- [ ] Replay/endless/sandbox smoke покрывают затронутый boundary, если он выбран.
-- [ ] `npm test`, `npm run build`, `npm run lint:exports`, `npm run lint:process`
-      зелёные; full E2E на fresh Vite, если меняются shell/session paths.
-
-### Порядок и зависимости
-
-| Спринт | Зависит от | Общие файлы | Worktree |
-|--------|------------|-------------|----------|
-| 58 | docs closeout | `scripts/domain-text-copy-*`, `src/content/texts.ts`, display adapters, `uiManager.ts`, affected UI/core surfaces | `codex/text-copy-report-scope` |
-| 59 | Sprint H reference | `src/core/storageRegistry.ts`, `src/tests/e2e/helpers.ts`, storage specs | `codex/storage-e2e-helpers` |
-| 60 | Sprint I reference; avoid overlap with 58 UI surfaces | `src/ui/preparationScreen.ts`, `src/tests/e2e/*`, possible guardrail script | `codex/deprecated-prep-guardrail` |
-| 61 | 58-60 complete or explicitly paused | `src/core/levelManager.ts`, `src/main.ts`, selected boundary tests/docs | `codex/level-session-slice` |
-
-58 и 59 можно готовить параллельно только если один tech-lead явно разделил
-write scopes. 60 не параллелить с 58, если оба трогают editor/prep UI tests.
-61 запускать строго отдельно: `levelManager`, `main.ts`, replay/endless/result
-flow остаются high-conflict shared files.
+Текущий рабочий фокус — Product package vNext ниже: core-loop ready задачи можно
+отдавать tech-lead после короткого closeout/revalidate, а прогрессию героев и
+новую карту обсуждать как отдельные параллельные product/design tracks.
 
 ## Roadmap
 
 Доменная миграция A-K в основном закрыта и стала reference-контекстом:
 [domain-migration-roadmap](architecture/domain-migration-roadmap.md) теперь
-показывает implemented baseline и remaining debt. Ближайший технический пакет
-после аудита 2026-06-27 — Sprint 58-61 выше.
+показывает implemented baseline и remaining debt. Технический пакет после
+аудита 2026-06-27 закрыт closeout-ом Sprint 58-61; новые задачи брать из
+Product package vNext ниже, а не из старой audit доски.
 
 Следующий продуктовый пакет перед внешним показом должен пройти PM/architect
-gate после закрытия или явной паузы audit follow-up. Не запускать широкий
-RU-показ, пока Text/Copy report scope и deprecated prep/storage follow-up не
-получили хотя бы triage.
+gate по конкретным ready-докам. Не возвращать старую audit follow-up доску без
+нового сигнала: Text/Copy, storage and deprecated prep guardrails сейчас
+считаются закрытыми для планирования ближайшего продукта.
 
 ### PM prioritization snapshot — post-sprints 58-60 playtest 2026-06-28
 
@@ -230,6 +78,84 @@ pair (`editor surface contract` + `combat-target-feedback`), затем
 `post-battle` payoff, затем targeted Chapter 2 balance. Workshop build hub и
 `hero-progression-depth` не смешивать с post-battle/editor UI: это другой
 progression/storage/script unlock scope.
+
+### Product package vNext — семь направлений после game-feel baseline
+
+**Статус:** PM scope сформирован 2026-06-28. Не запускать dev до architect gate
+по задачам `needs-architecture`. User signal: Sprint 58-60, вероятно, уже
+реализованы; перед сменой текущего dev-пакета нужен короткий closeout/revalidate,
+а не новый design-scope по ним.
+
+**Цель пакета:** усилить core loop `бой -> скрипт работает -> награда ->
+осмысленное усиление -> следующий бой`, не смешивая кодовые зоны, которые можно
+вести параллельно: core сценарии, прогрессия персонажей и карта.
+
+#### Направления и design-docs
+
+| # | Направление | Док | Статус PM |
+|---|-------------|-----|-----------|
+| 1 | Editor surface contract | [editor-surface-contract](design/active/editor-surface-contract.md) | `ready`, можно отдавать tech-lead после текущего closeout |
+| 2 | Battle flow/readability | [battle-flow-readability-followup](design/active/battle-flow-readability-followup.md) | `ready` |
+| 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | `ready` |
+| 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
+| 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
+| 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `needs-architecture`, нужен catalog-complete pass |
+| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md) | `needs-architecture` |
+
+#### Рекомендуемое количество спринтов
+
+| Track | Спринт | Scope | Можно параллелить |
+|-------|--------|-------|-------------------|
+| Core | 63 | `editor-surface-contract`: Workshop/prep one editor surface and pre-unlock locked tab | не параллелить с 58/60 editor/prep work |
+| Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | code worktree лучше после merge 63, если 63 трогает `uiManager.ts`, `flowRenderer.ts`, battle flow or editor/prep surfaces |
+| Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | после 64 contracts; touches battle/session |
+| Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
+| Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | после 63 и после 66 next-step contract; не параллелить с Workshop/editor work |
+| Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | можно параллельно с Core 63-67 |
+| Progression | 69 | Progression architecture + one hero vertical slice | после 68; не параллелить с `skillTree`/ScriptEngine changes |
+| Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | после 69, data-heavy |
+| Progression | 71 | Chapter 1 hero parity + balance polish | после 70 or parallel by hero only after schema stable |
+| Progression | 72 | Branch ascension/Essence sink | after depth-5 trees and balance anchors |
+| Map | 73 | Map graph architecture + one optional branch vertical slice | запускать после/рядом с 69 только если level graph files are disjoint |
+| Map | 74 | Side-route content, comeback hints and no-grind regression | после 73; content can be designed during 68 |
+
+**Итого после закрытого 62-closeout:** 5 core-loop dev sprints + 5
+progression/map development sprints + 1 no-code progression catalog sprint. Календарно
+сокращается за счёт параллельной продуктовой проработки progression/map во
+время core-loop dev, но кодовые worktrees должны быть разделены.
+
+#### Параллельные границы
+
+- **Прогрессия персонажей:** можно готовить catalog and game-design content
+  параллельно core-loop work. Код стартует только после catalog-complete and
+  architect gate, because `skillTree`, ScriptEngine unlocks, battle skills and
+  save migration share ownership.
+- **Расширение карты:** можно проектировать content/reward routes параллельно,
+  но code slice лучше запускать после выбранного `levelManager` boundary или
+  вместе с narrow graph/catalog extraction. Не смешивать with result/session
+  orchestration.
+- **Связь карты и прогрессии:** выбран смешанный вариант. Боковой маршрут учит
+  боевую проблему, а награда связана с героем/веткой/предметом, который помогает
+  решить похожую проблему на main path. Это обсуждать и каталогизировать
+  параллельно, но кодовать только после graph/catalog and progression catalog
+  gates.
+- **Core сценарии:** `editor`, `battle flow`, `manual`, `post-battle`,
+  `workshop badges` дают самый быстрый путь к RU hook validation. Они должны
+  идти раньше broad Chapter 2 balance/content expansion.
+
+#### Handoff gates
+
+- `editor-surface-contract` and `post-battle-reward-slideshow` already have
+  Feel Contract + architecture plan and can be the first tech-lead candidates
+  after closeout.
+- `battle-flow-readability-followup`, `manual-control-role-after-automation` and
+  `workshop-attention-badges` прошли PM/architect gate after explicit MVP
+  choices and are `ready`.
+- `hero-progression-depth` and `map-branching-comeback-routes` remain
+  `needs-architecture`: progression needs catalog-complete; map needs graph
+  split/code boundary before dev.
+- `hero-progression-depth` additionally needs game-design catalog completion:
+  exact nodes/costs/grants/migration, not only architecture.
 
 ### Ворота после Core loop 2.0
 

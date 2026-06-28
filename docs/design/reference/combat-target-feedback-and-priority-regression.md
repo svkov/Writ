@@ -61,6 +61,48 @@ P2: враг с минимальным HP
 - если action target реально Громила при живом Лекаре — чинить priority resolution or action target plumbing;
 - если Эйтан использует навык, который по правилам не наследует enemy priority, это должно быть явно отражено в flow/debug copy.
 
+## Follow-up Feel Contract
+
+Этот раздел нужен для будущего reopen/follow-up по marker readability; исходный
+reference-док остаётся delivered context.
+
+**Intended feel.** Игрок всегда понимает, кого сейчас выбрала автоматизация, и
+доверяет, что приоритеты реально управляют целью. Marker должен быть минимальным
+и чистым: достаточно стабильным, чтобы не моргать, но не превращающим бой в
+визуальный шум.
+
+**Anti-goals.**
+
+- Не делать marker заметнее ценой перегруза боевой сцены.
+- Не смешивать active hero highlight, hover target and priority target.
+- Не пересчитывать target priority в UI/render layer.
+- Не показывать raw `entityId`, `charId`, class ids или skill ids в объяснении.
+- Не прятать объяснение цели в отдельный debug-only экран.
+
+**Tuning surface.**
+
+- Форма, цвет, opacity и слой marker.
+- Небольшой pulse только при смене цели; steady-state marker остаётся спокойным.
+- Always-visible flow/debug reason рядом с боем, без технических терминов.
+- Copy для выбранного priority/reason и fallback cases.
+- Различение active hero / hover / priority target через разные visual states.
+
+**Feel regression scenarios.**
+
+- Эйтан с `P1: Лекарь`, `P2: минимум HP` атакует Лекаря, пока он жив.
+- После смерти Лекаря marker и атаки переключаются на живого врага с минимальным
+  HP.
+- Marker не пропадает между тиками, пока цель жива.
+- При смене цели pulse заметен, но steady marker остаётся минимальным.
+- Flow/debug reason всегда виден рядом с боем и объясняет выбор без raw ids.
+
+**Playtest brief.**
+
+Во время боя спросить игрока до и после смерти Лекаря: кого Эйтан сейчас ударит
+и почему. Ответ должен совпасть с marker, фактическим ударом и visible reason.
+Если игрок ищет объяснение в скрытом debug или путает target marker с hover/active
+hero, follow-up не закрыт.
+
 ## Реализация
 
 - `src/render/renderSystem.ts` / battle scene marker owner — стабильный target marker.
