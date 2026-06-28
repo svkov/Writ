@@ -297,8 +297,14 @@ export const SKILL_DISPLAY_NAMES: Record<string, string> = {
   faith_shield: text('skill.faith_shield.name'),
   cover_ally: text('skill.cover_ally.name'),
   firestorm: text('skill.firestorm.name'),
+  decay_bolt: text('skill.decay_bolt.name'),
+  ash_bind: text('skill.ash_bind.name'),
   blood_cleave: text('skill.blood_cleave.name'),
+  frenzy_roar: text('skill.frenzy_roar.name'),
+  iron_gut: text('skill.iron_gut.name'),
   weakening_hex: text('skill.weakening_hex.name'),
+  bone_spikes: text('skill.bone_spikes.name'),
+  life_link: text('skill.life_link.name'),
   piercing_shot: text('skill.piercing_shot.name'),
   pinning_shot: text('skill.pinning_shot.name'),
   heal_ally: text('skill.heal_ally.name'),
@@ -535,6 +541,7 @@ interface StatusOptionRequirement {
   key: string;
   subjects: ConditionSubject[];
   status: StatusEffect;
+  charIds?: string[];
 }
 
 const CONDITION_STATUS_REQUIREMENTS: StatusOptionRequirement[] = [
@@ -558,6 +565,36 @@ const CONDITION_STATUS_REQUIREMENTS: StatusOptionRequirement[] = [
     subjects: ['ally'],
     status: 'rallied',
   },
+  {
+    key: SKILL_UNLOCK_KEYS.zaraBurningEnemyCondition,
+    subjects: ['current_enemy', 'any_enemy'],
+    status: 'burn',
+    charIds: ['zara'],
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.zaraPoisonedEnemyCondition,
+    subjects: ['current_enemy', 'any_enemy'],
+    status: 'poison',
+    charIds: ['zara'],
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.kaiosSelfRalliedCondition,
+    subjects: ['self'],
+    status: 'rallied',
+    charIds: ['kaios'],
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.kaiosSelfHasShieldCondition,
+    subjects: ['self'],
+    status: 'shield',
+    charIds: ['kaios'],
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.grimEnemyWeakenedCondition,
+    subjects: ['current_enemy', 'any_enemy'],
+    status: 'weakened',
+    charIds: ['grim'],
+  },
 ];
 
 export interface StatusEffectOptionView {
@@ -572,6 +609,7 @@ interface PercentageOptionRequirement {
   subjects: ConditionSubject[];
   predicates: ConditionPredicate[];
   value: number;
+  charIds?: string[];
 }
 
 const CONDITION_PERCENTAGE_REQUIREMENTS: PercentageOptionRequirement[] = [
@@ -580,6 +618,13 @@ const CONDITION_PERCENTAGE_REQUIREMENTS: PercentageOptionRequirement[] = [
     subjects: ['current_enemy', 'any_enemy'],
     predicates: ['hp_below'],
     value: 35,
+  },
+  {
+    key: SKILL_UNLOCK_KEYS.kaiosSelfHpBelow50Condition,
+    subjects: ['self'],
+    predicates: ['hp_below'],
+    value: 50,
+    charIds: ['kaios'],
   },
 ];
 
@@ -594,7 +639,8 @@ export function getConditionStatusOptions(charId: string, subject: ConditionSubj
   return STATUS_EFFECT_OPTIONS.map(option => {
     const requirement = CONDITION_STATUS_REQUIREMENTS.find(candidate =>
       candidate.status === option.value &&
-      candidate.subjects.includes(subject),
+      candidate.subjects.includes(subject) &&
+      (!candidate.charIds || candidate.charIds.includes(charId)),
     );
     if (
       !requirement ||
@@ -617,16 +663,29 @@ export function getConditionPercentageOptions(
   subject: ConditionSubject,
   predicate: ConditionPredicate,
 ): PercentageOptionView[] {
-  const options: PercentageOptionView[] = PERCENTAGE_OPTIONS.map(value => ({
-    value,
-    label: `${value}%`,
-    disabled: false,
-  }));
+  const options: PercentageOptionView[] = PERCENTAGE_OPTIONS.map(value => {
+    const requirement = CONDITION_PERCENTAGE_REQUIREMENTS.find(candidate =>
+      candidate.value === value &&
+      candidate.subjects.includes(subject) &&
+      candidate.predicates.includes(predicate) &&
+      (!candidate.charIds || candidate.charIds.includes(charId)),
+    );
+    if (!requirement || isUnlocked(charId, requirement.key)) {
+      return { value, label: `${value}%`, disabled: false };
+    }
+    return {
+      value,
+      label: `${value}%`,
+      disabled: true,
+      title: getUnlockHint(charId, requirement.key) ?? text('editor.node.unlockUnavailable'),
+    };
+  });
 
   CONDITION_PERCENTAGE_REQUIREMENTS
     .filter(requirement =>
       requirement.subjects.includes(subject) &&
       requirement.predicates.includes(predicate) &&
+      (!requirement.charIds || requirement.charIds.includes(charId)) &&
       !options.some(option => option.value === requirement.value),
     )
     .forEach(requirement => {

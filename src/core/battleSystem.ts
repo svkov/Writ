@@ -1474,10 +1474,13 @@ export class BattleSystem {
         const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
         const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
         if (!targetHealth || !targetStats) continue;
+        const charId = ecs.getComponent<CharIdComponent>(player, 'charId')?.charId ?? '';
+        const hasCapstone = isNodeUnlocked(charId, 'zara_embers_5');
+        const burning = this.hasStatus(actualTarget, 'burn');
         const trace = this.createDamageTrace(player, actualTarget, {
           source: 'active_skill',
           skillId: skill.id,
-          originalAmount: 0.7 * stats.atk,
+          originalAmount: (hasCapstone && burning ? 0.95 : 0.7) * stats.atk,
           defense: targetStats.def,
         });
         const damage = trace.appliedAmount;
@@ -1501,6 +1504,82 @@ export class BattleSystem {
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
       for (const defeated of toDefeat.values()) this.onEntityDefeated(defeated, player);
+      return true;
+    } else if (skill.id === 'decay_bolt') {
+      const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
+      if (!targetComp?.targetId) return false;
+      const target = ecs.getEntity(targetComp.targetId);
+      if (!target) return false;
+      const actualTarget = this.resolveGuardedTarget(target);
+      const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
+      const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
+      if (!targetHealth || !targetStats || targetHealth.current <= 0) return false;
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: 1.1 * stats.atk,
+        defense: targetStats.def,
+      });
+      const damage = trace.appliedAmount;
+      this.recordSkillEvent(player, skill.id, actualTarget);
+      if (damage > 0) {
+        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName,
+          skill: text('battle.log.skill.decayBolt'),
+          target: targetName,
+          amount: damage,
+        }));
+        this.emitDamage(actualTarget, damage, 'damage');
+        combatStats.recordDamageDealt(player.id, damage);
+        combatStats.recordDamageReceived(actualTarget.id, damage);
+        this.applyOnHitEquipmentEffects(player, actualTarget, damage);
+        this.applyStatus(actualTarget, { type: 'poison', duration: 5, power: 6 });
+      }
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      if (targetHealth.current <= 0) this.onEntityDefeated(actualTarget, player);
+      return true;
+    } else if (skill.id === 'ash_bind') {
+      const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
+      if (!targetComp?.targetId) return false;
+      const target = ecs.getEntity(targetComp.targetId);
+      if (!target) return false;
+      const actualTarget = this.resolveGuardedTarget(target);
+      const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
+      const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
+      if (!targetHealth || !targetStats || targetHealth.current <= 0) return false;
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: 0.65 * stats.atk,
+        defense: targetStats.def,
+      });
+      const damage = trace.appliedAmount;
+      this.recordSkillEvent(player, skill.id, actualTarget);
+      if (damage > 0) {
+        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName,
+          skill: text('battle.log.skill.ashBind'),
+          target: targetName,
+          amount: damage,
+        }));
+        this.emitDamage(actualTarget, damage, 'damage');
+        combatStats.recordDamageDealt(player.id, damage);
+        combatStats.recordDamageReceived(actualTarget.id, damage);
+        this.applyOnHitEquipmentEffects(player, actualTarget, damage);
+      }
+      this.applyStatus(actualTarget, { type: 'stun', duration: 1.2 });
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      if (targetHealth.current <= 0) this.onEntityDefeated(actualTarget, player);
       return true;
     } else if (skill.id === 'blood_cleave') {
       const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
@@ -1537,6 +1616,30 @@ export class BattleSystem {
       combatStats.recordSkillUse(skill.id, 'player');
       if (targetHealth.current <= 0) this.onEntityDefeated(actualTarget, player);
       return true;
+    } else if (skill.id === 'frenzy_roar') {
+      this.applyStatus(player, { type: 'rallied', duration: 5 });
+      combatLog.add('skill', textf('battle.log.skillNamed', {
+        actor: playerName,
+        skill: text('battle.log.skill.frenzyRoar'),
+      }));
+      this.recordSkillEvent(player, skill.id, player);
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      return true;
+    } else if (skill.id === 'iron_gut') {
+      this.applyStatus(player, { type: 'shield', duration: 8, power: Math.max(18, Math.floor(stats.def * 5)) });
+      combatLog.add('skill', textf('battle.log.skillNamed', {
+        actor: playerName,
+        skill: text('battle.log.skill.ironGut'),
+      }));
+      this.recordSkillEvent(player, skill.id, player);
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      return true;
     } else if (skill.id === 'weakening_hex') {
       const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
       if (!targetComp?.targetId) return false;
@@ -1546,6 +1649,59 @@ export class BattleSystem {
       this.applyStatus(target, { type: 'weakened', duration: 5, power: 1 });
       combatLog.add('skill', textf('battle.log.weaken', { actor: playerName }));
       this.recordSkillEvent(player, skill.id, target);
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      return true;
+    } else if (skill.id === 'bone_spikes') {
+      const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
+      if (!targetComp?.targetId) return false;
+      const target = ecs.getEntity(targetComp.targetId);
+      if (!target) return false;
+      const actualTarget = this.resolveGuardedTarget(target);
+      const targetHealth = ecs.getComponent<HealthComponent>(actualTarget, 'health');
+      const targetStats = ecs.getComponent<StatsComponent>(actualTarget, 'stats');
+      if (!targetHealth || !targetStats || targetHealth.current <= 0) return false;
+      const trace = this.createDamageTrace(player, actualTarget, {
+        source: 'active_skill',
+        skillId: skill.id,
+        originalAmount: stats.atk,
+        defense: targetStats.def,
+      });
+      const damage = trace.appliedAmount;
+      this.recordSkillEvent(player, skill.id, actualTarget);
+      if (damage > 0) {
+        targetHealth.current = Math.max(0, targetHealth.current - damage);
+        const targetName = ecs.getComponent<NameComponent>(actualTarget, 'name')?.name || 'Unknown';
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName,
+          skill: text('battle.log.skill.boneSpikes'),
+          target: targetName,
+          amount: damage,
+        }));
+        this.emitDamage(actualTarget, damage, 'damage');
+        combatStats.recordDamageDealt(player.id, damage);
+        combatStats.recordDamageReceived(actualTarget.id, damage);
+        this.applyOnHitEquipmentEffects(player, actualTarget, damage);
+      }
+      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      skill.currentCd = skill.cooldown;
+      this.applySkillUseEquipmentEffects(player);
+      combatStats.recordSkillUse(skill.id, 'player');
+      if (targetHealth.current <= 0) this.onEntityDefeated(actualTarget, player);
+      return true;
+    } else if (skill.id === 'life_link') {
+      const ally = this.findLowestHpAlly(player, false, true);
+      if (!ally) return false;
+      this.applyStatus(ally, { type: 'shield', duration: 10, power: Math.max(14, Math.floor(stats.def * 4)) });
+      const allyName = ecs.getComponent<NameComponent>(ally, 'name')?.name || 'Unknown';
+      combatLog.add('skill', textf('battle.log.skillTarget', {
+        actor: playerName,
+        skill: text('battle.log.skill.lifeLink'),
+        target: allyName,
+      }));
+      this.recordSkillEvent(player, skill.id, ally);
       this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
