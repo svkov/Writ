@@ -90,6 +90,20 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
     await expect(page.locator('#battle-script-flow .flow-reject-note').filter({
       hasText: /есть действие выше рангом|базовая атака восстанавливается|несколько действий подходят/,
     }).first()).toBeVisible();
+
+    const flowSizing = await page.locator('#battle-script-flow').evaluate((flow) => {
+      const explanationEl = flow.querySelector<HTMLElement>('[data-flow-explanation="true"]');
+      const rejectedList = flow.querySelector<HTMLElement>('[data-flow-rejected-list]');
+      const rejectNotes = [...flow.querySelectorAll<HTMLElement>('.flow-reject-note')];
+      return {
+        explanationMinHeight: explanationEl ? window.getComputedStyle(explanationEl).minHeight : '',
+        rejectedListMinHeight: rejectedList ? window.getComputedStyle(rejectedList).minHeight : '',
+        rejectNoteMinHeights: rejectNotes.map(note => window.getComputedStyle(note).minHeight),
+      };
+    });
+    expect(flowSizing.explanationMinHeight).toBe('116px');
+    expect(flowSizing.rejectedListMinHeight).toBe('40px');
+    expect(flowSizing.rejectNoteMinHeights.every(height => height === '28px')).toBe(true);
   });
 
   test('new default script persists as v3 in existing script-library key across reload', async ({ page }) => {

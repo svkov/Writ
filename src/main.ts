@@ -37,7 +37,7 @@ import { analyticsTracker } from './analytics/track';
 import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
-import type { CharacterScriptInput } from './core/scriptEngine';
+import type { CharacterScript, CharacterScriptInput } from './core/scriptEngine';
 import { isVisualGalleryRoute, showVisualGalleryScreen } from './ui/visualGalleryScreen';
 import { showDialogue } from './ui/dialogueBox';
 import { showBattleStatsScreen } from './ui/battleStatsScreen';
@@ -97,6 +97,13 @@ function getAutomationLockReason(levelId: number): string {
     return textf('main.automationLock.mid', { hint: getHeroSelectionHintCopy() });
   }
   return textf('main.automationLock.final', { hint: getHeroSelectionHintCopy() });
+}
+
+function commitPlanningScript(charId: string, script: CharacterScript) {
+  if (planningPreviewActive) {
+    planningScripts.set(charId, script);
+  }
+  scriptLibrary.updateActiveRules(charId, script);
 }
 
 async function init() {
@@ -186,22 +193,32 @@ async function init() {
     uiManager.completeSpeedHotkeysLesson();
   };
 
+  const resumeAfterManualOverride = () => {
+    if (planningPreviewActive) return;
+    if (!scriptEngine.isRunning()) return;
+    if (uiManager.timeScale !== 0) return;
+    const saved = playerSettings.getBattleSpeed();
+    uiManager.setTimeScale(saved === 0 ? 1 : saved, false);
+  };
+
+  inputSystem.onManualActionExecuted = resumeAfterManualOverride;
+
   // Клик по слоту пассивного скилла (Фрея/Эйтан) — ручная активация
   uiManager.onPassiveSkillActivate = (entityId) => {
     if (planningPreviewActive) return;
-    battleSystem.activateEntitySkill(entityId);
+    if (battleSystem.activateEntitySkill(entityId)) resumeAfterManualOverride();
   };
 
   // Клик по активному слоту — запуск древесного/активного навыка выбранного героя
   uiManager.onActiveSkillActivate = (entityId, skillIndex) => {
     if (planningPreviewActive) return;
-    battleSystem.activateSkill(entityId, skillIndex);
+    if (battleSystem.activateSkill(entityId, skillIndex)) resumeAfterManualOverride();
   };
 
   // Клик по слоту базовой атаки (Лира) — ручная атака
   uiManager.onBasicAttack = (entityId) => {
     if (planningPreviewActive) return;
-    battleSystem.triggerBasicAttack(entityId);
+    if (battleSystem.triggerBasicAttack(entityId)) resumeAfterManualOverride();
   };
 
   // Клик по союзнику в вкладке E — то же что клик на поле
@@ -212,6 +229,9 @@ async function init() {
   nodeEditor.onCharacterSelected = (entityId) => {
     const charId = levelManager.getCharIdForEntity(entityId);
     if (charId) focusPartyMember(charId);
+  };
+  nodeEditor.onScriptChanged = (charId, script) => {
+    commitPlanningScript(charId, script);
   };
   combatLogPanel.init();
 
@@ -272,6 +292,7 @@ async function init() {
         updateScriptForChar: (charId, script) => {
           planningScripts = nodeEditor.getCharScripts();
           planningScripts.set(charId, script);
+          scriptLibrary.updateActiveRules(charId, script);
           nodeEditor.setCharScripts(planningScripts);
           focusPartyMember(charId);
         },
@@ -282,10 +303,13 @@ async function init() {
             initialSection: workshopOptions?.initialSection,
             initialCharId: workshopOptions?.initialCharId,
             enemyNames: getLevelEnemyNames(node.levelId),
+            automationUnlocked: planningAutomationUnlocked,
+            automationLockReason: planningAutomationLockReason,
             getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
             onScriptChanged: (charId, script) => {
               planningScripts = nodeEditor.getCharScripts();
               planningScripts.set(charId, script);
+              scriptLibrary.updateActiveRules(charId, script);
               nodeEditor.setCharScripts(planningScripts);
               focusPartyMember(charId);
             },
@@ -356,6 +380,7 @@ async function init() {
       updateScriptForChar: (charId, script) => {
         planningScripts = nodeEditor.getCharScripts();
         planningScripts.set(charId, script);
+        scriptLibrary.updateActiveRules(charId, script);
         nodeEditor.setCharScripts(planningScripts);
         focusPartyMember(charId);
       },
@@ -366,10 +391,13 @@ async function init() {
           initialSection: workshopOptions?.initialSection,
           initialCharId: workshopOptions?.initialCharId,
           enemyNames: getLevelEnemyNames(node.levelId),
+          automationUnlocked: planningAutomationUnlocked,
+          automationLockReason: planningAutomationLockReason,
           getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
           onScriptChanged: (charId, script) => {
             planningScripts = nodeEditor.getCharScripts();
             planningScripts.set(charId, script);
+            scriptLibrary.updateActiveRules(charId, script);
             nodeEditor.setCharScripts(planningScripts);
             focusPartyMember(charId);
           },
@@ -493,6 +521,9 @@ async function init() {
       currentParty = party;
       nodeEditor.setEnemyNames(getLevelEnemyNames(levelManager.currentLevel));
       nodeEditor.setParty(party);
+      if (planningScripts.size > 0) {
+        nodeEditor.setCharScripts(planningScripts);
+      }
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
       inputSystem.setBattleParty(party.map(member => member.entityId));

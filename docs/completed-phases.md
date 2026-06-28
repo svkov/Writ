@@ -6,6 +6,323 @@
 
 ---
 
+## Sprint 65 — Manual control role after automation
+
+**Тема:** после открытия автоматизации scripts остаются управлением по
+умолчанию, а manual становится паузным перехватом/проверкой одного действия
+активного героя.
+
+- [x] **Manual override affordance** — paused auto-battle показывает короткую
+  подсказку "Ручной перехват" рядом с action bar.
+- [x] **One-action override** — hotkeys/click actions активного героя
+  выполняют ручное действие, помечают бой как manual input and resume scripts.
+- [x] **First auto-win accounting** — victory after manual override does not
+  trigger first-auto-win celebration and result summary explains why.
+- [x] **Non-main hero coverage** — manual override works through active entity
+  selection for a secondary hero using physical `e.code` hotkeys.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/manual-control-role-after-automation.md](design/reference/manual-control-role-after-automation.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 65
+
+- [x] После открытия автоматизации скрипты остаются управлением по умолчанию.
+- [x] Игрок может поставить бой на паузу, перехватить одного героя, сделать
+  действие and return control to scripts.
+- [x] Manual override prevents first-auto-win celebration for that run.
+- [x] Manual controls work for non-main heroes using `e.code`.
+
+**Проверки:** `npm test -- src/tests/firstAutoWin.test.ts` PASS ·
+`npm run build` PASS · fresh Vite
+`npm run test:e2e -- src/tests/e2e/manual-control-role-after-automation.spec.ts`
+2/2 PASS. Full lint/pre-commit results live in the sprint commit report.
+
+**Ручная feel-проверка:** после unlock automation спросить игрока, когда он бы
+взял управление руками. Целевой ответ: проверить новый навык или спасти момент,
+а не "игра всё ещё ждёт микроконтроль".
+
+---
+
+## Sprint 70 — Chapter 2 hero depth-5 data slice
+
+**Тема:** после Sprint 69 Lyra vertical slice довести Зару, Кайоса and Грима до
+depth 5 using the shared Progression/Automation/Battle contracts.
+
+- [x] **Зара** — ветки `embers`, `venom`, `zara_control` доведены до depth 5,
+  with burning/poisoned conditions and `decay_bolt`/`ash_bind` action facts.
+- [x] **Кайос** — ветки `rage`, `feral`, `kaios_stalwart` доведены до depth 5,
+  including low-HP `blood_cleave` behavior and capstone materialization.
+- [x] **Грим** — ветки `grave`, `bone`, `grim_bond` доведены до depth 5,
+  including weakened/summon/link action and condition facts.
+- [x] **Shared contracts** — new Chapter 2 unlocks go through
+  `SKILL_UNLOCK_KEYS`, ScriptEngine availability and BattleSystem skills, not
+  Workshop-local catalogs.
+- [x] **Scope control** — Chapter 1 parity, broad balance polish and
+  `Возвышение ветки` remain Sprint 71/72.
+
+### Тест-кейсы Sprint 70
+
+- [x] Old/cross-hero Chapter 2 unlocked node ids normalize without silent loss.
+- [x] Зара/Кайос/Грим depth-5 prerequisites block skipping depth 3/4.
+- [x] Chapter 2 ★ nodes expose active skills/status conditions only from
+  profile state.
+- [x] New active skills materialize and execute in battle tests.
+- [x] Workshop/prep E2E sees Zara depth-5 branch facts and unlocked
+  action/condition options.
+
+**Проверки:** `npm test -- src/tests/skillTree.test.ts src/tests/scriptEngine.test.ts src/tests/battleSystem.test.ts src/tests/levelManager.test.ts`
+PASS · `npm run build` PASS · fresh Vite
+`npm run test:e2e -- src/tests/e2e/progression-vertical.spec.ts` 3/3 PASS.
+Full lint/pre-commit results live in the sprint commit report.
+
+**Ручная feel-проверка:** дать игроку Зару/Кайоса/Грима с ограниченными очками
+и спросить, какую ветку он берёт раньше и почему. Здоровый ответ должен
+ссылаться на стиль/новый script action, not "просто купил всё доступное".
+
+---
+
+## Sprint 74 — Map side-route content and comeback regression
+
+**Тема:** расширить Sprint 73 map boundary одним узким Chapter 2 side route
+without new progression economy, save key or second map/reward owner.
+
+- [x] **Second side route** — `side3` / "Кузня разлома" unlocks after `s6`
+  and links to the `s7` shield wall.
+- [x] **Route metadata** — `lessonTag`, `comebackTargetNodeIds` and
+  `rewardLink` live in `worldMapCatalog.ts`, while `WorldMapManager` remains
+  state/persistence owner.
+- [x] **Comeback hints** — defeat on `s7` can point to "Кузня разлома";
+  victory on `side3` points back to "Вулканический пролом".
+- [x] **No-grind guardrail** — story spine remains reachable without completing
+  side routes or repeating the same node.
+- [x] **Док-гигиена** — follow-up design doc перенесён в
+  [reference/map-side-route-content-comeback-regression.md](design/reference/map-side-route-content-comeback-regression.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 74
+
+- [x] `side3` has stable lesson/reward/comeback metadata.
+- [x] Comeback candidate for `s7` is optional and retry stays available.
+- [x] Side-route victory returns the player to the linked main node.
+- [x] Chapter 1 remains linear and Chapter 2 story spine does not require
+  completing side routes.
+- [x] Old world-map saves without `side3` state remain compatible.
+
+**Проверки:** `npm test -- src/tests/worldMap.test.ts src/tests/levelManager.test.ts`
+PASS · `npm run build` PASS · fresh Vite
+`npm run test:e2e -- src/tests/e2e/map-branching-comeback.spec.ts` 3/3 PASS.
+Full lint/pre-commit results live in the sprint commit report.
+
+**Ручная feel-проверка:** после поражения на "Вулканический пролом" игрок
+должен назвать "Кузня разлома" как альтернативный путь к инструменту против
+щитов, а не как обязательный фарм.
+
+---
+
+## Sprint 69 — Progression architecture + Lyra vertical slice
+
+**Тема:** заложить versioned Progression/Profile schema для depth-5 деревьев и
+доказать вертикальный срез на Лире без broad Chapter 2 data entry.
+
+- [x] **Depth schema** — `SkillNode.depth`, `cost.skillPoints` and
+  `prerequisiteId` добавлены в Progression catalog, `canUnlock` работает по
+  prerequisite chain.
+- [x] **Save migration** — `normalizeUnlockedNodes()` сохраняет canonical old
+  ids and moves unknown old ids into `orphanedUnlockedNodes` instead of silently
+  dropping them.
+- [x] **Lyra catalog** — ветки `accuracy`, `volley`, `shadow` доведены до
+  depth 5 with stable ids from `hero-progression-depth`.
+- [x] **Automation/Battle wiring** — `piercing_shot`, `pinning_shot` and
+  `enemy_hp_below_35` consume shared Progression/Automation contracts; no
+  Workshop-local action catalog added.
+- [x] **Docs** — `hero-progression-depth` remains active for Sprint 70+ and now
+  records Sprint 69 delivery status.
+
+### Тест-кейсы Sprint 69
+
+- [x] Old saves with canonical/unknown `unlockedNodes` migrate without silent id loss.
+- [x] Лира depth-5 prerequisites block skipping depth 3/4.
+- [x] `enemy_hp_below_35` and new Lyra active skills appear only from profile state.
+- [x] `piercing_shot` and `pinning_shot` materialize in battle and execute.
+- [x] Workshop shows Lyra depth-5 schema, shared action facts and passive
+  attributes without raw ids.
+- [x] Prep context sees unlocked 35% condition and Lyra active skill facts.
+
+**Проверки:** `npm test` PASS · `npm run build` PASS · targeted
+`npm run test:e2e -- --grep "Sprint 69 progression vertical slice"` PASS.
+Full lint/e2e results live in the sprint commit report.
+
+**Remaining Sprint 70+:** Зара/Кайос/Грим depth-5 data, Фрея/Эйтан parity,
+Lyra balance polish and branch ascension/Essence sink runtime.
+
+---
+
+## Sprint 64 — Battle flow readability follow-up
+
+**Тема:** бой стал спокойнее читать как flow автоматизации: правый script flow
+остаётся отдельным surface от text combat log, flow rows не прыгают от reasons,
+цель отмечается одним marker, а speed tutorial ставит бой на паузу перед
+подсказкой.
+
+- [x] **Два log roles** — text combat log слева снизу сворачивается/разворачивается
+  независимо от always-visible right-side script flow.
+- [x] **Stable script flow** — explanation/reject areas reserve height and use
+  plain Russian fallback labels without raw rule ids.
+- [x] **Single target marker** — renderer leaves one corner-bracket target marker
+  instead of competing ring + rectangle states; target priority semantics не
+  менялись.
+- [x] **Speed tutorial pause** — L3 speed hotkeys lesson pauses battle before
+  showing copy; resume stays explicit through existing controls.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/battle-flow-readability-followup.md](design/reference/battle-flow-readability-followup.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 64
+
+- [x] Right-side script flow виден во время боя независимо от text combat log.
+- [x] Text combat log слева снизу можно свернуть/развернуть.
+- [x] Flow rows keep stable height when reasons/reject notes update.
+- [x] Target marker is single, stable and visually distinct from active hero and hover.
+- [x] Speed tutorial pauses battle before showing copy.
+- [x] Player-facing reasons use plain Russian and no technical ids.
+
+**Проверки:** `npm test` 404/404 PASS · `npm run build` PASS ·
+`npm run lint:docs` PASS · `npm run lint:exports` PASS ·
+`npm run lint:process` PASS · relevant e2e
+`Combat log|Debug indicators|Sprint 49|Sprint 53|target priority|Sprint 56 text copy`
+19/19 PASS with Playwright-managed Vite. Full `npm run test:e2e` attempted:
+96/135 PASS, 39 old cross-flow failures/flakes outside Sprint 64 touched surface;
+see sprint report friction.
+
+**Ручная feel-проверка:** глазами подтвердить, что один corner target marker,
+reserved flow rows and pause tutorial воспринимаются как спокойный live-debugger,
+а не как сухой лог или визуальный шум.
+
+---
+
+## Sprint 73 — Map graph architecture + optional branch vertical slice
+
+**Тема:** карта получила чистый graph/catalog boundary и один вертикальный
+optional route в Главе 2 без обязательного гринда или нового save key.
+
+- [x] **Graph/catalog split** — `src/core/worldMapCatalog.ts` владеет node ids,
+  unlock parents, main/side placement and route metadata; `WorldMapManager`
+  остался state/persistence facade over `automate_rpg_worldmap_v1`.
+- [x] **Chapter 2 side route slice** — `side2` получил
+  `lessonTag`, `comebackTargetNodeIds` and `rewardLink`; defeat на связанном
+  main node может предложить route, но retry остаётся primary action.
+- [x] **Comeback flow** — победа на side route добавляет result next-step назад
+  к linked main node, а map UI показывает stable hooks/marker.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/map-branching-comeback-routes.md](design/reference/map-branching-comeback-routes.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 73
+
+- [x] Unique node ids, existing unlock parents, existing comeback targets.
+- [x] Chapter 1 main path remains linear before Chapter 2 branch content.
+- [x] Chapter 2 story spine reaches `s8` without completing `side2` or repeated farm.
+- [x] Old world-map saves without `side2` state remain compatible.
+- [x] Defeat on linked main wall suggests `side2` without blocking retry.
+- [x] Side-route victory points back to linked main node.
+- [x] Map UI exposes stable route/comeback hooks.
+
+**Проверки:** `npm test` 410/410 PASS · `npm run build` PASS ·
+`npm run lint:docs` PASS · `npm run lint:exports` PASS ·
+`npm run lint:process` PASS · targeted fresh Vite
+`npm run test:e2e -- src/tests/e2e/map-branching-comeback.spec.ts` 2/2 PASS.
+Full `npm run test:e2e` на fresh Vite не зелёный в этом окружении:
+90/136 PASS, 46 FAIL; часть падений `ERR_CONNECTION_REFUSED` после SIGTERM
+Vite, остальные в legacy arena/workshop/post-battle specs вне Sprint 73 scope.
+
+**Ручная feel-проверка:** проиграть `Пещера эха`, спросить игрока "куда пойдёшь
+дальше и почему"; здоровый ответ должен назвать `Затонувший алтарь` как
+альтернативу/инструмент, а не повторный фарм того же боя.
+
+---
+
+## Sprint 66 — Post-battle reward slideshow
+
+**Тема:** победа стала пошаговой наградной сценой: рост пати, трофей/выбор и
+итоговый следующий шаг живут в одном result overlay без старого dense summary
+как первого впечатления.
+
+- [x] **Reward slides** — `postBattleOverlay` показывает outcome title отдельно
+  от slide title and keeps order `growth -> loot/choice -> summary`.
+- [x] **Keyboard policy** — ранний `Space`/`Enter` ускоряет critical animation,
+  но не закрывает reward flow до просмотра XP/trophy slides.
+- [x] **Legacy compatibility** — старые result/replay/loot paths, trophy choice,
+  first-auto-win and Chapter smoke flows use the same overlay contract.
+- [x] **E2E harness cleanup** — старый locked mark copy expectation обновлён под
+  player-facing label, а target-priority debug assertion больше не зависит от
+  race on `selectedAction`.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/post-battle-reward-slideshow.md](design/reference/post-battle-reward-slideshow.md)
+  с `Исход`.
+
+### Тест-кейсы Sprint 66
+
+- [x] Победа сначала показывает рост пати с портретами/силуэтами.
+- [x] XP полоски достаточно медленные для чтения and can be accelerated.
+- [x] Одиночный трофей показывается как полученный предмет без fake-choice.
+- [x] Карточка трофея показывает rarity/class-role fit.
+- [x] Итоговый слайд показывает задачи, короткую статистику and primary CTA.
+- [x] Подробная статистика остаётся secondary action and does not replace reward slides.
+- [x] `Space`/`Enter` не закрывает flow до просмотра critical reward slides.
+
+**Проверки:** `npm test` PASS · `npm run build` PASS · `npm run test:e2e`
+131/131 PASS on fresh Vite · pre-commit PASS.
+
+**Ручная feel-проверка:** глазами подтвердить, что 900ms XP animation, trophy
+card and final CTA ощущаются как наградная сцена, а не как лишняя задержка.
+
+---
+
+## Sprint 63 — editor-surface-contract
+
+**Тема:** единый embeddable editor surface contract между Workshop и arena prep:
+pre-unlock Workshop не раскрывает editable IF/THEN editor, а unlocked Workshop и
+prep пишут один active script preset с одинаковыми analyzer/quick-fix controls.
+
+- [x] **Surface contract** — добавлен `src/ui/scriptEditorSurface.ts`: lock/read-only
+  snapshot, normalized `CharacterScript` read/commit and immediate canonical
+  active-preset persistence.
+- [x] **Workshop lock gate** — вкладка `Скрипт` видима до automation unlock, но
+  открывает locked explanation state без `.rule-row`, priority controls or add-rule.
+- [x] **Prep/Workshop round-trip** — `nodeEditor.onScriptChanged` сохраняет prep
+  edits сразу в `scriptLibrary`, Workshop edits update prep session and the same
+  `automate_rpg_script_library_v1` active preset.
+- [x] **Process guardrail** — `lint:process` reports new editable
+  condition/action/priority controls outside the allowed shared editor surface
+  modules.
+- [x] **Док-гигиена 63** — design-doc перенесён в
+  [reference/editor-surface-contract.md](design/reference/editor-surface-contract.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 63
+
+- [x] До unlock automation Мастерская не открывает полноценный `Скрипт` editor.
+- [x] Locked state в Мастерской не использует технические ids и объясняет, что
+      automation откроется по прогрессии.
+- [x] После unlock вкладка `Скрипт` в Мастерской открывает editor выбранного
+      героя через shared controls.
+- [x] Изменение priority/rule в Workshop видно в prep после перехода к бою.
+- [x] Изменение priority/rule в prep видно в Workshop после возврата.
+- [x] Analyzer warning + quick-fix отображаются одинаково в Workshop и prep.
+- [x] Нельзя добавить local condition/action/priority controls вне shared
+      contract без тестового/линтерного сигнала.
+
+**Проверки:** `npm test` 404/404 PASS · `npm run build` PASS ·
+`npm run lint:process` PASS · `npm run lint:exports` PASS · fresh Vite
+`http://localhost:5173/` · `npm run test:e2e -- --grep "Sprint 63|Герой показывает все действия"` 4/4 PASS.
+
+**Ручной playtest:** открыть Мастерскую до unlock и проверить, воспринимается ли
+locked `Скрипт` tab как будущая возможность, а не баг; после unlock изменить
+правило в Мастерской, перейти в prep и подтвердить, что это тот же скрипт.
+
+→ [reference/editor-surface-contract.md](design/reference/editor-surface-contract.md)
+---
+
 ## Sprint 58-61 — Codebase audit follow-up closeout
 
 **Тема:** закрыть старую рабочую доску после аудита 2026-06-27 и освободить
@@ -25,7 +342,7 @@ Sprint 58-60 считаются уже реализованными/не тре�
   prep imports с owner/reason/migration notes.
 - [x] **Sprint 61: Level/session orchestration slice** — не запускался как
   самостоятельная разработка; scope не потерян, а перенесён в
-  [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md)
+  [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md)
   and будущий graph/catalog boundary. Кодовый старт только после отдельного
   architect gate.
 - [x] **Active board cleanup** — `active-sprint.md` больше не держит 58-61 как

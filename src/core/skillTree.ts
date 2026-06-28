@@ -1,5 +1,5 @@
 import { StatusEffect } from './components';
-import { CharacterState, roster } from './roster';
+import type { CharacterState } from './roster';
 import { text, textf } from '../content/texts';
 
 export interface SkillNodeBonus {
@@ -7,6 +7,10 @@ export interface SkillNodeBonus {
   atk?: number;
   def?: number;
   cd?: number; // negative = reduce cooldown
+}
+
+export interface SkillNodeCost {
+  skillPoints: number;
 }
 
 export interface UnlockedSkillDef {
@@ -21,7 +25,10 @@ export interface SkillNode {
   id: string;
   name: string;
   description: string;
-  tier: number; // 1 or 2
+  tier: number; // legacy UI label; depth is the progression source of truth
+  depth: number;
+  cost: SkillNodeCost;
+  prerequisiteId?: string;
   branch: string;
   bonus: SkillNodeBonus;
   grantsSkill?: UnlockedSkillDef;
@@ -41,9 +48,45 @@ export interface CharacterSkillTree {
   branches: SkillBranch[];
 }
 
+type SkillNodeInput = Omit<SkillNode, 'depth' | 'cost' | 'prerequisiteId'> & {
+  depth?: number;
+  cost?: SkillNodeCost;
+  prerequisiteId?: string;
+};
+
+interface SkillBranchInput {
+  id: string;
+  name: string;
+  nodes: SkillNodeInput[];
+}
+
+interface CharacterSkillTreeInput {
+  charId: string;
+  branches: SkillBranchInput[];
+}
+
 export const SKILL_UNLOCK_KEYS = {
   archerMarkedCondition: 'condition:marked',
   archerShrapnelAction: 'action:shrapnel',
+  archerPiercingShotAction: 'action:piercing_shot',
+  archerEnemyHpBelow35Condition: 'condition:enemy_hp_below_35',
+  archerEnemyHasNoMarkCondition: 'condition:enemy_has_no_mark',
+  archerPinningShotAction: 'action:pinning_shot',
+  zaraBurningEnemyCondition: 'condition:burning_enemy',
+  zaraPoisonedEnemyCondition: 'condition:poisoned_enemy',
+  zaraDecayBoltAction: 'action:decay_bolt',
+  zaraAshBindAction: 'action:ash_bind',
+  kaiosSelfHpBelow50Condition: 'condition:self_hp_below_50',
+  kaiosFrenzyRoarAction: 'action:frenzy_roar',
+  kaiosSelfRalliedCondition: 'condition:self_rallied',
+  kaiosIronGutAction: 'action:iron_gut',
+  kaiosSelfHasShieldCondition: 'condition:self_has_shield',
+  grimEnemyWeakenedCondition: 'condition:enemy_weakened',
+  grimWeakeningHexAction: 'action:weakening_hex',
+  grimSummonAliveCondition: 'condition:summon_alive',
+  grimBoneSpikesAction: 'action:bone_spikes',
+  grimLifeLinkAction: 'action:life_link',
+  grimLinkedAllyCondition: 'condition:linked_ally',
   healerShieldCondition: 'condition:shielded_ally',
   healerRegenerationCondition: 'condition:regeneration',
   paladinRalliedCondition: 'condition:rallied',
@@ -52,6 +95,16 @@ export const SKILL_UNLOCK_KEYS = {
 
 const CONDITION_UNLOCK_LABELS: Record<string, string> = {
   [SKILL_UNLOCK_KEYS.archerMarkedCondition]: text('skilltree.condition.marked'),
+  [SKILL_UNLOCK_KEYS.archerEnemyHpBelow35Condition]: text('skilltree.condition.enemyHpBelow35'),
+  [SKILL_UNLOCK_KEYS.archerEnemyHasNoMarkCondition]: text('skilltree.condition.enemyHasNoMark'),
+  [SKILL_UNLOCK_KEYS.zaraBurningEnemyCondition]: text('skilltree.condition.burningEnemy'),
+  [SKILL_UNLOCK_KEYS.zaraPoisonedEnemyCondition]: text('skilltree.condition.poisonedEnemy'),
+  [SKILL_UNLOCK_KEYS.kaiosSelfHpBelow50Condition]: text('skilltree.condition.selfHpBelow50'),
+  [SKILL_UNLOCK_KEYS.kaiosSelfRalliedCondition]: text('skilltree.condition.selfRallied'),
+  [SKILL_UNLOCK_KEYS.kaiosSelfHasShieldCondition]: text('skilltree.condition.selfHasShield'),
+  [SKILL_UNLOCK_KEYS.grimEnemyWeakenedCondition]: text('skilltree.condition.enemyWeakened'),
+  [SKILL_UNLOCK_KEYS.grimSummonAliveCondition]: text('skilltree.condition.summonAlive'),
+  [SKILL_UNLOCK_KEYS.grimLinkedAllyCondition]: text('skilltree.condition.linkedAlly'),
   [SKILL_UNLOCK_KEYS.healerShieldCondition]: text('skilltree.condition.shieldedAlly'),
   [SKILL_UNLOCK_KEYS.healerRegenerationCondition]: text('skilltree.condition.regeneration'),
   [SKILL_UNLOCK_KEYS.paladinRalliedCondition]: text('skilltree.condition.rallied'),
@@ -68,7 +121,22 @@ const STATUS_LABELS: Record<StatusEffect, string> = {
   weakened: text('status.weakened.label'),
 };
 
-const TREES: CharacterSkillTree[] = [
+function withProgressionSchema(trees: CharacterSkillTreeInput[]): CharacterSkillTree[] {
+  return trees.map(tree => ({
+    ...tree,
+    branches: tree.branches.map(branch => ({
+      ...branch,
+      nodes: branch.nodes.map((node, index) => ({
+        ...node,
+        depth: node.depth ?? node.tier ?? index + 1,
+        cost: node.cost ?? { skillPoints: 1 },
+        prerequisiteId: node.prerequisiteId ?? (index > 0 ? branch.nodes[index - 1]?.id : undefined),
+      })),
+    })),
+  }));
+}
+
+const TREES: CharacterSkillTree[] = withProgressionSchema([
   {
     charId: 'archer',
     branches: [
@@ -77,6 +145,39 @@ const TREES: CharacterSkillTree[] = [
         nodes: [
           { id: 'archer_accuracy_1', name: 'Острый глаз',         description: textf('stat.bonus.damage', { amount: 2 }),        tier: 1, branch: 'accuracy', bonus: { atk: 2 } },
           { id: 'archer_accuracy_2', name: 'Снайперский прицел',  description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'accuracy', bonus: { cd: -0.2 } },
+          {
+            id: 'archer_accuracy_3',
+            name: 'Пронзающий выстрел',
+            description: '★ Удар по текущей цели игнорирует часть защиты',
+            tier: 3,
+            branch: 'accuracy',
+            bonus: {},
+            grantsSkill: {
+              id: 'piercing_shot',
+              name: text('skill.piercing_shot.name'),
+              icon: '🎯',
+              cooldown: 8,
+              description: text('skill.piercing_shot.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.archerPiercingShotAction,
+          },
+          {
+            id: 'archer_accuracy_4',
+            name: 'Прицел добивания',
+            description: 'Открывает условие "враг ранен"',
+            tier: 4,
+            branch: 'accuracy',
+            bonus: { atk: 2 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.archerEnemyHpBelow35Condition,
+          },
+          {
+            id: 'archer_accuracy_5',
+            name: 'Глаз охотника',
+            description: 'Пронзающий выстрел быстрее добивает раненую цель',
+            tier: 5,
+            branch: 'accuracy',
+            bonus: {},
+          },
         ],
       },
       {
@@ -98,6 +199,24 @@ const TREES: CharacterSkillTree[] = [
               description: text('skill.shrapnel.desc'),
             },
             unlocksAction: SKILL_UNLOCK_KEYS.archerShrapnelAction,
+          },
+          {
+            id: 'archer_volley_3',
+            name: 'Пристрелка залпом',
+            description: 'Залп помечает основную цель для команды',
+            tier: 3,
+            branch: 'volley',
+            bonus: {},
+            appliesStatus: 'marked',
+          },
+          { id: 'archer_volley_4', name: 'Быстрый перезаряд', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'volley', bonus: { cd: -0.2 } },
+          {
+            id: 'archer_volley_5',
+            name: 'Каскад осколков',
+            description: 'Осколки цепляют отмеченные цели разлётом',
+            tier: 5,
+            branch: 'volley',
+            bonus: {},
           },
         ],
       },
@@ -121,6 +240,40 @@ const TREES: CharacterSkillTree[] = [
             },
             unlocksCondition: SKILL_UNLOCK_KEYS.archerMarkedCondition,
             appliesStatus: 'marked',
+          },
+          {
+            id: 'archer_shadow_3',
+            name: 'Смена позиции',
+            description: 'Можно искать цель без метки',
+            tier: 3,
+            branch: 'shadow',
+            bonus: { cd: -0.1 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.archerEnemyHasNoMarkCondition,
+          },
+          {
+            id: 'archer_shadow_4',
+            name: 'Прижать',
+            description: '★ Коротко оглушает опасного врага',
+            tier: 4,
+            branch: 'shadow',
+            bonus: {},
+            grantsSkill: {
+              id: 'pinning_shot',
+              name: text('skill.pinning_shot.name'),
+              icon: '📌',
+              cooldown: 9,
+              description: text('skill.pinning_shot.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.archerPinningShotAction,
+            appliesStatus: 'stun',
+          },
+          {
+            id: 'archer_shadow_5',
+            name: 'Теневая охота',
+            description: 'Атаки по отмеченной цели ускоряют контроль',
+            tier: 5,
+            branch: 'shadow',
+            bonus: {},
           },
         ],
       },
@@ -257,6 +410,24 @@ const TREES: CharacterSkillTree[] = [
             },
             appliesStatus: 'burn',
           },
+          {
+            id: 'zara_embers_3',
+            name: 'Горящая цель',
+            description: 'Открывает условие от горения',
+            tier: 3,
+            branch: 'embers',
+            bonus: {},
+            unlocksCondition: SKILL_UNLOCK_KEYS.zaraBurningEnemyCondition,
+          },
+          { id: 'zara_embers_4', name: 'Долгое пламя', description: 'Пламя держится дольше; -0.2с КД атаки', tier: 4, branch: 'embers', bonus: { cd: -0.2 }, appliesStatus: 'burn' },
+          {
+            id: 'zara_embers_5',
+            name: 'Пожар',
+            description: 'Огненный ливень сильнее бьёт уже горящих врагов',
+            tier: 5,
+            branch: 'embers',
+            bonus: {},
+          },
         ],
       },
       {
@@ -264,6 +435,66 @@ const TREES: CharacterSkillTree[] = [
         nodes: [
           { id: 'zara_venom_1', name: 'Токсичный шлейф', description: textf('stat.bonus.health', { amount: 15 }), tier: 1, branch: 'venom', bonus: { hp: 15 } },
           { id: 'zara_venom_2', name: 'Терпкая магия', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'venom', bonus: { cd: -0.2 } },
+          {
+            id: 'zara_venom_3',
+            name: 'Тленный болт',
+            description: '★ Яд для долгой драки',
+            tier: 3,
+            branch: 'venom',
+            bonus: {},
+            grantsSkill: {
+              id: 'decay_bolt',
+              name: text('skill.decay_bolt.name'),
+              icon: '🧪',
+              cooldown: 7,
+              description: text('skill.decay_bolt.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.zaraDecayBoltAction,
+            appliesStatus: 'poison',
+          },
+          {
+            id: 'zara_venom_4',
+            name: 'Тление',
+            description: 'Можно ловить отравленную цель',
+            tier: 4,
+            branch: 'venom',
+            bonus: { atk: 2 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.zaraPoisonedEnemyCondition,
+          },
+          {
+            id: 'zara_venom_5',
+            name: 'Нарастающий тлен',
+            description: 'Яд опасен в затяжном бою',
+            tier: 5,
+            branch: 'venom',
+            bonus: {},
+          },
+        ],
+      },
+      {
+        id: 'zara_control', name: text('skilltree.branch.zaraControl'),
+        nodes: [
+          { id: 'zara_control_1', name: 'Пепельный заслон', description: textf('stat.bonus.defense', { amount: 2 }), tier: 1, branch: 'zara_control', bonus: { def: 2 } },
+          {
+            id: 'zara_control_2',
+            name: 'Пепельные путы',
+            description: '★ Коротко остановить врага',
+            tier: 2,
+            branch: 'zara_control',
+            bonus: {},
+            grantsSkill: {
+              id: 'ash_bind',
+              name: text('skill.ash_bind.name'),
+              icon: '🌋',
+              cooldown: 9,
+              description: text('skill.ash_bind.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.zaraAshBindAction,
+            appliesStatus: 'stun',
+          },
+          { id: 'zara_control_3', name: 'Сорвать ритуал', description: 'Цель для контроля призывателя', tier: 3, branch: 'zara_control', bonus: { hp: 10 } },
+          { id: 'zara_control_4', name: 'Пепельный перенос', description: 'Контроль переносит статус', tier: 4, branch: 'zara_control', bonus: {} },
+          { id: 'zara_control_5', name: 'Воля пепла', description: 'Первый контроль сильной цели короче, но надёжнее', tier: 5, branch: 'zara_control', bonus: {} },
         ],
       },
     ],
@@ -290,6 +521,24 @@ const TREES: CharacterSkillTree[] = [
               description: text('skill.blood_cleave.desc'),
             },
           },
+          {
+            id: 'kaios_rage_3',
+            name: 'Берсерк',
+            description: 'Использовать разлом на низком HP',
+            tier: 3,
+            branch: 'rage',
+            bonus: {},
+            unlocksCondition: SKILL_UNLOCK_KEYS.kaiosSelfHpBelow50Condition,
+          },
+          { id: 'kaios_rage_4', name: 'Ярость дороже защиты', description: 'Больше урона, больше риска', tier: 4, branch: 'rage', bonus: { atk: 3 } },
+          {
+            id: 'kaios_rage_5',
+            name: 'Красная черта',
+            description: 'Риск даёт второй разлом',
+            tier: 5,
+            branch: 'rage',
+            bonus: {},
+          },
         ],
       },
       {
@@ -297,6 +546,67 @@ const TREES: CharacterSkillTree[] = [
         nodes: [
           { id: 'kaios_feral_1', name: 'Срыв тормозов', description: textf('stat.bonus.health', { amount: 20 }), tier: 1, branch: 'feral', bonus: { hp: 20 } },
           { id: 'kaios_feral_2', name: 'Шрам к шраму', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'feral', bonus: { cd: -0.2 } },
+          {
+            id: 'kaios_feral_3',
+            name: 'Рёв ярости',
+            description: '★ Ускорить собственный натиск',
+            tier: 3,
+            branch: 'feral',
+            bonus: {},
+            grantsSkill: {
+              id: 'frenzy_roar',
+              name: text('skill.frenzy_roar.name'),
+              icon: '🪓',
+              cooldown: 8,
+              description: text('skill.frenzy_roar.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.kaiosFrenzyRoarAction,
+            appliesStatus: 'rallied',
+          },
+          {
+            id: 'kaios_feral_4',
+            name: 'Срыв тормозов',
+            description: 'Скрипт видит разгон Кайоса',
+            tier: 4,
+            branch: 'feral',
+            bonus: { atk: 2 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.kaiosSelfRalliedCondition,
+          },
+          { id: 'kaios_feral_5', name: 'Дикая серия', description: 'Темп превращается в выживание', tier: 5, branch: 'feral', bonus: {} },
+        ],
+      },
+      {
+        id: 'kaios_stalwart', name: text('skilltree.branch.kaiosStalwart'),
+        nodes: [
+          { id: 'kaios_stalwart_1', name: 'Стальная стойка', description: textf('stat.bonus.defense', { amount: 4 }), tier: 1, branch: 'kaios_stalwart', bonus: { def: 4 } },
+          { id: 'kaios_stalwart_2', name: 'Тяжёлая кровь', description: textf('stat.bonus.health', { amount: 25 }), tier: 2, branch: 'kaios_stalwart', bonus: { hp: 25 } },
+          {
+            id: 'kaios_stalwart_3',
+            name: 'Железная выдержка',
+            description: '★ Пережить входящий удар',
+            tier: 3,
+            branch: 'kaios_stalwart',
+            bonus: {},
+            grantsSkill: {
+              id: 'iron_gut',
+              name: text('skill.iron_gut.name'),
+              icon: '🛡️',
+              cooldown: 10,
+              description: text('skill.iron_gut.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.kaiosIronGutAction,
+            appliesStatus: 'shield',
+          },
+          {
+            id: 'kaios_stalwart_4',
+            name: 'Держать строй',
+            description: 'Скрипт видит личный щит',
+            tier: 4,
+            branch: 'kaios_stalwart',
+            bonus: { def: 3 },
+            unlocksCondition: SKILL_UNLOCK_KEYS.kaiosSelfHasShieldCondition,
+          },
+          { id: 'kaios_stalwart_5', name: 'Несломленный', description: 'Удар по щиту заводит Кайоса', tier: 5, branch: 'kaios_stalwart', bonus: {} },
         ],
       },
     ],
@@ -324,6 +634,18 @@ const TREES: CharacterSkillTree[] = [
             },
             appliesStatus: 'weakened',
           },
+          {
+            id: 'grim_grave_3',
+            name: 'Цель под порчей',
+            description: 'Скрипт видит ослабление',
+            tier: 3,
+            branch: 'grave',
+            bonus: {},
+            unlocksCondition: SKILL_UNLOCK_KEYS.grimEnemyWeakenedCondition,
+            unlocksAction: SKILL_UNLOCK_KEYS.grimWeakeningHexAction,
+          },
+          { id: 'grim_grave_4', name: 'Долгая печать', description: 'Печать держится дольше; -0.2с КД атаки', tier: 4, branch: 'grave', bonus: { cd: -0.2 } },
+          { id: 'grim_grave_5', name: 'Могильный приговор', description: 'Слуги добивают ослабленных', tier: 5, branch: 'grave', bonus: {} },
         ],
       },
       {
@@ -331,15 +653,86 @@ const TREES: CharacterSkillTree[] = [
         nodes: [
           { id: 'grim_bone_1', name: 'Жуткий хор', description: textf('stat.bonus.damage', { amount: 2 }), tier: 1, branch: 'bone', bonus: { atk: 2 } },
           { id: 'grim_bone_2', name: 'Стойкий слуга', description: textf('stat.bonus.health', { amount: 25 }), tier: 2, branch: 'bone', bonus: { hp: 25 } },
+          {
+            id: 'grim_bone_3',
+            name: 'Костяной дозор',
+            description: '★ Скрипт видит живого стража',
+            tier: 3,
+            branch: 'bone',
+            bonus: {},
+            unlocksCondition: SKILL_UNLOCK_KEYS.grimSummonAliveCondition,
+          },
+          {
+            id: 'grim_bone_4',
+            name: 'Костяные шипы',
+            description: 'Страж отвечает уроном',
+            tier: 4,
+            branch: 'bone',
+            bonus: {},
+            grantsSkill: {
+              id: 'bone_spikes',
+              name: text('skill.bone_spikes.name'),
+              icon: '🦴',
+              cooldown: 8,
+              description: text('skill.bone_spikes.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.grimBoneSpikesAction,
+          },
+          { id: 'grim_bone_5', name: 'Панцирь стража', description: 'Первый слуга начинает со щитом', tier: 5, branch: 'bone', bonus: {} },
+        ],
+      },
+      {
+        id: 'grim_bond', name: text('skilltree.branch.grimBond'),
+        nodes: [
+          { id: 'grim_bond_1', name: 'Праховая нить', description: textf('stat.bonus.health', { amount: 15 }), tier: 1, branch: 'grim_bond', bonus: { hp: 15 } },
+          {
+            id: 'grim_bond_2',
+            name: 'Нить жизни',
+            description: '★ Связать слабого союзника со стражем',
+            tier: 2,
+            branch: 'grim_bond',
+            bonus: {},
+            grantsSkill: {
+              id: 'life_link',
+              name: text('skill.life_link.name'),
+              icon: '🔗',
+              cooldown: 11,
+              description: text('skill.life_link.desc'),
+            },
+            unlocksAction: SKILL_UNLOCK_KEYS.grimLifeLinkAction,
+          },
+          {
+            id: 'grim_bond_3',
+            name: 'Связанный союзник',
+            description: 'Скрипт видит, кого защищает связь',
+            tier: 3,
+            branch: 'grim_bond',
+            bonus: {},
+            unlocksCondition: SKILL_UNLOCK_KEYS.grimLinkedAllyCondition,
+            appliesStatus: 'shield',
+          },
+          { id: 'grim_bond_4', name: 'Узел связи', description: 'Связь забирает больше удара', tier: 4, branch: 'grim_bond', bonus: { def: 3 } },
+          { id: 'grim_bond_5', name: 'Клятва праха', description: 'Страж отвлекает удар от связанного', tier: 5, branch: 'grim_bond', bonus: {} },
         ],
       },
     ],
   },
-];
+]);
 
 const NODE_MAP = new Map<string, SkillNode>(
   TREES.flatMap(t => t.branches.flatMap(b => b.nodes)).map(n => [n.id, n])
 );
+
+let characterStateProvider: ((charId: string) => CharacterState | undefined) | null = null;
+
+export function setSkillTreeStateProvider(provider: (charId: string) => CharacterState | undefined): void {
+  characterStateProvider = provider;
+}
+
+export interface NormalizedUnlockedNodes {
+  unlockedNodes: string[];
+  orphanedUnlockedNodes: string[];
+}
 
 export function getTree(charId: string): CharacterSkillTree | undefined {
   return TREES.find(t => t.charId === charId);
@@ -400,25 +793,24 @@ export function describeSkillNode(node: SkillNode): string[] {
 }
 
 function getState(charId: string): CharacterState | undefined {
-  return roster.getState(charId);
+  return characterStateProvider?.(charId);
 }
 
 export function canUnlock(charState: CharacterState, nodeId: string): boolean {
-  if (charState.skillPoints <= 0) return false;
   if (charState.unlockedNodes.includes(nodeId)) return false;
 
   const node = NODE_MAP.get(nodeId);
   if (!node) return false;
+  if (charState.skillPoints < node.cost.skillPoints) return false;
 
-  if (node.tier === 1) return true;
+  if (!node.prerequisiteId) return true;
 
-  // Tier 2: require same-branch tier 1 to be unlocked
   const tree = TREES.find(t => t.charId === charState.id);
   if (!tree) return false;
   const branch = tree.branches.find(b => b.id === node.branch);
   if (!branch) return false;
-  const tier1 = branch.nodes.find(n => n.tier === 1);
-  return tier1 ? charState.unlockedNodes.includes(tier1.id) : false;
+  return branch.nodes.some(candidate => candidate.id === node.prerequisiteId) &&
+    charState.unlockedNodes.includes(node.prerequisiteId);
 }
 
 function nodeMatchesUnlockKey(node: SkillNode, key: string): boolean {
@@ -435,12 +827,68 @@ export function isUnlocked(charId: string, key: string): boolean {
     .some((node): node is SkillNode => !!node && nodeMatchesUnlockKey(node, key));
 }
 
+export function isNodeUnlocked(charId: string, nodeId: string): boolean {
+  return getState(charId)?.unlockedNodes.includes(nodeId) ?? false;
+}
+
 export function getUnlockedSkills(charId: string): UnlockedSkillDef[] {
   const state = getState(charId);
   if (!state) return [];
-  return state.unlockedNodes
-    .map(nodeId => NODE_MAP.get(nodeId)?.grantsSkill)
+  return getCharacterUnlockedSkillsFromNodes(charId, state.unlockedNodes);
+}
+
+export function getCharacterUnlockedSkillsFromNodes(
+  charId: string,
+  unlockedNodes: string[],
+): UnlockedSkillDef[] {
+  const unlockedNodeSet = new Set(unlockedNodes);
+  return unlockedNodes
+    .map(nodeId => {
+      const skill = NODE_MAP.get(nodeId)?.grantsSkill;
+      if (!skill) return null;
+      if (charId === 'archer' && skill.id === 'piercing_shot' && unlockedNodeSet.has('archer_accuracy_5')) {
+        return {
+          ...skill,
+          cooldown: Math.max(1, skill.cooldown - 2),
+          description: text('skill.piercing_shot.capstoneDesc'),
+        };
+      }
+      if (charId === 'zara' && skill.id === 'firestorm' && unlockedNodeSet.has('zara_embers_5')) {
+        return {
+          ...skill,
+          description: text('skill.firestorm.capstoneDesc'),
+        };
+      }
+      if (charId === 'kaios' && skill.id === 'blood_cleave' && unlockedNodeSet.has('kaios_rage_5')) {
+        return {
+          ...skill,
+          cooldown: Math.max(1, skill.cooldown - 2),
+          description: text('skill.blood_cleave.capstoneDesc'),
+        };
+      }
+      return skill;
+    })
     .filter((skill): skill is UnlockedSkillDef => !!skill);
+}
+
+export function normalizeUnlockedNodes(charId: string, unlockedNodes: unknown): NormalizedUnlockedNodes {
+  if (!Array.isArray(unlockedNodes)) {
+    return { unlockedNodes: [], orphanedUnlockedNodes: [] };
+  }
+
+  const tree = getTree(charId);
+  const knownForChar = new Set(tree?.branches.flatMap(branch => branch.nodes.map(node => node.id)) ?? []);
+  const normalized: string[] = [];
+  const orphaned: string[] = [];
+  const seen = new Set<string>();
+  for (const nodeId of unlockedNodes) {
+    if (typeof nodeId !== 'string' || seen.has(nodeId)) continue;
+    seen.add(nodeId);
+    if (knownForChar.has(nodeId)) normalized.push(nodeId);
+    else orphaned.push(nodeId);
+  }
+
+  return { unlockedNodes: normalized, orphanedUnlockedNodes: orphaned };
 }
 
 export function getUnlockHint(charId: string, key: string): string | null {

@@ -54,6 +54,13 @@ src/
                         #   endless run, bounded skip-simulation, result-entrypoints для replay,
                         #   праздник первой авто-победы, auto-grant single-loot и Chapter 2
                         #   balance anchors для L7-L10 content curve
+    worldMap.ts         # World Map manager: node states,
+                        #   availability/progression/comeback helpers and
+                        #   automate_rpg_worldmap_v1 persistence; state facade
+                        #   over pure graph facts from worldMapCatalog.ts
+    worldMapCatalog.ts  # pure Content Catalog facts for world map graph:
+                        #   node ids/types, unlock parents, main/side placement,
+                        #   lessonTag/comebackTargetNodeIds/rewardLink metadata
     postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
                          #   RewardApplicationResult, RewardSummaryViewModel
                          #   и shared auto-grant single drop vs real choice
@@ -69,6 +76,10 @@ src/
                         #   ownerDomain, version, reset/migration policy, scope
     ruleTemplates.ts    # чистые фабрики стартовых наборов правил
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
+    skillTree.ts        # Progression/Profile catalog: stable skill node ids,
+                        #   branch depth/cost/prerequisite schema, unlock grants,
+                        #   unlockedNodes migration normalization and orphaned
+                        #   unknown node preservation for save compatibility
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
                         #   equipment per hero, Эссенция и покупка рекрутов; синглтон `roster`
     titleFlow.ts        # чистая модель стартового меню титула: действия Continue / New Game / Sandbox
@@ -101,6 +112,9 @@ src/
     nodeEditor.ts       # нодовый редактор: вставляется в #tab-script, правила, запуск/стоп,
                         #   подсветка ноды; два вида: «≡ Список» / «⤷ Поток»;
                         #   в бою read-only, по умолчанию Поток
+    scriptEditorSurface.ts # explicit host contract for editable script surfaces:
+                        #   lock/read-only snapshot, normalized get/commit and
+                        #   immediate active-preset persistence for Workshop/prep
     flowRenderer.ts     # renderFlowDiagram(rules, container, charId?) — используется
                         #   nodeEditor и preparationScreen; charId нужен для имён скиллов
     sandboxScreen.ts    # конфигуратор тестового боя без прогрессии
@@ -120,6 +134,10 @@ src/
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
     visualGalleryScreen.ts # dev-gallery `?gallery=visuals`: все visual catalog
                         #   entries/variants через production CharacterRenderer/EntityStatusLayer path
+    worldMapScreen.ts   # World Map presentation: renders node graph/detail panel
+                        #   from worldMap/view-model facts and stable
+                        #   data-world-map-* hooks; does not own availability,
+                        #   comeback routing or reward facts.
     workshopScreen.ts   # полноэкранная Мастерская: ростер, деревья, найм рекрутов
                         #   за Эссенцию, список действий героя и вкладка script через
                         #   shared script editor controls + scriptLibrary
@@ -190,6 +208,15 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 Спринт 52 добавил:
 - `consecutiveLossesByLevel: Record<number, number>` в профиле — consecutive losses per level (Progression/Profile domain state). Инкрементируется при проигрыше на уровне (`recordLoss`), сбрасывается при победе на нём (`recordVictory`). Persistится в `automate_rpg_roster_v1`. При 2+ loss-streak `levelManager.handleDefeat` меняет `primaryLabel` на «В мастерскую» (даже без `nextWorkshopAction`), направляя к усилению, но не блокируя main path (decision-log 2026-06-25).
 
+Sprint 69 добавил:
+- `SkillNode.depth`, `cost.skillPoints`, `prerequisiteId` в `skillTree.ts`;
+- `normalizeUnlockedNodes()` для загрузки старых `CharacterState.unlockedNodes`;
+- `CharacterState.orphanedUnlockedNodes?: string[]` — unknown old node ids не
+  удаляются молча при migration, а сохраняются рядом с нормализованным списком;
+- Лира получила depth-5 vertical slice (`accuracy`, `volley`, `shadow`) с
+  новыми active skills `piercing_shot` and `pinning_shot`, которые идут через
+  тот же Progression/Automation contract, что Workshop/prep/editor/battle.
+
 Спринт 22 не меняет ростер во время Натиска:
 - рекорды endless mode живут отдельно в `endlessModeManager`
 - replay хранится только в памяти и очищается при старте следующего боя
@@ -201,6 +228,36 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 Стрелок имеет стартовые `activeSkills` (`precise_shot`, `volley`).
 Лекарь/Паладин и рекруты имеют базовый `SkillComponent`; tree-навыки других героев добавляются в `activeSkills`.
 В ручном режиме выбранный active hero определяет, чья базовая атака и skill slots выполняются.
+
+## Карта мира и граф уровней
+
+`worldMapCatalog.ts` является pure Content Catalog для карты мира: хранит
+`WorldNode` facts, unlock parents, main/side placement and route metadata
+(`lessonTag`, `comebackTargetNodeIds`, `rewardLink`). `worldMap.ts` остаётся
+stateful facade: хранит `NodeState`, unlock helpers, `getSuggestedMainPathNode()`,
+comeback selectors and localStorage key `automate_rpg_worldmap_v1`.
+`worldMapScreen.ts` только рендерит состояние карты and detail panel;
+`levelManager.ts` стартует выбранный node through
+`loadLevel(levelId, selectedCharIds, displayName, nodeId)` and uses
+`currentNodeId` in result flow.
+
+Boundary for branching routes:
+
+- graph topology, node ids, node types, unlock conditions, main/side/comeback
+  relations and route lesson metadata are Content Catalog facts;
+- `WorldMapManager` owns only node-state transitions and persistence;
+- `levelManager` owns battle/session orchestration and may consume map/profile
+  facts to build post-battle next-step metadata, but does not own map
+  availability;
+- `postBattleRewards.ts` owns reward math and `RewardSummaryViewModel`; map
+  comeback hints are flow metadata, not a second reward pipeline;
+- `worldMapScreen.ts` must not infer availability or comeback targets from DOM
+  labels, colors, row/column layout or local UI memory.
+
+Sprint 73 extracts graph/catalog facts into `worldMapCatalog.ts`, while
+`worldMap.ts` remains the public state/persistence facade. Existing Chapter 1
+linear path, no-mandatory-side/farm rule, comeback link validity and save
+compatibility stay protected by world-map tests.
 
 ## Режимы управления
 
@@ -314,6 +371,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `battleSummary.test.ts` | Immutable BattleSummary contract: clone/freeze, runtime adapter flags/objectives/stats/party HP/D5a traces |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
+| `worldMap.test.ts` | Доступность узлов карты, main path без обязательного side/farm, persistence/migration |
 | `endlessModeManager.test.ts` | Генерация волн Натиска и localStorage-рекорды |
 | `replayPlayer.test.ts` | Восстановление replay-state и timeline marks |
 | `ruleTemplates.test.ts` | Стартовые шаблоны правил и их состав |

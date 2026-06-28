@@ -90,7 +90,11 @@ function renderRuleFlow(rules: Rule[], container: HTMLElement, charId: string | 
 
     const rejectNote = document.createElement('div');
     rejectNote.className = 'flow-reject-note';
-    rejectNote.style.cssText = 'grid-column:1 / -1;min-height:0;margin-top:4px;padding:0 7px;border-radius:6px;background:transparent;border:1px solid transparent;color:#f2d38b;font-size:10px;line-height:1.35;opacity:0;transition:opacity .12s;';
+    rejectNote.style.cssText =
+      'grid-column:1 / -1;min-height:28px;margin-top:4px;padding:5px 7px;border-radius:6px;' +
+      'box-sizing:border-box;background:transparent;border:1px solid transparent;color:#f2d38b;' +
+      'font-size:10px;line-height:1.35;opacity:0;transition:opacity .12s;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     ruleRow.appendChild(rejectNote);
 
     if (!independent && idx < rules.length - 1) {
@@ -122,10 +126,14 @@ export function renderFlowDiagram(scriptInput: CharacterScriptInput, container: 
   if (isPriorityScript(script)) {
     const explanation = document.createElement('div');
     explanation.dataset.flowExplanation = 'true';
-    explanation.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:10px;padding:9px 10px;border-radius:8px;background:#121924;border:1px solid #304866;color:#cbd7e8;font-size:11px;line-height:1.4;';
+    explanation.style.cssText =
+      'display:flex;flex-direction:column;gap:4px;margin-bottom:10px;padding:9px 10px;' +
+      'min-height:116px;box-sizing:border-box;border-radius:8px;background:#121924;' +
+      'border:1px solid #304866;color:#cbd7e8;font-size:11px;line-height:1.4;overflow:hidden;';
     explanation.innerHTML = `
       <div data-flow-priority-explanation data-text-id="editor.flow.priority.pending">${text('editor.flow.priority.pending')}</div>
       <div data-flow-rule-explanation data-text-id="${independent ? 'editor.flow.rule.parallel' : 'editor.flow.rule.legacy'}">${independent ? text('editor.flow.rule.parallel') : text('editor.flow.rule.legacy')}</div>
+      <div data-flow-rejected-list="true" style="min-height:40px;margin-top:4px;display:flex;flex-direction:column;gap:2px;font-size:10px;color:#f2d38b;line-height:1.35;opacity:0;overflow:hidden;"></div>
     `;
     container.appendChild(explanation);
 
@@ -222,25 +230,29 @@ export function updateFlowExecutionExplanation(
     }
   }
 
-  const existingRejected = panel.querySelector<HTMLElement>('[data-flow-rejected-list]');
-  if (existingRejected) existingRejected.remove();
+  let rejectedList = panel.querySelector<HTMLElement>('[data-flow-rejected-list]');
+  if (!rejectedList) {
+    rejectedList = document.createElement('div');
+    rejectedList.dataset.flowRejectedList = 'true';
+    rejectedList.style.cssText = 'min-height:40px;margin-top:4px;display:flex;flex-direction:column;gap:2px;font-size:10px;color:#f2d38b;line-height:1.35;opacity:0;overflow:hidden;';
+    panel.appendChild(rejectedList);
+  }
+  rejectedList.innerHTML = '';
+  rejectedList.style.opacity = '0';
 
   const rejectedCandidates = details.rejectedCandidates ?? [];
   if (rejectedCandidates.length > 0 && details.running) {
-    const list = document.createElement('div');
-    list.dataset.flowRejectedList = 'true';
-    list.style.cssText = 'margin-top:4px;display:flex;flex-direction:column;gap:2px;font-size:10px;color:#f2d38b;line-height:1.35;';
-    list.innerHTML = `<div data-text-id="editor.flow.rejectedTitle" style="font-weight:bold;color:#c6922b;letter-spacing:.04em;margin-bottom:2px;">${text('editor.flow.rejectedTitle')}</div>`;
+    rejectedList.style.opacity = '1';
+    rejectedList.innerHTML = `<div data-text-id="editor.flow.rejectedTitle" style="font-weight:bold;color:#c6922b;margin-bottom:2px;">${text('editor.flow.rejectedTitle')}</div>`;
     rejectedCandidates.forEach(candidate => {
       const ruleLabelEl = container.querySelector<HTMLElement>(`.flow-rule[data-rule-id="${candidate.ruleId}"]`);
-      const ruleLabel = ruleLabelEl?.dataset.ruleLabel ?? candidate.ruleId;
+      const ruleLabel = ruleLabelEl?.dataset.ruleLabel ?? text('editor.flow.ruleSelectedFallbackLabel');
       const item = document.createElement('div');
       item.textContent = textf('editor.flow.rejectedItem', {
         label: ruleLabel,
         reason: getArbitrationReasonLabel(candidate.reason),
       });
-      list.appendChild(item);
+      rejectedList.appendChild(item);
     });
-    panel.appendChild(list);
   }
 }

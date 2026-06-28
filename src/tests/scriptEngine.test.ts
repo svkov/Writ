@@ -7,6 +7,7 @@ import {
   ActionBlock,
   getActionLabel,
   getCharacterSkillDefs,
+  getConditionPercentageOptions,
   getConditionStatusOptions,
   getSkillDisplayName,
   getRuleLabel,
@@ -159,6 +160,114 @@ describe('ScriptEngine — dynamic skill defs', () => {
     roster.unlockSkillNode('archer', 'archer_shadow_2');
 
     expect(getCharacterSkillDefs('archer').map(skill => skill.id)).toContain('mark');
+  });
+
+  it('показывает новые Лирины active skills только после depth unlock', () => {
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).not.toContain('piercing_shot');
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).not.toContain('pinning_shot');
+
+    const archer = roster.getState('archer')!;
+    archer.skillPoints = 7;
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    roster.unlockSkillNode('archer', 'archer_accuracy_2');
+    roster.unlockSkillNode('archer', 'archer_accuracy_3');
+    roster.unlockSkillNode('archer', 'archer_shadow_1');
+    roster.unlockSkillNode('archer', 'archer_shadow_2');
+    roster.unlockSkillNode('archer', 'archer_shadow_3');
+    roster.unlockSkillNode('archer', 'archer_shadow_4');
+
+    expect(getCharacterSkillDefs('archer').map(skill => skill.id)).toEqual(expect.arrayContaining([
+      'piercing_shot',
+      'pinning_shot',
+    ]));
+  });
+
+  it('держит hp_below 35% заблокированным до depth-4 узла Лиры', () => {
+    const before = getConditionPercentageOptions('archer', 'current_enemy', 'hp_below')
+      .find(option => option.value === 35);
+    expect(before).toMatchObject({
+      disabled: true,
+      title: 'Разблокируется: Точность ур.4',
+    });
+
+    const archer = roster.getState('archer')!;
+    archer.skillPoints = 4;
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    roster.unlockSkillNode('archer', 'archer_accuracy_2');
+    roster.unlockSkillNode('archer', 'archer_accuracy_3');
+    roster.unlockSkillNode('archer', 'archer_accuracy_4');
+
+    const after = getConditionPercentageOptions('archer', 'current_enemy', 'hp_below')
+      .find(option => option.value === 35);
+    expect(after).toMatchObject({ disabled: false });
+  });
+
+  it('показывает Chapter 2 active skills только после documented ★-узлов', () => {
+    expect(getCharacterSkillDefs('zara').map(skill => skill.id)).not.toContain('decay_bolt');
+    expect(getCharacterSkillDefs('kaios').map(skill => skill.id)).not.toContain('frenzy_roar');
+    expect(getCharacterSkillDefs('grim').map(skill => skill.id)).not.toContain('life_link');
+
+    const zara = roster.getState('zara')!;
+    zara.skillPoints = 5;
+    roster.unlockSkillNode('zara', 'zara_venom_1');
+    roster.unlockSkillNode('zara', 'zara_venom_2');
+    roster.unlockSkillNode('zara', 'zara_venom_3');
+
+    const kaios = roster.getState('kaios')!;
+    kaios.skillPoints = 5;
+    roster.unlockSkillNode('kaios', 'kaios_feral_1');
+    roster.unlockSkillNode('kaios', 'kaios_feral_2');
+    roster.unlockSkillNode('kaios', 'kaios_feral_3');
+
+    const grim = roster.getState('grim')!;
+    grim.skillPoints = 5;
+    roster.unlockSkillNode('grim', 'grim_bond_1');
+    roster.unlockSkillNode('grim', 'grim_bond_2');
+
+    expect(getCharacterSkillDefs('zara').map(skill => skill.id)).toContain('decay_bolt');
+    expect(getCharacterSkillDefs('kaios').map(skill => skill.id)).toContain('frenzy_roar');
+    expect(getCharacterSkillDefs('grim').map(skill => skill.id)).toContain('life_link');
+  });
+
+  it('гейтит Chapter 2 status conditions по profile state', () => {
+    const burnBefore = getConditionStatusOptions('zara', 'current_enemy')
+      .find(option => option.value === 'burn');
+    expect(burnBefore).toMatchObject({
+      disabled: true,
+      title: 'Разблокируется: Угли ур.3',
+    });
+
+    const zara = roster.getState('zara')!;
+    zara.skillPoints = 3;
+    roster.unlockSkillNode('zara', 'zara_embers_1');
+    roster.unlockSkillNode('zara', 'zara_embers_2');
+    roster.unlockSkillNode('zara', 'zara_embers_3');
+    expect(getConditionStatusOptions('zara', 'current_enemy').find(option => option.value === 'burn'))
+      .toMatchObject({ disabled: false });
+
+    const weakenedBefore = getConditionStatusOptions('grim', 'current_enemy')
+      .find(option => option.value === 'weakened');
+    expect(weakenedBefore).toMatchObject({
+      disabled: true,
+      title: 'Разблокируется: Могильник ур.3',
+    });
+  });
+
+  it('гейтит low-HP branch condition для Кайоса без новой грамматики', () => {
+    const before = getConditionPercentageOptions('kaios', 'self', 'hp_below')
+      .find(option => option.value === 50);
+    expect(before).toMatchObject({
+      disabled: true,
+      title: 'Разблокируется: Ярость ур.3',
+    });
+
+    const kaios = roster.getState('kaios')!;
+    kaios.skillPoints = 3;
+    roster.unlockSkillNode('kaios', 'kaios_rage_1');
+    roster.unlockSkillNode('kaios', 'kaios_rage_2');
+    roster.unlockSkillNode('kaios', 'kaios_rage_3');
+    expect(getConditionPercentageOptions('kaios', 'self', 'hp_below').find(option => option.value === 50))
+      .toMatchObject({ disabled: false });
   });
 
   it('держит status option "Отметка" заблокированным до открытия узла', () => {

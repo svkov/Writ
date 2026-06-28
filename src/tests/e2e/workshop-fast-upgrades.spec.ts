@@ -12,6 +12,7 @@ async function openWorkshop(page: Page, setup: {
   essence?: number;
   items?: string[];
   healerSkillPoints?: number;
+  automationUnlocked?: boolean;
   initialSection?: 'characters' | 'skills' | 'equipment' | 'recruits';
 } = {}) {
   await fastGoto(page);
@@ -20,12 +21,14 @@ async function openWorkshop(page: Page, setup: {
     essence,
     items,
     healerSkillPoints,
+    automationUnlocked,
     initialSection,
   }: {
     unlockCharIds?: string[];
     essence?: number;
     items?: string[];
     healerSkillPoints?: number;
+    automationUnlocked?: boolean;
     initialSection?: 'characters' | 'skills' | 'equipment' | 'recruits';
   }) => {
     const [{ roster }, { showWorkshopScreen }] = await Promise.all([
@@ -38,6 +41,7 @@ async function openWorkshop(page: Page, setup: {
     localStorage.clear();
     roster.reset();
     unlockCharIds?.forEach((charId: string) => roster.unlock(charId));
+    if (automationUnlocked) roster.unlockAutomation();
     if (typeof essence === 'number' && essence > 0) roster.addEssence(essence);
     items?.forEach((itemId: string) => roster.addItem(itemId));
     const healer = roster.getState('healer');
@@ -105,6 +109,7 @@ test.describe('Спринт 36 — workshop fast upgrades', () => {
   test('Герой показывает все действия, а Скрипт сохраняется в library и виден в prep', async ({ page }) => {
     await openWorkshop(page, {
       unlockCharIds: ['healer'],
+      automationUnlocked: true,
       initialSection: 'characters',
     });
 

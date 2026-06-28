@@ -277,6 +277,7 @@ export class UIManager {
     this.timeScale = speed;
     if (persist) playerSettings.setBattleSpeed(speed);
     this.syncSpeedButtons(document.querySelectorAll('.speed-btn'));
+    this.renderManualOverrideHint();
   }
 
   private syncSpeedButtons(buttons: NodeListOf<Element>, targetSpeed: TimeScale = this.timeScale) {
@@ -334,6 +335,7 @@ export class UIManager {
     const target = document.querySelector<HTMLElement>('.speed-controls');
     if (!target) return false;
 
+    this.setTimeScale(0, false);
     this.onSpeedHotkeysLessonComplete = onComplete;
     if (!this.speedHotkeysLessonOverlay) {
       const copy = getSpeedHotkeysLessonCopy();
@@ -426,6 +428,7 @@ export class UIManager {
     panel?.classList.add('visible');
 
     this.switchTab('skills');
+    this.renderManualOverrideHint();
   }
 
   // Лёгкий setter для planning-флага (без DOM-работы enterPlanningMode/exitPlanningMode).
@@ -526,6 +529,7 @@ export class UIManager {
   public exitBattleMode() {
     this.inBattleMode = false;
     this.hideSpeedHotkeysLesson();
+    this.clearManualOverrideHint();
 
     const bottomBar = document.getElementById('bottom-bar');
     bottomBar?.classList.remove('battle-mode');
@@ -587,7 +591,7 @@ export class UIManager {
       if (condEl) { condEl.style.borderColor = '#2c3e50'; condEl.style.background = '#1a2233'; }
       if (actEl)  { actEl.style.borderColor  = '#1e3a1e'; actEl.style.background  = '#1a2a1a'; }
       if (yesEl)  yesEl.style.color = '#444';
-      if (noteEl) { noteEl.style.opacity = '0'; noteEl.style.minHeight = '0'; noteEl.style.padding = '0 7px'; noteEl.style.background = 'transparent'; noteEl.style.borderColor = 'transparent'; noteEl.textContent = ''; }
+      if (noteEl) { noteEl.style.opacity = '0'; noteEl.style.background = 'transparent'; noteEl.style.borderColor = 'transparent'; noteEl.textContent = ''; }
     });
     this.battleScriptFlow.querySelectorAll<HTMLElement>('.flow-no span').forEach(el => {
       el.style.color = '#333';
@@ -635,8 +639,6 @@ export class UIManager {
           const note = ruleRow.querySelector<HTMLElement>('.flow-reject-note');
           if (note) {
             note.style.opacity = '1';
-            note.style.minHeight = '18px';
-            note.style.padding = '5px 7px';
             note.style.background = '#2a2415';
             note.style.borderColor = '#6b5524';
             note.textContent = getArbitrationReasonLabel(rejected.reason);
@@ -686,6 +688,7 @@ export class UIManager {
         }, index);
       });
     }
+    this.renderManualOverrideHint();
 
     // Подсветить в панели отряда
     this.partyMemberEls.forEach((el, id) => {
@@ -699,6 +702,39 @@ export class UIManager {
     if (!skillBar) return;
     skillBar.innerHTML = '';
     this.skillSlots.clear();
+  }
+
+  private clearManualOverrideHint() {
+    document.querySelector<HTMLElement>('[data-manual-override-hint="true"]')?.remove();
+  }
+
+  private renderManualOverrideHint() {
+    this.clearManualOverrideHint();
+    if (!this.inBattleMode || this.inPlanningMode || this.timeScale !== 0 || !scriptEngine.isRunning()) return;
+    const skillBar = document.getElementById('skill-bar');
+    if (!skillBar) return;
+
+    const hint = document.createElement('div');
+    hint.dataset.manualOverrideHint = 'true';
+    hint.style.cssText = [
+      'display:flex',
+      'flex-direction:column',
+      'justify-content:center',
+      'min-width:220px',
+      'max-width:300px',
+      'padding:8px 10px',
+      'border:1px solid #42698e',
+      'border-radius:8px',
+      'background:#101724',
+      'color:#dcecff',
+      'font-size:12px',
+      'line-height:1.35',
+    ].join(';');
+    hint.innerHTML = `
+      <strong style="font-size:12px;color:#8fd3ff;">${text('shell.manualOverride.title')}</strong>
+      <span>${text('shell.manualOverride.body')}</span>
+    `;
+    skillBar.appendChild(hint);
   }
 
   private renderActiveHeroIndicator(charId: string, entityId: string) {

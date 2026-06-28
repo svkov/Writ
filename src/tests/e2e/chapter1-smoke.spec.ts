@@ -1,6 +1,7 @@
 import { expect, Page, test } from 'playwright/test';
 import {
   addStorageInitScript,
+  advancePostBattleToSlide,
   closeResultOverlay,
   forceVictory,
   openPreparation,
@@ -61,6 +62,7 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Сначала выбери его целью');
     await startBattleFromPreparation(page);
     await forceVictory(page);
+    await advancePostBattleToSlide(page, 'summary');
     await expect(page.locator('#result-detail')).toContainText('P1: Лекарь');
     await closeResultOverlay(page, 'ГЛАВА 1');
 

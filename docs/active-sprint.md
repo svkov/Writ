@@ -66,8 +66,8 @@ follow-up. Не добавлять задачи в текущий спринт �
 
 | Док | Приоритет | Зачем |
 |-----|-----------|-------|
-| [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | P1 | Победа как понятная серия payoff-слайдов: XP пати, трофеи, итоги и следующий шаг. |
-| [editor-surface-contract](design/active/editor-surface-contract.md) | P1 | Один embeddable editor contract для Workshop/prep и unlock gate; architect gate пройден, `ready`. |
+| [editor-surface-contract](design/reference/editor-surface-contract.md) | P1 | Закрыто в Sprint 63: один embeddable editor contract для Workshop/prep и unlock gate. |
+| [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | P1 | Delivered in Sprint 66: XP/trophy/summary reward slides and keyboard policy. |
 | [combat-target-feedback-and-priority-regression](design/reference/combat-target-feedback-and-priority-regression.md) | P1 | Reopen/follow-up: стабильный marker без двойного выделения и regression на Эйтана `Лекарь -> минимум HP`. |
 | [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
 | [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P2 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения; брать после trust/payoff или отдельным targeted pass. |
@@ -94,30 +94,30 @@ progression/storage/script unlock scope.
 
 | # | Направление | Док | Статус PM |
 |---|-------------|-----|-----------|
-| 1 | Editor surface contract | [editor-surface-contract](design/active/editor-surface-contract.md) | `ready`, можно отдавать tech-lead после текущего closeout |
-| 2 | Battle flow/readability | [battle-flow-readability-followup](design/active/battle-flow-readability-followup.md) | `ready` |
-| 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | `ready` |
-| 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
+| 1 | Editor surface contract | [editor-surface-contract](design/reference/editor-surface-contract.md) | `done` в Sprint 63 |
+| 2 | Battle flow/readability | [battle-flow-readability-followup](design/reference/battle-flow-readability-followup.md) | `done` в Sprint 64 |
+| 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
+| 4 | Manual control role after automation | [manual-control-role-after-automation](design/reference/manual-control-role-after-automation.md) | `done` в Sprint 65 |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
-| 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `needs-architecture`, нужен catalog-complete pass |
-| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/active/map-branching-comeback-routes.md) | `needs-architecture` |
+| 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | Sprint 68 catalog gate, Sprint 69 Lyra slice and Sprint 70 Chapter 2 data slice закрыты; active for Sprint 71/72 |
+| 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md) + [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md) | Sprint 73 and Sprint 74 follow-up delivered |
 
 #### Рекомендуемое количество спринтов
 
 | Track | Спринт | Scope | Можно параллелить |
 |-------|--------|-------|-------------------|
-| Core | 63 | `editor-surface-contract`: Workshop/prep one editor surface and pre-unlock locked tab | не параллелить с 58/60 editor/prep work |
-| Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | code worktree лучше после merge 63, если 63 трогает `uiManager.ts`, `flowRenderer.ts`, battle flow or editor/prep surfaces |
-| Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | после 64 contracts; touches battle/session |
+| Core | 63 | `editor-surface-contract`: Workshop/prep one editor surface and pre-unlock locked tab | закрыт; reference-контекст для 64/67 |
+| Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | закрыт; reference-контекст для battle readability/manual-control follow-ups |
+| Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | закрыт; reference-контекст для battle/manual follow-ups |
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
 | Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | после 63 и после 66 next-step contract; не параллелить с Workshop/editor work |
-| Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | можно параллельно с Core 63-67 |
-| Progression | 69 | Progression architecture + one hero vertical slice | после 68; не параллелить с `skillTree`/ScriptEngine changes |
-| Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | после 69, data-heavy |
+| Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/active/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
+| Progression | 69 | Progression architecture + one hero vertical slice | закрыто: schema/migration + Лира vertical slice; см. [completed-phases](completed-phases.md#sprint-69--progression-architecture--lyra-vertical-slice) |
+| Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | закрыто; reference data inside active hero-progression-depth |
 | Progression | 71 | Chapter 1 hero parity + balance polish | после 70 or parallel by hero only after schema stable |
 | Progression | 72 | Branch ascension/Essence sink | after depth-5 trees and balance anchors |
-| Map | 73 | Map graph architecture + one optional branch vertical slice | запускать после/рядом с 69 только если level graph files are disjoint |
-| Map | 74 | Side-route content, comeback hints and no-grind regression | после 73; content can be designed during 68 |
+| Map | 73 | Map graph architecture + one optional branch vertical slice | закрыто; reference-контекст для Sprint 74 |
+| Map | 74 | [Side-route content, comeback hints and no-grind regression](design/reference/map-side-route-content-comeback-regression.md) | закрыто; reference-контекст для future map/content tuning |
 
 **Итого после закрытого 62-closeout:** 5 core-loop dev sprints + 5
 progression/map development sprints + 1 no-code progression catalog sprint. Календарно
@@ -126,10 +126,11 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 
 #### Параллельные границы
 
-- **Прогрессия персонажей:** можно готовить catalog and game-design content
-  параллельно core-loop work. Код стартует только после catalog-complete and
-  architect gate, because `skillTree`, ScriptEngine unlocks, battle skills and
-  save migration share ownership.
+- **Прогрессия персонажей:** Sprint 68 catalog-complete and architect gate
+  закрыты для `hero-progression-depth`; код можно стартовать только как Sprint 69
+  schema/migration + one-hero vertical slice. Broad hero data entry waits for
+  that slice because `skillTree`, ScriptEngine unlocks, battle skills and save
+  migration share ownership.
 - **Расширение карты:** можно проектировать content/reward routes параллельно,
   но code slice лучше запускать после выбранного `levelManager` boundary или
   вместе с narrow graph/catalog extraction. Не смешивать with result/session
@@ -145,17 +146,25 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 
 #### Handoff gates
 
-- `editor-surface-contract` and `post-battle-reward-slideshow` already have
-  Feel Contract + architecture plan and can be the first tech-lead candidates
-  after closeout.
-- `battle-flow-readability-followup`, `manual-control-role-after-automation` and
-  `workshop-attention-badges` прошли PM/architect gate after explicit MVP
-  choices and are `ready`.
-- `hero-progression-depth` and `map-branching-comeback-routes` remain
-  `needs-architecture`: progression needs catalog-complete; map needs graph
-  split/code boundary before dev.
-- `hero-progression-depth` additionally needs game-design catalog completion:
-  exact nodes/costs/grants/migration, not only architecture.
+- `editor-surface-contract` закрыт в Sprint 63 and remains reference context.
+  `battle-flow-readability-followup` закрыт в Sprint 64; `post-battle-reward-slideshow`
+  закрыт в Sprint 66.
+- `manual-control-role-after-automation` закрыт в Sprint 65: scripts остаются
+  default после unlock, ручной перехват работает через паузу на одно действие,
+  first-auto-win не засчитывает бои с manual input.
+  `workshop-attention-badges` прошёл PM/architect gate after explicit MVP
+  choices and is `ready`.
+- `hero-progression-depth` прошёл catalog-complete gate in Sprint 68, Sprint
+  69 architecture + Лира vertical slice and Sprint 70 Зара/Кайос/Грим data
+  slice. It remains active for Sprint 71 Chapter 1 parity/balance and Sprint 72
+  branch ascension. Manual/product risk remains in numeric balance and
+  subjective branch attractiveness, not in missing architecture/catalog.
+- `map-branching-comeback-routes` delivered Sprint 73 graph/catalog split + one
+  optional branch vertical slice. Sprint 74 delivered
+  [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md):
+  one more Chapter 2 side route, clearer comeback hints and no-grind
+  regression. Runtime progression rewards from side routes remain blocked until
+  the progression catalog/runtime gate is merged.
 
 ### Ворота после Core loop 2.0
 

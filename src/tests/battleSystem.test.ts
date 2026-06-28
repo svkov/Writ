@@ -428,6 +428,117 @@ describe('BattleSystem — activateSkill', () => {
     const skills = ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills;
     expect(skills[1].currentCd).toBe(12);
   });
+
+  it('Пронзающий выстрел игнорирует часть защиты текущей цели', () => {
+    const player = makePlayer(40);
+    ecs.addComponent<CharIdComponent>(player, 'charId', { charId: 'archer' });
+    ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills.push({
+      id: 'piercing_shot',
+      name: 'Пронзающий выстрел',
+      icon: '',
+      cooldown: 8,
+      currentCd: 0,
+    });
+    const enemy = makeUnit({ name: 'Бронник', side: 'enemy', hp: 500, atk: 0, def: 100 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(player.id, 2)).toBe(true);
+
+    const expectedDmg = Math.floor((1.35 * 40) * 100 / (100 + 50));
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(500 - expectedDmg);
+    expect(ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills[2].currentCd).toBe(8);
+  });
+
+  it('Прижать наносит урон и накладывает stun', () => {
+    const player = makePlayer(30);
+    ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills.push({
+      id: 'pinning_shot',
+      name: 'Прижать',
+      icon: '',
+      cooldown: 9,
+      currentCd: 0,
+    });
+    const enemy = makeUnit({ name: 'Кастер', side: 'enemy', hp: 200, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(player.id, 2)).toBe(true);
+
+    const expectedDmg = Math.floor(0.8 * 30);
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(200 - expectedDmg);
+    expect(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects')?.effects)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ type: 'stun' })]));
+    expect(ecs.getComponent<ActiveSkillsComponent>(player, 'activeSkills')!.skills[2].currentCd).toBe(9);
+  });
+
+  it('Тленный болт наносит урон и накладывает poison', () => {
+    const player = makeUnit({ name: 'Зара', side: 'player', hp: 110, atk: 30, def: 4 });
+    ecs.addComponent<ActiveSkillsComponent>(player, 'activeSkills', {
+      skills: [{ id: 'decay_bolt', name: 'Тленный болт', icon: '', cooldown: 7, currentCd: 0 }],
+    });
+    const enemy = makeUnit({ name: 'Щитовик', side: 'enemy', hp: 200, atk: 0, def: 10 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(player.id, 0)).toBe(true);
+
+    const expectedDmg = Math.floor((1.1 * 30) * 100 / (100 + 10));
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(200 - expectedDmg);
+    expect(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects')?.effects)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ type: 'poison' })]));
+  });
+
+  it('Пепельные путы накладывают stun', () => {
+    const player = makeUnit({ name: 'Зара', side: 'player', hp: 110, atk: 30, def: 4 });
+    ecs.addComponent<ActiveSkillsComponent>(player, 'activeSkills', {
+      skills: [{ id: 'ash_bind', name: 'Пепельные путы', icon: '', cooldown: 9, currentCd: 0 }],
+    });
+    const enemy = makeUnit({ name: 'Кастер', side: 'enemy', hp: 200, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(player, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(player.id, 0)).toBe(true);
+
+    expect(ecs.getComponent<StatusEffectsComponent>(enemy, 'statusEffects')?.effects)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ type: 'stun' })]));
+  });
+
+  it('Рёв ярости и Железная выдержка дают Кайосу self statuses', () => {
+    const player = makeUnit({ name: 'Кайос', side: 'player', hp: 240, atk: 20, def: 6 });
+    ecs.addComponent<ActiveSkillsComponent>(player, 'activeSkills', {
+      skills: [
+        { id: 'frenzy_roar', name: 'Рёв ярости', icon: '', cooldown: 8, currentCd: 0 },
+        { id: 'iron_gut', name: 'Железная выдержка', icon: '', cooldown: 10, currentCd: 0 },
+      ],
+    });
+
+    expect(battleSystem.activateSkill(player.id, 0)).toBe(true);
+    expect(battleSystem.activateSkill(player.id, 1)).toBe(true);
+
+    expect(ecs.getComponent<StatusEffectsComponent>(player, 'statusEffects')?.effects)
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: 'rallied' }),
+        expect.objectContaining({ type: 'shield' }),
+      ]));
+  });
+
+  it('Костяные шипы бьют цель, а Нить жизни защищает слабого союзника', () => {
+    const grim = makeUnit({ name: 'Грим', side: 'player', hp: 140, atk: 22, def: 8 });
+    ecs.addComponent<ActiveSkillsComponent>(grim, 'activeSkills', {
+      skills: [
+        { id: 'bone_spikes', name: 'Костяные шипы', icon: '', cooldown: 8, currentCd: 0 },
+        { id: 'life_link', name: 'Нить жизни', icon: '', cooldown: 11, currentCd: 0 },
+      ],
+    });
+    const ally = makeUnit({ name: 'Лира', side: 'player', hp: 100, atk: 12, def: 8 });
+    ecs.getComponent<HealthComponent>(ally, 'health')!.current = 30;
+    const enemy = makeUnit({ name: 'Враг', side: 'enemy', hp: 200, atk: 0, def: 0 });
+    ecs.getComponent<TargetComponent>(grim, 'target')!.targetId = enemy.id;
+
+    expect(battleSystem.activateSkill(grim.id, 0)).toBe(true);
+    expect(ecs.getComponent<HealthComponent>(enemy, 'health')!.current).toBe(178);
+
+    expect(battleSystem.activateSkill(grim.id, 1)).toBe(true);
+    expect(ecs.getComponent<StatusEffectsComponent>(ally, 'statusEffects')?.effects)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ type: 'shield' })]));
+  });
 });
 
 describe('BattleSystem — навык лечения', () => {

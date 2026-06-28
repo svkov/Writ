@@ -24,7 +24,8 @@ import {
 } from '../core/levelManager';
 import { roster } from '../core/roster';
 import { scriptEngine, type CharacterScriptInput, type Rule, type TargetPriorityRule } from '../core/scriptEngine';
-import { WorldMapManager } from '../core/worldMap';
+import { WorldMapManager, worldMap } from '../core/worldMap';
+import type { RewardSummaryViewModel } from '../core/postBattleRewards';
 import { hasProceduralRenderer } from '../render/characterRenderer';
 
 beforeEach(() => {
@@ -33,6 +34,7 @@ beforeEach(() => {
   roster.reset();
   scriptEngine.stop();
   scriptEngine.clearAll();
+  worldMap.reset(true);
   vi.spyOn(Math, 'random').mockReturnValue(0);
   vi.spyOn(console, 'log').mockImplementation(() => {});
   levelManager.init({
@@ -234,6 +236,11 @@ function setLevel(charId: string, level: number) {
   state.xp = 0;
   state.skillPoints = Math.max(0, level - 1);
   state.unlockedNodes = [];
+}
+
+function expectRewardViewModel(viewModel: RewardSummaryViewModel | null): RewardSummaryViewModel {
+  expect(viewModel).not.toBeNull();
+  return viewModel as RewardSummaryViewModel;
 }
 
 function unlockNodes(charId: string, nodeIds: string[]) {
@@ -604,10 +611,108 @@ describe('chapter 2 balance anchors', () => {
     expect(wm.getState('side2')).toBe('available');
     wm.markCompleted('s6');
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s7');
+    expect(wm.getState('side3')).toBe('available');
     wm.markCompleted('s7');
 
     expect(wm.getState('s8')).toBe('available');
     expect(wm.getSuggestedMainPathNode()?.id).toBe('s8');
+  });
+
+  it('defeat on Chapter 2 wall suggests optional side route without blocking retry', async () => {
+    ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5'].forEach(nodeId => worldMap.markCompleted(nodeId));
+    let resultViewModel: RewardSummaryViewModel | null = null;
+    let retriedLevelId: number | null = null;
+    levelManager.init({
+      onBeforeLoad: () => {},
+      onHeroCreated: () => {},
+      onShowPostBattle: async ({ viewModel }) => {
+        resultViewModel = viewModel;
+        return { lootChoice: null };
+      },
+      onRetry: (levelId) => {
+        retriedLevelId = levelId;
+      },
+    });
+
+    levelManager.loadLevel(8, ['archer'], 'Пещера эха', 's6', { startBattle: false });
+    await (levelManager as unknown as { handleDefeat: () => Promise<void> }).handleDefeat();
+
+    const viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.primaryLabel).toBe('Попробовать снова');
+    expect(viewModel.summaryLines.join('\n')).toContain('Затонувший алтарь');
+    expect(viewModel.nextStep.label).toBe('Боковой маршрут: Затонувший алтарь');
+    expect(retriedLevelId).toBe(8);
+  });
+
+  it('side-route victory points back to linked main node through result metadata', async () => {
+    ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5'].forEach(nodeId => worldMap.markCompleted(nodeId));
+    worldMap.markFailed('s6');
+    setLevel('archer', 5);
+    roster.getState('archer')!.skillPoints = 0;
+    let resultViewModel: RewardSummaryViewModel | null = null;
+    levelManager.init({
+      onBeforeLoad: () => {},
+      onHeroCreated: () => {},
+      onShowPostBattle: async ({ viewModel }) => {
+        resultViewModel = viewModel;
+        return { lootChoice: null };
+      },
+      onNextLevel: (levelId) => {
+        expect(levelId).toBe(7);
+      },
+    });
+
+    levelManager.loadLevel(7, ['archer'], 'Затонувший алтарь', 'side2', { startBattle: false });
+    await (levelManager as unknown as { handleVictory: () => Promise<void> }).handleVictory();
+
+    const viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.summaryLines.join('\n')).toContain('Пещера эха');
+    expect(viewModel.summaryLines.join('\n')).toContain('приоритетный фокус');
+    expect(viewModel.nextStep.label).toBe('Вернуться: Пещера эха');
+    expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
+  });
+
+  it('second side-route defeat hint and victory return stay in result flow metadata', async () => {
+    ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5', 's6'].forEach(nodeId => worldMap.markCompleted(nodeId));
+    let resultViewModel: RewardSummaryViewModel | null = null;
+    let retriedLevelId: number | null = null;
+    levelManager.init({
+      onBeforeLoad: () => {},
+      onHeroCreated: () => {},
+      onShowPostBattle: async ({ viewModel }) => {
+        resultViewModel = viewModel;
+        return { lootChoice: null };
+      },
+      onRetry: (levelId) => {
+        retriedLevelId = levelId;
+        worldMap.markFailed('s7');
+      },
+      onNextLevel: () => {
+        worldMap.markCompleted('side3');
+      },
+    });
+
+    levelManager.loadLevel(9, ['archer'], 'Вулканический пролом', 's7', { startBattle: false });
+    await (levelManager as unknown as { handleDefeat: () => Promise<void> }).handleDefeat();
+
+    let viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.primaryLabel).toBe('Попробовать снова');
+    expect(viewModel.summaryLines.join('\n')).toContain('Кузня разлома');
+    expect(viewModel.summaryLines.join('\n')).toContain('лук следопыта');
+    expect(viewModel.nextStep.label).toBe('Боковой маршрут: Кузня разлома');
+    expect(retriedLevelId).toBe(9);
+
+    resultViewModel = null;
+    setLevel('archer', 5);
+    roster.getState('archer')!.skillPoints = 0;
+    levelManager.loadLevel(9, ['archer'], 'Кузня разлома', 'side3', { startBattle: false });
+    await (levelManager as unknown as { handleVictory: () => Promise<void> }).handleVictory();
+
+    viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.summaryLines.join('\n')).toContain('Вулканический пролом');
+    expect(viewModel.summaryLines.join('\n')).toContain('окно прорыва щита');
+    expect(viewModel.nextStep.label).toBe('Вернуться: Вулканический пролом');
+    expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
   });
 });
 
@@ -617,9 +722,14 @@ describe('levelManager sprint 19 materialization', () => {
     roster.unlock('paladin');
 
     const archer = roster.getState('archer')!;
-    archer.skillPoints = 4;
+    archer.skillPoints = 9;
+    roster.unlockSkillNode('archer', 'archer_accuracy_1');
+    roster.unlockSkillNode('archer', 'archer_accuracy_2');
+    roster.unlockSkillNode('archer', 'archer_accuracy_3');
     roster.unlockSkillNode('archer', 'archer_shadow_1');
     roster.unlockSkillNode('archer', 'archer_shadow_2');
+    roster.unlockSkillNode('archer', 'archer_shadow_3');
+    roster.unlockSkillNode('archer', 'archer_shadow_4');
     roster.unlockSkillNode('archer', 'archer_volley_1');
     roster.unlockSkillNode('archer', 'archer_volley_2');
 
@@ -645,7 +755,7 @@ describe('levelManager sprint 19 materialization', () => {
 
     const archerSkillIds = ecs.getComponent<ActiveSkillsComponent>(archerEntity!, 'activeSkills')?.skills.map(skill => skill.id);
     expect(archerSkillIds?.slice(0, 2)).toEqual(['precise_shot', 'volley']);
-    expect(archerSkillIds?.slice(2)).toEqual(expect.arrayContaining(['shrapnel', 'mark']));
+    expect(archerSkillIds?.slice(2)).toEqual(expect.arrayContaining(['shrapnel', 'mark', 'piercing_shot', 'pinning_shot']));
     expect(ecs.getComponent<ActiveSkillsComponent>(healerEntity!, 'activeSkills')?.skills.map(skill => skill.id))
       .toEqual(['faith_shield']);
     expect(ecs.getComponent<ActiveSkillsComponent>(paladinEntity!, 'activeSkills')?.skills.map(skill => skill.id))
@@ -687,19 +797,36 @@ describe('levelManager sprint 19 materialization', () => {
     expect(roster.recruit('grim')).toBe(true);
 
     const zara = roster.getState('zara')!;
-    zara.skillPoints = 2;
+    zara.skillPoints = 10;
     roster.unlockSkillNode('zara', 'zara_embers_1');
     roster.unlockSkillNode('zara', 'zara_embers_2');
+    roster.unlockSkillNode('zara', 'zara_control_1');
+    roster.unlockSkillNode('zara', 'zara_control_2');
+    roster.unlockSkillNode('zara', 'zara_venom_1');
+    roster.unlockSkillNode('zara', 'zara_venom_2');
+    roster.unlockSkillNode('zara', 'zara_venom_3');
 
     const kaios = roster.getState('kaios')!;
-    kaios.skillPoints = 2;
+    kaios.skillPoints = 10;
     roster.unlockSkillNode('kaios', 'kaios_rage_1');
     roster.unlockSkillNode('kaios', 'kaios_rage_2');
+    roster.unlockSkillNode('kaios', 'kaios_feral_1');
+    roster.unlockSkillNode('kaios', 'kaios_feral_2');
+    roster.unlockSkillNode('kaios', 'kaios_feral_3');
+    roster.unlockSkillNode('kaios', 'kaios_stalwart_1');
+    roster.unlockSkillNode('kaios', 'kaios_stalwart_2');
+    roster.unlockSkillNode('kaios', 'kaios_stalwart_3');
 
     const grim = roster.getState('grim')!;
-    grim.skillPoints = 2;
+    grim.skillPoints = 10;
     roster.unlockSkillNode('grim', 'grim_grave_1');
     roster.unlockSkillNode('grim', 'grim_grave_2');
+    roster.unlockSkillNode('grim', 'grim_bone_1');
+    roster.unlockSkillNode('grim', 'grim_bone_2');
+    roster.unlockSkillNode('grim', 'grim_bone_3');
+    roster.unlockSkillNode('grim', 'grim_bone_4');
+    roster.unlockSkillNode('grim', 'grim_bond_1');
+    roster.unlockSkillNode('grim', 'grim_bond_2');
 
     levelManager.loadLevel(7, ['zara', 'kaios', 'grim'], 'Тест', 'chapter2');
 
@@ -717,11 +844,11 @@ describe('levelManager sprint 19 materialization', () => {
     expect(ecs.getComponent<SkillComponent>(grimEntity!, 'skill')?.id).toBe('bone_guard');
 
     expect(ecs.getComponent<ActiveSkillsComponent>(zaraEntity!, 'activeSkills')?.skills.map(skill => skill.id))
-      .toContain('firestorm');
+      .toEqual(expect.arrayContaining(['firestorm', 'ash_bind', 'decay_bolt']));
     expect(ecs.getComponent<ActiveSkillsComponent>(kaiosEntity!, 'activeSkills')?.skills.map(skill => skill.id))
-      .toContain('blood_cleave');
+      .toEqual(expect.arrayContaining(['blood_cleave', 'frenzy_roar', 'iron_gut']));
     expect(ecs.getComponent<ActiveSkillsComponent>(grimEntity!, 'activeSkills')?.skills.map(skill => skill.id))
-      .toContain('weakening_hex');
+      .toEqual(expect.arrayContaining(['weakening_hex', 'bone_spikes', 'life_link']));
   });
 
   it('назначает ряды по классу при создании пачки', () => {

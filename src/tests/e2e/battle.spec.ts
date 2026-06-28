@@ -53,6 +53,28 @@ test.describe('Combat log', () => {
     await expect(page.locator('#combat-log-panel')).toHaveCSS('height', '160px');
   });
 
+  test('right-side script flow stays visible when text combat log is collapsed or expanded', async ({ page }) => {
+    await loadBattleDirect(page);
+
+    const flow = page.locator('#battle-script-flow');
+    const flowRows = flow.locator('.flow-rule');
+    const log = page.locator('#combat-log-panel');
+
+    await expect(flow).toBeVisible();
+    await expect(flowRows.first()).toBeVisible();
+    await expect(log).toHaveAttribute('data-combat-log-expanded', 'false');
+
+    await page.locator('[data-combat-log-toggle="true"]').click();
+    await expect(log).toHaveAttribute('data-combat-log-expanded', 'true');
+    await expect(flow).toBeVisible();
+    await expect(flowRows.first()).toBeVisible();
+
+    await page.locator('[data-combat-log-toggle="true"]').click();
+    await expect(log).toHaveAttribute('data-combat-log-expanded', 'false');
+    await expect(flow).toBeVisible();
+    await expect(flowRows.first()).toBeVisible();
+  });
+
   test('death entry appears in red when enemy dies', async ({ page }) => {
     await loadBattleDirect(page, {
       saveData: {

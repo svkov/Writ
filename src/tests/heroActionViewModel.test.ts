@@ -33,14 +33,21 @@ describe('hero action view-model', () => {
 
   it('includes tree-granted active skills after unlock', () => {
     const state = roster.getState('archer')!;
-    state.skillPoints = 2;
+    state.skillPoints = 5;
     expect(roster.unlockSkillNode('archer', 'archer_volley_1')).toBe(true);
     expect(roster.unlockSkillNode('archer', 'archer_volley_2')).toBe(true);
+    expect(roster.unlockSkillNode('archer', 'archer_shadow_1')).toBe(true);
+    expect(roster.unlockSkillNode('archer', 'archer_shadow_2')).toBe(true);
+    expect(roster.unlockSkillNode('archer', 'archer_shadow_3')).toBe(true);
+    state.skillPoints += 1;
+    expect(roster.unlockSkillNode('archer', 'archer_shadow_4')).toBe(true);
 
     const model = buildHeroActionViewModel('archer');
 
     expect(model.actions.map(action => action.name)).toContain('Осколки');
+    expect(model.actions.map(action => action.name)).toContain('Прижать');
     expect(model.actions.map(action => action.name)).not.toContain('shrapnel');
+    expect(model.actions.map(action => action.name)).not.toContain('pinning_shot');
   });
 
   it('renders passive attribute effects as attributes, not raw node ids', () => {

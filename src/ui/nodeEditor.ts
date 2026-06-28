@@ -62,6 +62,7 @@ class NodeEditor {
   private selectedCharId: string | null = null;
   private enemyNames: string[] = [];
   public onCharacterSelected: ((entityId: string) => void) | null = null;
+  public onScriptChanged: ((charId: string, script: CharacterScript) => void) | null = null;
 
   init() { this.createPanel(); }
 
@@ -285,7 +286,11 @@ class NodeEditor {
   }
 
   private syncRules() {
-    if (this.selectedCharId) this.charScripts.set(this.selectedCharId, this.buildCurrentScript());
+    if (this.selectedCharId) {
+      const script = this.buildCurrentScript();
+      this.charScripts.set(this.selectedCharId, script);
+      this.onScriptChanged?.(this.selectedCharId, script);
+    }
     this.syncAllToEngine();
   }
 

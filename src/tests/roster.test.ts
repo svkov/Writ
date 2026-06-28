@@ -147,6 +147,16 @@ describe('Скилл-дерево', () => {
     expect(roster.getState('archer')?.unlockedNodes).toContain('archer_accuracy_2');
   });
 
+  it('unlockSkillNode depth 4 требует depth 3 той же ветки', () => {
+    const state = roster.getState('archer')!;
+    state.skillPoints = 4;
+    expect(roster.unlockSkillNode('archer', 'archer_accuracy_1')).toBe(true);
+    expect(roster.unlockSkillNode('archer', 'archer_accuracy_2')).toBe(true);
+    expect(roster.unlockSkillNode('archer', 'archer_accuracy_4')).toBe(false);
+    expect(roster.unlockSkillNode('archer', 'archer_accuracy_3')).toBe(true);
+    expect(roster.unlockSkillNode('archer', 'archer_accuracy_4')).toBe(true);
+  });
+
   it('нельзя разблокировать один и тот же узел дважды', () => {
     roster.addXp('archer', 100);
     roster.levelUp('archer');
@@ -155,6 +165,111 @@ describe('Скилл-дерево', () => {
     roster.unlockSkillNode('archer', 'archer_accuracy_1');
     const second = roster.unlockSkillNode('archer', 'archer_accuracy_1');
     expect(second).toBe(false);
+  });
+});
+
+describe('Миграция unlockedNodes', () => {
+  it('не сбрасывает saved profile при загрузке unlocked automation state', () => {
+    const storage = createStorage({
+      [ROSTER_STORAGE_KEY]: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 50,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+          {
+            id: 'healer',
+            level: 1,
+            xp: 0,
+            maxHp: 80,
+            atk: 5,
+            def: 3,
+            cd: 2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+        firstAutoWinShown: true,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.isAutomationUnlocked()).toBe(true);
+    expect(migratedRoster.getUnlocked().map(state => state.id)).toEqual(['archer', 'healer']);
+    expect(migratedRoster.getState('archer')?.xp).toBe(50);
+  });
+
+  it('сохраняет old canonical node ids и новые Лирины nodes из старого save', () => {
+    const storage = createStorage({
+      [ROSTER_STORAGE_KEY]: JSON.stringify({
+        states: [{
+          id: 'archer',
+          level: 5,
+          xp: 0,
+          maxHp: 200,
+          atk: 12,
+          def: 8,
+          cd: 1.2,
+          unlocked: true,
+          skillPoints: 0,
+          unlockedNodes: ['archer_accuracy_1', 'archer_accuracy_2', 'archer_accuracy_3'],
+          equipment: { weapon: null, armor: null, relic: null },
+        }],
+        inventory: [],
+        essence: 0,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.getState('archer')?.unlockedNodes).toEqual([
+      'archer_accuracy_1',
+      'archer_accuracy_2',
+      'archer_accuracy_3',
+    ]);
+    expect(migratedRoster.getState('archer')?.orphanedUnlockedNodes).toEqual([]);
+  });
+
+  it('не выбрасывает unknown node ids молча при загрузке старого save', () => {
+    const storage = createStorage({
+      [ROSTER_STORAGE_KEY]: JSON.stringify({
+        states: [{
+          id: 'archer',
+          level: 4,
+          xp: 0,
+          maxHp: 200,
+          atk: 12,
+          def: 8,
+          cd: 1.2,
+          unlocked: true,
+          skillPoints: 1,
+          unlockedNodes: ['archer_shadow_1', 'legacy_shadow_bonus', 'zara_embers_1'],
+          equipment: { weapon: null, armor: null, relic: null },
+        }],
+        inventory: [],
+        essence: 0,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.getState('archer')?.unlockedNodes).toEqual(['archer_shadow_1']);
+    expect(migratedRoster.getState('archer')?.orphanedUnlockedNodes).toEqual([
+      'legacy_shadow_bonus',
+      'zara_embers_1',
+    ]);
   });
 });
 

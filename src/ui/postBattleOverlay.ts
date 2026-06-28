@@ -43,6 +43,23 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     let currentSlideIndex = 0;
     let lootChoice: string | null = viewModel.loot.selectedItemId;
     let keyboardConfirmUnlockedAt = 0;
+    const slides = viewModel.slides?.length
+      ? viewModel.slides
+      : [
+        {
+          id: 'growth' as const,
+          title: viewModel.outcome === 'victory' ? text('result.slide.growth') : text('result.slide.defeat'),
+          critical: true,
+        },
+        ...(viewModel.loot.mode !== 'none'
+          ? [{
+            id: 'loot' as const,
+            title: viewModel.loot.mode === 'choice' ? text('result.slide.lootChoice') : text('result.slide.lootGranted'),
+            critical: true,
+          }]
+          : []),
+        { id: 'summary' as const, title: text('result.slide.summary'), critical: false },
+      ];
 
     const cleanup = () => {
       window.removeEventListener('keydown', handleKeydown);
@@ -62,13 +79,13 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       render();
     };
 
-    const currentSlide = () => viewModel.slides[currentSlideIndex] ?? viewModel.slides[0] ?? {
+    const currentSlide = () => slides[currentSlideIndex] ?? slides[0] ?? {
       id: 'summary' as const,
       title: viewModel.outcome === 'victory' ? text('result.title.victory') : text('result.title.defeat'),
       critical: false,
     };
 
-    const isFinalSlide = () => currentSlideIndex >= viewModel.slides.length - 1;
+    const isFinalSlide = () => currentSlideIndex >= slides.length - 1;
 
     const advanceSlideOrFinish = () => {
       if (!isFinalSlide()) {
@@ -94,7 +111,16 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         render();
         return;
       }
-      if ((event.code === 'Space' || event.code === 'Enter') && performance.now() >= keyboardConfirmUnlockedAt) {
+      if ((event.code === 'Space' || event.code === 'Enter') && performance.now() < keyboardConfirmUnlockedAt) {
+        event.preventDefault();
+        keyboardConfirmUnlockedAt = performance.now();
+        boxEl.dataset.postbattleAnimationAccelerated = 'true';
+        boxEl.querySelectorAll<HTMLElement>('[data-postbattle-xp-fill="true"]').forEach((fill) => {
+          fill.style.animationDuration = '120ms';
+        });
+        return;
+      }
+      if (event.code === 'Space' || event.code === 'Enter') {
         event.preventDefault();
         advanceSlideOrFinish();
       }
@@ -161,6 +187,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       bar.dataset.xpAfter = String(row.xpAfter);
       bar.style.cssText = 'height:9px;border-radius:999px;background:#1b2637;overflow:hidden;border:1px solid rgba(255,255,255,0.06);';
       const fill = document.createElement('div');
+      fill.dataset.postbattleXpFill = 'true';
       const beforePct = clampProgress((row.xpBefore / Math.max(1, row.xpToNextBefore)) * 100);
       const afterPct = row.levelAfter > row.levelBefore
         ? 100
@@ -169,7 +196,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         'height:100%',
         `width:${Math.max(beforePct, afterPct)}%`,
         'transform-origin:left center',
-        'animation:postBattleXpFill 520ms ease-out both',
+        'animation:postBattleXpFill 900ms ease-out both',
         'background:linear-gradient(90deg,#5ab3ff,#7de0a2)',
       ].join(';');
       bar.appendChild(fill);
@@ -458,20 +485,27 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
         return;
       }
 
-      keyboardConfirmUnlockedAt = performance.now() + 250;
       const slide = currentSlide();
+      delete boxEl.dataset.postbattleAnimationAccelerated;
+      keyboardConfirmUnlockedAt = performance.now() + (slide.critical ? 900 : 250);
 
       const title = document.createElement('div');
       title.id = 'result-title';
       title.className = `result-title ${viewModel.outcome}`;
       title.style.marginBottom = '10px';
-      title.textContent = slide.title;
+      title.textContent = viewModel.outcome === 'victory' ? text('result.title.victory') : text('result.title.defeat');
       boxEl.appendChild(title);
+
+      const slideTitle = document.createElement('div');
+      slideTitle.id = 'result-slide-title';
+      slideTitle.style.cssText = 'font-size:20px;font-weight:900;color:#eef6ff;margin-bottom:8px;';
+      slideTitle.textContent = slide.title;
+      boxEl.appendChild(slideTitle);
 
       const subtitle = document.createElement('div');
       subtitle.id = 'result-subtitle';
       subtitle.style.marginBottom = '18px';
-      subtitle.textContent = `${viewModel.battleLabel} · ${textf('result.slideCounter', { current: currentSlideIndex + 1, total: viewModel.slides.length })}`;
+      subtitle.textContent = `${viewModel.battleLabel} · ${textf('result.slideCounter', { current: currentSlideIndex + 1, total: slides.length })}`;
       boxEl.appendChild(subtitle);
 
       const detailContainer = document.createElement('div');

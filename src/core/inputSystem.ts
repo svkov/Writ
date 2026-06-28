@@ -48,6 +48,7 @@ class InputSystem {
   private battleMode = false;
   public onAllySelected: ((entityId: string) => void) | null = null;
   public onSpeedControl: ((action: 'pause' | 'slowdown' | 'speedup') => void) | null = null;
+  public onManualActionExecuted: (() => void) | null = null;
 
   setPlayer(playerEntityId: string) {
     this.playerEntityId = playerEntityId;
@@ -128,7 +129,9 @@ class InputSystem {
   private triggerBasicAttack() {
     const entityId = this.selectedEntityId ?? this.playerEntityId;
     if (!entityId) return;
-    battleSystem.triggerBasicAttack(entityId);
+    if (battleSystem.triggerBasicAttack(entityId)) {
+      this.onManualActionExecuted?.();
+    }
   }
 
   private activateSkillSlot(idx: number) {
@@ -138,14 +141,18 @@ class InputSystem {
     if (!entity) return;
     const entitySkill = ecs.getComponent<SkillComponent>(entity, 'skill');
     if (entitySkill && idx === 0) {
-      battleSystem.activateEntitySkill(entityId);
+      if (battleSystem.activateEntitySkill(entityId)) {
+        this.onManualActionExecuted?.();
+      }
       return;
     }
 
     const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
     if (activeSkills) {
       const activeSkillIndex = entitySkill ? idx - 1 : idx;
-      if (activeSkillIndex >= 0) battleSystem.activateSkill(entityId, activeSkillIndex);
+      if (activeSkillIndex >= 0 && battleSystem.activateSkill(entityId, activeSkillIndex)) {
+        this.onManualActionExecuted?.();
+      }
     }
   }
 
