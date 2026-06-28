@@ -6,6 +6,49 @@
 
 ---
 
+## Sprint 64 — Battle flow readability follow-up
+
+**Тема:** бой стал спокойнее читать как flow автоматизации: правый script flow
+остаётся отдельным surface от text combat log, flow rows не прыгают от reasons,
+цель отмечается одним marker, а speed tutorial ставит бой на паузу перед
+подсказкой.
+
+- [x] **Два log roles** — text combat log слева снизу сворачивается/разворачивается
+  независимо от always-visible right-side script flow.
+- [x] **Stable script flow** — explanation/reject areas reserve height and use
+  plain Russian fallback labels without raw rule ids.
+- [x] **Single target marker** — renderer leaves one corner-bracket target marker
+  instead of competing ring + rectangle states; target priority semantics не
+  менялись.
+- [x] **Speed tutorial pause** — L3 speed hotkeys lesson pauses battle before
+  showing copy; resume stays explicit through existing controls.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/battle-flow-readability-followup.md](design/reference/battle-flow-readability-followup.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 64
+
+- [x] Right-side script flow виден во время боя независимо от text combat log.
+- [x] Text combat log слева снизу можно свернуть/развернуть.
+- [x] Flow rows keep stable height when reasons/reject notes update.
+- [x] Target marker is single, stable and visually distinct from active hero and hover.
+- [x] Speed tutorial pauses battle before showing copy.
+- [x] Player-facing reasons use plain Russian and no technical ids.
+
+**Проверки:** `npm test` 404/404 PASS · `npm run build` PASS ·
+`npm run lint:docs` PASS · `npm run lint:exports` PASS ·
+`npm run lint:process` PASS · relevant e2e
+`Combat log|Debug indicators|Sprint 49|Sprint 53|target priority|Sprint 56 text copy`
+19/19 PASS with Playwright-managed Vite. Full `npm run test:e2e` attempted:
+96/135 PASS, 39 old cross-flow failures/flakes outside Sprint 64 touched surface;
+see sprint report friction.
+
+**Ручная feel-проверка:** глазами подтвердить, что один corner target marker,
+reserved flow rows and pause tutorial воспринимаются как спокойный live-debugger,
+а не как сухой лог или визуальный шум.
+
+---
+
 ## Sprint 66 — Post-battle reward slideshow
 
 **Тема:** победа стала пошаговой наградной сценой: рост пати, трофей/выбор и

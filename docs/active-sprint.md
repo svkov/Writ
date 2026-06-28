@@ -95,7 +95,7 @@ progression/storage/script unlock scope.
 | # | Направление | Док | Статус PM |
 |---|-------------|-----|-----------|
 | 1 | Editor surface contract | [editor-surface-contract](design/reference/editor-surface-contract.md) | `done` в Sprint 63 |
-| 2 | Battle flow/readability | [battle-flow-readability-followup](design/active/battle-flow-readability-followup.md) | `ready` |
+| 2 | Battle flow/readability | [battle-flow-readability-followup](design/reference/battle-flow-readability-followup.md) | `done` в Sprint 64 |
 | 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
@@ -107,7 +107,7 @@ progression/storage/script unlock scope.
 | Track | Спринт | Scope | Можно параллелить |
 |-------|--------|-------|-------------------|
 | Core | 63 | `editor-surface-contract`: Workshop/prep one editor surface and pre-unlock locked tab | закрыт; reference-контекст для 64/67 |
-| Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | code worktree лучше после merge 63, если 63 трогает `uiManager.ts`, `flowRenderer.ts`, battle flow or editor/prep surfaces |
+| Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | закрыт; reference-контекст для battle readability/manual-control follow-ups |
 | Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | после 64 contracts; touches battle/session |
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
 | Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | после 63 и после 66 next-step contract; не параллелить с Workshop/editor work |
@@ -147,11 +147,10 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 #### Handoff gates
 
 - `editor-surface-contract` закрыт в Sprint 63 and remains reference context.
-  `post-battle-reward-slideshow` already has Feel Contract + architecture plan
-  and can be a tech-lead candidate after closeout.
-- `battle-flow-readability-followup`, `manual-control-role-after-automation` and
-  `workshop-attention-badges` прошли PM/architect gate after explicit MVP
-  choices and are `ready`.
+  `battle-flow-readability-followup` закрыт в Sprint 64; `post-battle-reward-slideshow`
+  закрыт в Sprint 66.
+- `manual-control-role-after-automation` and `workshop-attention-badges` прошли
+  PM/architect gate after explicit MVP choices and are `ready`.
 - `hero-progression-depth` прошёл catalog-complete gate in Sprint 68 and is
   `ready` for Sprint 69 architecture + Лира vertical slice. Manual/product risk
   remains in numeric balance and subjective branch attractiveness, not in

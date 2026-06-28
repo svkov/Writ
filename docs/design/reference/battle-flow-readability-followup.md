@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [combat, editor, ui]
 size: M
-status: ready
+status: done
 ---
 
 # battle-flow-readability-followup — бой как читаемый flow скриптов
@@ -164,3 +164,12 @@ target должны визуально различаться.
 - MVP показывает последний выбор каждого героя и недавнюю причину отклонения,
   если она уже есть в debug payload. История за N тиков — follow-up после
   ручной проверки читаемости.
+
+## Исход
+
+Сработало для автоматизируемых regression scenarios: правый script flow остаётся
+видимым независимо от свернутого/развернутого text combat log, reason/reject
+области имеют зарезервированную высоту, target marker оставлен одним спокойным
+угловым marker, а speed tutorial ставит бой на паузу перед показом. Читаемость
+marker pulse и субъективное ощущение "live-debugger" требуют ручного playtest
+по brief.

@@ -316,16 +316,6 @@ export class RenderSystem {
     const pulse = this.targetPulseDuration > 0
       ? this.targetPulseTimer / this.targetPulseDuration
       : 0;
-    const ringPadding = 7 + pulse * 5;
-    const ringWidth = 3 + pulse * 2;
-    const baseY = transform.y + transform.height + 8;
-    const centerX = transform.x + transform.width / 2;
-    const radiusX = transform.width / 2 + ringPadding;
-    const radiusY = Math.max(8, transform.height * 0.13) + pulse * 2;
-
-    gfx.ellipse(centerX, baseY, radiusX, radiusY);
-    gfx.stroke({ color: 0xffd23f, width: ringWidth, alpha: 0.95 });
-
     const bracket = 16 + pulse * 4;
     const left = transform.x - 7 - pulse * 3;
     const right = transform.x + transform.width + 7 + pulse * 3;
@@ -344,6 +334,7 @@ export class RenderSystem {
     targetName: string | null;
     visible: boolean;
     pulseActive: boolean;
+    markerShape: 'corner_brackets';
   } {
     const targetId = this.resolveActiveHeroTargetId();
     const targetEntity = targetId ? ecs.getEntity(targetId) : null;
@@ -353,6 +344,7 @@ export class RenderSystem {
       targetName: targetEntity ? ecs.getComponent<NameComponent>(targetEntity, 'name')?.name ?? null : null,
       visible: !!targetId,
       pulseActive: this.targetPulseTimer > 0,
+      markerShape: 'corner_brackets',
     };
   }
 }

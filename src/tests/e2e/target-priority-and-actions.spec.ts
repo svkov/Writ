@@ -153,7 +153,7 @@ test.describe('target priority and actions', () => {
       selectedPriorityId: 'p1-healer',
       targetName: 'Лекарь',
       actionTargetName: 'Лекарь',
-      marker: { targetName: 'Лекарь', visible: true },
+      marker: { targetName: 'Лекарь', visible: true, markerShape: 'corner_brackets' },
     });
 
     const initialMarker = await page.evaluate(() =>
@@ -163,6 +163,7 @@ test.describe('target priority and actions', () => {
           targetId: string | null;
           targetName: string | null;
           visible: boolean;
+          markerShape: 'corner_brackets';
         } } };
       }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug(),
     );
@@ -174,6 +175,7 @@ test.describe('target priority and actions', () => {
           targetId: string | null;
           targetName: string | null;
           visible: boolean;
+          markerShape: 'corner_brackets';
         } } };
       }).__AUTO_RPG_DEBUG__?.getRenderSystem().getTargetMarkerDebug(),
     );
@@ -183,6 +185,7 @@ test.describe('target priority and actions', () => {
       targetId: initialMarker?.targetId,
       targetName: 'Лекарь',
       visible: true,
+      markerShape: 'corner_brackets',
     });
     expect(laterMarker?.activeHeroId).not.toBe(laterMarker?.targetId);
 
@@ -237,7 +240,7 @@ test.describe('target priority and actions', () => {
     })).toMatchObject({
       selectedPriorityId: 'p2-lowest-hp',
       targetName: 'Громила 2',
-      marker: { targetName: 'Громила 2', visible: true },
+      marker: { targetName: 'Громила 2', visible: true, markerShape: 'corner_brackets' },
     });
 
     await expect(priorityLine).toContainText(/Цель: выбран P2:.*Громила 2/);
