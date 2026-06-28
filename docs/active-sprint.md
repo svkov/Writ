@@ -66,7 +66,7 @@ follow-up. Не добавлять задачи в текущий спринт �
 
 | Док | Приоритет | Зачем |
 |-----|-----------|-------|
-| [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | P1 | Победа как понятная серия payoff-слайдов: XP пати, трофеи, итоги и следующий шаг. |
+| [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | P1 | Delivered in Sprint 66: XP/trophy/summary reward slides and keyboard policy. |
 | [editor-surface-contract](design/active/editor-surface-contract.md) | P1 | Один embeddable editor contract для Workshop/prep и unlock gate; architect gate пройден, `ready`. |
 | [combat-target-feedback-and-priority-regression](design/reference/combat-target-feedback-and-priority-regression.md) | P1 | Reopen/follow-up: стабильный marker без двойного выделения и regression на Эйтана `Лекарь -> минимум HP`. |
 | [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
@@ -96,7 +96,7 @@ progression/storage/script unlock scope.
 |---|-------------|-----|-----------|
 | 1 | Editor surface contract | [editor-surface-contract](design/active/editor-surface-contract.md) | `ready`, можно отдавать tech-lead после текущего closeout |
 | 2 | Battle flow/readability | [battle-flow-readability-followup](design/active/battle-flow-readability-followup.md) | `ready` |
-| 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/active/post-battle-reward-slideshow.md) | `ready` |
+| 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/active/manual-control-role-after-automation.md) | `ready` |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
 | 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | `needs-architecture`, нужен catalog-complete pass |
