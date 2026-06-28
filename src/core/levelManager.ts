@@ -1456,6 +1456,9 @@ class LevelManager {
           completed: completedObjectives,
           total: rewardPlan.objectives.length,
         }),
+        ...(summary.manualInputUsed && scriptEngine.isRunning()
+          ? [text('level.summary.manualOverrideUsed')]
+          : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
         ...(def.victoryHint ? [def.victoryHint] : []),
         ...(routeMetadata ? [textf('level.sideRoute.rewardLink', { reward: routeMetadata.rewardLink.label })] : []),

@@ -6,6 +6,43 @@
 
 ---
 
+## Sprint 65 — Manual control role after automation
+
+**Тема:** после открытия автоматизации scripts остаются управлением по
+умолчанию, а manual становится паузным перехватом/проверкой одного действия
+активного героя.
+
+- [x] **Manual override affordance** — paused auto-battle показывает короткую
+  подсказку "Ручной перехват" рядом с action bar.
+- [x] **One-action override** — hotkeys/click actions активного героя
+  выполняют ручное действие, помечают бой как manual input and resume scripts.
+- [x] **First auto-win accounting** — victory after manual override does not
+  trigger first-auto-win celebration and result summary explains why.
+- [x] **Non-main hero coverage** — manual override works through active entity
+  selection for a secondary hero using physical `e.code` hotkeys.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/manual-control-role-after-automation.md](design/reference/manual-control-role-after-automation.md)
+  с `Исход:`.
+
+### Тест-кейсы Sprint 65
+
+- [x] После открытия автоматизации скрипты остаются управлением по умолчанию.
+- [x] Игрок может поставить бой на паузу, перехватить одного героя, сделать
+  действие and return control to scripts.
+- [x] Manual override prevents first-auto-win celebration for that run.
+- [x] Manual controls work for non-main heroes using `e.code`.
+
+**Проверки:** `npm test -- src/tests/firstAutoWin.test.ts` PASS ·
+`npm run build` PASS · fresh Vite
+`npm run test:e2e -- src/tests/e2e/manual-control-role-after-automation.spec.ts`
+2/2 PASS. Full lint/pre-commit results live in the sprint commit report.
+
+**Ручная feel-проверка:** после unlock automation спросить игрока, когда он бы
+взял управление руками. Целевой ответ: проверить новый навык или спасти момент,
+а не "игра всё ещё ждёт микроконтроль".
+
+---
+
 ## Sprint 69 — Progression architecture + Lyra vertical slice
 
 **Тема:** заложить versioned Progression/Profile schema для depth-5 деревьев и

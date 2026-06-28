@@ -3,10 +3,14 @@ priority: P1
 epic: core-loop-2
 tags: [combat, onboarding, gameplay]
 size: L
-status: ready
+status: done
 ---
 
 # manual-control-role-after-automation — ручное управление после unlock скриптов
+
+> Исход: закрыто в Sprint 65. MVP оставил scripts default после unlock, добавил
+> паузный ручной перехват одного действия активного героя, auto-resume к
+> скриптам и явный учёт manual input для first-auto-win.
 
 ## Проблема
 
