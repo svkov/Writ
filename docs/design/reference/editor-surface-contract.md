@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, editor, workshop, preparation, tech-debt]
 size: L
-status: ready
+status: done
 ---
 
 # editor-surface-contract — единый contract редактора между Workshop и prep
@@ -255,19 +255,34 @@ automation, но и не спойлерит полноценный IF/THEN edito
 
 ## Тест-кейсы
 
-- [ ] До unlock automation Мастерская не открывает полноценный `Скрипт` editor.
-- [ ] Locked state в Мастерской не использует технические ids и объясняет, что
+- [x] До unlock automation Мастерская не открывает полноценный `Скрипт` editor.
+- [x] Locked state в Мастерской не использует технические ids и объясняет, что
       automation откроется по прогрессии.
-- [ ] После unlock вкладка `Скрипт` в Мастерской открывает editor выбранного
+- [x] После unlock вкладка `Скрипт` в Мастерской открывает editor выбранного
       героя через shared controls.
-- [ ] Изменение priority/rule в Workshop видно в prep после перехода к бою.
-- [ ] Изменение priority/rule в prep видно в Workshop после возврата.
-- [ ] Analyzer warning + quick-fix отображаются одинаково в Workshop и prep.
-- [ ] Нельзя добавить local condition/action/priority controls вне shared
+- [x] Изменение priority/rule в Workshop видно в prep после перехода к бою.
+- [x] Изменение priority/rule в prep видно в Workshop после возврата.
+- [x] Analyzer warning + quick-fix отображаются одинаково в Workshop и prep.
+- [x] Нельзя добавить local condition/action/priority controls вне shared
       contract без тестового/линтерного сигнала.
+
+## Исход
+
+Сработало для functional success-метрики Sprint 63: pre-unlock Workshop теперь
+показывает locked `Скрипт` surface без editable IF/THEN controls, unlocked
+Workshop и prep пишут один `CharacterScript` через `scriptEditorSurface` /
+`scriptLibrary` active preset, analyzer warning + quick-fix рендерятся через
+shared controls на обеих surfaces, а `lint:process` ловит новые editable
+condition/action/priority controls вне разрешённого editor surface набора.
+
+Feel success требует человеческого подтверждения по Playtest brief: автоматика
+проверяет отсутствие спойлера editor до unlock и round-trip consistency, но не
+может сама доказать, что disabled/locked tab воспринимается игроком не как баг.
 
 ## Открытые вопросы
 
-- Locked tab лучше скрывать или показывать disabled/read-only state?
-- Save должен быть immediate, как сейчас, или нужен общий dirty/apply contract?
+- Решено: locked `Скрипт` tab остаётся видимым and opens a locked read-only
+  explanation state without editable controls.
+- Решено: save остаётся immediate и пишет active preset одинаково из prep и
+  Workshop.
 - Нужен ли отдельный мини-contract для read-only script summary вне editor?

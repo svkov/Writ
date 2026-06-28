@@ -2,7 +2,6 @@ import {
   roster,
   type WorkshopActionableState,
 } from '../core/roster';
-import { scriptLibrary } from '../core/scriptLibrary';
 import {
   createParallelScript,
   getRuleConditions,
@@ -22,6 +21,7 @@ import {
   createEditablePriorityList,
   createRuleArbitrationNote,
 } from './scriptEditorControls';
+import { createEditorSurfaceSession } from './scriptEditorSurface';
 import { canUnlock, describeSkillNode, getTree, type SkillNode } from '../core/skillTree';
 import {
   buildHeroActionViewModel,
@@ -42,6 +42,8 @@ export interface WorkshopScreenOptions {
   initialCharId?: string;
   initialSection?: WorkshopSection;
   enemyNames?: string[];
+  automationUnlocked?: boolean;
+  automationLockReason?: string;
   getScriptForChar?: (charId: string) => CharacterScriptInput;
   onScriptChanged?: (charId: string, script: CharacterScript) => void;
 }
@@ -89,6 +91,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       initialCharId,
       initialSection = 'characters',
       enemyNames = [],
+      automationUnlocked,
+      automationLockReason,
       getScriptForChar,
       onScriptChanged,
     } = options;
@@ -165,7 +169,13 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       : toVisibleSection(initialSection);
     let selectedSkillNodeId: string | null = null;
     let recruitPanelOpen = initialSection === 'recruits';
-    const workshopScripts = new Map<string, CharacterScript>();
+    const editorSurface = createEditorSurfaceSession({
+      automationUnlocked: () => automationUnlocked ?? roster.isAutomationUnlocked(),
+      lockReason: () => automationLockReason ?? text('workshop.script.lockedBody'),
+      getScriptForChar,
+      onScriptChanged,
+      defaultScriptForChar: createDefaultWorkshopScript,
+    });
 
     function refreshEssence() {
       essenceBadge.textContent = textf('workshop.essence', { amount: roster.getEssence() });
@@ -247,25 +257,11 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     }
 
     function ensureWorkshopScript(charId: string): CharacterScript {
-      const existing = workshopScripts.get(charId);
-      if (existing) return normalizeCharacterScript(existing);
-
-      const source = getScriptForChar?.(charId) ?? scriptLibrary.getActiveRules(charId);
-      const normalized = normalizeCharacterScript(source);
-      const fallback = normalized.rules.length > 0 || isPriorityScript(normalized)
-        ? normalized
-        : createDefaultWorkshopScript(charId);
-      scriptLibrary.ensureCharacter(charId, fallback);
-      workshopScripts.set(charId, fallback);
-      return fallback;
+      return editorSurface.readScript(charId);
     }
 
     function commitWorkshopScript(charId: string, script: CharacterScript) {
-      const normalized = normalizeCharacterScript(script);
-      workshopScripts.set(charId, normalized);
-      scriptLibrary.ensureCharacter(charId, normalized);
-      scriptLibrary.updateActiveRules(charId, normalized);
-      onScriptChanged?.(charId, normalized);
+      editorSurface.commitScript(charId, script);
     }
 
     function getEquipmentSummary(charId: string): string {
@@ -463,13 +459,21 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     function renderSectionTabs(container: HTMLElement, actionable: WorkshopActionableState | null) {
       const tabs = document.createElement('div');
       tabs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px;';
+      const scriptLocked = editorSurface.getLockState().readOnly;
 
       (Object.keys(SECTION_LABELS) as VisibleWorkshopSection[]).forEach((section) => {
         const isActionable = actionable?.charId === selectedCharId && actionable.section === section;
+        const isLockedScript = section === 'script' && scriptLocked;
         const button = document.createElement('button');
         button.dataset.workshopTab = section;
+        if (isLockedScript) {
+          button.dataset.workshopTabLocked = 'true';
+          button.title = text('workshop.script.lockedTitle');
+        }
         if (isActionable) button.dataset.workshopActionableSection = 'true';
-        button.textContent = SECTION_LABELS[section];
+        button.textContent = isLockedScript
+          ? `${SECTION_LABELS[section]} · ${text('workshop.script.lockedBadge')}`
+          : SECTION_LABELS[section];
         button.style.cssText = [
           'border:none',
           'border-radius:999px',
@@ -481,6 +485,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
             ? 'background:#f0c36a;color:#1b2230;'
             : isActionable
               ? 'background:#243142;color:#f7d774;border:1px solid rgba(240,195,106,0.45);'
+              : isLockedScript
+                ? 'background:#161d2a;color:#788aa2;border:1px dashed #39465a;'
               : 'background:#121b2b;color:#95a2b8;border:1px solid #26374f;',
         ].join(';');
         button.addEventListener('click', () => selectSection(section));
@@ -805,7 +811,39 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       container.appendChild(layout);
     }
 
+    function renderLockedScriptSection(container: HTMLElement) {
+      const lockState = editorSurface.getLockState();
+      const card = document.createElement('section');
+      card.dataset.workshopScriptLocked = 'true';
+      card.style.cssText = 'padding:16px;border-radius:16px;background:#121b2b;border:1px solid #2d3a50;display:flex;flex-direction:column;gap:10px;max-width:720px;';
+
+      const title = document.createElement('div');
+      title.dataset.textId = 'workshop.script.lockedTitle';
+      title.style.cssText = 'font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;';
+      title.textContent = text('workshop.script.lockedTitle');
+      card.appendChild(title);
+
+      const body = document.createElement('div');
+      body.dataset.textId = 'workshop.script.lockedBody';
+      body.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.55;';
+      body.textContent = lockState.lockReason || text('workshop.script.lockedBody');
+      card.appendChild(body);
+
+      const hint = document.createElement('div');
+      hint.dataset.textId = 'workshop.script.lockedHint';
+      hint.style.cssText = 'font-size:12px;color:#8fa4bf;line-height:1.5;';
+      hint.textContent = text('workshop.script.lockedHint');
+      card.appendChild(hint);
+
+      container.appendChild(card);
+    }
+
     function renderScriptSection(container: HTMLElement, charId: string) {
+      if (editorSurface.getLockState().readOnly) {
+        renderLockedScriptSection(container);
+        return;
+      }
+
       const currentScript = normalizeCharacterScript(ensureWorkshopScript(charId));
       const priorityMode = isPriorityScript(currentScript);
       const targetPriorities: TargetPriorityRule[] = priorityMode
