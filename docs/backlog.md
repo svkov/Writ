@@ -107,6 +107,12 @@
   → [design/backlog/combat-readability.md](design/backlog/combat-readability.md)
 - **Раскладка отряда, ряды и агр** ⚠️ багфикс — 4+ персонажа не накладываются, танки стоят в первом ряду, смерть основных героев при живых саммонах считается поражением
   → [design/backlog/party-formation-aggro.md](design/backlog/party-formation-aggro.md)
+- **Выделение трофея без конфликта с редкостью** ⚠️ багфикс — выбранный/активный предмет показывается отдельной рамкой, а цвет редкости остаётся semantic rarity channel
+  → [design/backlog/reward-rarity-selection-frame.md](design/backlog/reward-rarity-selection-frame.md)
+- **Plain-Russian copy audit** ⚠️ UX debt — пройти все player-facing тексты перед RU-показом: убрать `Ростер`/англицизмы/внутренние слова, проверить формы `Лекарь`
+  → [design/backlog/plain-russian-copy-audit.md](design/backlog/plain-russian-copy-audit.md)
+- **Скрипты с первого уровня вместо сложного ручного старта** 🧪 продуктовая гипотеза — проверить пивот от manual-first к script-first/manual-lite, не dev-ready без выбора варианта
+  → [design/backlog/automation-first-onboarding-pivot.md](design/backlog/automation-first-onboarding-pivot.md)
 
 ---
 
@@ -129,6 +135,8 @@
   → [design/backlog/battle-speed-and-skip.md](design/backlog/battle-speed-and-skip.md)
 - **Продвинутая песочница** — отдельный экран выбора врагов, отряда, скриптов и быстрых симуляций без прогресса
   → [design/backlog/advanced-sandbox.md](design/backlog/advanced-sandbox.md)
+- **Вражеская провокация и обезмолвливание** — enemy-side taunt уже опирается на существующий aggro/taunt baseline, silence проектируется как новый статус: блокирует приёмы, но не базовую атаку
+  → [design/backlog/enemy-taunt-and-silence.md](design/backlog/enemy-taunt-and-silence.md)
 - **Шаринг стратегий** — ссылка с hash `#s=<lz-string>`; импорт/экспорт; фундамент для async PvP
   → [design/backlog/strategy-sharing.md](design/backlog/strategy-sharing.md)
 - **Улучшение Натиска** — чекпоинты/автопропуск ранних волн, награды и риск-награда для repeatable-режима
