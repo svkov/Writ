@@ -14,6 +14,7 @@ import {
 } from './equipment';
 import { ROSTER_STORAGE_KEY } from './storageRegistry';
 import { text, textf } from '../content/texts';
+import { buildWorkshopAttentionState, type WorkshopAttentionState } from './workshopAttention';
 
 export interface CharacterDef {
   id: string;
@@ -627,6 +628,25 @@ export class Roster {
       if (equipmentAction) actions.push(equipmentAction);
     }
     return actions;
+  }
+
+  getWorkshopAttentionState(): WorkshopAttentionState {
+    return buildWorkshopAttentionState({
+      heroes: this.getUnlocked().flatMap((state) => {
+        const def = this.getDef(state.id);
+        if (!def) return [];
+        return [{
+          charId: state.id,
+          charName: def.name,
+          unlocked: state.unlocked,
+          skillPoints: state.skillPoints,
+          equipmentItems: this.getOwnedItemsForCharacter(state.id).map(context => ({
+            canEquip: context.canEquip,
+            isEquippedByChar: context.isEquippedByChar,
+          })),
+        }];
+      }),
+    });
   }
 
   private getSkillActionableForChar(charId: string): WorkshopActionableState | null {

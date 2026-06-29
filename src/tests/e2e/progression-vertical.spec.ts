@@ -99,7 +99,7 @@ test.describe('Sprint 69 progression vertical slice', () => {
     await page.waitForSelector('[data-skill-node="archer_accuracy_5"]');
 
     await page.locator('[data-skill-node="archer_accuracy_5"]').click();
-    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('ТОЧНОСТЬ · D5 · 1 SP');
+    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('ТОЧНОСТЬ · глубина 5 · 1 оч. умения');
     await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('Глаз охотника');
     await expect(page.locator('[data-skill-node-detail="true"]')).not.toContainText('archer_accuracy_5');
 
@@ -181,7 +181,7 @@ test.describe('Sprint 70 Chapter 2 progression data slice', () => {
     await page.waitForSelector('[data-skill-node="zara_embers_5"]');
 
     await page.locator('[data-skill-node="zara_embers_5"]').click();
-    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('УГЛИ · D5 · 1 SP');
+    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('УГЛИ · глубина 5 · 1 оч. умения');
     await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('Пожар');
     await expect(page.locator('[data-skill-node-detail="true"]')).not.toContainText('zara_embers_5');
 

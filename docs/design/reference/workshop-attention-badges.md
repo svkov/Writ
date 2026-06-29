@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, workshop, progression]
 size: M
-status: ready
+status: done
 ---
 
 # workshop-attention-badges — Мастерская показывает доступные действия без автоперехода
@@ -141,16 +141,23 @@ Badge не говорит "качай Свет" или "надень меч". О
 
 ## Тест-кейсы
 
-- [ ] Roster hero shows count for unspent очки навыков.
-- [ ] Roster hero shows item count only for compatible items.
-- [ ] Selected hero sections show attention badges for `Умения` and
+- [x] Roster hero shows count for unspent очки навыков.
+- [x] Roster hero shows item count only for compatible items.
+- [x] Selected hero sections show attention badges for `Умения` and
       `Экипировка`.
-- [ ] Spending/equipping updates counts.
-- [ ] UI does not auto-select or auto-recommend a specific node/item.
-- [ ] Post-battle CTA can route to Workshop when there are actions.
+- [x] Spending/equipping updates counts.
+- [x] UI does not auto-select or auto-recommend a specific node/item.
+- [x] Post-battle CTA can route to Workshop when there are actions.
 
 ## Открытые вопросы
 
 - Нужно ли показывать общий badge на кнопке `Мастерская` на карте?
 - Hint "новый навык не используется в скрипте" не входит в MVP и ждёт
   отдельного analyzer/editor follow-up.
+
+## Исход
+
+Сработало для MVP: добавлен pure `workshopAttention` view-model, Workshop
+рендерит per-hero/per-section counts, post-battle CTA говорит про доступные
+действия в Мастерской без deep-link к герою, узлу или предмету. Success-метрика
+по понятности выбора требует ручного playtest по brief.

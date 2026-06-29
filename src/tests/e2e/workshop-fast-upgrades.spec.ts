@@ -84,26 +84,42 @@ test.describe('Спринт 36 — workshop fast upgrades', () => {
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Зара');
   });
 
-  test('подсветка ведёт по цепочке умение -> предмет и после апгрейда переходит к следующему действию', async ({ page }) => {
+  test('attention badges show skill and equipment counts without recommending a node or item', async ({ page }) => {
     await openWorkshop(page, {
       unlockCharIds: ['healer'],
-      items: ['hunter_bow'],
+      items: ['hunter_bow', 'restoration_wand'],
       healerSkillPoints: 1,
       initialSection: 'characters',
     });
 
-    await expect(page.locator('[data-workshop-actionable-hero="true"]')).toContainText('Фрея');
-    await expect(page.locator('[data-workshop-actionable-section="true"]')).toContainText('Умения');
-    await expect(page.locator('[data-workshop-actionable-node="true"]')).toBeVisible();
-    await page.locator('[data-workshop-actionable-node="true"]').click();
-
-    await expect(page.locator('[data-workshop-actionable-hero="true"]')).toContainText('Лира');
-    await expect(page.locator('[data-workshop-actionable-section="true"]')).toContainText('Экипировка');
-    await expect(page.locator('[data-workshop-actionable-item="true"]')).toContainText('Охотничий лук');
-    await page.locator('[data-workshop-actionable-item="true"]').click();
-
+    await expect(page.locator('[data-workshop-actionable-hero="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-workshop-actionable-section="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-workshop-actionable-node="true"]')).toHaveCount(0);
     await expect(page.locator('[data-workshop-actionable-item="true"]')).toHaveCount(0);
     await expect(page.locator('[data-workshop-quick-path="true"]')).toHaveCount(0);
+
+    await expect(page.locator('[data-workshop-roster="archer"] [data-workshop-attention-badge="equipment"]')).toHaveText('Экип. 1');
+    await expect(page.locator('[data-workshop-roster="healer"] [data-workshop-attention-badge="skills"]')).toHaveText('Умения 1');
+    await expect(page.locator('[data-workshop-roster="healer"] [data-workshop-attention-badge="equipment"]')).toHaveText('Экип. 1');
+
+    await page.locator('[data-workshop-roster="healer"]').click();
+    await expect(page.locator('[data-workshop-attention-section="skills"]')).toHaveText('Умения · 1');
+    await expect(page.locator('[data-workshop-attention-section="equipment"]')).toHaveText('Экипировка · 1');
+
+    await page.locator('[data-workshop-tab="skills"]').click();
+    await expect(page.locator('[data-skill-node-recommended="true"]')).toHaveCount(0);
+    await page.locator('[data-skill-node="healer_nature_1"]').click();
+    await page.getByRole('button', { name: 'Изучить узел' }).click();
+
+    await expect(page.locator('[data-workshop-roster="healer"] [data-workshop-attention-badge="skills"]')).toHaveCount(0);
+    await expect(page.locator('[data-workshop-attention-section="skills"]')).toHaveCount(0);
+    await expect(page.locator('[data-workshop-roster="healer"] [data-workshop-attention-badge="equipment"]')).toHaveText('Экип. 1');
+
+    await page.locator('[data-workshop-tab="equipment"]').click();
+    await page.locator('[data-item-card="restoration_wand"]').click();
+
+    await expect(page.locator('[data-workshop-roster="healer"] [data-workshop-attention-badge="equipment"]')).toHaveCount(0);
+    await expect(page.locator('[data-workshop-attention-section="equipment"]')).toHaveCount(0);
   });
 
   test('Герой показывает все действия, а Скрипт сохраняется в library и виден в prep', async ({ page }) => {

@@ -90,8 +90,8 @@ test.describe('Спринт 36 — post-battle summary', () => {
             emptyText: 'Дополнительных задач на этом уровне не было.',
           },
           nextStep: {
-            label: 'Быстрый апгрейд готов',
-            description: 'Фрея: изучи следующий доступный узел в разделе «Умения».',
+            label: 'В Мастерской есть действия',
+            description: 'В Мастерской доступно действий: 2. Выбери усиление сам.',
             ctaText: 'Дальше: В мастерскую',
           },
           slides: [
@@ -122,7 +122,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
     await expect(page.locator('#result-overlay')).toBeVisible();
     await expect(page.locator('#result-detail[data-postbattle-slide="summary"]')).toBeVisible();
     await expect(page.locator('[data-postbattle-card="objectives"]')).toContainText('Сначала убрать Лекаря');
-    await expect(page.locator('[data-postbattle-card="next-step"]')).toContainText('Быстрый апгрейд готов');
+    await expect(page.locator('[data-postbattle-card="next-step"]')).toContainText('В Мастерской есть действия');
 
     await page.evaluate(() => {
       const button = [...document.querySelectorAll<HTMLButtonElement>('button')]
@@ -132,7 +132,7 @@ test.describe('Спринт 36 — post-battle summary', () => {
     await expect(page.locator('[data-postbattle-stats="true"]')).toContainText('Лира');
   });
 
-  test('если после победы есть очко умения, primary CTA ведёт в Мастерскую', async ({ page }) => {
+  test('если после победы есть действия, primary CTA ведёт в Мастерскую без deep-link рекомендации', async ({ page }) => {
     await navigateToBattle(page, {
       autoMode: true,
       nodeName: 'Дорога разбойников',
@@ -145,13 +145,17 @@ test.describe('Спринт 36 — post-battle summary', () => {
     await pressPostBattleConfirm(page, 'Space');
     await expect(page.locator('#result-detail[data-postbattle-slide="summary"]')).toBeVisible();
     await expect(page.locator('#result-btn')).toHaveText('В мастерскую');
+    await expect(page.locator('[data-postbattle-card="next-step"]')).toContainText('В Мастерской есть действия');
+    await expect(page.locator('[data-postbattle-card="next-step"]')).not.toContainText('Лира -> Умения');
     await page.evaluate(() => {
       (document.getElementById('result-btn') as HTMLButtonElement | null)?.click();
     });
 
     await expect(page.locator('[data-workshop-hero="true"]')).toBeVisible();
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Лира');
-    await expect(page.locator('[data-workshop-quick-path="true"]')).toContainText('Лира -> Умения');
+    await expect(page.locator('[data-workshop-quick-path="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-workshop-actionable-section="true"]')).toHaveCount(0);
+    await expect(page.locator('[data-workshop-attention-section="skills"]')).toContainText('Умения');
   });
 
   test('single loot из reward pipeline показывается как auto-granted без выбора', async ({ page }) => {

@@ -315,6 +315,45 @@ card and final CTA ощущаются как наградная сцена, а �
 
 ---
 
+## Sprint 67 — Workshop attention badges
+
+**Тема:** Мастерская показывает доступные действия через нейтральные счётчики
+по героям и разделам, а post-battle CTA может вести в Workshop без выбора
+"лучшего" узла или предмета за игрока.
+
+- [x] **Pure attention view-model** — добавлен
+  `src/core/workshopAttention.ts`: counts unspent skill points and compatible
+  free equipment per unlocked hero, without choosing a recommended node/item.
+- [x] **Roster rail badges** — hero rail shows separate `Умения` and
+  `Экип.` counts.
+- [x] **Selected hero section badges** — tabs for `Умения` and `Экипировка`
+  show actionable counts for the selected hero only.
+- [x] **Count clearing** — spending a point or equipping an item decrements or
+  removes the relevant badge.
+- [x] **Post-battle CTA** — final reward summary may say Workshop has actions
+  and opens Workshop without `initialCharId`/`initialSection` deep-linking.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/workshop-attention-badges.md](design/reference/workshop-attention-badges.md)
+  с `Исход`.
+
+### Тест-кейсы Sprint 67
+
+- [x] Roster hero shows count for unspent очки навыков.
+- [x] Roster hero shows item count only for compatible items.
+- [x] Selected hero sections show attention badges for `Умения` and
+  `Экипировка`.
+- [x] Spending/equipping updates counts.
+- [x] UI does not auto-select or auto-recommend a specific node/item.
+- [x] Post-battle CTA can route to Workshop when there are actions.
+
+**Проверки:** см. sprint commit report.
+
+**Ручная feel-проверка:** после победы спросить "кого можно улучшить и как ты
+это понял?" and "игра выбрала билд за тебя?" Целевой ответ: игрок видит
+доступные действия, но выбирает сам.
+
+---
+
 ## Sprint 63 — editor-surface-contract
 
 **Тема:** единый embeddable editor surface contract между Workshop и arena prep:

@@ -64,6 +64,9 @@ src/
     postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
                          #   RewardApplicationResult, RewardSummaryViewModel
                          #   и shared auto-grant single drop vs real choice
+    workshopAttention.ts # pure Workshop attention view-model: per-hero counts
+                         #   of unspent skill points and compatible free items;
+                         #   no recommended node/item selection
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов: v1/v2 compat + v3 independent rules,
@@ -379,6 +382,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `scriptLibrary.test.ts` | Пресеты скриптов в localStorage и операции над ними |
 | `equipment.test.ts` | Чистая логика предметов: ограничения, занятость, бонусы, rollLootItems |
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
+| `workshopAttention.test.ts` | Pure attention-state counts for Workshop skill points and compatible equipment |
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
 | `visualCatalog.test.ts` | Полнота Graphics catalog: герои, story enemy `charKind`, summon visual ids и gallery inventory |

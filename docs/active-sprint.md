@@ -27,6 +27,31 @@ dev-sprint и свернут в будущий graph/level boundary для но�
 отдавать tech-lead после короткого closeout/revalidate, а прогрессию героев и
 новую карту обсуждать как отдельные параллельные product/design tracks.
 
+### Sprint 67 — workshop-attention-badges
+
+**Статус:** done. Design-doc:
+[workshop-attention-badges](design/reference/workshop-attention-badges.md).
+
+- [x] Pure attention-state view-model/tests for skill-point counts and
+      compatible-equipment counts.
+- [x] Roster rail badges/counts per hero.
+- [x] Selected hero section badges for `Умения` and `Экипировка`.
+- [x] Badge counts update after spending/equipping.
+- [x] Post-battle final CTA/reason may say Workshop has actions, without
+      deep-linking to a recommended node/item.
+- [x] No auto-upgrade, no recommendation, no analyzer/script badge in MVP.
+- [x] Player-facing copy through text registry, no raw ids.
+
+#### Тест-кейсы Sprint 67
+
+- [x] Roster hero shows count for unspent очки навыков.
+- [x] Roster hero shows item count only for compatible items.
+- [x] Selected hero sections show attention badges for `Умения` and
+      `Экипировка`.
+- [x] Spending/equipping updates counts.
+- [x] UI does not auto-select or auto-recommend a specific node/item.
+- [x] Post-battle CTA can route to Workshop when there are actions.
+
 Post-merge owner follow-up 2026-06-28 по F-18/F-84/F-92 закрывается отдельным
 dev worktree: raw playtest saved, Chapter 1 hero depth parity, late Chapter 2
 density pass and Workshop/prep editor parity regression. Подробный closeout —
@@ -103,7 +128,7 @@ progression/storage/script unlock scope.
 | 2 | Battle flow/readability | [battle-flow-readability-followup](design/reference/battle-flow-readability-followup.md) | `done` в Sprint 64 |
 | 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/reference/manual-control-role-after-automation.md) | `done` в Sprint 65 |
-| 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
+| 5 | Workshop attention badges | [workshop-attention-badges](design/reference/workshop-attention-badges.md) | `done` |
 | 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | Sprint 68 catalog gate, Sprint 69 Lyra slice and Sprint 70 Chapter 2 data slice закрыты; active for Sprint 71/72 |
 | 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md) + [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md) | Sprint 73 and Sprint 74 follow-up delivered |
 
@@ -115,7 +140,7 @@ progression/storage/script unlock scope.
 | Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | закрыт; reference-контекст для battle readability/manual-control follow-ups |
 | Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | закрыт; reference-контекст для battle/manual follow-ups |
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
-| Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | после 63 и после 66 next-step contract; не параллелить с Workshop/editor work |
+| Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | закрыт; reference-контекст для Workshop/post-battle attention follow-ups |
 | Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/active/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
 | Progression | 69 | Progression architecture + one hero vertical slice | закрыто: schema/migration + Лира vertical slice; см. [completed-phases](completed-phases.md#sprint-69--progression-architecture--lyra-vertical-slice) |
 | Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | закрыто; reference data inside active hero-progression-depth |
@@ -180,8 +205,8 @@ numeric fixes remain separate balance/content sprints driven by the reports.
 - `manual-control-role-after-automation` закрыт в Sprint 65: scripts остаются
   default после unlock, ручной перехват работает через паузу на одно действие,
   first-auto-win не засчитывает бои с manual input.
-  `workshop-attention-badges` прошёл PM/architect gate after explicit MVP
-  choices and is `ready`.
+  `workshop-attention-badges` закрыт в Sprint 67: Workshop показывает
+  neutral attention counts без deep-link recommendation.
 - `hero-progression-depth` прошёл catalog-complete gate in Sprint 68, Sprint
   69 architecture + Лира vertical slice and Sprint 70 Зара/Кайос/Грим data
   slice. It remains active for Sprint 71 Chapter 1 parity/balance and Sprint 72

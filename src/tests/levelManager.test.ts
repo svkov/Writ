@@ -668,6 +668,30 @@ describe('chapter 2 balance anchors', () => {
     expect(retriedLevelId).toBe(8);
   });
 
+  it('loss-streak result keeps retry primary when there are no attention actions', async () => {
+    roster.recordLoss(1);
+    let resultViewModel: RewardSummaryViewModel | null = null;
+    let primaryCallback: ((result: { lootChoice: string | null }) => Promise<void>) | undefined;
+    levelManager.init({
+      onBeforeLoad: () => {},
+      onHeroCreated: () => {},
+      onShowPostBattle: async ({ viewModel, onPrimary }) => {
+        resultViewModel = viewModel;
+        primaryCallback = onPrimary;
+        return { lootChoice: null };
+      },
+      onRetry: () => {},
+    });
+
+    levelManager.loadLevel(1, ['archer'], 'Дорога разбойников', 's1', { startBattle: false });
+    await (levelManager as unknown as { handleDefeat: () => Promise<void> }).handleDefeat();
+
+    const viewModel = expectRewardViewModel(resultViewModel);
+    expect(viewModel.primaryLabel).toBe('Попробовать снова');
+    expect(viewModel.nextStep.description).toContain('Поражения повторяются');
+    expect(primaryCallback).toBeUndefined();
+  });
+
   it('side-route victory points back to linked main node through result metadata', async () => {
     ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5'].forEach(nodeId => worldMap.markCompleted(nodeId));
     worldMap.markFailed('s6');
