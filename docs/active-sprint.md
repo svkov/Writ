@@ -129,6 +129,29 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 сокращается за счёт параллельной продуктовой проработки progression/map во
 время core-loop dev, но кодовые worktrees должны быть разделены.
 
+### Analytics/balance insight package — после текущего progression track
+
+**Статус:** architect gate пройден 2026-06-28, dev-ready после явного решения
+пользователя стартовать этот пакет. Не смешивать с Sprint 71/72
+`hero-progression-depth`: телеметрия читает progression facts, но не меняет
+деревья, баланс или сохранения.
+
+**Цель пакета:** связать качественный сигнал игрока с реальными сессионными
+данными. Пример: пользователь говорит "во второй части враги недостаточно
+сложные" → агент читает battle/progression telemetry, проверяет winrate /
+duration / HP / auto-win pressure and proposes a scoped balance follow-up with
+regression anchors.
+
+| Track | Спринт | Scope | Можно параллелить |
+|-------|--------|-------|-------------------|
+| Analytics | 75 | [battle-telemetry-ledger](design/active/battle-telemetry-ledger.md): `BattleSummary -> battle_completed`, compact progression/script snapshots, receiver accepts typed facts | после event schema fixed можно прототипировать server validation отдельно от client payload tests |
+| Analytics | 76 | `battle-telemetry-ledger` storage/report slice: SQLite ingest or direct store, `server/battle-report.mjs`, Chapter/level metrics | не параллелить с Sprint 75 result-flow wiring до стабильного payload contract |
+| Analytics | 77 | [agent-balance-review-loop](design/active/agent-balance-review-loop.md): canonical report workflow, interpretation rules, balance-pass integration and agent handoff template | docs/report formatting can parallelize after telemetry store schema lands |
+
+**Порядок:** 75 before 76 before 77. Сначала факты, потом queryable store,
+потом агентный процесс. Не начинать balance number changes inside this package:
+numeric fixes remain separate balance/content sprints driven by the reports.
+
 #### Параллельные границы
 
 - **Прогрессия персонажей:** Sprint 68 catalog-complete and architect gate

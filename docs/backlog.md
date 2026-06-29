@@ -150,6 +150,16 @@
 
 ## Баланс и шлифовка
 
+- **Battle/progression telemetry ledger** — реальные завершённые бои и
+  прогрессию сохранять как queryable facts для агентной проверки баланса:
+  `BattleSummary -> battle_completed`, progression/script snapshots, затем
+  SQLite/report layer
+  → [design/active/battle-telemetry-ledger.md](design/active/battle-telemetry-ledger.md)
+- **Agent balance review loop** — канонический процесс "claim -> report ->
+  recommendation -> regression anchor" для вопросов вроде "Глава 2 слишком
+  лёгкая"; агент предлагает scoped fix, но не правит числа без отдельного
+  dev-среза
+  → [design/active/agent-balance-review-loop.md](design/active/agent-balance-review-loop.md)
 - **Сквозной баланс Глав 1–3** — sandbox как инструмент метрик, проход по кривой, регресс-якоря на seed, мелкий UX-полиш + **debug-API `window.__gameDebug` для агентной проверки решаемости/достижимости** (раздел E)
   → [design/backlog/balance-pass.md](design/backlog/balance-pass.md)
 - **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — отгружено в спринте 26: e2e расширен от навигации до сквозного прохода Гл.1; без скриншот-диффов
