@@ -521,6 +521,89 @@ describe('Эссенция и найм', () => {
     expect(roster.recruit('grim')).toBe(false);
     expect(roster.getState('grim')?.unlocked).toBe(false);
   });
+
+  it('покупает Возвышение ветки только после capstone и списывает растущую цену', () => {
+    const archer = roster.getState('archer')!;
+    archer.unlockedNodes = [
+      'archer_accuracy_1',
+      'archer_accuracy_2',
+      'archer_accuracy_3',
+      'archer_accuracy_4',
+    ];
+    roster.addEssence(500);
+
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(false);
+    expect(roster.getBranchAscensionStep('archer', 'accuracy')).toBe(0);
+    expect(roster.getEssence()).toBe(500);
+
+    archer.unlockedNodes.push('archer_accuracy_5');
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(true);
+    expect(roster.getBranchAscensionStep('archer', 'accuracy')).toBe(1);
+    expect(roster.getEssence()).toBe(420);
+
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(true);
+    expect(roster.getBranchAscensionStep('archer', 'accuracy')).toBe(2);
+    expect(roster.getEssence()).toBe(300);
+  });
+
+  it('блокирует Возвышение при нехватке Эссенции и после 3 шагов', () => {
+    const archer = roster.getState('archer')!;
+    archer.unlockedNodes = [
+      'archer_accuracy_1',
+      'archer_accuracy_2',
+      'archer_accuracy_3',
+      'archer_accuracy_4',
+      'archer_accuracy_5',
+    ];
+    roster.addEssence(79);
+
+    expect(roster.getBranchAscensionStatus('archer', 'accuracy')).toMatchObject({
+      nextCost: 80,
+      canPurchase: false,
+      blockReason: 'insufficient_essence',
+    });
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(false);
+
+    roster.addEssence(301);
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(true);
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(true);
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(true);
+    expect(roster.ascendBranch('archer', 'accuracy')).toBe(false);
+    expect(roster.getBranchAscensionStatus('archer', 'accuracy')).toMatchObject({
+      step: 3,
+      nextCost: null,
+      blockReason: 'maxed',
+    });
+  });
+
+  it('сохраняет branchAscension в старом save key и мигрирует old saves в пустой state', () => {
+    const legacyStorage = createStorage({
+      [ROSTER_STORAGE_KEY]: JSON.stringify({
+        states: [{
+          id: 'archer',
+          level: 5,
+          xp: 0,
+          maxHp: 200,
+          atk: 12,
+          def: 8,
+          cd: 1.2,
+          unlocked: true,
+          skillPoints: 0,
+          unlockedNodes: ['archer_accuracy_1', 'archer_accuracy_2', 'archer_accuracy_3', 'archer_accuracy_4', 'archer_accuracy_5'],
+          equipment: { weapon: null, armor: null, relic: null },
+        }],
+        inventory: [],
+        essence: 500,
+      }),
+    });
+    const legacyRoster = new Roster(legacyStorage);
+    expect(legacyRoster.getState('archer')?.branchAscension).toEqual({});
+
+    expect(legacyRoster.ascendBranch('archer', 'accuracy')).toBe(true);
+    const loadedRoster = new Roster(legacyStorage);
+    expect(loadedRoster.getBranchAscensionStep('archer', 'accuracy')).toBe(1);
+    expect(loadedRoster.getEssence()).toBe(420);
+  });
 });
 
 describe('Контекст экипировки', () => {

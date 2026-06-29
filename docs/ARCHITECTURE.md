@@ -81,8 +81,9 @@ src/
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     skillTree.ts        # Progression/Profile catalog: stable skill node ids,
                         #   branch depth/cost/prerequisite schema, unlock grants,
-                        #   unlockedNodes migration normalization and orphaned
-                        #   unknown node preservation for save compatibility
+                        #   branch ascension costs/effect metadata,
+                        #   unlockedNodes/branchAscension migration normalization
+                        #   and orphaned unknown node preservation for save compatibility
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
                         #   equipment per hero, Эссенция и покупка рекрутов; синглтон `roster`
     titleFlow.ts        # чистая модель стартового меню титула: действия Continue / New Game / Sandbox
@@ -219,6 +220,16 @@ Sprint 69 добавил:
 - Лира получила depth-5 vertical slice (`accuracy`, `volley`, `shadow`) с
   новыми active skills `piercing_shot` and `pinning_shot`, которые идут через
   тот же Progression/Automation contract, что Workshop/prep/editor/battle.
+
+Sprint 72 добавил:
+- `CharacterState.branchAscension: Record<branchId, step>` в существующий
+  `automate_rpg_roster_v1` profile payload;
+- `skillTree.ts` owns branch ascension costs `80/120/180`, max 3 steps,
+  capstone-depth-5 availability helper, branch-style effect metadata and
+  `normalizeBranchAscension()`;
+- `Roster.ascendBranch()` spends Essence and persists the selected branch step.
+  The MVP is progression-visible only: Workshop displays the effect, but combat
+  runtime and Chapter 2 balance do not consume ascension steps yet.
 
 Спринт 22 не меняет ростер во время Натиска:
 - рекорды endless mode живут отдельно в `endlessModeManager`

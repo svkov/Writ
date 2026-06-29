@@ -101,7 +101,7 @@ follow-up. Не добавлять задачи в текущий спринт �
 | [combat-target-feedback-and-priority-regression](design/reference/combat-target-feedback-and-priority-regression.md) | P1 | Reopen/follow-up: стабильный marker без двойного выделения и regression на Эйтана `Лекарь -> минимум HP`. |
 | [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
 | [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P2 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения; брать после trust/payoff или отдельным targeted pass. |
-| [hero-progression-depth](design/active/hero-progression-depth.md) | P2 | Ветки до глубины 5 и реальные билдовые решения; системный scope после архитектурного gate. |
+| [hero-progression-depth](design/reference/hero-progression-depth.md) | P2 | Закрыто в Sprint 72: depth-5 ветки и post-capstone Essence sink. |
 
 **Рекомендуемая резка после архитектора:** сначала P1 editor-contract + trust
 pair (`editor surface contract` + `combat-target-feedback`), затем
@@ -129,7 +129,7 @@ progression/storage/script unlock scope.
 | 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/reference/manual-control-role-after-automation.md) | `done` в Sprint 65 |
 | 5 | Workshop attention badges | [workshop-attention-badges](design/reference/workshop-attention-badges.md) | `done` |
-| 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | Sprint 68 catalog gate, Sprint 69 Lyra slice and Sprint 70 Chapter 2 data slice закрыты; active for Sprint 71/72 |
+| 6 | Hero progression depth | [hero-progression-depth](design/reference/hero-progression-depth.md) | `done` in Sprint 72: depth-5 catalog/runtime and branch ascension sink |
 | 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md) + [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md) | Sprint 73 and Sprint 74 follow-up delivered |
 
 #### Рекомендуемое количество спринтов
@@ -141,11 +141,11 @@ progression/storage/script unlock scope.
 | Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | закрыт; reference-контекст для battle/manual follow-ups |
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
 | Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | закрыт; reference-контекст для Workshop/post-battle attention follow-ups |
-| Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/active/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
+| Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/reference/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
 | Progression | 69 | Progression architecture + one hero vertical slice | закрыто: schema/migration + Лира vertical slice; см. [completed-phases](completed-phases.md#sprint-69--progression-architecture--lyra-vertical-slice) |
-| Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | закрыто; reference data inside active hero-progression-depth |
-| Progression | 71 | Chapter 1 hero parity + balance polish | после 70 or parallel by hero only after schema stable |
-| Progression | 72 | Branch ascension/Essence sink | after depth-5 trees and balance anchors |
+| Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | закрыто; reference data inside hero-progression-depth |
+| Progression | 71 | Chapter 1 hero parity + balance polish | закрыто post-merge follow-up 2026-06-28 |
+| Progression | 72 | Branch ascension/Essence sink | закрыто; Progression/Profile branch ascension state and Workshop sink |
 | Map | 73 | Map graph architecture + one optional branch vertical slice | закрыто; reference-контекст для Sprint 74 |
 | Map | 74 | [Side-route content, comeback hints and no-grind regression](design/reference/map-side-route-content-comeback-regression.md) | закрыто; reference-контекст для future map/content tuning |
 
@@ -154,12 +154,12 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 сокращается за счёт параллельной продуктовой проработки progression/map во
 время core-loop dev, но кодовые worktrees должны быть разделены.
 
-### Analytics/balance insight package — после текущего progression track
+### Analytics/balance insight package — после закрытого progression track
 
 **Статус:** architect gate пройден 2026-06-28, dev-ready после явного решения
-пользователя стартовать этот пакет. Не смешивать с Sprint 71/72
-`hero-progression-depth`: телеметрия читает progression facts, но не меняет
-деревья, баланс или сохранения.
+пользователя стартовать этот пакет. Не запускать из Sprint 72 closeout:
+телеметрия читает progression facts, но не меняет деревья, баланс или
+сохранения.
 
 **Цель пакета:** связать качественный сигнал игрока с реальными сессионными
 данными. Пример: пользователь говорит "во второй части враги недостаточно
@@ -207,11 +207,11 @@ numeric fixes remain separate balance/content sprints driven by the reports.
   first-auto-win не засчитывает бои с manual input.
   `workshop-attention-badges` закрыт в Sprint 67: Workshop показывает
   neutral attention counts без deep-link recommendation.
-- `hero-progression-depth` прошёл catalog-complete gate in Sprint 68, Sprint
-  69 architecture + Лира vertical slice and Sprint 70 Зара/Кайос/Грим data
-  slice. It remains active for Sprint 71 Chapter 1 parity/balance and Sprint 72
-  branch ascension. Manual/product risk remains in numeric balance and
-  subjective branch attractiveness, not in missing architecture/catalog.
+- `hero-progression-depth` закрыт в Sprint 72: Sprint 68 catalog-complete,
+  Sprint 69 architecture + Лира vertical slice, Sprint 70 Зара/Кайос/Грим data
+  slice, Sprint 71 post-merge Chapter 1 parity and Sprint 72 branch ascension
+  sink. Manual/product risk remains in subjective branch attractiveness and
+  future runtime tuning, not in missing architecture/catalog.
 - `map-branching-comeback-routes` delivered Sprint 73 graph/catalog split + one
   optional branch vertical slice. Sprint 74 delivered
   [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md):

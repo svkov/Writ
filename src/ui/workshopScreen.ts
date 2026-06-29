@@ -308,6 +308,78 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       return text('workshop.requirement.locked');
     }
 
+    function renderBranchAscensionSection(container: HTMLElement, charId: string, branchId: string) {
+      const status = roster.getBranchAscensionStatus(charId, branchId);
+      if (!status) return;
+      if (!status.capstoneUnlocked) return;
+
+      const section = document.createElement('section');
+      section.dataset.branchAscension = branchId;
+      section.style.cssText = 'border-top:1px solid #26374f;padding-top:12px;margin-top:2px;display:flex;flex-direction:column;gap:8px;';
+
+      const title = document.createElement('div');
+      title.dataset.textId = 'workshop.ascension.title';
+      title.style.cssText = 'font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;';
+      title.textContent = text('workshop.ascension.title');
+      section.appendChild(title);
+
+      const step = document.createElement('div');
+      step.dataset.branchAscensionStep = branchId;
+      step.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.45;';
+      step.textContent = textf('workshop.ascension.step', {
+        step: status.step,
+        max: status.maxSteps,
+      });
+      section.appendChild(step);
+
+      const effect = document.createElement('div');
+      effect.dataset.branchAscensionEffect = branchId;
+      effect.style.cssText = 'font-size:12px;color:#9fb2c9;line-height:1.5;';
+      effect.textContent = status.effectDescription;
+      section.appendChild(effect);
+
+      const stateLine = document.createElement('div');
+      stateLine.dataset.branchAscensionState = branchId;
+      stateLine.style.cssText = 'font-size:12px;color:#8fd3ff;line-height:1.45;';
+      if (status.blockReason === 'capstone_locked') {
+        stateLine.textContent = text('workshop.ascension.locked');
+      } else if (status.blockReason === 'maxed') {
+        stateLine.textContent = text('workshop.ascension.maxed');
+      } else if (status.nextCost !== null) {
+        stateLine.textContent = textf('workshop.ascension.cost', { cost: status.nextCost });
+      }
+      section.appendChild(stateLine);
+
+      const action = document.createElement('button');
+      action.dataset.branchAscensionBuy = branchId;
+      action.textContent = status.blockReason === 'insufficient_essence'
+        ? text('workshop.ascension.needEssence')
+        : status.blockReason === 'maxed'
+          ? text('workshop.ascension.maxedAction')
+          : text('workshop.ascension.action');
+      action.disabled = !status.canPurchase;
+      action.style.cssText = [
+        'border:none',
+        'border-radius:10px',
+        'padding:10px 12px',
+        'font-size:12px',
+        'font-weight:bold',
+        `background:${action.disabled ? '#243041' : '#7255c7'}`,
+        `color:${action.disabled ? '#6f87a5' : '#fff'}`,
+        `cursor:${action.disabled ? 'default' : 'pointer'}`,
+      ].join(';');
+      if (!action.disabled) {
+        action.addEventListener('click', () => {
+          if (!roster.ascendBranch(charId, branchId)) return;
+          refreshEssence();
+          renderRight();
+        });
+      }
+      section.appendChild(action);
+
+      container.appendChild(section);
+    }
+
     function renderRoster() {
       leftPanel.innerHTML = '';
       const attention = roster.getWorkshopAttentionState();
@@ -742,6 +814,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           row.textContent = line;
           detailCard.appendChild(row);
         });
+
+        renderBranchAscensionSection(detailCard, charId, activeNode.branch);
 
         const unlockBtn = document.createElement('button');
         unlockBtn.textContent = state.unlockedNodes.includes(activeNode.id)

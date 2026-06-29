@@ -32,12 +32,13 @@ const lyraDepthProfile = {
   firstEditorTutorialSeen: true,
 };
 
-async function seedLyraProgression(page: Page) {
-  await page.evaluate(async (unlockedNodes) => {
+async function seedLyraProgression(page: Page, essence = 0) {
+  await page.evaluate(async ({ unlockedNodes, essence }) => {
     // @ts-expect-error browser-side Vite source import
     const { roster } = await import('/src/core/roster.ts');
     roster.reset();
     roster.unlockAutomation();
+    if (essence > 0) roster.addEssence(essence);
     const archer = roster.getState('archer');
     if (archer) {
       archer.level = 6;
@@ -46,7 +47,10 @@ async function seedLyraProgression(page: Page) {
       archer.unlockedNodes = unlockedNodes;
     }
     roster.unlock('archer');
-  }, lyraDepthProfile.states.find(state => state.id === 'archer')?.unlockedNodes ?? []);
+  }, {
+    unlockedNodes: lyraDepthProfile.states.find(state => state.id === 'archer')?.unlockedNodes ?? [],
+    essence,
+  });
 }
 
 async function seedZaraDepthProgression(page: Page) {
@@ -189,5 +193,36 @@ test.describe('Sprint 70 Chapter 2 progression data slice', () => {
     const actions = page.locator('[data-hero-action-list="true"]');
     await expect(actions).toContainText('Огненный ливень');
     await expect(actions).toContainText('Тленный болт');
+  });
+});
+
+test.describe('Sprint 72 branch ascension', () => {
+  test('Workshop buys branch ascension after depth-5 capstone without auto-buy', async ({ page }) => {
+    await waitForAppReady(page);
+    await seedLyraProgression(page, 500);
+    await openWorkshop(page, 'skills');
+    await page.waitForSelector('[data-skill-node="archer_accuracy_5"]');
+    await page.locator('[data-skill-node="archer_accuracy_5"]').click();
+
+    await expect(page.locator('[data-branch-ascension="accuracy"]')).toContainText('Возвышение ветки');
+    await expect(page.locator('[data-branch-ascension-step="accuracy"]')).toContainText('Шаг 0/3');
+    await expect(page.locator('[data-branch-ascension-state="accuracy"]')).toContainText('Цена: 80 эсс.');
+    await expect(page.locator('[data-branch-ascension-effect="accuracy"]')).toContainText('урона по раненым');
+
+    await page.locator('[data-branch-ascension-buy="accuracy"]').click();
+
+    await expect(page.locator('[data-workshop-essence="true"]')).toContainText('420');
+    await expect(page.locator('[data-branch-ascension-step="accuracy"]')).toContainText('Шаг 1/3');
+    await expect(page.locator('[data-branch-ascension-state="accuracy"]')).toContainText('Цена: 120 эсс.');
+
+    const profile = await page.evaluate(async () => {
+      // @ts-expect-error browser-side Vite source import
+      const { roster } = await import('/src/core/roster.ts');
+      return {
+        essence: roster.getEssence(),
+        step: roster.getBranchAscensionStep('archer', 'accuracy'),
+      };
+    });
+    expect(profile).toEqual({ essence: 420, step: 1 });
   });
 });

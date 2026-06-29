@@ -320,7 +320,7 @@ Sources: [workshop-fast-upgrades](workshop-fast-upgrades.md),
 [skill-tree](skill-tree.md),
 [skill-unlocks](skill-unlocks.md),
 [equipment](equipment.md),
-[hero-progression-depth](../active/hero-progression-depth.md).
+[hero-progression-depth](hero-progression-depth.md).
 
 Status: existing baseline plus adopted direction for deeper build identity.
 

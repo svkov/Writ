@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { roster } from '../core/roster';
 import {
   canUnlock,
+  getBranchAscensionCost,
+  getBranchAscensionStatus,
   describeSkillNode,
   getNode,
   getTree,
   getUnlockHint,
   getUnlockedSkills,
   isUnlocked,
+  normalizeBranchAscension,
   normalizeUnlockedNodes,
   SKILL_UNLOCK_KEYS,
 } from '../core/skillTree';
@@ -198,5 +201,103 @@ describe('skillTree unlock helpers', () => {
       cooldown: 7,
       description: 'Быстрее возвращается на критическом здоровье',
     });
+  });
+
+  it('Возвышение ветки доступно только после depth-5 capstone', () => {
+    const archer = roster.getState('archer')!;
+    archer.unlockedNodes = [
+      'archer_accuracy_1',
+      'archer_accuracy_2',
+      'archer_accuracy_3',
+      'archer_accuracy_4',
+    ];
+
+    expect(getBranchAscensionStatus(archer, 'accuracy', 500)).toMatchObject({
+      step: 0,
+      nextCost: 80,
+      capstoneUnlocked: false,
+      canPurchase: false,
+      blockReason: 'capstone_locked',
+    });
+
+    archer.unlockedNodes.push('archer_accuracy_5');
+    expect(getBranchAscensionStatus(archer, 'accuracy', 500)).toMatchObject({
+      capstoneUnlocked: true,
+      canPurchase: true,
+      blockReason: null,
+    });
+  });
+
+  it('Возвышение использует растущие цены и максимум 3 шага', () => {
+    expect(getBranchAscensionCost(0)).toBe(80);
+    expect(getBranchAscensionCost(1)).toBe(120);
+    expect(getBranchAscensionCost(2)).toBe(180);
+    expect(getBranchAscensionCost(3)).toBeNull();
+
+    const archer = roster.getState('archer')!;
+    archer.unlockedNodes = [
+      'archer_accuracy_1',
+      'archer_accuracy_2',
+      'archer_accuracy_3',
+      'archer_accuracy_4',
+      'archer_accuracy_5',
+    ];
+
+    archer.branchAscension = { accuracy: 1 };
+    expect(getBranchAscensionStatus(archer, 'accuracy', 500)).toMatchObject({
+      step: 1,
+      nextCost: 120,
+      canPurchase: true,
+    });
+
+    archer.branchAscension = { accuracy: 3 };
+    expect(getBranchAscensionStatus(archer, 'accuracy', 500)).toMatchObject({
+      step: 3,
+      nextCost: null,
+      canPurchase: false,
+      blockReason: 'maxed',
+    });
+  });
+
+  it('Возвышение блокируется при нехватке Эссенции и нормализует старый профиль', () => {
+    const archer = roster.getState('archer')!;
+    archer.unlockedNodes = [
+      'archer_accuracy_1',
+      'archer_accuracy_2',
+      'archer_accuracy_3',
+      'archer_accuracy_4',
+      'archer_accuracy_5',
+    ];
+
+    expect(getBranchAscensionStatus(archer, 'accuracy', 79)).toMatchObject({
+      canPurchase: false,
+      blockReason: 'insufficient_essence',
+    });
+    expect(normalizeBranchAscension('archer', {
+      accuracy: 2,
+      shadow: 99,
+      volley: -1,
+      unknown: 1,
+    })).toEqual({
+      accuracy: 2,
+      shadow: 3,
+    });
+  });
+
+  it('Возвышение описано для каждой ветки каждого героя', () => {
+    for (const charId of ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim']) {
+      const tree = getTree(charId)!;
+      const state = roster.getState(charId)!;
+      state.unlockedNodes = tree.branches.flatMap(branch => branch.nodes.map(node => node.id));
+
+      for (const branch of tree.branches) {
+        expect(getBranchAscensionStatus(state, branch.id, 500), `${charId}:${branch.id}`).toMatchObject({
+          branchId: branch.id,
+          capstoneUnlocked: true,
+          nextCost: 80,
+          canPurchase: true,
+        });
+      }
+    }
   });
 });

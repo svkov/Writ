@@ -43,6 +43,50 @@ of that exact test PASS (1/1).
 
 ---
 
+## Sprint 72 — Branch ascension / Essence sink
+
+**Тема:** закрыть `hero-progression-depth` post-capstone стоком Эссенции:
+ветка после depth-5 capstone получает видимый, ограниченный и профильный
+`Возвышение ветки`, не становясь скрытым gate для Главы 2.
+
+- [x] **Profile state** — `CharacterState.branchAscension` хранится в
+  существующем `automate_rpg_roster_v1`; старые save без поля загружаются как
+  `{}`, неизвестные ветки игнорируются, шаги clamp-ятся в `0..3`.
+- [x] **Progression contract** — `skillTree.ts` владеет ценами `80/120/180`,
+  max 3 steps, capstone-depth-5 availability and branch-style effect metadata.
+- [x] **Purchase path** — `Roster.ascendBranch()` списывает Essence только при
+  валидной покупке, сохраняет выбранную ветку and blocks insufficient Essence /
+  maxed state.
+- [x] **Workshop surface** — раздел `Возвышение ветки` появляется только после
+  capstone выбранной ветки, показывает шаг, цену/status, эффект и action.
+- [x] **Scope control** — combat runtime/balance не consume-ит ascension steps;
+  эффект пока progression-visible metadata until a future tuning/runtime doc.
+- [x] **Док-гигиена** — [hero-progression-depth](design/reference/hero-progression-depth.md)
+  перенесён в reference, active sprint/backlog links updated.
+
+### Тест-кейсы Sprint 72
+
+- [x] Без depth-5 capstone покупка `Возвышения ветки` недоступна.
+- [x] Нехватка Эссенции блокирует покупку; цена растёт `80 -> 120 -> 180`.
+- [x] После 3 шагов branch ascension maxed and no longer spends Essence.
+- [x] Старый save без `branchAscension` мигрирует без сброса existing profile.
+- [x] Workshop после capstone показывает section/action and persists purchase.
+- [x] До capstone Workshop не добавляет лишнюю disabled action button в детали
+  обычного узла.
+
+**Проверки:** `npm test` PASS (455/455) · `npm run lint:docs` PASS ·
+`npm run lint:exports` PASS · `npm run lint:process` PASS ·
+`npm run build` PASS · targeted
+`npm run test:e2e -- src/tests/e2e/sprint44.spec.ts src/tests/e2e/progression-vertical.spec.ts`
+PASS (6/6) · fresh Vite full
+`npm run test:e2e -- --workers=1` PASS (145/145).
+
+**Ручная feel-проверка:** дать игроку ветку с открытым capstone and limited
+Essence. Здоровый ответ: "докачиваю выбранный стиль", not "надо фармить это,
+иначе Глава 2 не проходится".
+
+---
+
 ## Sprint 65 — Manual control role after automation
 
 **Тема:** после открытия автоматизации scripts остаются управлением по

@@ -3,7 +3,7 @@ priority: P2
 epic: core-loop-2
 tags: [progression]
 size: XL
-status: ready
+status: done
 ---
 
 # hero-progression-depth — Ветки прокачки до глубины 5
@@ -15,6 +15,17 @@ Follow-up [PT 2026-06-28 owner](../../playtests/2026-06-28-owner-post-product-pa
 заканчивались на depth 2. В post-merge follow-up они доведены до depth 5; тест
 `skillTree.test.ts` теперь проверяет depth `[1,2,3,4,5]` для каждой ветки всех
 шести героев.
+
+## Исход
+
+Delivered through Sprints 68-72. `skillTree.ts` owns the depth-5 catalog,
+stable node ids, prerequisites, unlock grants, branch ascension metadata and
+normalizers; `roster.ts` owns Profile state in the existing
+`automate_rpg_roster_v1` payload. Sprint 72 added `Возвышение ветки` as a
+post-capstone Essence sink with costs `80/120/180`, max 3 steps per branch and
+no Chapter 2 completion requirement. The MVP effect is progression-visible
+catalog metadata only: Workshop shows the branch-style effect and stores the
+step, while combat balance/runtime semantics remain unchanged.
 
 ## Проблема
 
@@ -467,8 +478,10 @@ unlock.
   Workshop-local unlock/action catalog was added.
 - [x] Sprint 70: implemented Зара/Кайос/Грим depth-5 data and their shared
   runtime condition/action contracts without adding hero-local unlock catalogs.
-- [ ] Sprint 71+: Фрея/Эйтан parity and Lyra number/balance polish.
-- [ ] Sprint 72+: branch ascension / Essence sink runtime.
+- [x] Sprint 71: Фрея/Эйтан parity closed by post-merge follow-up
+  2026-06-28; all six heroes have depth `[1,2,3,4,5]` per branch.
+- [x] Sprint 72: branch ascension / Essence sink runtime delivered as
+  Progression/Profile state and Workshop presentation.
 
 ## Sprint 70 delivery status
 
@@ -482,6 +495,23 @@ unlock.
   skills; browser E2E uses Зара as representative Workshop/prep surface.
 - [x] Did not implement Chapter 1 parity, broad balance polish or
   `Возвышение ветки`; those remain Sprint 71/72 scope.
+
+## Sprint 72 delivery status
+
+- [x] Added `branchAscension: Record<branchId, step>` to Profile-owned
+  `CharacterState` and kept the existing `automate_rpg_roster_v1` save key.
+- [x] Added migration/default behavior for old saves: missing/invalid
+  `branchAscension` loads as `{}`, known branch steps clamp to `0..3`, unknown
+  branches are ignored.
+- [x] Added pure helpers for `Возвышение ветки`: costs `80/120/180`,
+  capstone-depth-5 availability, insufficient Essence block, max 3 block and
+  branch-style effect metadata.
+- [x] Added `Roster.ascendBranch()` purchase path that spends Essence only on
+  valid purchases and persists the selected branch step.
+- [x] Rendered `Возвышение ветки` in Workshop `Умения` near the selected
+  branch/node with step, cost/status, branch-style effect and explicit action.
+- [x] Kept combat balance unchanged. Ascension effect is progression-visible
+  MVP metadata until a future runtime semantics doc explicitly applies it.
 
 ## Тест-кейсы
 
@@ -500,5 +530,8 @@ unlock.
   conditions through shared ScriptEngine/BattleSystem contracts.
 - [x] Sprint 70: Workshop/prep E2E sees Zara depth-5 branch facts and unlocked
   action/condition options without raw ids.
-- [ ] Sprint 72: если вводится «Возвышение», нехватка Эссенции корректно
-  блокирует покупку, а цена растёт.
+- [x] Sprint 71 post-merge: Фрея/Эйтан and all six heroes have depth-5
+  branches with stable ids.
+- [x] Sprint 72: если вводится «Возвышение», нехватка Эссенции корректно
+  блокирует покупку, цена растёт `80 -> 120 -> 180`, максимум 3 шага блокирует
+  дальнейшую покупку, state persists/loads, Workshop shows status/action.

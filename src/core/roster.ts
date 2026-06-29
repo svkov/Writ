@@ -1,5 +1,16 @@
 import { AttackType, CharacterClass } from './components';
-import { canUnlock, applyNodeBonus, getTree, normalizeUnlockedNodes, setSkillTreeStateProvider, type SkillNode } from './skillTree';
+import {
+  canUnlock,
+  applyNodeBonus,
+  getBranchAscensionCost,
+  getBranchAscensionStatus,
+  getTree,
+  normalizeBranchAscension,
+  normalizeUnlockedNodes,
+  setSkillTreeStateProvider,
+  type BranchAscensionStatus,
+  type SkillNode,
+} from './skillTree';
 import {
   applyEquipmentStats,
   canEquipItem,
@@ -48,6 +59,7 @@ export interface CharacterState {
   skillPoints: number;
   unlockedNodes: string[];
   orphanedUnlockedNodes?: string[];
+  branchAscension: Record<string, number>;
   equipment: EquipmentLoadout;
 }
 
@@ -277,6 +289,7 @@ export class Roster {
         skillPoints: 0,
         unlockedNodes: [],
         orphanedUnlockedNodes: [],
+        branchAscension: {},
         equipment: createEmptyLoadout(),
       });
     }
@@ -462,6 +475,37 @@ export class Roster {
     state.skillPoints -= node?.cost.skillPoints ?? 1;
     state.unlockedNodes.push(nodeId);
     applyNodeBonus(state, nodeId);
+    this.save();
+    return true;
+  }
+
+  getBranchAscensionStatus(charId: string, branchId: string): BranchAscensionStatus | null {
+    const state = this.states.get(charId);
+    if (!state) return null;
+    return getBranchAscensionStatus(state, branchId, this.essence);
+  }
+
+  getBranchAscensionStep(charId: string, branchId: string): number {
+    const state = this.states.get(charId);
+    if (!state) return 0;
+    return normalizeBranchAscension(charId, state.branchAscension)[branchId] ?? 0;
+  }
+
+  ascendBranch(charId: string, branchId: string): boolean {
+    const state = this.states.get(charId);
+    if (!state) return false;
+
+    const status = getBranchAscensionStatus(state, branchId, this.essence);
+    if (!status?.canPurchase) return false;
+
+    const cost = getBranchAscensionCost(status.step);
+    if (cost === null || this.essence < cost) return false;
+
+    this.essence -= cost;
+    state.branchAscension = {
+      ...normalizeBranchAscension(charId, state.branchAscension),
+      [branchId]: status.step + 1,
+    };
     this.save();
     return true;
   }
@@ -742,6 +786,7 @@ export class Roster {
           skillPoints: saved?.skillPoints ?? 0,
           unlockedNodes: normalizedNodes.unlockedNodes,
           orphanedUnlockedNodes: normalizedNodes.orphanedUnlockedNodes,
+          branchAscension: normalizeBranchAscension(def.id, saved?.branchAscension),
           equipment: {
             weapon: getEquipmentItem(saved?.equipment?.weapon)?.slot === 'weapon' ? saved?.equipment?.weapon ?? null : null,
             armor: getEquipmentItem(saved?.equipment?.armor)?.slot === 'armor' ? saved?.equipment?.armor ?? null : null,
