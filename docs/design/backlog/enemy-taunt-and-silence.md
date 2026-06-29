@@ -3,7 +3,7 @@ priority: P2
 epic: campaign
 tags: [combat, gameplay, progression]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # enemy-taunt-and-silence — вражеская провокация и обезмолвливание
@@ -140,35 +140,66 @@ enemy mechanic, not "bug" or "script ignored me".
 
 ## Архитектурный план
 
-- **Затронутые системы:** Combat Runtime, ScriptEngine, Status Visualization,
-  Text/Copy, Enemy Content / Level Catalog, Flow/debug reasons, E2E.
-- **Границы:** BattleSystem owns status application, duration and mechanical
-  legality. ScriptEngine owns explaining why a rule can/cannot fire and falling
-  through safely. Content catalog owns which enemies apply mechanics. UI/render
-  consumes status/readiness facts; it must not decide target override or skill
-  legality locally.
-- **Новые/общие модули:** prefer extending existing status/effect paths. Add
-  new registry entries only where current status registries already live; do not
-  create a separate enemy status system.
-- **Последовательность:** first characterize existing taunt target resolution;
-  add enemy-side taunt contract/tests; then add `silenced` status and skill
-  blocking/fallthrough tests; then visuals/copy; then encounter data; then E2E.
-- **Параллелить можно:** copy/visual glyph exploration after status ids and
-  mechanics are fixed. Encounter tuning after unit contracts are green.
-- **Нельзя делать:** no hidden target mutation without flow reason; no silence
-  as full stun; no new ScriptEngine semantics for all rule ordering; no raw
-  `silence`/`taunt` ids in player-facing text; no broad Chapter 3 content batch
-  inside this mechanics slice.
-- **Tuning/feel guardrails:** mechanics are short readable disruptions that
-  teach fallback and priority robustness, not random loss of control.
-- **Документация:** update `docs/ARCHITECTURE.md` if new status registry/module
-  is added; update `status-visualization` reference or create follow-up note for
-  `silenced`; add decision-log only if target override semantics becomes a new
-  durable invariant across player and enemy actions.
-- **Архитектурные тесты/guardrails:** unit tests for taunt override precedence,
-  taunt expiry returning to priority, silenced skill rejection, fallback attack
-  while silenced, and flow reasons. E2E should assert player-visible reason for
-  at least one taunt and one silence encounter.
+- **Затронутые системы:** Combat Runtime (`battleSystem.ts`,
+  `components.ts::StatusEffectsComponent`, target/action legality),
+  ScriptEngine (`resolvePriorityTarget`, action candidate rejection/fallthrough
+  and debug reasons), status visuals (`render/statusVisuals.ts`,
+  `renderSystem.ts`), Text/Copy registry, enemy/content catalog in
+  `levelManager.ts` or the current level catalog owner, enemy AI/card display,
+  flow/debug presentation, `scriptRuleAnalyzer.ts` for fallback hints, unit and
+  E2E tests.
+- **Границы:** BattleSystem owns status application, duration, expiry and final
+  mechanical legality. ScriptEngine owns target-priority evaluation, candidate
+  rejection reasons and safe fallthrough; it may expose taunt/silence reasons in
+  debug but must not create a second target resolver. Content catalog owns which
+  enemy applies each mechanic and encounter placement. UI/render consumes status
+  and debug facts only; it must not decide target override, silence legality or
+  fallback behavior locally. Text/Copy owns player-facing Russian names/reasons.
+- **Новые/общие модули:** extend the existing status/effect model and visual
+  registry. Add `silenced` to the shared status union/registry and visual specs;
+  reuse the existing `taunt` tag/status path where possible, but introduce an
+  explicit enemy-taunt effect shape only if the current Paladin taunt data cannot
+  express "player offensive actions are redirected to the provocateur". Do not
+  create `enemyStatusSystem`, `targetOverrideService` or UI-local mechanics
+  helpers.
+- **Последовательность:** first write characterization tests for current
+  Paladin taunt and target priority/condition-matched-target invariants. Then
+  add enemy-taunt contract: offensive enemy-target actions resolve to the active
+  provocateur, healing/self-buffs ignore it, expiry restores canonical priority,
+  and debug explains the override. Then add `silenced` status: `use_skill`
+  candidates are rejected with a human-readable reason, rule evaluation can fall
+  through to attack/wait, and basic attack/manual target priority still works.
+  Then add visuals/copy, analyzer hint for missing fallback, enemy cards and
+  controlled encounter data. Finish with E2E for one taunt encounter and one
+  silence encounter.
+- **Параллелить можно:** visual glyph/copy work after status ids and reason ids
+  are fixed; encounter tuning after unit contracts are green; E2E selectors
+  after enemy cards/status hooks exist. Do not parallelize ScriptEngine
+  rejection semantics with target-priority or condition-matched-target work.
+- **Нельзя делать:** no hidden target mutation without flow/debug reason; no
+  silence as full stun; no broad ScriptEngine rule-order/arbitration rewrite; no
+  player-facing raw `silence`, `silenced`, `taunt`, `entityId`, class ids or
+  skill ids; no Chapter 3 content batch; no local renderer/analyzer decision
+  about whether a skill is legal; no new save schema or progression gate in this
+  mechanics slice.
+- **Tuning/feel guardrails:** taunt and silence are short readable disruptions
+  that teach priority robustness and fallback attacks. Taunt duration/cooldown,
+  silence duration/cooldown, visual intensity, first encounter placement and
+  analyzer hint threshold are tuning surfaces. The player should answer "guard
+  provoked me" or "hero is обезмолвлен", not "priority/script is broken".
+- **Документация:** update `docs/ARCHITECTURE.md` if status union, status visual
+  registry, public ScriptEngine debug payload or level catalog responsibilities
+  change. Add `silenced` to `status-visualization` reference after delivery or
+  in the same docs update. This gate adds a decision-log invariant for enemy
+  taunt/silence ownership and target/skill legality.
+- **Архитектурные тесты/guardrails:** unit tests for taunt override precedence
+  over priority target, taunt ignoring heal/self-buff, taunt expiry returning to
+  priority, `TargetComponent.targetId` canonical state not being permanently
+  mutated by the override, silenced skill rejection, fallback attack while
+  silenced, and Russian debug/copy reasons. Analyzer test: silence-heavy enemy
+  can suggest an attack fallback if a script has only skill rules. E2E: first
+  taunt/silence encounters show status visuals/cards and a player-visible reason
+  for redirected target/skipped skill.
 
 ## Тест-кейсы
 

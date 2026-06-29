@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [onboarding, editor, gameplay]
 size: L
-status: needs-architecture
+status: ready
 ---
 
 # automation-first-onboarding-pivot — скрипты с первого уровня вместо сложного ручного старта
@@ -152,38 +152,64 @@ Chosen scope likely touches:
 
 ## Архитектурный план
 
-- **Затронутые системы:** onboarding/progression flags, first-run battle UI,
-  manual action controls, starter script templates, ScriptEngine run state,
-  first-auto-win/session result flags, Text/Copy, E2E fresh-profile path.
-- **Границы:** manual-lite teaches combat verbs but does not become a separate
-  combat mode. Script templates own the first rule shape; UI can present and
-  confirm the rule but must not create a second script representation. First
-  auto-win logic remains the owner of "won without manual input" and needs an
-  explicit product decision for L1.
-- **Новые/общие модули:** prefer reusing existing tutorial/onboarding flags and
-  `scriptLibrary` templates. Add a tiny first-rule tutorial state only if
-  existing flags cannot distinguish "manual example seen" from "automation
-  unlocked".
-- **Последовательность:** characterize current L1/L2 unlock flow; add product
-  decision for first-auto-win timing; implement manual-lite L1 controls; add
-  guided first-rule confirmation; ensure script takes over for rest of L1; move
-  healer priority to L2 and heal rule to L3; update copy and E2E.
-- **Параллелить можно:** copy naming and tutorial overlay visual polish after
-  first-rule state contract is fixed. Do not parallelize with broad editor
-  surface rewrites or first-auto-win changes.
-- **Нельзя делать:** no full editor dump on first screen, no required hero
-  switching/hotkey legend in L1, no passive "game plays itself" victory, no
-  second script storage, no hidden manual input accounting.
-- **Tuning/feel guardrails:** the first script must feel like the player's manual
-  action was recorded as an order; manual remains a simple example/check, not
-  the main early-game challenge.
-- **Документация:** update `product-vision.md` only after delivery/validation if
-  this replaces manual-first as the new baseline. Until then, this backlog doc
-  records the proposed pivot.
+- **Затронутые системы:** Progression/Profile onboarding flags
+  (`roster.isAutomationUnlocked()` and tutorial flags), first-run battle/prep
+  orchestration (`main.ts`, `levelManager.ts`, `arenaPrepScreen.ts`,
+  `uiManager.ts`), manual action controls (`inputSystem.ts`, `battleSystem.ts`),
+  starter templates (`ruleTemplates.ts`, `scriptLibrary.ts`), ScriptEngine
+  start/stop and v3 template normalization, first-auto-win/session result flags,
+  Text/Copy registry, tutorial/spotlight overlay, fresh-profile E2E.
+- **Границы:** manual-lite is a short tutorial phase over the existing manual
+  combat/input contract, not a new combat mode or save schema. The first order is
+  a real `CharacterScript` built through canonical starter templates and
+  persisted through `scriptLibrary`; UI may guide/confirm it but must not keep a
+  tutorial-only script representation. `roster`/current tutorial state remains
+  the source of automation availability. `ScriptEngine` remains the owner of
+  script execution; onboarding UI only starts it after the confirmed first
+  order. `firstAutoWin` remains the owner of "won without manual input".
+- **Новые/общие модули:** no broad new module. Add at most one small
+  first-automation tutorial state/helper near the existing onboarding/profile
+  owner if current flags cannot distinguish `manualExampleSeen`,
+  `firstOrderConfirmed` and `automationUnlocked`. Any new helper must expose
+  state snapshots to UI and route durable script writes through
+  `ruleTemplates`/`scriptLibrary`.
+- **Последовательность:** first characterize current fresh-profile L1/L2 unlock,
+  first-auto-win and old-save migrations with tests. Then add canonical starter
+  template for the L1 order (`Если враг жив -> атаковать`) and the minimal state
+  flags. Then implement L1 manual-lite controls and the guided confirmation that
+  commits the real script. Then start ScriptEngine for the rest of L1 and keep
+  manual input accounting intact. Then move healer priority teaching to L2 and
+  heal/reactive rule to L3. Finish with Text/Copy, overlay hooks and E2E.
+- **Параллелить можно:** copy terminology (`приказ` in L1, existing
+  `правило`/`скрипт` after the bridge), overlay visual polish and E2E selector
+  work after the state/template contract is fixed. Do not parallelize the state
+  migration, script persistence and first-auto-win changes: they touch the same
+  session/profile boundaries.
+- **Нельзя делать:** no full editable editor dump on the first screen, no
+  required hero switching or hotkey legend in L1, no passive victory without an
+  explicit first-order confirmation, no second script storage, no second
+  automation unlock flag, no local Workshop/prep editor fork, no silent v1/v2
+  migration, no hidden manual-input reset when the script takes over.
+- **Tuning/feel guardrails:** L1 has 1-2 manual actions before the order prompt;
+  the confirmed first order must be explainable as one sentence and visibly
+  continue the player's action. The L1 victory does **not** count as the first
+  auto-win celebration if any manual combat input happened in that run; the
+  celebration moves to the first later story win where scripts run without
+  manual input. Manual controls remain available as check/override and still
+  mark `manualInputUsed`.
+- **Документация:** update `docs/ARCHITECTURE.md` if a new onboarding helper,
+  public first-auto-win context field or tutorial state is added. Keep
+  `manual-first-onboarding` as superseded reference context after delivery, but
+  update `product-vision.md` only after validation confirms this becomes the new
+  baseline. This gate adds a decision-log invariant for first-order onboarding
+  ownership.
 - **Архитектурные тесты/guardrails:** unit/contract tests for starter template
-  creation and first-auto-win flags; E2E for fresh L1 manual-lite -> first rule
-  -> script continuation, L2 healer priority, and old saves bypassing the new
-  first-run gate.
+  shape, first-order state transitions, old-save migration and first-auto-win
+  negative/positive cases. E2E fresh profile: L1 manual-lite -> confirm first
+  order -> script continuation; L1 with manual input does not celebrate pure
+  auto-win; L2 teaches healer priority; L3 teaches heal/reactive rule; old saves
+  do not re-enter the first-order gate. Process guardrail: new editable
+  rule/priority controls still go through shared editor surface modules.
 
 ## Тест-кейсы
 
@@ -200,7 +226,9 @@ Chosen scope likely touches:
 
 ## Открытые вопросы
 
-- Считать ли победу L1 первой auto-win, если игрок только подтвердил готовое
-  правило, или праздник переносить на L2/L3 после самостоятельного изменения?
+- Решено архитектурным gate: победа L1 после manual-lite не считается первой
+  pure auto-win, потому что в этом run уже был ручной боевой input. Праздник
+  срабатывает на первом последующем story-run, где автоматизация была открыта,
+  script engine работал и `manualInputUsed === false`.
 - Как назвать surface для новичка после copy audit: start with `приказ`, but
   decide whether later UI says `правило`, `скрипт` or `тактика`.
