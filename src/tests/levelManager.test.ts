@@ -27,6 +27,7 @@ import { scriptEngine, type CharacterScriptInput, type Rule, type TargetPriority
 import { WorldMapManager, worldMap } from '../core/worldMap';
 import type { RewardSummaryViewModel } from '../core/postBattleRewards';
 import { hasProceduralRenderer } from '../render/characterRenderer';
+import { analyticsTracker } from '../analytics/track';
 
 beforeEach(() => {
   battleSystem.reset();
@@ -761,6 +762,52 @@ describe('chapter 2 balance anchors', () => {
     expect(viewModel.summaryLines.join('\n')).toContain('окно прорыва щита');
     expect(viewModel.nextStep.label).toBe('Вернуться: Вулканический пролом');
     expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
+  });
+});
+
+describe('levelManager battle telemetry', () => {
+  it('emits exactly one battle_completed for story victory', async () => {
+    const telemetry = vi.spyOn(analyticsTracker, 'trackBattleCompleted').mockResolvedValue({
+      accepted: true,
+      buffered: false,
+      delivered: true,
+    });
+
+    levelManager.loadLevel(1, ['archer'], 'Дорога разбойников', 's1', { startBattle: false });
+    await (levelManager as unknown as { handleVictory: () => Promise<void> }).handleVictory();
+    await (levelManager as unknown as { handleVictory: () => Promise<void> }).handleVictory();
+
+    expect(telemetry).toHaveBeenCalledTimes(1);
+    expect(telemetry.mock.calls[0][0]).toMatchObject({
+      type: 'battle_completed',
+      runMode: 'story',
+      outcome: 'victory',
+      levelId: 1,
+      nodeId: 's1',
+      skipped: false,
+    });
+  });
+
+  it('emits exactly one battle_completed for story defeat', async () => {
+    const telemetry = vi.spyOn(analyticsTracker, 'trackBattleCompleted').mockResolvedValue({
+      accepted: true,
+      buffered: false,
+      delivered: true,
+    });
+
+    levelManager.loadLevel(1, ['archer'], 'Дорога разбойников', 's1', { startBattle: false });
+    await (levelManager as unknown as { handleDefeat: () => Promise<void> }).handleDefeat();
+    await (levelManager as unknown as { handleDefeat: () => Promise<void> }).handleDefeat();
+
+    expect(telemetry).toHaveBeenCalledTimes(1);
+    expect(telemetry.mock.calls[0][0]).toMatchObject({
+      type: 'battle_completed',
+      runMode: 'story',
+      outcome: 'defeat',
+      levelId: 1,
+      nodeId: 's1',
+      skipped: false,
+    });
   });
 });
 

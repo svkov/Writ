@@ -73,12 +73,30 @@ branch ascension. Keep this compact and append-only.
 
 ## Sprint Split
 
-- **Sprint 75 — Capture contract:** client types, `sessionId`, `battle_completed`
+- **Sprint 75 — Capture contract (done):** client types, `sessionId`, `battle_completed`
   from `BattleSummary`, compact progression/script adapters, current NDJSON
   receiver accepts typed analytics records.
 - **Sprint 76 — Queryable store:** ingest NDJSON into SQLite or write SQLite
   directly, add `server/battle-report.mjs` with chapter/level metrics, keep
   existing funnel report green.
+
+## Sprint 75 delivery status
+
+- [x] Added `src/analytics/battleTelemetry.ts` as the pure
+  `BattleSummary -> battle_completed` serializer.
+- [x] Added repeatable `AnalyticsClient.trackBattleCompleted()` with
+  `anonId`, per-page `sessionId`, `ts` and `version`; funnel events remain
+  session-deduped.
+- [x] Added compact owner snapshots:
+  `Roster.getPartyTelemetrySnapshot()` for participants/recruits/branch depth
+  and `ScriptLibrary.getScriptTelemetrySnapshot()` for hashed preset/script
+  structure and feature counts.
+- [x] Wired victory/defeat result paths through telemetry without blocking
+  rewards, replay, first-auto-win or post-battle flow.
+- [x] Added server-side `/e` validation for typed funnel and
+  `battle_completed` records, including malformed/oversized rejection.
+- [x] Kept raw replay traces, runtime entity ids, display names, preset names,
+  rule ids and raw feedback text out of battle telemetry.
 
 ## Архитектурный план
 
@@ -128,15 +146,18 @@ branch ascension. Keep this compact and append-only.
 
 ## Test Cases
 
-- [ ] Story victory emits exactly one `battle_completed` with `outcome=victory`,
+- [x] Sprint 75: Story victory emits exactly one `battle_completed` with `outcome=victory`,
       `levelId`, `elapsedSec`, HP aggregate and `wonWithoutInput`.
-- [ ] Story defeat emits exactly one `battle_completed` with `outcome=defeat`
+- [x] Sprint 75: Story defeat emits exactly one `battle_completed` with `outcome=defeat`
       and no reward/progression mutation inside analytics.
-- [ ] Sandbox/endless events are tagged by `runMode` and excluded from default
-      story balance reports.
-- [ ] `__noTrack` prevents `battle_completed` and `progression_changed` from
-      leaving the client.
-- [ ] Receiver rejects malformed or oversized telemetry without breaking
+- [ ] Sprint 76: Sandbox/endless events are tagged by `runMode` and excluded
+      from default story balance reports.
+- [x] Sprint 75: `__noTrack` prevents `battle_completed` from leaving the
+      client.
+- [x] Sprint 75: Receiver rejects malformed or oversized telemetry without breaking
       existing `/e` funnel events.
-- [ ] SQLite/report output can show Chapter 2 level attempts, win rate, median
+- [ ] Sprint 76: `progression_changed` is emitted for durable progression
+      changes or explicitly deferred if `battle_completed` snapshots cover the
+      first report questions.
+- [ ] Sprint 76: SQLite/report output can show Chapter 2 level attempts, win rate, median
       duration, remaining HP and manual-input rate from fixture data.

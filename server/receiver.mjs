@@ -16,12 +16,13 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAX_ANALYTICS_EVENT_BYTES, validateAnalyticsEventPayload } from './analyticsValidation.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, 'data');
 
 const PORT = parseInt(process.env.PORT ?? process.argv[2] ?? '4001', 10);
-const MAX_BODY_BYTES = 4 * 1024; // 4 КБ
+const MAX_BODY_BYTES = MAX_ANALYTICS_EVENT_BYTES; // 4 КБ
 
 // Допустимые Content-Type от клиента: sendBeacon → application/json, fetch → application/json
 // sendBeacon c text/plain — тоже принимаем (для совместимости с разными браузерами)
@@ -115,6 +116,11 @@ const server = http.createServer(async (req, res) => {
 
   const payload = parseBody(raw);
   if (!payload) {
+    sendEmpty(res, 400);
+    return;
+  }
+
+  if (isEvent && !validateAnalyticsEventPayload(payload, raw)) {
     sendEmpty(res, 400);
     return;
   }

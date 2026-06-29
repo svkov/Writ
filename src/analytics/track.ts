@@ -3,6 +3,7 @@ import {
   ANALYTICS_NO_TRACK_STORAGE_KEY,
   ANALYTICS_TRACK_BUFFER_STORAGE_KEY,
 } from '../core/storageRegistry';
+import type { BattleCompletedPayload } from './battleTelemetry';
 
 type FunnelEventName =
   | 'session_start'
@@ -85,12 +86,14 @@ export class AnalyticsClient {
   private sessionEnded = false;
   private sessionStartedAt: number | null = null;
   private seenThisSession = new Set<FunnelEventName>();
+  private readonly sessionId: string;
 
   constructor(
     private readonly options: AnalyticsClientOptions,
   ) {
     this.now = options.now ?? defaultNow;
     this.createId = options.createId ?? defaultCreateId;
+    this.sessionId = `session-${this.createId()}`;
   }
 
   getAnonId(): string {
@@ -140,6 +143,22 @@ export class AnalyticsClient {
       : Math.max(0, this.now() - this.sessionStartedAt);
 
     return this.trackEvent('session_end', { durationMs }, true);
+  }
+
+  async trackBattleCompleted(payload: BattleCompletedPayload): Promise<QueueResult> {
+    if (this.isTrackingDisabled()) {
+      return { accepted: false, buffered: false, delivered: false };
+    }
+
+    return this.enqueueRequest({
+      kind: 'event',
+      url: '/e',
+      payload: {
+        ...this.buildEventMetadata(),
+        ...payload,
+      },
+      keepalive: true,
+    });
   }
 
   async submitFeedback(draft: FeedbackDraft): Promise<QueueResult> {
@@ -207,13 +226,21 @@ export class AnalyticsClient {
       kind: 'event',
       url: '/e',
       payload: {
-        anonId: this.getAnonId(),
-        ts: this.now(),
+        ...this.buildEventMetadata(),
         type,
         ...extra,
       },
       keepalive,
     });
+  }
+
+  private buildEventMetadata(): { anonId: string; sessionId: string; ts: number; version: string } {
+    return {
+      anonId: this.getAnonId(),
+      sessionId: this.sessionId,
+      ts: this.now(),
+      version: this.options.version,
+    };
   }
 
   private async enqueueRequest(item: Omit<BufferedRequest, 'id'>): Promise<QueueResult> {

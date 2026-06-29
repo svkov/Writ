@@ -5,8 +5,12 @@
 ```
 src/
   analytics/
+    battleTelemetry.ts # pure BattleSummary -> battle_completed payload builder:
+                       #   redacts runtime entity ids/names and full traces,
+                       #   attaches compact Progression/Automation snapshots
     funnelHooks.ts     # локальный event-bus funnel-событий: editor_opened / first_auto_win / chapter1_complete
-    track.ts           # клиентский трекер: anonId, localStorage buffer/retry, sendBeacon/fetch keepalive, /feedback
+    track.ts           # клиентский трекер: anonId/sessionId, localStorage buffer/retry,
+                       #   repeatable battle_completed, sendBeacon/fetch keepalive, /feedback
   content/
     texts.ts            # Text/Copy domain registry: typed TextId, text(), textf()
                         #   и data-text-id helpers для player-facing copy;
@@ -383,6 +387,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `ecs.test.ts` | Создание/удаление сущностей, компоненты, `reset` |
 | `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
 | `battleSummary.test.ts` | Immutable BattleSummary contract: clone/freeze, runtime adapter flags/objectives/stats/party HP/D5a traces |
+| `battleTelemetry.test.ts` | `BattleSummary -> battle_completed` payload shape, trace aggregation and runtime-id/name redaction |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
 | `worldMap.test.ts` | Доступность узлов карты, main path без обязательного side/farm, persistence/migration |
@@ -400,6 +405,6 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
 | `postBattleRewards.test.ts` | Чистая логика post-battle лута: auto-grant single drop vs выбор |
 | `funnelHooks.test.ts` | Локальный event-bus funnel-событий (`editor_opened`, `first_auto_win`, `chapter1_complete`) |
-| `track.test.ts` | Чистая логика analytics tracker: anonId, дедуп, буфер/ретрай, session_end, feedback delivery |
+| `track.test.ts` | Чистая логика analytics tracker: anonId/sessionId, funnel дедуп, repeatable battle_completed, no-track, буфер/ретрай, session_end, feedback delivery |
 
 Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.

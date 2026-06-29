@@ -21,6 +21,8 @@ import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import type { ReplayData } from './replayRecorder';
 import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
+import { buildBattleCompletedPayload } from '../analytics/battleTelemetry';
+import { analyticsTracker } from '../analytics/track';
 import {
   applyPostBattleRewardPlan,
   buildPostBattleRewardPlan,
@@ -32,7 +34,7 @@ import {
   type RewardSummaryViewModel,
 } from './postBattleRewards';
 import { shouldCelebrateFirstAutoWin } from './firstAutoWin';
-import { buildBattleSummaryFromRuntime } from './battleSummary';
+import { buildBattleSummaryFromRuntime, type BattleSummary } from './battleSummary';
 import {
   buildEncounterViewModel,
   buildEnemyViewModel,
@@ -40,6 +42,7 @@ import {
   type EnemyViewModel,
 } from './enemyViewModel';
 import { text, textf } from '../content/texts';
+import { scriptLibrary } from './scriptLibrary';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -1457,6 +1460,7 @@ class LevelManager {
       resultLabel: text('level.resultLabel.victory'),
       replayAvailable: replayRecorder.isRecording(),
     });
+    this.emitBattleCompletedTelemetry(summary);
     const def = LEVELS.find(l => l.id === levelId)!;
 
     if (this.sandboxMode) {
@@ -1620,6 +1624,7 @@ class LevelManager {
       resultLabel,
       replayAvailable: replayRecorder.isRecording(),
     });
+    this.emitBattleCompletedTelemetry(summary);
 
     if (this.sandboxMode) {
       if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
@@ -1748,6 +1753,19 @@ class LevelManager {
     return this.heroIds
       .map(entityId => this.heroCharMap.get(entityId))
       .filter((charId): charId is string => Boolean(charId));
+  }
+
+  private emitBattleCompletedTelemetry(summary: BattleSummary) {
+    try {
+      const participantCharIds = this.getParticipantCharIds();
+      const payload = buildBattleCompletedPayload(summary, {
+        partySnapshot: roster.getPartyTelemetrySnapshot(participantCharIds),
+        scriptSnapshot: scriptLibrary.getScriptTelemetrySnapshot(participantCharIds),
+      });
+      void analyticsTracker.trackBattleCompleted(payload).catch(() => {});
+    } catch {
+      // Telemetry is observational and must never block result/reward flow.
+    }
   }
 
   private createRewardApplicationAdapter(): RewardApplicationAdapter {

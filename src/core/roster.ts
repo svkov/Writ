@@ -110,6 +110,18 @@ export interface WorkshopActionableState {
   itemName?: string;
 }
 
+export interface PartyTelemetryHeroSnapshot {
+  charId: string;
+  level: number;
+}
+
+export interface PartyTelemetrySnapshot {
+  participants: PartyTelemetryHeroSnapshot[];
+  ownedRecruitIds: string[];
+  branchDepths: Record<string, Record<string, number>>;
+  branchAscension: Record<string, Record<string, number>>;
+}
+
 const STORAGE_KEY = ROSTER_STORAGE_KEY;
 const CLASS_LABELS: Record<CharacterClass, string> = {
   archer: text('hero.archer.class'),
@@ -691,6 +703,44 @@ export class Roster {
         }];
       }),
     });
+  }
+
+  getPartyTelemetrySnapshot(participantCharIds: readonly string[]): PartyTelemetrySnapshot {
+    const participantSet = new Set(participantCharIds);
+    const participants = this.getUnlocked()
+      .filter(state => participantSet.has(state.id))
+      .map(state => ({ charId: state.id, level: state.level }));
+    const ownedRecruitIds = this.getRecruitable()
+      .filter(def => this.states.get(def.id)?.unlocked)
+      .map(def => def.id);
+    const branchDepths: Record<string, Record<string, number>> = {};
+    const branchAscension: Record<string, Record<string, number>> = {};
+
+    for (const state of this.getUnlocked()) {
+      const tree = getTree(state.id);
+      if (!tree) continue;
+
+      const unlockedNodes = new Set(state.unlockedNodes);
+      const depths: Record<string, number> = {};
+      for (const branch of tree.branches) {
+        depths[branch.id] = branch.nodes.reduce((maxDepth, node) => (
+          unlockedNodes.has(node.id) ? Math.max(maxDepth, node.depth) : maxDepth
+        ), 0);
+      }
+      branchDepths[state.id] = depths;
+
+      const normalizedAscension = normalizeBranchAscension(state.id, state.branchAscension);
+      if (Object.keys(normalizedAscension).length > 0) {
+        branchAscension[state.id] = normalizedAscension;
+      }
+    }
+
+    return {
+      participants,
+      ownedRecruitIds,
+      branchDepths,
+      branchAscension,
+    };
   }
 
   private getSkillActionableForChar(charId: string): WorkshopActionableState | null {

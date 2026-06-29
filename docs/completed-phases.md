@@ -87,6 +87,52 @@ Essence. Здоровый ответ: "докачиваю выбранный с�
 
 ---
 
+## Sprint 75 — Battle telemetry capture contract
+
+**Тема:** связать завершённые бои с queryable analytics facts: результат боя
+берётся из immutable `BattleSummary`, а progression/script context приходит из
+compact owner snapshots без второго combat/runtime model.
+
+- [x] **Battle payload** — добавлен pure serializer
+  `src/analytics/battleTelemetry.ts`, который строит `battle_completed` из
+  `BattleSummary`, агрегирует combat traces and redacts runtime ids/names.
+- [x] **Repeatable analytics event** — `AnalyticsClient.trackBattleCompleted()`
+  шлёт повторяемые battle events с `anonId`, `sessionId`, `ts` and `version`,
+  while funnel events remain session-deduped.
+- [x] **Owner snapshots** — `Roster.getPartyTelemetrySnapshot()` отдаёт
+  participants/recruits/branch depth/branch ascension; `ScriptLibrary`
+  отдаёт hashed active preset/script structure and rule feature counts.
+- [x] **Result-flow wiring** — victory/defeat paths in `levelManager` emit
+  telemetry once per completed battle and never block rewards, replay or
+  post-battle flow if delivery fails.
+- [x] **Receiver validation** — `/e` validates funnel and `battle_completed`
+  records through `server/analyticsValidation.mjs`, rejecting malformed or
+  oversized telemetry before append-only NDJSON write.
+- [x] **Scope control** — no SQL/report slice, no balance changes and no raw
+  replay logs/raw feedback/raw player text in battle telemetry.
+
+### Тест-кейсы Sprint 75
+
+- [x] Story victory emits exactly one `battle_completed` with story context.
+- [x] Story defeat emits exactly one `battle_completed` with defeat context.
+- [x] `__noTrack` blocks `battle_completed` just like funnel events.
+- [x] Repeatable `battle_completed` events are not deduped within a session.
+- [x] Payload redacts runtime entity ids, display names, raw trace fields,
+  rule ids, preset names and raw skill/predicate values.
+- [x] Receiver accepts compact battle records and rejects malformed/oversized
+  telemetry without breaking existing funnel records.
+
+**Проверки:** targeted
+`npm test -- src/tests/battleTelemetry.test.ts src/tests/track.test.ts src/tests/scriptLibrary.test.ts src/tests/levelManager.test.ts server/analyticsValidation.test.mjs`
+PASS (56/56). Full sprint-batch checks live in the commit report.
+
+**Remaining Sprint 76:** add the canonical `server/battle-report.mjs` /
+queryable store slice over persisted `battle_completed` records, then decide
+whether separate `progression_changed` events are still needed for first
+balance reports.
+
+---
+
 ## Sprint 65 — Manual control role after automation
 
 **Тема:** после открытия автоматизации scripts остаются управлением по
