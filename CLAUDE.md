@@ -49,6 +49,7 @@ git commit -m "feat: <название фичи>"
 
 ```bash
 npm run dev        # dev-сервер на http://localhost:5173/
+node server/receiver.mjs # локальный receiver телеметрии на http://127.0.0.1:4001/
 npm run build      # tsc + vite build
 npm run preview    # превью production-сборки
 npm test           # запуск тестов (vitest)
@@ -67,7 +68,7 @@ npm run test:e2e -- --grep "pattern"  # запустить конкретный 
 
 - **Спринтовая разработка в worktree:** каждый автономный прогон тимлида по спринтам вести в отдельном `git worktree`. Правило: один тимлид-прогон — один worktree и одна dev-ветка. Основной checkout остаётся для PM-документов, приёмки и финального merge в `main`.
 - **Fresh Vite для E2E:** перед `npm run test:e2e` всегда делать `pkill -f vite; npm run dev`. Playwright чувствителен к stale dev-server state и может проверять старый bundle.
-- **Отдача на ручное тестирование:** когда агент/тимлид говорит пользователю “готово, можно проверять”, fresh dev-server должен быть поднят из соответствующего worktree, а в финальном отчёте должен быть URL (`http://localhost:5173/` или новый порт, если 5173 занят).
+- **Отдача на ручное тестирование:** когда агент/тимлид говорит пользователю “готово, можно проверять”, fresh dev-server и telemetry receiver должны быть подняты из соответствующего worktree. Запуск: `pkill -f vite`, затем `npm run dev` и в отдельной сессии `node server/receiver.mjs`. В финальном отчёте должны быть URL игры (`http://localhost:5173/` или новый порт, если 5173 занят), receiver URL (`http://127.0.0.1:4001/`) и путь к `server/data/events.ndjson`.
 - **Sandbox и проверки:** `npm test`, `npm run build`, `npm run dev`, `npm run test:e2e`, `git add/commit` могут требовать escalated permissions, потому Vite/Vitest пишут cache/temp-файлы. Это нормальный путь, а не повод обходить проверки.
 - **Шум Node/Vitest:** `ExperimentalWarning: localStorage is not available because --localstorage-file was not provided` сейчас неблокирующий; тесты должны оставаться зелёными.
 - **Визуальные проверки:** не пытаться делать Playwright screenshots через Node REPL в read-only sandbox, он может падать на `mkdtemp/EPERM`. Для автоматической проверки использовать штатный `npm run test:e2e`; ручной визуал оставлять в отчёте/долге.

@@ -35,6 +35,10 @@ playtest brief. Субъективное ощущение нельзя объя�
 
 ## После всех задач спринта
 
+- Если отдаёшь результат пользователю на ручную проверку, поднять оба сервиса
+  из текущего worktree: fresh Vite (`pkill -f vite`, затем `npm run dev`) и
+  telemetry receiver (`node server/receiver.mjs`). В сообщении указать URL игры,
+  receiver URL и `server/data/events.ndjson`.
 - Пройтись по тест-кейсам в `docs/active-sprint.md` — написать пользователю что проверить
 - Спросить пользователя о результатах тестирования
 - По фидбеку: ≤ 2 файла / ≤ 50 строк → исправить сейчас; больше → создать doc в `docs/design/backlog/`
