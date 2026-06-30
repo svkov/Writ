@@ -173,6 +173,41 @@ PASS. Full sprint-batch checks live in the commit report.
 
 ---
 
+## Sprint 77 — Agent balance review loop
+
+**Тема:** закрепить repeatable process, по которому агент отвечает на
+balance-claims через canonical telemetry report, aggregate evidence, scoped
+recommendation and regression anchor, without raw NDJSON snippets or silent
+number edits.
+
+- [x] **Agent workflow** — в `docs/agent-workflow.md` добавлен раздел
+  `Agent Balance Review Loop` с командой report, aggregate metrics and hard
+  boundaries.
+- [x] **Review template** — `agent-balance-review-loop` перенесён в reference и
+  содержит output contract: вопрос, отчёт, данные, интерпретация, владелец,
+  рекомендация, regression anchor, ручная проверка, маршрут and ограничения.
+- [x] **Interpretation routing** — `too_easy`, `wall`, `low_sample` and
+  `skip_noise` route to different follow-ups; low samples do not create balance
+  changes.
+- [x] **Balance-pass integration** — broad curve work points to `balance-pass`,
+  while focused Chapter tuning can become a targeted design-doc/sprint.
+- [x] **Privacy/process boundary** — no individual timelines, raw feedback text
+  or autonomous combat formula changes in default review answers.
+
+### Тест-кейсы Sprint 77
+
+- [x] Report fixture tests already cover `too_easy`, `low_sample`,
+  sandbox/endless filtering, cohort grouping and JSON/table output contract.
+- [x] Agent review template has evidence, owner, recommendation and
+  regression-anchor sections.
+- [x] Proposed balance follow-up routes to `balance-pass` or a targeted chapter
+  design-doc instead of changing combat formulas by default.
+
+**Проверки:** docs/process guardrails in commit report. No gameplay code changed
+in Sprint 77.
+
+---
+
 ## Sprint 65 — Manual control role after automation
 
 **Тема:** после открытия автоматизации scripts остаются управлением по

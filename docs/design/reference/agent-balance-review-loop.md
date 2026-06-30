@@ -3,7 +3,7 @@ priority: P1
 epic: validation
 tags: [analytics, gameplay, dx]
 size: M
-status: ready
+status: done
 ---
 
 # agent-balance-review-loop — Agent-readable balance analysis from telemetry
@@ -39,12 +39,13 @@ the relevant level/content owner and required regression anchors.
 
 ## Report Contract
 
-Add a report script or documented SQL view that supports:
+Delivered report script:
 
 ```bash
 node server/battle-report.mjs --chapter 2
 node server/battle-report.mjs --level 8 --cohort full-roster
 node server/battle-report.mjs --since 2026-06-28 --story-only
+node server/battle-report.mjs --chapter 2 --json
 ```
 
 Default columns:
@@ -87,10 +88,62 @@ These are review heuristics, not hard product truth:
 6. If the fix is accepted, route it into `docs/active-sprint.md` or the
    relevant design-doc/backlog entry; do not silently edit balance numbers.
 
+## Review Output Template
+
+Use this structure for balance-answer handoffs. Keep the report evidence
+aggregate and paste only the rows needed for the conclusion.
+
+```md
+ВОПРОС:
+<claim rewritten as a falsifiable question>
+
+ОТЧЁТ:
+<command, file/date window, filters, story-only/all-runs mode>
+
+ДАННЫЕ:
+| levelId | nodeId | attempts | winRate | medianDurationSec | medianPartyHpPct | manualInputRate | autoWinRate | retryRate | notes |
+|---------|--------|----------|---------|-------------------|------------------|-----------------|-------------|-----------|-------|
+
+ИНТЕРПРЕТАЦИЯ:
+<too_easy / wall / low_sample / no clear signal, with caveats>
+
+ВЛАДЕЛЕЦ:
+<level composition | enemy stats | rewards | progression pacing | script unlock | UI/readability>
+
+РЕКОМЕНДАЦИЯ:
+<one narrow follow-up; no direct number edits unless user approves a balance sprint>
+
+РЕГРЕСС-ЯКОРЬ:
+<unit/e2e/sandbox/headless/telemetry check that must protect the future fix>
+
+РУЧНАЯ ПРОВЕРКА:
+<one dogfood/playtest check for fun/feel>
+
+МАРШРУТ:
+<balance-pass, targeted chapter design-doc, active-sprint proposal, or no action>
+
+ОГРАНИЧЕНИЯ:
+<low samples, skipped runs, missing cohort, qualitative signal needed>
+```
+
+### Routing Defaults
+
+- `too_easy` with enough samples routes to a targeted level/content follow-up
+  first. Prefer enemy composition, reward timing or level data before combat
+  formulas.
+- `wall` routes to counter-tool availability, unlock pacing, reward pacing or
+  encounter readability before enemy nerfs.
+- `low_sample` routes to dogfood/playtest collection, not a balance change.
+- `skip_noise` requires rerunning the report without skipped fights for default
+  balance claims, or explicitly naming skip-inclusive analysis.
+- Broad "Chapter N curve" work routes to
+  [balance-pass](../backlog/balance-pass.md); focused Chapter 2 tuning can route
+  through a targeted chapter design-doc.
+
 ## Архитектурный план
 
-- **Affected systems:** `server/battle-report.mjs` or equivalent report entry,
-  telemetry store from `battle-telemetry-ledger`, `docs/design/backlog/balance-pass.md`,
+- **Affected systems:** `server/battle-report.mjs`, telemetry store from
+  `battle-telemetry-ledger`, `docs/design/backlog/balance-pass.md`,
   Chapter 2 balance docs/tests, `docs/agent-workflow.md` if the process becomes
   part of normal sprint intake, and future balance regression fixtures.
 - **Boundaries:** the report reads persisted telemetry only. It does not run the
@@ -122,13 +175,28 @@ These are review heuristics, not hard product truth:
   low-sample handling, story-only filtering, sandbox/endless exclusion, cohort
   grouping and stable machine-readable output for agents.
 
+## Sprint 77 delivery status
+
+- [x] Added the balance review output contract to
+  [agent-workflow](../../agent-workflow.md#agent-balance-review-loop).
+- [x] Anchored the template to `server/battle-report.mjs` table/JSON output and
+  the Sprint 76 report fixture tests.
+- [x] Linked recommendations back to `balance-pass` or targeted chapter docs
+  instead of allowing direct autonomous balance-number edits.
+- [x] Kept aggregate-only reporting: no raw NDJSON snippets, individual player
+  timelines or raw feedback text in the default review response.
+
 ## Test Cases
 
-- [ ] Fixture with high Chapter 2 win rate, short duration and high HP produces
+- [x] Fixture with high Chapter 2 win rate, short duration and high HP produces
       `too_easy` flags.
-- [ ] Fixture with low samples produces `low_sample`, not `too_easy`.
-- [ ] Sandbox/endless fights do not affect default story balance report.
-- [ ] Agent review template produces evidence, owner, recommendation and
+- [x] Fixture with low samples produces `low_sample`, not `too_easy`.
+- [x] Sandbox/endless fights do not affect default story balance report.
+- [x] Agent review template produces evidence, owner, recommendation and
       regression-anchor sections.
-- [ ] A proposed balance follow-up points to `balance-pass` or a targeted
+- [x] A proposed balance follow-up points to `balance-pass` or a targeted
       chapter design-doc instead of changing combat formulas by default.
+
+Исход: Сработало как process slice. Sprint 76 дал machine-readable report
+contract, а Sprint 77 закрепил, как агент превращает метрики в scoped balance
+handoff without raw timelines or autonomous tuning.

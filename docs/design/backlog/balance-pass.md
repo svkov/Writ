@@ -87,7 +87,8 @@ auto-win rate, retry rate и generated notes (`too_easy`, `wall`,
 - Идёт после контента Глав 1–3 и полных деревьев — балансируем готовую систему, а не движущуюся цель
 - Опирается на `sandbox` (детерминизм боя уже есть — тик 0.1с, интерпретатор детерминирован)
 - Для реальных сессий опирается на `server/battle-report.mjs`; агентный
-  workflow интерпретации описывается в `agent-balance-review-loop`.
+  workflow интерпретации описывается в
+  [agent-balance-review-loop](../reference/agent-balance-review-loop.md).
 
 ## Что НЕ делаем
 

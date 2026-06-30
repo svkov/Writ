@@ -171,7 +171,7 @@ regression anchors.
 |-------|--------|-------|-------------------|
 | Analytics | 75 | [battle-telemetry-ledger](design/reference/battle-telemetry-ledger.md): `BattleSummary -> battle_completed`, compact progression/script snapshots, receiver accepts typed facts | закрыто; capture contract/reference for Sprint 76 |
 | Analytics | 76 | [battle-telemetry-ledger](design/reference/battle-telemetry-ledger.md) storage/report slice: direct NDJSON report, `server/battle-report.mjs`, Chapter/level metrics | закрыто; report contract/reference for Sprint 77 |
-| Analytics | 77 | [agent-balance-review-loop](design/active/agent-balance-review-loop.md): canonical report workflow, interpretation rules, balance-pass integration and agent handoff template | docs/report formatting can parallelize after telemetry store schema lands |
+| Analytics | 77 | [agent-balance-review-loop](design/reference/agent-balance-review-loop.md): canonical report workflow, interpretation rules, balance-pass integration and agent handoff template | закрыто; balance claims now use report-backed agent handoff |
 
 **Порядок:** 75 before 76 before 77. Сначала факты, потом queryable store,
 потом агентный процесс. Не начинать balance number changes inside this package:
@@ -221,8 +221,10 @@ numeric fixes remain separate balance/content sprints driven by the reports.
 - `battle-telemetry-ledger` closed in Sprint 75/76: completed battles now emit
   compact `battle_completed` facts from `BattleSummary` plus owner snapshots,
   and `server/battle-report.mjs` is the canonical read-only report over the
-  append-only NDJSON store. Sprint 77 remains the agent workflow/template slice;
-  balance questions should cite report output rather than raw NDJSON snippets.
+  append-only NDJSON store.
+- `agent-balance-review-loop` closed in Sprint 77: balance questions now use the
+  report-backed `agent-workflow` template and route recommendations to
+  `balance-pass` or targeted chapter docs instead of autonomous number edits.
 
 ### Ворота после Core loop 2.0
 

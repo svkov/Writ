@@ -127,6 +127,38 @@ reward pipeline или общего UI contract требует architect gate.
 
 ---
 
+## Agent Balance Review Loop
+
+Если пользователь приносит balance-claim вроде «Глава 2 слишком лёгкая» или
+«после набора всей команды враги не давят», агент не отвечает по ощущениям и не
+читает raw NDJSON руками. Стандартный маршрут:
+
+1. Переформулировать claim в проверяемый вопрос: глава/уровень/кохорта/период.
+2. Запустить canonical report, например:
+
+   ```bash
+   node server/battle-report.mjs --chapter 2
+   node server/battle-report.mjs --level 8 --cohort full-roster --json
+   ```
+
+3. Сверить aggregate rows: `attempts`, `winRate`, `medianDurationSec`,
+   `medianPartyHpPct`, `manualInputRate`, `autoWinRate`, `retryRate`, `notes`.
+4. Применить правила из
+   [`agent-balance-review-loop`](design/reference/agent-balance-review-loop.md):
+   `too_easy` → targeted level/content follow-up, `wall` → counter-tool /
+   unlock / readability review, `low_sample` → dogfood/playtest, `skip_noise`
+   → rerun or caveat.
+5. Вернуть handoff в шаблоне из reference-дока: вопрос, отчёт, данные,
+   интерпретация, владелец, рекомендация, regression anchor, ручная проверка,
+   маршрут и ограничения.
+
+Жёсткие границы: не публиковать индивидуальные timelines, raw feedback text or
+raw NDJSON snippets; не менять числа баланса без отдельного accepted sprint;
+сначала маршрутизировать follow-up в
+[`balance-pass`](design/backlog/balance-pass.md) или targeted chapter design-doc.
+
+---
+
 ## Наполнение спринта
 
 Размер — **3–5 задач**. Токенный бюджет (~200–300к) — жёсткий стоп, не мера размера.
