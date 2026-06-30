@@ -19,6 +19,18 @@
 
 **Приём фидбека.** Пользователь приносит сырой фидбек (своя сессия/тестер) — сохраняешь отчёт в [`docs/playtests/`](../playtests/) как `YYYY-MM-DD-<кто>.md` (в шапке — персона тестера), пункты раскладываешь в [`feedback-log.md`](../feedback-log.md) с разметкой по core-петле (🔴/🟡/⚪) **и ступени воронки** (`вход`/`→редактор`/`→авто-победа`/`→конец Гл.1`/`вне воронки`). Повтор той же проблемы — ссылка к существующему пункту, не новая строка. Правила — в [`agent-workflow.md → Обработка фидбека`](../agent-workflow.md#обработка-фидбека-игроков).
 
+**Telemetry-session как часть PM intake.** Если пользователь играл с включённым
+receiver или просит разобрать свежие telemetry logs, сначала создай отдельный
+сырой отчёт `docs/playtests/YYYY-MM-DD-<кто>-telemetry.md` по
+[`template-telemetry-session.md`](../playtests/template-telemetry-session.md):
+session id/time window, команды `server/battle-report.mjs`, battle timeline,
+report rows, data-quality notes, PM routing. Не вставляй полный
+`events.ndjson`, `ipHash`, individual timelines beyond aggregate/session table
+or raw feedback text. После этого маршрутизируй выводы как обычный сигнал:
+повторы — в существующий `feedback-log` item, новые balance/pacing проблемы —
+в targeted design-doc или `balance-pass`, обязательно с ограничением выборки
+(`low_sample`, cohort, duplicate/skipped).
+
 **Discovery — от проблемы, не от решения.** Каждая «Проблема» в доке опирается на сигнал: `feedback-log.md`, плейтест, [`friction-log.md`](../friction-log.md), наблюдаемое поведение игрока. Нет сигнала — формулируешь как гипотезу, а не выдаёшь за факт. Discovery первичен, спека вторична.
 
 **Обсуждение фич** — задаёшь уточняющие вопросы, предлагаешь варианты, указываешь на противоречия с product-vision.
