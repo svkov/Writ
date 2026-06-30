@@ -3,10 +3,33 @@
 Сырые отчёты плейтестов (свои сессии и тестеры), лослесс. Обработанные находки со статусом — в [../feedback-log.md](../feedback-log.md). Процесс — в [../agent-workflow.md](../agent-workflow.md#обработка-фидбека-игроков).
 
 **Имя файла:** `YYYY-MM-DD-<кто>.md` — дата сессии + кто тестировал (`self`, ник/имя тестера). Несколько отчётов за день — `YYYY-MM-DD-<кто>-2.md`.
+Telemetry-only отчёты получают суффикс `-telemetry.md` и используют
+[template-telemetry-session.md](template-telemetry-session.md).
 
 В шапке отчёта указывать **персону** тестера: целевая ниша / случайный, новичок / опытный. Это вес сигнала при валидации (боль новичка из ниши на хук-пути важнее вкусовщины опытного).
 
 Здесь — **сырьё как есть**: не редактировать задним числом. Структурирование и приоритизация происходят в `feedback-log.md`, не тут.
+
+## Telemetry-session reports
+
+Telemetry-playtest — это отдельный вид сырого плейтеста: вместо цитат игрока он
+сохраняет агрегаты одной игровой сессии из локального/private receiver. Он
+нужен для вопросов баланса и pacing, где важно связать ручной сигнал с фактами:
+уровень, исход, длительность, остаток HP, manual input, auto-win and party
+shape.
+
+Правила:
+
+1. Не вставлять полный raw `events.ndjson`; сохранять session id/time window,
+   команды отчёта and aggregate rows.
+2. Не копировать `ipHash`, raw feedback text or anything identity-like.
+3. Всегда отмечать data-quality: `low_sample`, дубли, skipped/no-track,
+   неполная сессия, старый buffered payload.
+4. Интерпретация не должна сама менять баланс. Маршрут — `feedback-log`,
+   targeted design-doc or `balance-pass`.
+5. Если есть качественные реплики игрока, сохранить их в обычном playtest
+   report или отдельном разделе, но не смешивать с машинными агрегатами без
+   пометки.
 
 ## Медиа из Telegram
 
@@ -31,6 +54,7 @@ whisper-cli -m <ggml-model.bin> -f /tmp/playtest-audio.wav -l ru -otxt -osrt -of
 
 | Дата | Кто | Персона | Контекст | Находки |
 |------|-----|---------|----------|---------|
+| [2026-06-30](2026-06-30-owner-telemetry.md) | owner | разработчик/owner, опытный | telemetry-session после Sprint 75-77: L1-L10 + side3 + endless | Chapter 2 likely too easy, duplicate L4 telemetry |
 | [2026-06-28](2026-06-28-owner-post-product-package.md) | owner | разработчик/owner, опытный | проверка после merge product package sprint batch в main | повторы F-18/F-84/F-92 |
 | [2026-06-28](2026-06-28-owner-post-sprints58-60.md) | owner | разработчик/owner, опытный | ручная проверка после интеграции Sprint 58-60 + lorwok follow-up P1 | F-89…F-93 + повторы F-3/F-84 |
 | [2026-06-27](2026-06-27-lorwok.md) | lorwok | целевая ниша/опытный | внешний/дружественный follow-up после Core loop 2.0 итераций | F-84…F-88 + повторы F-3/F-7/F-18/F-43 |
