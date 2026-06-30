@@ -115,8 +115,9 @@ These are review heuristics, not hard product truth:
   walls; they cannot prove fun. Every recommendation must include the player
   experience it is trying to create and one manual dogfood/playtest check.
 - **Documentation:** update `balance-pass` to reference telemetry reports as the
-  real-session complement to deterministic sandbox/headless checks. Add an
-  `agent-workflow` section only after the first report script exists.
+  real-session complement to deterministic sandbox/headless checks. The Sprint
+  76 report entry is `server/battle-report.mjs`; Sprint 77 adds the prompt and
+  workflow wrapper around it.
 - **Architecture tests/guardrails:** fixture tests for report classification,
   low-sample handling, story-only filtering, sandbox/endless exclusion, cohort
   grouping and stable machine-readable output for agents.

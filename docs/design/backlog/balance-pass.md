@@ -10,7 +10,7 @@ status: draft
 
 > **Slice-карвинг вынесен** в [chapter1-challenge](chapter1-challenge.md) (P1): сложность **только Гл.1** как precondition хука (сигналы F-1/F-2). Этот док — полный сквозной баланс Гл.1–3 + debug-API — остаётся **P3 до валидации**.
 
-Спринт 26. Закрывающий «одиночную глубину» спринт: не новый контент, а доведение уже построенного до ровной кривой. После Глав 1–3, шмота, фаз скрипта и полных деревьев накопились числовые перекосы — их правим системно через `sandbox`, а не на глаз.
+Спринт 26. Закрывающий «одиночную глубину» спринт: не новый контент, а доведение уже построенного до ровной кривой. После Глав 1–3, шмота, фаз скрипта и полных деревьев накопились числовые перекосы — их правим системно через `sandbox` и реальные telemetry reports, а не на глаз.
 
 ## Проблема
 
@@ -63,6 +63,17 @@ window.__gameDebug = {
 
 **Граница:** агенты не оценивают «fun» и «ага» — это остаётся живым плейтестерам ([launch-plan.md](../../launch-plan.md)). Debug-API закрывает только воспроизводимую половину: проходимость и числа.
 
+### F. Real-session telemetry complement
+
+`server/battle-report.mjs` из [battle-telemetry-ledger](../reference/battle-telemetry-ledger.md)
+добавляет вторую, несимуляционную опору для баланса: фактические
+`battle_completed` события по главе/уровню/кохорте. Перед широким числовым
+проходом агент смотрит не только sandbox/headless anchors, но и реальные
+attempts, win rate, median duration, remaining HP, manual-input rate,
+auto-win rate, retry rate и generated notes (`too_easy`, `wall`,
+`low_sample`, `skip_noise`). Эти отчёты не меняют числа сами по себе; они
+формируют evidence и regression anchors для отдельного balance sprint.
+
 ## Затронутые файлы
 
 - `src/core/levelManager.ts`, `battleSystem.ts`, `skillTree.ts`, `equipment.ts` — числовые правки (data, не логика)
@@ -75,6 +86,8 @@ window.__gameDebug = {
 
 - Идёт после контента Глав 1–3 и полных деревьев — балансируем готовую систему, а не движущуюся цель
 - Опирается на `sandbox` (детерминизм боя уже есть — тик 0.1с, интерпретатор детерминирован)
+- Для реальных сессий опирается на `server/battle-report.mjs`; агентный
+  workflow интерпретации описывается в `agent-balance-review-loop`.
 
 ## Что НЕ делаем
 

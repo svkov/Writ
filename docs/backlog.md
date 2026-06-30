@@ -152,9 +152,9 @@
 
 - **Battle/progression telemetry ledger** — реальные завершённые бои и
   прогрессию сохранять как queryable facts для агентной проверки баланса:
-  `BattleSummary -> battle_completed`, progression/script snapshots, затем
-  SQLite/report layer
-  → [design/active/battle-telemetry-ledger.md](design/active/battle-telemetry-ledger.md)
+  `BattleSummary -> battle_completed`, progression/script snapshots and direct
+  NDJSON report layer
+  → [design/reference/battle-telemetry-ledger.md](design/reference/battle-telemetry-ledger.md)
 - **Agent balance review loop** — канонический процесс "claim -> report ->
   recommendation -> regression anchor" для вопросов вроде "Глава 2 слишком
   лёгкая"; агент предлагает scoped fix, но не правит числа без отдельного

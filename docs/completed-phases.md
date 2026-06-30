@@ -126,10 +126,50 @@ compact owner snapshots без второго combat/runtime model.
 `npm test -- src/tests/battleTelemetry.test.ts src/tests/track.test.ts src/tests/scriptLibrary.test.ts src/tests/levelManager.test.ts server/analyticsValidation.test.mjs`
 PASS (56/56). Full sprint-batch checks live in the commit report.
 
-**Remaining Sprint 76:** add the canonical `server/battle-report.mjs` /
-queryable store slice over persisted `battle_completed` records, then decide
-whether separate `progression_changed` events are still needed for first
-balance reports.
+**Follow-up:** Sprint 76 below adds the canonical `server/battle-report.mjs`
+read-only report over persisted `battle_completed` records. Separate
+`progression_changed` events stay deferred until a report question proves that
+attached battle snapshots are insufficient.
+
+---
+
+## Sprint 76 — Battle telemetry report slice
+
+**Тема:** сделать queryable balance report поверх уже принятых
+`battle_completed` фактов без второго combat model, без balance changes and
+без ручного чтения raw NDJSON в ответах агента.
+
+- [x] **Direct event store report** — добавлен `server/battle-report.mjs`,
+  читающий append-only `server/data/events.ndjson` без изменения receiver или
+  gameplay runtime.
+- [x] **Report filters** — поддержаны `--chapter`, `--level`, `--cohort`,
+  `--since`, `--story-only`, `--all-runs`, `--include-skipped`, `--json` and
+  `--file`.
+- [x] **Balance metrics** — report rows show attempts, unique players, win
+  rate, median duration, median remaining HP, manual-input rate, auto-win rate,
+  retry rate and dominant party shape.
+- [x] **Agent notes** — generated flags cover `too_easy`, `wall`,
+  `low_sample` and `skip_noise` without changing balance data.
+- [x] **Docs/reference handoff** — `battle-telemetry-ledger` moved to
+  reference, `active-sprint.md` now points Sprint 77 to the canonical report,
+  and `balance-pass` references telemetry reports as a real-session complement
+  to sandbox/headless checks.
+
+### Тест-кейсы Sprint 76
+
+- [x] Default story report excludes sandbox/endless/skipped battles.
+- [x] Chapter 2 fixture reports attempts, win rate, median duration, remaining
+  HP, manual-input rate and auto-win rate.
+- [x] High win rate + short duration + high remaining HP + auto-wins flags
+  `too_easy`.
+- [x] Repeated defeat clusters compute retry rate and flag `wall`.
+- [x] Low samples flag `low_sample` and skipped included runs flag
+  `skip_noise`.
+- [x] Full-roster cohort and CLI parsing are covered by fixture tests.
+
+**Проверки:** targeted
+`npm test -- server/battle-report.test.mjs server/analyticsValidation.test.mjs`
+PASS. Full sprint-batch checks live in the commit report.
 
 ---
 

@@ -154,6 +154,21 @@ src/
   main.ts               # точка входа: инициализирует системы, запускает game loop
 ```
 
+## Структура server/
+
+```
+server/
+  receiver.mjs            # private analytics/feedback HTTP receiver:
+                          #   validates payloads and appends NDJSON records
+  analyticsValidation.mjs # `/e` payload guardrails for funnel events and
+                          #   compact battle_completed telemetry
+  funnel.mjs              # offline launch funnel report over events.ndjson
+  battle-report.mjs       # offline balance report over battle_completed:
+                          #   chapter/level/cohort filters, story-only default,
+                          #   win/duration/HP/manual/auto/retry metrics and
+                          #   agent-readable table/JSON output
+```
+
 ## Архитектурные решения
 
 Долгоживущие системные инварианты фиксируются в [`docs/architecture/decision-log.md`](architecture/decision-log.md). Design-doc описывает фичу и success-метрику; decision-log фиксирует, какое архитектурное правило теперь действует, где оно проверяется и не было ли решение `superseded`/`abandoned`.
@@ -406,5 +421,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `postBattleRewards.test.ts` | Чистая логика post-battle лута: auto-grant single drop vs выбор |
 | `funnelHooks.test.ts` | Локальный event-bus funnel-событий (`editor_opened`, `first_auto_win`, `chapter1_complete`) |
 | `track.test.ts` | Чистая логика analytics tracker: anonId/sessionId, funnel дедуп, repeatable battle_completed, no-track, буфер/ретрай, session_end, feedback delivery |
+| `server/analyticsValidation.test.mjs` | Server `/e` validation for funnel and compact `battle_completed` payloads |
+| `server/battle-report.test.mjs` | Offline battle report filters and metrics: Chapter/level rows, cohorts, `too_easy`/`wall`/`low_sample`/`skip_noise` notes |
 
 Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.

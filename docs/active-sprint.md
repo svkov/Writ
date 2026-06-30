@@ -169,8 +169,8 @@ regression anchors.
 
 | Track | Спринт | Scope | Можно параллелить |
 |-------|--------|-------|-------------------|
-| Analytics | 75 | [battle-telemetry-ledger](design/active/battle-telemetry-ledger.md): `BattleSummary -> battle_completed`, compact progression/script snapshots, receiver accepts typed facts | закрыто; capture contract/reference for Sprint 76 |
-| Analytics | 76 | `battle-telemetry-ledger` storage/report slice: SQLite ingest or direct store, `server/battle-report.mjs`, Chapter/level metrics | не параллелить с Sprint 75 result-flow wiring до стабильного payload contract |
+| Analytics | 75 | [battle-telemetry-ledger](design/reference/battle-telemetry-ledger.md): `BattleSummary -> battle_completed`, compact progression/script snapshots, receiver accepts typed facts | закрыто; capture contract/reference for Sprint 76 |
+| Analytics | 76 | [battle-telemetry-ledger](design/reference/battle-telemetry-ledger.md) storage/report slice: direct NDJSON report, `server/battle-report.mjs`, Chapter/level metrics | закрыто; report contract/reference for Sprint 77 |
 | Analytics | 77 | [agent-balance-review-loop](design/active/agent-balance-review-loop.md): canonical report workflow, interpretation rules, balance-pass integration and agent handoff template | docs/report formatting can parallelize after telemetry store schema lands |
 
 **Порядок:** 75 before 76 before 77. Сначала факты, потом queryable store,
@@ -218,10 +218,11 @@ numeric fixes remain separate balance/content sprints driven by the reports.
   one more Chapter 2 side route, clearer comeback hints and no-grind
   regression. Runtime progression rewards from side routes remain blocked until
   the progression catalog/runtime gate is merged.
-- `battle-telemetry-ledger` capture closed in Sprint 75: completed battles now
-  emit compact `battle_completed` facts from `BattleSummary` plus owner
-  snapshots. Sprint 76 remains the query/report slice; do not answer balance
-  questions from raw NDJSON by hand once the report script lands.
+- `battle-telemetry-ledger` closed in Sprint 75/76: completed battles now emit
+  compact `battle_completed` facts from `BattleSummary` plus owner snapshots,
+  and `server/battle-report.mjs` is the canonical read-only report over the
+  append-only NDJSON store. Sprint 77 remains the agent workflow/template slice;
+  balance questions should cite report output rather than raw NDJSON snippets.
 
 ### Ворота после Core loop 2.0
 
