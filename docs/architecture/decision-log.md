@@ -8,6 +8,29 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-07-02 — First-auto-win follows first-order onboarding, not L4-only gate
+
+- **Статус:** accepted
+- **Контекст:** Sprint 78 moves automation into L1: the player performs one
+  manual-lite action, confirms the first real order, and the same battle can
+  continue through `ScriptEngine`. The old Sprint 43 invariant celebrated only
+  on `levelId=4`, which no longer matches the unlock moment and would hide the
+  first clean script win after the new guided path.
+- **Решение:** `shouldCelebrateFirstAutoWin` remains the single owner of
+  first-auto-win eligibility, but it no longer checks `levelId ===
+  AUTOMATION_UNLOCK_LEVEL_ID`. It requires story mode, automation unlocked,
+  script running, no skip, unseen celebration and `wonWithoutInput`. L1 is still
+  excluded because the first-order run includes manual input.
+- **Инвариант:** the first-order L1 run cannot be a pure auto-win celebration.
+  The first later story script win without manual input may celebrate exactly
+  once. Do not reintroduce caller-side level gates; update
+  `src/core/firstAutoWin.ts` and `src/tests/firstAutoWin.test.ts` together if the
+  onboarding flow changes again.
+- **Затронутые системы:** `src/core/firstAutoWin.ts`,
+  `src/core/levelManager.ts`, `src/core/roster.ts`, `src/main.ts`,
+  `src/tests/firstAutoWin.test.ts`, Sprint 78 E2E.
+- **Ссылки:** [automation-first-onboarding-pivot](../design/reference/automation-first-onboarding-pivot.md), [manual-control-role-after-automation](../design/reference/manual-control-role-after-automation.md)
+
 ## 2026-06-29 — First automation onboarding uses canonical script ownership
 
 - **Статус:** accepted
@@ -15,7 +38,7 @@
 - **Решение:** the first order is a real `CharacterScript` created from canonical starter templates and persisted through `scriptLibrary`. Manual-lite is only a short phase over the existing manual input/combat contract. Onboarding UI may guide and confirm the first order, but ScriptEngine remains the execution owner and FirstAutoWin remains the owner of pure auto-win eligibility.
 - **Инвариант:** first automation onboarding must not introduce a second script representation, second script storage, second unlock truth or separate combat mode. Durable writes go through `ruleTemplates` / `scriptLibrary`; automation availability comes from Progression/Profile tutorial state; any manual combat input in the L1 run keeps `manualInputUsed` true, so the first-auto-win celebration can only fire on a later qualifying story run without manual input.
 - **Затронутые системы:** `src/core/roster.ts`, `src/core/ruleTemplates.ts`, `src/core/scriptLibrary.ts`, `src/core/scriptEngine.ts`, `src/core/battleSystem.ts`, `src/core/levelManager.ts`, `src/core/firstAutoWin.ts` if present, `src/core/inputSystem.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/uiManager.ts`, tutorial overlay, Text/Copy registry, fresh-profile E2E.
-- **Ссылки:** [automation-first-onboarding-pivot](../design/active/automation-first-onboarding-pivot.md), [manual-first-onboarding](../design/reference/manual-first-onboarding.md), [editor-first-rule-tutorial](../design/reference/editor-first-rule-tutorial.md), [manual-control-role-after-automation](../design/reference/manual-control-role-after-automation.md), [first-auto-win-correctness](../design/reference/first-auto-win-correctness.md), [editor-surface-contract](../design/reference/editor-surface-contract.md)
+- **Ссылки:** [automation-first-onboarding-pivot](../design/reference/automation-first-onboarding-pivot.md), [manual-first-onboarding](../design/reference/manual-first-onboarding.md), [editor-first-rule-tutorial](../design/reference/editor-first-rule-tutorial.md), [manual-control-role-after-automation](../design/reference/manual-control-role-after-automation.md), [first-auto-win-correctness](../design/reference/first-auto-win-correctness.md), [editor-surface-contract](../design/reference/editor-surface-contract.md)
 
 ## 2026-06-29 — Enemy taunt and silence extend shared status/action legality contracts
 
@@ -136,7 +159,7 @@
 
 ## 2026-06-22 — First-auto-win follows Sprint 43 manual-first L4 unlock flow
 
-- **Статус:** accepted
+- **Статус:** superseded
 - **Контекст:** Sprint 43 переносит automation unlock с L2 на ручную победу в L4. На карте Главы 1 есть два последовательных story-узла с `levelId=4` (`Крепость` и `Командир крепости`), поэтому первая авто-победа после unlock-а может произойти на том же `levelId=4`, а не на `AUTOMATION_UNLOCK_LEVEL_ID + 1`.
 - **Решение:** `AUTOMATION_UNLOCK_LEVEL_ID = 4`; `shouldCelebrateFirstAutoWin` проверяет `levelId === AUTOMATION_UNLOCK_LEVEL_ID` плюс уже существующие условия `automationUnlocked`, `scriptRunning`, `wonWithoutInput`, `!skipped`, story mode и `!firstAutoWinShown`. Ручная победа на узле unlock-а не празднуется, потому что `scriptRunning === false`.
 - **Инвариант:** first-auto-win celebration остаётся привязанной к unlock-flow, а не к "первой случайной поздней авто-победе". При изменении world-map level ids или момента unlock-а нужно обновлять `src/core/firstAutoWin.ts`, `src/core/levelManager.ts` и тесты вместе.

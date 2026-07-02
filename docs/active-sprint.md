@@ -41,17 +41,17 @@ reactive rule`, плюс spotlight/copy polish на том же пути `→р�
 добавлять enemy mechanics, reward rarity или новый контент в этот спринт: они
 относятся к другим моментам core-loop.
 
-- [ ] [automation-first-onboarding-pivot](design/active/automation-first-onboarding-pivot.md):
+- [x] [automation-first-onboarding-pivot](design/reference/automation-first-onboarding-pivot.md):
       свежий профиль начинает L1 с 1-2 простых ручных действий, затем записывает
       это действие как первый настоящий `CharacterScript`; L2 отдельным уровнем
       учит выставлять приоритет `Лекарь` перед `Громила`, по аналогии с текущим
       обучением настройке приёмов. Каждый шаг подсвечивает нужную область,
       ждёт одно действие игрока и визуально подтверждает результат перед
       продолжением.
-- [ ] [first-automation-overlay-spotlight](design/active/first-automation-overlay-spotlight.md):
+- [x] [first-automation-overlay-spotlight](design/reference/first-automation-overlay-spotlight.md):
       first script/tutorial overlay оставляет целевую область светлой,
       прокручивает/раскрывает её перед показом и не подсвечивает скрытый UI.
-- [ ] [plain-russian-copy-audit](design/active/plain-russian-copy-audit.md):
+- [x] [plain-russian-copy-audit](design/reference/plain-russian-copy-audit.md):
       player-facing путь title -> map -> prep -> battle -> editor ->
       post-battle -> Workshop не показывает `Ростер`, `skill`, `arbitration`,
       `v3` и другие внутренние/английские термины без объяснения.
@@ -80,23 +80,23 @@ reactive rule`, плюс spotlight/copy polish на том же пути `→р�
 
 #### Тест-кейсы Sprint 78
 
-- [ ] Fresh profile: L1 starts without full hotkey legend and teaches one clear
+- [x] Fresh profile: L1 starts without full hotkey legend and teaches one clear
       manual-lite action.
-- [ ] After 1-2 manual actions, player confirms the first guided order/rule.
-- [ ] Each guided step highlights the exact area/control and advances only
+- [x] After 1-2 manual actions, player confirms the first guided order/rule.
+- [x] Each guided step highlights the exact area/control and advances only
       after the expected player action plus visible confirmation.
-- [ ] The rest of L1 can continue through the persisted script rule.
-- [ ] L1 with manual input does not trigger pure first-auto-win celebration;
+- [x] The rest of L1 can continue through the persisted script rule.
+- [x] L1 with manual input does not trigger pure first-auto-win celebration;
       a later qualifying story win without manual input still can.
-- [ ] L2 is a separate priority tutorial level and guides the player to put
+- [x] L2 is a separate priority tutorial level and guides the player to put
       `Лекарь` before `Громила`, without using a one-click preset.
-- [ ] L2 verifies priority behavior: attacks target the healer while alive and
+- [x] L2 verifies priority behavior: attacks target the healer while alive and
       then fall back to the next enemy.
-- [ ] L3 teaches the first heal/reactive rule without reintroducing
+- [x] L3 teaches the first heal/reactive rule without reintroducing
       micromanagement.
-- [ ] First script tutorial spotlight leaves the target bright and visible on
+- [x] First script tutorial spotlight leaves the target bright and visible on
       desktop and small viewport.
-- [ ] Player-facing copy on the onboarding path contains no unexplained
+- [x] Player-facing copy on the onboarding path contains no unexplained
       `Ростер`, `skill`, `arbitration`, `v3` or raw ids.
 
 ## Roadmap
@@ -186,7 +186,7 @@ follow-up. Не добавлять задачи в текущий спринт �
 | [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
 | [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P2 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения; брать после trust/payoff или отдельным targeted pass. |
 | [hero-progression-depth](design/active/hero-progression-depth.md) | P2 | Ветки до глубины 5 и реальные билдовые решения; системный scope после архитектурного gate. |
-| [automation-first-onboarding-pivot](design/active/automation-first-onboarding-pivot.md) | P1 | Новый подтверждённый pivot: ручной старт стал слишком сложным, поэтому L1 переводит игрока от `manual-lite` к первому настоящему приказу/скрипту. |
+| [automation-first-onboarding-pivot](design/reference/automation-first-onboarding-pivot.md) | P1 | Новый подтверждённый pivot: ручной старт стал слишком сложным, поэтому L1 переводит игрока от `manual-lite` к первому настоящему приказу/скрипту. |
 
 **Рекомендуемая резка после архитектора:** сначала P1 editor-contract + trust
 pair (`editor surface contract` + `combat-target-feedback`), затем

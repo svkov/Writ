@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, onboarding, editor]
 size: S
-status: ready
+status: done
 ---
 
 # first-automation-overlay-spotlight — подсветка обучения без затемнения цели
@@ -134,3 +134,23 @@ target priority order before the proof fight continues.
 - Should the highlighted target remain clickable directly, or should the tutorial
   CTA advance the step? MVP can follow existing tutorial behavior; the important
   part is visual clarity.
+
+## Исход
+
+Delivered in Sprint 78.
+
+- Added shared `createTutorialSpotlight()` for guided onboarding overlays. It
+  draws four dim rectangles around the measured target, leaving the target DOM
+  bright and readable, with a stable outline ring.
+- Existing first automation prep lesson now uses the cutout spotlight.
+- Sprint 78 L1 first-order prompt and L2/L3 guided lessons use the same
+  spotlight helper.
+- The target receives `tutorial-spotlight-target`, while overlays expose stable
+  data attributes for E2E (`data-first-order-lesson`, `data-skill-automation-lesson`,
+  dim/pointer/card hooks).
+
+Verification:
+
+- E2E checks L1 first-order spotlight has four dim regions and target class.
+- E2E checks L2 priority and L3 heal lessons use spotlight targets and complete
+  only after script state changes.
