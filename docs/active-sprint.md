@@ -112,48 +112,6 @@ gate по конкретным ready-докам. Не возвращать ст�
 нового сигнала: Text/Copy, storage and deprecated prep guardrails сейчас
 считаются закрытыми для планирования ближайшего продукта.
 
-### Sprint 79 — Kaios and summon art polish
-
-**Статус:** ready for tech-lead. Можно запускать параллельно со Sprint 78 только
-в отдельном graphics worktree: renderer/catalog/test files почти не пересекаются
-с onboarding state/copy, но общий dev-server/E2E handoff всё равно должен быть
-отдельным.
-
-- [ ] [kaios-and-summon-art-polish](design/active/kaios-and-summon-art-polish.md):
-      Кайос в Мастерской/ростере и бою выглядит аккуратно: лицо центрировано в
-      голове, оружие стало крупным читаемым двуручным топором, который он держит
-      обеими руками.
-- [ ] `cave_minion` и `bone_guard_minion` получают собственные понятные
-      silhouettes вместо default-placeholder skin.
-- [ ] Visual catalog/renderer tests покрывают `kaios`, `cave_minion` and
-      `bone_guard_minion` без fallback.
-
-#### Порядок и зависимости Sprint 79
-
-1. Сначала характеризовать текущие Kaios/summon visual ids and fallback tests.
-2. Затем polish Кайоса: face anchor, two-handed grip, axe handle/blade.
-3. Затем заменить summon-заглушки на distinct secondary silhouettes.
-4. Финально проверить Workshop/roster preview, battle Kaios, battle summon
-   scene and visual catalog/gallery.
-
-#### Общие файлы Sprint 79
-
-| Поверхность | Почему общая |
-|-------------|--------------|
-| `src/render/characterRenderer.ts` | Кайос, weapon pose and summon silhouettes |
-| `src/render/visualCatalog.ts` | visual ids must route to concrete render variants, not fallback |
-| `src/ui/heroPortraits.ts` | touched only if Kaios portrait uses a separate preset |
-| `src/tests/characterRenderer.test.ts`, `src/tests/visualCatalog.test.ts` | no-fallback and renderer coverage |
-
-#### Тест-кейсы Sprint 79
-
-- [ ] Kaios Workshop/roster preview has centered facial features.
-- [ ] Kaios battle sprite shows a large two-handed axe held with both hands.
-- [ ] Axe reads as an axe: handle + head/blade visible at battle scale.
-- [ ] Cave minion uses a distinct cave/stony summon silhouette, not default.
-- [ ] Bone guard minion uses a distinct skeletal guard silhouette, not default.
-- [ ] Visual catalog/renderer tests cover Kaios and summon ids without fallback.
-
 ### PM prioritization snapshot — post-sprints 58-60 playtest 2026-06-28
 
 **Статус:** PM scope captured, not a dev-ready sprint. Это приоритетный снимок

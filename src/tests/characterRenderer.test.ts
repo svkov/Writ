@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasProceduralRenderer, shouldDrawArcherBaseRifle } from '../render/characterRenderer';
+import { hasProceduralRenderer, resolveProceduralRendererKind, shouldDrawArcherBaseRifle } from '../render/characterRenderer';
 
 describe('CharacterRenderer weapon override', () => {
   it('заменяет базовую винтовку луком и арбалетом', () => {
@@ -35,5 +35,12 @@ describe('CharacterRenderer supported char types', () => {
 
   it('не считает неизвестный charType процедурно поддержанным', () => {
     expect(hasProceduralRenderer('missing_variant')).toBe(false);
+  });
+
+  it('резолвит Kaios и summon visualId в конкретные renderer variants без default fallback', () => {
+    expect(resolveProceduralRendererKind('kaios')).toBe('kaios');
+    expect(resolveProceduralRendererKind('cave_minion')).toBe('cave_minion');
+    expect(resolveProceduralRendererKind('bone_guard_minion')).toBe('bone_guard_minion');
+    expect(resolveProceduralRendererKind('missing_variant')).toBe('default');
   });
 });
