@@ -6,6 +6,46 @@
 
 ---
 
+## Sprint 79 — Kaios and summon art polish
+
+**Тема:** Кайос получает аккуратно центрированное лицо и крупный двуручный
+топор, а `cave_minion`/`bone_guard_minion` перестают выглядеть как
+default-placeholder summon units.
+
+- [x] **Kaios polish** — battle renderer центрирует facial features inside head
+  shape and replaces the small one-hand cleaver with a readable two-handed axe:
+  long handle, large axe head/blade and two visible grip points.
+- [x] **Summon silhouettes** — `cave_minion` стал низким каменным skirmisher с
+  cave-glow, `bone_guard_minion` — компактным skeletal guard with shield/spear
+  and mint glow.
+- [x] **No-fallback coverage** — renderer/catalog tests explicitly cover
+  `kaios`, `cave_minion` and `bone_guard_minion` resolution without `default`
+  fallback.
+- [x] **Docs** — design-doc moved to
+  [reference/kaios-and-summon-art-polish.md](design/reference/kaios-and-summon-art-polish.md)
+  с `Исход:`, reference art notes updated from cleaver to two-handed axe.
+
+### Тест-кейсы Sprint 79
+
+- [x] Kaios Workshop/roster preview has centered facial features.
+- [x] Kaios battle sprite shows a large two-handed axe held with both hands.
+- [x] Axe reads as an axe: handle + head/blade visible at battle scale.
+- [x] Cave minion uses a distinct cave/stony summon silhouette, not default.
+- [x] Bone guard minion uses a distinct skeletal guard silhouette, not default.
+- [x] Visual catalog/renderer tests cover Kaios and summon ids without fallback.
+
+**Проверки:** `npm test` PASS (444/444) · `npm run lint:docs` PASS ·
+`npm run lint:exports` PASS · `npm run build` PASS · fresh Vite targeted
+`npm run test:e2e -- src/tests/e2e/visual-gallery.spec.ts` PASS (2/2) ·
+`npm run test:e2e -- src/tests/e2e/sprint37.spec.ts --grep "мастерская показывает"`
+PASS (1/1).
+
+**Ручная visual/feel-проверка:** открыть Мастерскую/ростер и бой с Кайосом,
+затем visual gallery или summon-сцену; без подписи проверить, что Кайос
+читается как берсерк с крупным двуручным топором, `cave_minion` как каменный
+призыв, а `bone_guard_minion` как костяной страж. Это субъективная часть
+Playtest brief и не закрывается автоматикой.
+
 ## Post-merge playtest follow-up — 2026-06-28
 
 **Тема:** закрыть owner-сигналы после product package merge: missing hero depth
