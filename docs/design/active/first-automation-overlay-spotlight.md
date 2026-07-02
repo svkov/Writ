@@ -8,6 +8,8 @@ status: ready
 
 # first-automation-overlay-spotlight — подсветка обучения без затемнения цели
 
+Активный скоуп: Sprint 78.
+
 ## Проблема
 
 Сигнал [F-79](../../feedback-log.md), усиленный
@@ -51,11 +53,25 @@ MVP visual policy:
 first scrolls/expands to bring target into view, then shows overlay. Не показывать
 рамку на hidden/partially hidden control.
 
-### 3. Same behavior for first script onboarding surfaces
+### 3. Same behavior for guided onboarding surfaces
 
-Apply to first automation/script tutorial overlay. If other tutorials use the
-same component, keep compatibility; if they use separate ad hoc overlays, do not
-expand scope beyond script onboarding in this slice.
+Apply to first automation/script tutorial overlay and the Sprint 78 L2 priority
+tutorial (`Лекарь` before `Громила`). If other tutorials use the same
+component, keep compatibility; if they use separate ad hoc overlays, do not
+expand scope beyond script/priority onboarding in this slice.
+
+### 4. Step confirmation
+
+Spotlight is not only a pointer. Each guided step needs an explicit completion
+condition and a visible confirmation before the tutorial advances:
+
+- selected control changed;
+- priority order changed;
+- rule card confirmed;
+- script started and affected the battle.
+
+For L2 priority, the confirmation is "Лекарь" visibly above "Громила" in the
+target priority order before the proof fight continues.
 
 ## Feel Contract
 
@@ -83,6 +99,8 @@ expand scope beyond script onboarding in this slice.
   surrounding UI dimmed.
 - On small viewport, target is scrolled/expanded into view before overlay.
 - Highlighted area includes the actual control/label, not only panel edge.
+- Guided priority step highlights the priority row/order and confirms when
+  `Лекарь` is above `Громила`.
 - Closing or completing tutorial restores normal page without stale dim layer.
 
 **Playtest brief.** На первом script tutorial спросить игрока: "куда сейчас
@@ -93,6 +111,8 @@ expand scope beyond script onboarding in this slice.
 
 - Existing tutorial overlay / first automation lesson code: replace full-screen
   dim over target with cutout/spotlight geometry.
+- Apply the same component to L2 priority lesson targets when Sprint 78 adds
+  the separate healer-first tutorial.
 - Prefer CSS/DOM mask or four overlay rectangles around target over hardcoded
   screenshots/canvas.
 - Reuse existing target measurement and scroll helpers if present.
@@ -105,6 +125,8 @@ expand scope beyond script onboarding in this slice.
 - [ ] The rest of the screen is dimmed.
 - [ ] Small viewport: target is visible before overlay appears.
 - [ ] Highlight includes the actionable control, not only the panel container.
+- [ ] Priority tutorial spotlight highlights the target-priority row/order and
+      confirms the `Лекарь` before `Громила` state before advancing.
 - [ ] Completing/dismissing tutorial removes dim and outline.
 
 ## Открытые вопросы

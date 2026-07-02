@@ -8,6 +8,8 @@ status: ready
 
 # plain-russian-copy-audit — вычитка игры на понятный русский язык
 
+Активный скоуп: Sprint 78.
+
 ## Проблема
 
 Сигнал [F-4](../../feedback-log.md) снова усилен в

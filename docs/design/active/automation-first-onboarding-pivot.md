@@ -8,6 +8,8 @@ status: ready
 
 # automation-first-onboarding-pivot — скрипты с первого уровня вместо сложного ручного старта
 
+Активный скоуп: Sprint 78.
+
 ## Проблема
 
 Новый сигнал [F-94](../../feedback-log.md) из
@@ -34,6 +36,8 @@ baseline-моделью [manual-first-onboarding](../reference/manual-first-onbo
   идет";
 - игрок может пройти L1 без знания всех ручных hotkeys;
 - игрок понимает базовые verbs `цель`, `атака`, `прием` через готовое правило;
+- игрок на отдельном L2 понимает, что приоритеты отвечают на вопрос "кого
+  бить первым", и сам меняет порядок целей вместо нажатия готовой кнопки;
 - первая auto/script win не выглядит незаслуженной, потому что игрок реально
   подтвердил/изменил правило;
 - manual control остается доступным как "проверить действие", но не обязателен
@@ -54,12 +58,29 @@ baseline-моделью [manual-first-onboarding](../reference/manual-first-onbo
 
 4. Player confirms the rule. The rest of L1 demonstrates that the script can
    continue the fight.
-5. L2 introduces script-first priority: `Лекарь первым`.
+5. L2 is a separate priority tutorial level: enemy setup makes `Лекарь первым`
+   visibly necessary, and the tutorial guides the player through changing
+   target priority, similar to the current skill-rule setup tutorial.
 6. L3 introduces second rule: `если союзник ранен -> лечить`.
-7. L4 checks a tiny tactic, not APM.
+7. L4 checks a tiny tactic that combines first order + priority + one reactive
+   rule, not APM.
 
 This preserves the useful part of manual control (learning battle verbs) while
 moving the hook of automation into the first level.
+
+### Guided teaching style
+
+Every L1-L3 onboarding step should work like the current first-script lesson:
+
+1. show one immediate goal;
+2. highlight the exact UI area/control;
+3. ask for one player action;
+4. confirm visually that the action changed the script/priority;
+5. run a short battle proof that the change mattered.
+
+No step should rely only on explanatory text. The tutorial must point at the
+thing to inspect or change, wait for the expected player action, then show that
+the game accepted the change before advancing.
 
 ## Рассмотренные варианты
 
@@ -70,8 +91,9 @@ L1 сразу показывает один готовый rule card:
 `Если есть враг -> атаковать`
 
 Игрок не собирает редактор с нуля. Он подтверждает или слегка меняет готовое
-правило, нажимает start and watches it work. L2 добавляет priority `Лекарь
-первым`, L3 добавляет heal rule.
+правило, нажимает start and watches it work. L2 — отдельный guided priority
+lesson: игрок видит лекаря, понимает что его надо бить первым, меняет target
+priority and watches it work. L3 добавляет heal rule.
 
 Плюс: главная фантазия видна с первого боя.
 Риск: "автоматизация как награда за боль" исчезает, нужно заменить ее ощущением
@@ -105,24 +127,36 @@ L1 сразу показывает один готовый rule card:
 боя", но не бросать игрока в сложный редактор. Ручное действие становится
 примером для правила, а не отдельной игрой на скорость.
 
+Обучение должно ощущаться как спокойный пошаговый проводник: показывает, куда
+смотреть, просит один клик/выбор, подтверждает результат и только потом ведет
+дальше.
+
 **Anti-goals.**
 
 - Не показывать полный мощный editor на первом экране без контекста.
 - Не заставлять игрока помнить hotkeys до понимания core idea.
 - Не делать first auto-win полностью пассивной: игрок должен совершить
   осмысленное настройочное действие.
+- Не учить priority готовой кнопкой вроде "Лекарь выше Громилы": игрок должен
+  сделать минимальное изменение сам и увидеть, как оно влияет на бой.
 - Не ломать существующую возможность manual override после unlock.
+- Не делать text-only tutorial steps там, где игрок должен найти конкретный
+  control, row, priority item or confirmation state.
 
 **Tuning surface.**
 
 - Когда показывать первый editable rule.
 - Количество ручных действий before "записать как приказ".
 - Сколько rule controls открыто в L1/L2/L3.
+- Насколько guided L2 priority editor ограничивает выбор: MVP открывает только
+  нужный target priority row/order, not the full editor.
 - Copy: `приказ` for first tutorial, then `правило`/`скрипт`/`тактика` only
   after [plain-Russian copy audit](plain-russian-copy-audit.md).
 - Manual buttons as large primary controls before first rule and secondary
   "проверить действие" after scripts start.
 - First auto-win celebration wording if scripts are present from L1.
+- Per-step highlight target, helper copy, confirmation marker and advance
+  condition for L1 first order, L2 priority and L3 reactive rule.
 
 **Feel regression scenarios.**
 
@@ -130,7 +164,10 @@ L1 сразу показывает один готовый rule card:
 - After 1-2 manual actions, the game offers to record the action as the first
   rule in the same level.
 - Player can explain the first rule as a sentence.
-- L2 healer-first still teaches target priority, not hidden current target.
+- Each L1/L2/L3 guided step highlights the relevant UI, waits for one expected
+  player action and confirms the changed state before the next step.
+- L2 healer-first is a separate level/tutorial step: player changes target
+  priority and can explain "Лекаря бьём первым".
 - Manual action after scripts still counts as manual input and prevents pure
   auto-win celebration for that run.
 
@@ -146,6 +183,9 @@ Chosen scope likely touches:
 - onboarding/progression flags in `roster`;
 - arena prep / battle first-run UI;
 - `scriptLibrary` starter templates;
+- guided target-priority tutorial controls for L2;
+- step-by-step tutorial state/copy for L1 first order, L2 priority and L3
+  reactive rule;
 - first-auto-win/session result policy;
 - Text/Copy for first rule and tutorial hints;
 - E2E fresh profile path.
@@ -178,8 +218,10 @@ Chosen scope likely touches:
   template for the L1 order (`Если враг жив -> атаковать`) and the minimal state
   flags. Then implement L1 manual-lite controls and the guided confirmation that
   commits the real script. Then start ScriptEngine for the rest of L1 and keep
-  manual input accounting intact. Then move healer priority teaching to L2 and
-  heal/reactive rule to L3. Finish with Text/Copy, overlay hooks and E2E.
+  manual input accounting intact. Then implement L2 as a separate guided target
+  priority lesson (`Лекарь` before `Громила`) using the same shared priority
+  controls as normal script editing. Then move heal/reactive rule to L3. Finish
+  with Text/Copy, overlay hooks and E2E.
 - **Параллелить можно:** copy terminology (`приказ` in L1, existing
   `правило`/`скрипт` after the bridge), overlay visual polish and E2E selector
   work after the state/template contract is fixed. Do not parallelize the state
@@ -189,12 +231,15 @@ Chosen scope likely touches:
   required hero switching or hotkey legend in L1, no passive victory without an
   explicit first-order confirmation, no second script storage, no second
   automation unlock flag, no local Workshop/prep editor fork, no silent v1/v2
-  migration, no hidden manual-input reset when the script takes over.
+  migration, no hidden manual-input reset when the script takes over, no
+  one-click priority preset that bypasses the player's first priority edit.
 - **Tuning/feel guardrails:** L1 has 1-2 manual actions before the order prompt;
   the confirmed first order must be explainable as one sentence and visibly
-  continue the player's action. The L1 victory does **not** count as the first
-  auto-win celebration if any manual combat input happened in that run; the
-  celebration moves to the first later story win where scripts run without
+  continue the player's action. L2 must feel like a separate "кого бить первым"
+  lesson: the player changes priority, sees the healer die first, and does not
+  need hidden current-target knowledge. The L1 victory does **not** count as the
+  first auto-win celebration if any manual combat input happened in that run;
+  the celebration moves to the first later story win where scripts run without
   manual input. Manual controls remain available as check/override and still
   mark `manualInputUsed`.
 - **Документация:** update `docs/ARCHITECTURE.md` if a new onboarding helper,
@@ -204,12 +249,14 @@ Chosen scope likely touches:
   baseline. This gate adds a decision-log invariant for first-order onboarding
   ownership.
 - **Архитектурные тесты/guardrails:** unit/contract tests for starter template
-  shape, first-order state transitions, old-save migration and first-auto-win
-  negative/positive cases. E2E fresh profile: L1 manual-lite -> confirm first
-  order -> script continuation; L1 with manual input does not celebrate pure
-  auto-win; L2 teaches healer priority; L3 teaches heal/reactive rule; old saves
-  do not re-enter the first-order gate. Process guardrail: new editable
-  rule/priority controls still go through shared editor surface modules.
+  shape, first-order state transitions, priority template/order shape, old-save
+  migration and first-auto-win negative/positive cases. E2E fresh profile: L1
+  manual-lite -> confirm first order -> script continuation; L1 with manual
+  input does not celebrate pure auto-win; L2 opens guided priority tutorial and
+  requires the player to put `Лекарь` before `Громила`; L3 teaches
+  heal/reactive rule; old saves do not re-enter the first-order gate. Process
+  guardrail: new editable rule/priority controls still go through shared editor
+  surface modules.
 
 ## Тест-кейсы
 
@@ -217,8 +264,13 @@ Chosen scope likely touches:
       hotkey load.
 - [ ] The player performs 1-2 manual-lite actions, then records that action as
       the first guided rule.
+- [ ] Every guided step highlights the exact area/control, waits for one player
+      action and gives visible confirmation before advancing.
 - [ ] The rest of L1 can continue through the confirmed script rule.
-- [ ] L2 introduces healer priority without requiring hidden target switching.
+- [ ] L2 is a separate priority tutorial level: the player is guided to put
+      `Лекарь` before `Громила`, similar to the current guided skill-rule setup.
+- [ ] L2 proves priority visibly: with the configured priority, attacks go to
+      the healer while he is alive, then fall back to the next enemy.
 - [ ] L3 introduces the first heal/reactive rule without reintroducing manual
       micromanagement.
 - [ ] Manual override remains possible and correctly affects first-auto-win.

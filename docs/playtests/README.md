@@ -31,6 +31,7 @@ whisper-cli -m <ggml-model.bin> -f /tmp/playtest-audio.wav -l ru -otxt -osrt -of
 
 | Дата | Кто | Персона | Контекст | Находки |
 |------|-----|---------|----------|---------|
+| [2026-07-02](2026-07-02-owner-onboarding-art-followup.md) | owner | разработчик/owner, опытный | PM-интейк следующего планирования: более наглядный guided onboarding, polish Кайоса, summon-заглушки | F-95…F-97 |
 | [2026-06-29](2026-06-29-owner-pm-followup.md) | owner | разработчик/owner, опытный | PM-интейк проблем: трофей/rarity highlight, plain-Russian copy, manual-control pivot, enemy taunt/silence, tutorial overlay | повторы F-3/F-4/F-51/F-79 + новый F-94 + backlog mechanics note |
 | [2026-06-28](2026-06-28-owner-post-product-package.md) | owner | разработчик/owner, опытный | проверка после merge product package sprint batch в main | повторы F-18/F-84/F-92 |
 | [2026-06-28](2026-06-28-owner-post-sprints58-60.md) | owner | разработчик/owner, опытный | ручная проверка после интеграции Sprint 58-60 + lorwok follow-up P1 | F-89…F-93 + повторы F-3/F-84 |

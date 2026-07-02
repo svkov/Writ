@@ -109,13 +109,6 @@
   → [design/backlog/party-formation-aggro.md](design/backlog/party-formation-aggro.md)
 - **Выделение трофея без конфликта с редкостью** ⚠️ багфикс — выбранный/активный предмет показывается отдельной рамкой, а цвет редкости остаётся semantic rarity channel
   → [design/backlog/reward-rarity-selection-frame.md](design/backlog/reward-rarity-selection-frame.md)
-- **Plain-Russian copy audit** ⚠️ UX debt — пройти все player-facing тексты перед RU-показом: убрать `Ростер`/англицизмы/внутренние слова, проверить формы `Лекарь`
-  → [design/backlog/plain-russian-copy-audit.md](design/backlog/plain-russian-copy-audit.md)
-- **Подсветка области обучения без затемнения цели** ⚠️ багфикс — tutorial overlay должен затемнять фон, но оставлять highlighted target светлым и читаемым
-  → [design/backlog/first-automation-overlay-spotlight.md](design/backlog/first-automation-overlay-spotlight.md)
-- **Скрипты с первого уровня вместо сложного ручного старта** 🧪 продуктовая гипотеза — выбран путь `manual-lite -> первый приказ`: 1-2 ручных действия становятся примером для готового правила
-  → [design/backlog/automation-first-onboarding-pivot.md](design/backlog/automation-first-onboarding-pivot.md)
-
 ---
 
 ## Редактор скриптов
