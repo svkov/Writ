@@ -38,6 +38,7 @@ import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
 import { endlessModeManager } from './core/endlessModeManager';
 import type { CharacterScript, CharacterScriptInput } from './core/scriptEngine';
+import { createFirstOrderAttackScript } from './core/ruleTemplates';
 import { isVisualGalleryRoute, showVisualGalleryScreen } from './ui/visualGalleryScreen';
 import { showDialogue } from './ui/dialogueBox';
 import { showBattleStatsScreen } from './ui/battleStatsScreen';
@@ -45,12 +46,14 @@ import { showEndlessResultScreen } from './ui/endlessResultScreen';
 import { showPostBattleOverlay } from './ui/postBattleOverlay';
 import { showReplayScreen } from './ui/replayScreen';
 import {
+  getBattleHotkeyHintCopy,
   getFirstBattleHotkeyTooltipCopy,
   getHealerTargetingTooltipCopy,
   getHeroSelectionHintCopy,
   getManualControlDebugCopy,
 } from './core/hotkeys';
 import { syncTextElements, text, textf } from './content/texts';
+import { createTutorialSpotlight, type TutorialSpotlight } from './ui/tutorialSpotlight';
 
 const app = new Application();
 
@@ -63,6 +66,8 @@ let planningScripts = new Map<string, CharacterScriptInput>();
 let planningAutomationUnlocked = false;
 let planningAutomationLockReason = '';
 let planningFocusedCharId: string | null = null;
+let firstOrderSpotlight: TutorialSpotlight | null = null;
+let firstOrderPromptShownForRun = false;
 
 function focusPartyMember(charId: string) {
   const member = currentParty.find(candidate => candidate.charId === charId);
@@ -104,6 +109,63 @@ function commitPlanningScript(charId: string, script: CharacterScript) {
     planningScripts.set(charId, script);
   }
   scriptLibrary.updateActiveRules(charId, script);
+}
+
+function hideFirstOrderPrompt() {
+  firstOrderSpotlight?.dispose();
+  firstOrderSpotlight = null;
+}
+
+function showFirstOrderPrompt() {
+  if (firstOrderSpotlight || firstOrderPromptShownForRun) return;
+  if (levelManager.currentLevel !== 1) return;
+  if (pendingAutoMode || scriptEngine.isRunning()) return;
+  if (roster.hasConfirmedFirstOrder()) return;
+
+  firstOrderPromptShownForRun = true;
+  uiManager.setTimeScale(0, false);
+  uiManager.switchTab('script');
+
+  const script = createFirstOrderAttackScript();
+  scriptLibrary.ensureCharacter('archer', script);
+  scriptLibrary.updateActiveRules('archer', script);
+  const nextScripts = nodeEditor.getCharScripts();
+  nextScripts.set('archer', script);
+  nodeEditor.setCharScripts(nextScripts);
+  uiManager.setScriptPanelContent(script, 'archer');
+
+  const target = document.getElementById('battle-script-panel') ?? document.getElementById('bottom-bar');
+  firstOrderSpotlight = createTutorialSpotlight({
+    target,
+    overlayDataset: 'firstOrderLesson',
+    dimDataset: 'firstOrderDim',
+    pointerDataset: 'firstOrderPointer',
+    cardDataset: 'firstOrderCard',
+    zIndex: 900,
+    padding: 10,
+    cardWidth: 360,
+  });
+  firstOrderSpotlight.card.innerHTML = `
+    <div data-text-id="shell.firstOrder.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#f0c36a;margin-bottom:5px;">${text('shell.firstOrder.title')}</div>
+    <div data-text-id="shell.firstOrder.body">${text('shell.firstOrder.body')}</div>
+    <button data-confirm-first-order data-text-id="shell.firstOrder.confirm" style="margin-top:11px;border:none;cursor:pointer;border-radius:8px;background:#27ae60;color:#fff;font-weight:bold;padding:9px 12px;">${text('shell.firstOrder.confirm')}</button>
+  `;
+  firstOrderSpotlight.card.querySelector('[data-confirm-first-order]')?.addEventListener('click', () => {
+    roster.markFirstOrderConfirmed();
+    roster.unlockAutomation();
+    battleAutomationLocked = false;
+    pendingAutoMode = true;
+    nodeEditor.setReadOnly(true);
+    scriptEngine.start();
+    nodeEditor.syncUI();
+    uiManager.setBattleHotkeyHint(getBattleHotkeyHintCopy());
+    uiManager.setScriptPanelContent(script, 'archer');
+    hideFirstOrderPrompt();
+    tooltipSystem.show('first_order_saved', text('shell.firstOrder.saved'));
+    const saved = playerSettings.getBattleSpeed();
+    uiManager.setTimeScale(saved === 0 ? 1 : saved, false);
+  });
+  document.body.appendChild(firstOrderSpotlight.overlay);
 }
 
 async function init() {
@@ -194,6 +256,7 @@ async function init() {
   };
 
   const resumeAfterManualOverride = () => {
+    showFirstOrderPrompt();
     if (planningPreviewActive) return;
     if (!scriptEngine.isRunning()) return;
     if (uiManager.timeScale !== 0) return;
@@ -471,6 +534,8 @@ async function init() {
     onShowBattleStats: (args) => showBattleStatsScreen(args),
     onShowEndlessResult: (data, replayAvailable) => showEndlessResultScreen(data, replayAvailable),
     onBeforeLoad: () => {
+      hideFirstOrderPrompt();
+      firstOrderPromptShownForRun = false;
       renderSystem.reset();
       uiManager.resetAllCooldowns();
       inputSystem.setManualActionsEnabled(true);
@@ -526,6 +591,11 @@ async function init() {
       }
       nodeEditor.setReadOnly(true);
       uiManager.initPartyTab(party);
+      uiManager.setBattleHotkeyHint(
+        levelManager.currentLevel === 1 && !pendingAutoMode && !roster.hasConfirmedFirstOrder()
+          ? getFirstBattleHotkeyTooltipCopy()
+          : getBattleHotkeyHintCopy(),
+      );
       inputSystem.setBattleParty(party.map(member => member.entityId));
       inputSystem.setBattleMode(true);
       battleAutomationLocked = isAutomationTutorialLocked(levelManager.currentLevel, roster.isAutomationUnlocked()) && !pendingAutoMode;

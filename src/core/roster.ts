@@ -63,6 +63,9 @@ interface RosterSaveData {
   firstAutoWinShown?: boolean;
   firstEditorTutorialSeen?: boolean;
   skillAutomationLessonSeen?: boolean;
+  firstOrderConfirmed?: boolean;
+  targetPriorityLessonSeen?: boolean;
+  reactiveHealLessonSeen?: boolean;
   speedHotkeysLessonSeen?: boolean;
   consecutiveLossesByLevel?: Record<number, number>;
 }
@@ -241,6 +244,9 @@ export class Roster {
   private firstAutoWinShown = false;
   private firstEditorTutorialSeen = false;
   private skillAutomationLessonSeen = false;
+  private firstOrderConfirmed = false;
+  private targetPriorityLessonSeen = false;
+  private reactiveHealLessonSeen = false;
   private speedHotkeysLessonSeen = false;
   // Sprint 52.2 (F-53/F-32): consecutive losses per level — Progression/Profile domain
   // state. Инкрементируется при проигрыше на уровне, сбрасывается при победе. Persist-ится
@@ -261,6 +267,9 @@ export class Roster {
     this.firstAutoWinShown = false;
     this.firstEditorTutorialSeen = false;
     this.skillAutomationLessonSeen = false;
+    this.firstOrderConfirmed = false;
+    this.targetPriorityLessonSeen = false;
+    this.reactiveHealLessonSeen = false;
     this.speedHotkeysLessonSeen = false;
     this.consecutiveLossesByLevel = {};
     for (const def of CHARACTER_DEFS) {
@@ -337,6 +346,18 @@ export class Roster {
     return this.skillAutomationLessonSeen;
   }
 
+  hasConfirmedFirstOrder(): boolean {
+    return this.firstOrderConfirmed;
+  }
+
+  hasSeenTargetPriorityLesson(): boolean {
+    return this.targetPriorityLessonSeen;
+  }
+
+  hasSeenReactiveHealLesson(): boolean {
+    return this.reactiveHealLessonSeen;
+  }
+
   markFirstAutoWinShown(): boolean {
     if (this.firstAutoWinShown) return false;
     this.firstAutoWinShown = true;
@@ -352,6 +373,29 @@ export class Roster {
     if (this.skillAutomationLessonSeen) return false;
     this.skillAutomationLessonSeen = true;
     this.firstEditorTutorialSeen = true;
+    this.save();
+    return true;
+  }
+
+  markFirstOrderConfirmed(): boolean {
+    if (this.firstOrderConfirmed) return false;
+    this.firstOrderConfirmed = true;
+    this.skillAutomationLessonSeen = true;
+    this.firstEditorTutorialSeen = true;
+    this.save();
+    return true;
+  }
+
+  markTargetPriorityLessonSeen(): boolean {
+    if (this.targetPriorityLessonSeen) return false;
+    this.targetPriorityLessonSeen = true;
+    this.save();
+    return true;
+  }
+
+  markReactiveHealLessonSeen(): boolean {
+    if (this.reactiveHealLessonSeen) return false;
+    this.reactiveHealLessonSeen = true;
     this.save();
     return true;
   }
@@ -737,6 +781,9 @@ export class Roster {
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
       this.skillAutomationLessonSeen = this.resolveSkillAutomationLessonSeen(parsed, restoredStates);
       this.firstEditorTutorialSeen = this.skillAutomationLessonSeen;
+      this.firstOrderConfirmed = this.resolveTutorialFlag(parsed.firstOrderConfirmed, parsed, restoredStates);
+      this.targetPriorityLessonSeen = this.resolveTutorialFlag(parsed.targetPriorityLessonSeen, parsed, restoredStates);
+      this.reactiveHealLessonSeen = this.resolveTutorialFlag(parsed.reactiveHealLessonSeen, parsed, restoredStates);
       this.speedHotkeysLessonSeen = typeof parsed.speedHotkeysLessonSeen === 'boolean' ? parsed.speedHotkeysLessonSeen : true;
       this.consecutiveLossesByLevel = this.resolveConsecutiveLossesByLevel(parsed);
     } catch {
@@ -787,6 +834,15 @@ export class Roster {
     return this.resolveAutomationUnlocked(parsed, restoredStates);
   }
 
+  private resolveTutorialFlag(
+    value: boolean | undefined,
+    parsed: Partial<RosterSaveData>,
+    restoredStates: Map<string, CharacterState>,
+  ): boolean {
+    if (typeof value === 'boolean') return value;
+    return this.resolveAutomationUnlocked(parsed, restoredStates);
+  }
+
   private resolveConsecutiveLossesByLevel(parsed: Partial<RosterSaveData>): Record<number, number> {
     if (!parsed.consecutiveLossesByLevel || typeof parsed.consecutiveLossesByLevel !== 'object') {
       return {};
@@ -810,6 +866,9 @@ export class Roster {
       firstAutoWinShown: this.firstAutoWinShown,
       firstEditorTutorialSeen: this.firstEditorTutorialSeen,
       skillAutomationLessonSeen: this.skillAutomationLessonSeen,
+      firstOrderConfirmed: this.firstOrderConfirmed,
+      targetPriorityLessonSeen: this.targetPriorityLessonSeen,
+      reactiveHealLessonSeen: this.reactiveHealLessonSeen,
       speedHotkeysLessonSeen: this.speedHotkeysLessonSeen,
       consecutiveLossesByLevel: this.consecutiveLossesByLevel,
     } satisfies RosterSaveData));

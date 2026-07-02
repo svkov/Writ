@@ -65,7 +65,7 @@ test.describe('Спринт 28 — мастерская читабельна и 
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
 
     await page.locator('[data-workshop-tab="recruits"]').click();
-    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('добавляется прямо из ростера');
+    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('добавляется прямо в отряд');
     await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('сразу появится слева');
     await expect(page.locator('[data-workshop-hero="true"]')).toHaveCount(0);
 

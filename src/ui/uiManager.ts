@@ -302,10 +302,14 @@ export class UIManager {
   }
 
   private syncHotkeyCopy() {
+    this.setBattleHotkeyHint(getBattleHotkeyHintCopy());
+  }
+
+  public setBattleHotkeyHint(copy: string) {
     const hint = document.getElementById('battle-hotkey-hint');
-    if (hint) hint.textContent = getBattleHotkeyHintCopy();
+    if (hint) hint.textContent = copy;
     document.querySelectorAll<HTMLElement>('[data-hotkey-placeholder="true"]').forEach(el => {
-      if (el.id !== 'battle-hotkey-hint') el.textContent = getBattleHotkeyHintCopy();
+      if (el.id !== 'battle-hotkey-hint') el.textContent = copy;
     });
   }
 

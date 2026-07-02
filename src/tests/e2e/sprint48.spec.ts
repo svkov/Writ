@@ -79,7 +79,8 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
 
     const overlay = page.locator('[data-skill-automation-lesson="true"]');
     await expect(overlay).toBeVisible();
-    await expect(overlay.locator('[data-lesson-dim]')).toBeVisible();
+    await expect(overlay.locator('[data-lesson-dim]')).toHaveCount(4);
+    await expect(overlay.locator('[data-lesson-dim]').first()).toBeVisible();
     await expect(overlay.locator('[data-skill-automation-step="tab"]')).toBeVisible();
     await overlay.locator('[data-open-script-tab]').click();
 

@@ -4,6 +4,7 @@ import { CHARACTER_DEFS, roster } from '../core/roster';
 import type { EnemyViewModel } from '../core/enemyViewModel';
 import type { LevelObjective } from '../core/combatStats';
 import {
+  isPriorityScript,
   normalizeCharacterScript,
 } from '../core/scriptEngine';
 import type {
@@ -21,7 +22,8 @@ import {
   type PrepCharacterSnapshot,
   type PrepSessionState,
 } from '../core/prepViewModel';
-import { text, textf } from '../content/texts';
+import { text, textf, type TextId } from '../content/texts';
+import { createTutorialSpotlight, type TutorialSpotlight } from './tutorialSpotlight';
 
 export const ARENA_PREP_FOCUS_CHARACTER_EVENT = 'auto-rpg:arena-prep-focus-character';
 
@@ -85,6 +87,26 @@ function scriptHasSkillAutomationRule(script: CharacterScript): boolean {
   return script.rules.some(isSkillReadyUseSkillRule);
 }
 
+function scriptHasSupportPriority(script: CharacterScript): boolean {
+  return isPriorityScript(script) && script.targetPriorities.some((priority, index) =>
+    index === 0 &&
+    priority.enabled &&
+    priority.selector.type === 'enemy_class' &&
+    priority.selector.value === 'support',
+  );
+}
+
+function scriptHasReactiveHealRule(script: CharacterScript): boolean {
+  return script.rules.some(rule =>
+    rule.enabled &&
+    rule.condition.subject === 'ally' &&
+    rule.condition.predicate === 'hp_below' &&
+    rule.action.type === 'use_skill' &&
+    rule.action.param?.type === 'skill_id' &&
+    rule.action.param.value === 'ally_heal',
+  );
+}
+
 export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<ArenaPrepResult> {
   return new Promise<ArenaPrepResult>((resolve) => {
     const {
@@ -135,9 +157,12 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     });
     let lastNotifiedPrepState = prepState;
     let pinnedEnemyId: string | null = null;
-    let skillLessonOverlay: HTMLElement | null = null;
+    let skillLessonOverlay: TutorialSpotlight | null = null;
     let skillLessonTimer: number | null = null;
-    let skillLessonRenderedStep: 'tab' | 'add-rule' | 'rule' | null = null;
+    type GuidedLessonKind = 'skill' | 'priority' | 'heal';
+    type GuidedLessonStep = 'tab' | 'add-rule' | 'rule' | 'priority' | 'heal-rule';
+    let skillLessonRenderedStep: GuidedLessonStep | null = null;
+    let skillLessonRenderedKind: GuidedLessonKind | null = null;
     let completionHint: HTMLElement | null = null;
 
     const overlay = document.createElement('div');
@@ -183,7 +208,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         window.clearInterval(skillLessonTimer);
         skillLessonTimer = null;
       }
-      skillLessonOverlay?.remove();
+      skillLessonOverlay?.dispose();
       completionHint?.remove();
       const flow = document.getElementById('battle-script-flow');
       if (flow) delete flow.dataset.prepThreats;
@@ -220,10 +245,29 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       onSelectionChanged?.([...prepState.selectedCharIds]);
     };
 
-    const hasCompletedSkillLessonRule = () =>
-      prepState.selectedCharIds
-        .map(charId => normalizeCharacterScript(getScriptForChar?.(charId) ?? []))
-        .some(scriptHasSkillAutomationRule);
+    const getSelectedScripts = () =>
+      prepState.selectedCharIds.map(charId => normalizeCharacterScript(getScriptForChar?.(charId) ?? []));
+
+    const getLessonKind = (): GuidedLessonKind | null => {
+      if (!automationUnlocked) return null;
+      if (options.levelId === 2 && !roster.hasSeenTargetPriorityLesson()) return 'priority';
+      if (options.levelId === 3 && !roster.hasSeenReactiveHealLesson()) return 'heal';
+      if (!roster.hasSeenSkillAutomationLesson()) return 'skill';
+      return null;
+    };
+
+    const hasCompletedLesson = (kind: GuidedLessonKind) => {
+      const scripts = getSelectedScripts();
+      if (kind === 'priority') return scripts.some(scriptHasSupportPriority);
+      if (kind === 'heal') return scripts.some(scriptHasReactiveHealRule);
+      return scripts.some(scriptHasSkillAutomationRule);
+    };
+
+    const markLessonSeen = (kind: GuidedLessonKind) => {
+      if (kind === 'priority') roster.markTargetPriorityLessonSeen();
+      else if (kind === 'heal') roster.markReactiveHealLessonSeen();
+      else roster.markSkillAutomationLessonSeen();
+    };
 
     const showCompletionHint = () => {
       if (completionHint) return;
@@ -255,9 +299,11 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       document.body.appendChild(completionHint);
     };
 
-    const getLessonTarget = (step: 'tab' | 'add-rule' | 'rule'): HTMLElement | null => {
+    const getLessonTarget = (step: GuidedLessonStep): HTMLElement | null => {
       if (step === 'tab') return document.querySelector<HTMLElement>('.tab-btn[data-tab="script"]');
       if (step === 'add-rule') return document.getElementById('add-rule-btn');
+      if (step === 'priority') return document.querySelector<HTMLElement>('#priority-summary .script-priority-row');
+      if (step === 'heal-rule') return document.querySelector<HTMLElement>('#tab-script .rule-row');
       return document.querySelector<HTMLElement>('#tab-script .rule-row');
     };
 
@@ -284,19 +330,22 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     };
 
     const syncSkillAutomationLesson = () => {
-      if (!automationUnlocked || roster.hasSeenSkillAutomationLesson()) {
-        skillLessonOverlay?.remove();
+      const kind = getLessonKind();
+      if (!kind) {
+        skillLessonOverlay?.dispose();
         skillLessonOverlay = null;
         skillLessonRenderedStep = null;
+        skillLessonRenderedKind = null;
         restoreBottomBar();
         return;
       }
 
-      if (hasCompletedSkillLessonRule()) {
-        roster.markSkillAutomationLessonSeen();
-        skillLessonOverlay?.remove();
+      if (hasCompletedLesson(kind)) {
+        markLessonSeen(kind);
+        skillLessonOverlay?.dispose();
         skillLessonOverlay = null;
         skillLessonRenderedStep = null;
+        skillLessonRenderedKind = null;
         restoreBottomBar();
         showCompletionHint();
         return;
@@ -304,64 +353,52 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
       const scriptTabActive = document.getElementById('tab-script')?.classList.contains('active') ?? false;
       const hasRule = document.querySelectorAll('#tab-script .rule-row').length > 0;
-      const step: 'tab' | 'add-rule' | 'rule' = !scriptTabActive ? 'tab' : (hasRule ? 'rule' : 'add-rule');
+      let step: GuidedLessonStep;
+      if (!scriptTabActive) step = 'tab';
+      else if (kind === 'priority') step = 'priority';
+      else if (kind === 'heal') step = hasRule ? 'heal-rule' : 'add-rule';
+      else step = hasRule ? 'rule' : 'add-rule';
       const target = getLessonTarget(step);
 
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-      const rect = target?.getBoundingClientRect();
-
       if (!skillLessonOverlay) {
-        skillLessonOverlay = document.createElement('div');
-        skillLessonOverlay.dataset.skillAutomationLesson = 'true';
-        skillLessonOverlay.style.cssText = [
-          'position:fixed',
-          'inset:0',
-          'z-index:700',
-          'pointer-events:none',
-          'font-family:system-ui,-apple-system,sans-serif',
-        ].join(';');
-        skillLessonOverlay.innerHTML = `
-          <div data-lesson-dim style="position:absolute;inset:0;background:rgba(0,0,0,0.58);"></div>
-          <div data-lesson-pointer style="position:absolute;border:2px solid #8fd3ff;border-radius:10px;box-shadow:0 0 24px rgba(143,211,255,0.7);"></div>
-          <div data-lesson-card style="position:absolute;max-width:340px;padding:13px 15px;border-radius:13px;background:#101722;border:1px solid #4f92d5;color:#d7eaff;box-shadow:0 18px 52px rgba(0,0,0,0.48);font-size:13px;line-height:1.45;pointer-events:auto;"></div>
-        `;
-        document.body.appendChild(skillLessonOverlay);
+        skillLessonOverlay = createTutorialSpotlight({
+          target,
+          overlayDataset: 'skillAutomationLesson',
+          dimDataset: 'lessonDim',
+          pointerDataset: 'lessonPointer',
+          cardDataset: 'lessonCard',
+          zIndex: 700,
+          padding: 8,
+          cardWidth: 340,
+        });
+        document.body.appendChild(skillLessonOverlay.overlay);
         expandBottomBarForLesson();
-      }
-
-      const pointer = skillLessonOverlay.querySelector<HTMLElement>('[data-lesson-pointer]');
-      const card = skillLessonOverlay.querySelector<HTMLElement>('[data-lesson-card]');
-      if (!pointer || !card) return;
-
-      if (rect) {
-        pointer.style.display = 'block';
-        pointer.style.left = `${Math.max(8, rect.left - 6)}px`;
-        pointer.style.top = `${Math.max(8, rect.top - 6)}px`;
-        pointer.style.width = `${rect.width + 12}px`;
-        pointer.style.height = `${rect.height + 12}px`;
-        const cardLeft = Math.min(window.innerWidth - 356, Math.max(12, rect.left));
-        const above = rect.top > 190;
-        card.style.left = `${cardLeft}px`;
-        card.style.top = above
-          ? `${Math.max(12, rect.top - 154)}px`
-          : `${Math.min(window.innerHeight - 170, rect.bottom + 14)}px`;
       } else {
-        pointer.style.display = 'none';
-        card.style.left = '50%';
-        card.style.top = '50%';
-        card.style.transform = 'translate(-50%, -50%)';
+        skillLessonOverlay.update(target);
       }
-      card.dataset.skillAutomationStep = step;
-      card.style.transform = rect ? '' : 'translate(-50%, -50%)';
 
-      if (skillLessonRenderedStep === step) return;
+      const card = skillLessonOverlay.card;
+      card.dataset.skillAutomationStep = step;
+      card.dataset.skillAutomationKind = kind;
+
+      if (skillLessonRenderedStep === step && skillLessonRenderedKind === kind) return;
       skillLessonRenderedStep = step;
+      skillLessonRenderedKind = kind;
 
       if (step === 'tab') {
+        const bodyId: TextId = kind === 'priority'
+          ? 'prep.lesson.priority.body'
+          : kind === 'heal'
+            ? 'prep.lesson.heal.body'
+            : 'prep.lesson.automation.body';
+        const titleId: TextId = kind === 'priority'
+          ? 'prep.lesson.priority.title'
+          : kind === 'heal'
+            ? 'prep.lesson.heal.title'
+            : 'prep.lesson.automation.title';
         card.innerHTML = `
-          <div data-text-id="prep.lesson.automation.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.automation.title')}</div>
-          <div data-text-id="prep.lesson.automation.body">${text('prep.lesson.automation.body')}</div>
+          <div data-text-id="${titleId}" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text(titleId)}</div>
+          <div data-text-id="${bodyId}">${text(bodyId)}</div>
           <button data-open-script-tab data-text-id="prep.lesson.openScript" style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">${text('prep.lesson.openScript')}</button>
         `;
         card.querySelector('[data-open-script-tab]')?.addEventListener('click', () => {
@@ -369,15 +406,27 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           window.setTimeout(syncSkillAutomationLesson, 40);
         });
       } else if (step === 'add-rule') {
+        const titleId: TextId = kind === 'heal' ? 'prep.lesson.heal.title' : 'prep.lesson.step1.title';
+        const bodyId: TextId = kind === 'heal' ? 'prep.lesson.heal.body' : 'prep.lesson.step1.body';
         card.innerHTML = `
-          <div data-text-id="prep.lesson.step1.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.step1.title')}</div>
-          <div data-text-id="prep.lesson.step1.body">${text('prep.lesson.step1.body')}</div>
+          <div data-text-id="${titleId}" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text(titleId)}</div>
+          <div data-text-id="${bodyId}">${text(bodyId)}</div>
           <button data-add-skill-rule data-text-id="prep.lesson.addRule" style="${BTN('margin-top:10px;background:#2f8cff;color:#fff;padding:8px 11px;font-size:12px;')}">${text('prep.lesson.addRule')}</button>
         `;
         card.querySelector('[data-add-skill-rule]')?.addEventListener('click', () => {
           document.getElementById('add-rule-btn')?.click();
           window.setTimeout(syncSkillAutomationLesson, 80);
         });
+      } else if (step === 'priority') {
+        card.innerHTML = `
+          <div data-text-id="prep.lesson.priority.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.priority.title')}</div>
+          <div data-text-id="prep.lesson.priority.body">${text('prep.lesson.priority.body')}</div>
+        `;
+      } else if (step === 'heal-rule') {
+        card.innerHTML = `
+          <div data-text-id="prep.lesson.heal.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.heal.title')}</div>
+          <div data-text-id="prep.lesson.heal.body">${text('prep.lesson.heal.body')}</div>
+        `;
       } else {
         card.innerHTML = `
           <div data-text-id="prep.lesson.step2.title" style="font-size:10px;font-weight:bold;letter-spacing:.08em;color:#8fd3ff;margin-bottom:4px;">${text('prep.lesson.step2.title')}</div>
@@ -512,7 +561,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     document.body.appendChild(overlay);
     render();
-    if (automationUnlocked && !roster.hasSeenSkillAutomationLesson()) {
+    if (automationUnlocked && getLessonKind()) {
       skillLessonTimer = window.setInterval(syncSkillAutomationLesson, 250);
       window.requestAnimationFrame(syncSkillAutomationLesson);
     }

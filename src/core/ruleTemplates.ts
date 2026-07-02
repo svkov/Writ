@@ -56,6 +56,23 @@ export function createBasicAttackScript(
    }]);
 }
 
+export function createFirstOrderAttackScript(
+  makeId: () => string = nextTemplateRuleId,
+): CharacterScript {
+  return createParallelScript([{
+    id: makeId(),
+    enabled: true,
+    label: text('ruleTemplate.priority.anyEnemy'),
+    selector: { type: 'target_priority', value: 'any' },
+  }], [{
+    id: makeId(),
+    enabled: true,
+    label: text('ruleTemplate.rule.firstOrderAttack'),
+    condition: { subject: 'any_enemy', predicate: 'exists', param: null },
+    action: { type: 'attack', param: null },
+  }]);
+}
+
 export function createTemplateScript(
   templateId: RuleTemplateId,
   charId: string,
