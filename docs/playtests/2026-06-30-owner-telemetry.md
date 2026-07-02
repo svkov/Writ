@@ -100,4 +100,3 @@ node server/funnel.mjs
 - Data-quality follow-up: investigate duplicate L4 `battle_completed` emission.
 - Next data collection: one clean Chapter 2 run with starter-ish roster and one
   full-roster run, both with receiver running from session start.
-

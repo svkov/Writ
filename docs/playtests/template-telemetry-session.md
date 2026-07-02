@@ -60,4 +60,3 @@ node server/funnel.mjs
 - Feedback-log link/id: `<existing F-id or new candidate>`
 - Backlog/design-doc: `<balance-pass or targeted chapter doc>`
 - Next data collection: `<какую сессию собрать дальше>`
-
