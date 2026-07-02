@@ -8,6 +8,24 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-06-29 — First automation onboarding uses canonical script ownership
+
+- **Статус:** accepted
+- **Контекст:** PM pivot for `automation-first-onboarding-pivot` moves the hook from two mostly manual levels to `manual-lite -> first order/script` inside L1. The architectural risk is creating a tutorial-only script path, a second automation unlock flag, or manual input accounting that makes the first-auto-win celebration untrustworthy.
+- **Решение:** the first order is a real `CharacterScript` created from canonical starter templates and persisted through `scriptLibrary`. Manual-lite is only a short phase over the existing manual input/combat contract. Onboarding UI may guide and confirm the first order, but ScriptEngine remains the execution owner and FirstAutoWin remains the owner of pure auto-win eligibility.
+- **Инвариант:** first automation onboarding must not introduce a second script representation, second script storage, second unlock truth or separate combat mode. Durable writes go through `ruleTemplates` / `scriptLibrary`; automation availability comes from Progression/Profile tutorial state; any manual combat input in the L1 run keeps `manualInputUsed` true, so the first-auto-win celebration can only fire on a later qualifying story run without manual input.
+- **Затронутые системы:** `src/core/roster.ts`, `src/core/ruleTemplates.ts`, `src/core/scriptLibrary.ts`, `src/core/scriptEngine.ts`, `src/core/battleSystem.ts`, `src/core/levelManager.ts`, `src/core/firstAutoWin.ts` if present, `src/core/inputSystem.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/uiManager.ts`, tutorial overlay, Text/Copy registry, fresh-profile E2E.
+- **Ссылки:** [automation-first-onboarding-pivot](../design/active/automation-first-onboarding-pivot.md), [manual-first-onboarding](../design/reference/manual-first-onboarding.md), [editor-first-rule-tutorial](../design/reference/editor-first-rule-tutorial.md), [manual-control-role-after-automation](../design/reference/manual-control-role-after-automation.md), [first-auto-win-correctness](../design/reference/first-auto-win-correctness.md), [editor-surface-contract](../design/reference/editor-surface-contract.md)
+
+## 2026-06-29 — Enemy taunt and silence extend shared status/action legality contracts
+
+- **Статус:** accepted
+- **Контекст:** `enemy-taunt-and-silence` adds enemy-side provocation and `silenced` as late-fight mechanics that disrupt automation. The risk is hiding target overrides in battle code, treating silence as stun, or letting render/analyzer/UI decide mechanics locally.
+- **Решение:** enemy taunt and silence extend existing shared combat/status/script contracts. BattleSystem owns status application, expiry and final action legality. ScriptEngine owns target-priority evaluation, rejection/fallthrough reasons and debug facts. Status visuals and flow UI are read-only projections, and Content Catalog owns which enemies use the mechanics.
+- **Инвариант:** enemy taunt may override offensive enemy-target actions only through the shared target/action pipeline with a visible debug reason and without permanently mutating canonical priority target state. Healing/self-buffs are not redirected. `silenced` blocks active `use_skill` candidates, not basic attack, targeting, manual input or the entire actor turn; scripts must be able to fall through to attack/wait. Player-facing copy uses Russian display names/reasons, not raw status ids.
+- **Затронутые системы:** `src/core/battleSystem.ts`, `src/core/components.ts`, `src/core/scriptEngine.ts`, `src/core/scriptRuleAnalyzer.ts`, `src/render/statusVisuals.ts`, `src/render/renderSystem.ts`, `src/content/texts.ts`, `src/core/levelManager.ts` or level catalog owner, enemy AI cards, flow/debug UI, unit and E2E tests.
+- **Ссылки:** [enemy-taunt-and-silence](../design/backlog/enemy-taunt-and-silence.md), [party-formation-aggro](../design/reference/party-formation-aggro.md), [status-visualization](../design/reference/status-visualization.md), [target-priority-and-actions](../design/reference/target-priority-and-actions.md), [combat-target-feedback-and-priority-regression](../design/reference/combat-target-feedback-and-priority-regression.md), [battle-flow-readability-followup](../design/reference/battle-flow-readability-followup.md)
+
 ## 2026-06-28 — Balance telemetry consumes owner snapshots, not live runtime singletons
 
 - **Статус:** accepted

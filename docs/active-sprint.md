@@ -32,6 +32,73 @@ dev worktree: raw playtest saved, Chapter 1 hero depth parity, late Chapter 2
 density pass and Workshop/prep editor parity regression. Подробный closeout —
 в [completed-phases](completed-phases.md#post-merge-playtest-follow-up--2026-06-28).
 
+### Sprint 78 — automation-first onboarding pivot
+
+**Статус:** ready for tech-lead. PM выбор подтверждён пользователем 2026-06-30:
+следующий продуктовый срез — `manual-lite -> первый приказ/скрипт` плюс
+пошаговый guided onboarding: `manual-lite -> first script -> target priority ->
+reactive rule`, плюс spotlight/copy polish на том же пути `→редактор`. Не
+добавлять enemy mechanics, reward rarity или новый контент в этот спринт: они
+относятся к другим моментам core-loop.
+
+- [ ] [automation-first-onboarding-pivot](design/active/automation-first-onboarding-pivot.md):
+      свежий профиль начинает L1 с 1-2 простых ручных действий, затем записывает
+      это действие как первый настоящий `CharacterScript`; L2 отдельным уровнем
+      учит выставлять приоритет `Лекарь` перед `Громила`, по аналогии с текущим
+      обучением настройке приёмов. Каждый шаг подсвечивает нужную область,
+      ждёт одно действие игрока и визуально подтверждает результат перед
+      продолжением.
+- [ ] [first-automation-overlay-spotlight](design/active/first-automation-overlay-spotlight.md):
+      first script/tutorial overlay оставляет целевую область светлой,
+      прокручивает/раскрывает её перед показом и не подсвечивает скрытый UI.
+- [ ] [plain-russian-copy-audit](design/active/plain-russian-copy-audit.md):
+      player-facing путь title -> map -> prep -> battle -> editor ->
+      post-battle -> Workshop не показывает `Ростер`, `skill`, `arbitration`,
+      `v3` и другие внутренние/английские термины без объяснения.
+
+#### Порядок и зависимости
+
+1. Сначала `automation-first-onboarding-pivot`: он фиксирует state/template/
+   first-auto-win contract, от которого зависят copy и overlay.
+2. `first-automation-overlay-spotlight` можно вести после появления стабильного
+   tutorial target/state; визуальный слой не должен менять tutorial semantics.
+3. L2 priority tutorial делается после L1 first-order state/template path, но
+   до L3 heal/reactive tutorial: это отдельный обучающий уровень, not a preset
+   button.
+4. `plain-russian-copy-audit` можно частично параллелить, но финальный проход
+   делается после новых L1/L2/L3 onboarding строк.
+
+#### Общие файлы
+
+| Поверхность | Почему общая |
+|-------------|--------------|
+| `src/core/roster.ts`, `src/core/scriptLibrary.ts`, `src/core/ruleTemplates.ts`, `src/core/firstAutoWin.ts` | первый приказ, unlock/tutorial state, old-save and first-auto-win accounting |
+| `src/core/levelManager.ts`, `src/ui/arenaPrepScreen.ts`, `src/ui/uiManager.ts` | first-run L1/L2/L3 orchestration and tutorial surfaces |
+| `src/ui/scriptEditorControls.ts`, `src/core/scriptLibrary.ts` | guided priority editor must reuse shared priority controls and canonical script persistence |
+| `src/content/texts.ts` | copy for first order, plain-Russian audit and hidden internal terms |
+| `src/tests/e2e/*` | fresh-profile onboarding, spotlight and copy smoke can touch the same journey |
+
+#### Тест-кейсы Sprint 78
+
+- [ ] Fresh profile: L1 starts without full hotkey legend and teaches one clear
+      manual-lite action.
+- [ ] After 1-2 manual actions, player confirms the first guided order/rule.
+- [ ] Each guided step highlights the exact area/control and advances only
+      after the expected player action plus visible confirmation.
+- [ ] The rest of L1 can continue through the persisted script rule.
+- [ ] L1 with manual input does not trigger pure first-auto-win celebration;
+      a later qualifying story win without manual input still can.
+- [ ] L2 is a separate priority tutorial level and guides the player to put
+      `Лекарь` before `Громила`, without using a one-click preset.
+- [ ] L2 verifies priority behavior: attacks target the healer while alive and
+      then fall back to the next enemy.
+- [ ] L3 teaches the first heal/reactive rule without reintroducing
+      micromanagement.
+- [ ] First script tutorial spotlight leaves the target bright and visible on
+      desktop and small viewport.
+- [ ] Player-facing copy on the onboarding path contains no unexplained
+      `Ростер`, `skill`, `arbitration`, `v3` or raw ids.
+
 ## Roadmap
 
 Доменная миграция A-K в основном закрыта и стала reference-контекстом:
@@ -44,6 +111,48 @@ Product package vNext ниже, а не из старой audit доски.
 gate по конкретным ready-докам. Не возвращать старую audit follow-up доску без
 нового сигнала: Text/Copy, storage and deprecated prep guardrails сейчас
 считаются закрытыми для планирования ближайшего продукта.
+
+### Sprint 79 — Kaios and summon art polish
+
+**Статус:** ready for tech-lead. Можно запускать параллельно со Sprint 78 только
+в отдельном graphics worktree: renderer/catalog/test files почти не пересекаются
+с onboarding state/copy, но общий dev-server/E2E handoff всё равно должен быть
+отдельным.
+
+- [ ] [kaios-and-summon-art-polish](design/active/kaios-and-summon-art-polish.md):
+      Кайос в Мастерской/ростере и бою выглядит аккуратно: лицо центрировано в
+      голове, оружие стало крупным читаемым двуручным топором, который он держит
+      обеими руками.
+- [ ] `cave_minion` и `bone_guard_minion` получают собственные понятные
+      silhouettes вместо default-placeholder skin.
+- [ ] Visual catalog/renderer tests покрывают `kaios`, `cave_minion` and
+      `bone_guard_minion` без fallback.
+
+#### Порядок и зависимости Sprint 79
+
+1. Сначала характеризовать текущие Kaios/summon visual ids and fallback tests.
+2. Затем polish Кайоса: face anchor, two-handed grip, axe handle/blade.
+3. Затем заменить summon-заглушки на distinct secondary silhouettes.
+4. Финально проверить Workshop/roster preview, battle Kaios, battle summon
+   scene and visual catalog/gallery.
+
+#### Общие файлы Sprint 79
+
+| Поверхность | Почему общая |
+|-------------|--------------|
+| `src/render/characterRenderer.ts` | Кайос, weapon pose and summon silhouettes |
+| `src/render/visualCatalog.ts` | visual ids must route to concrete render variants, not fallback |
+| `src/ui/heroPortraits.ts` | touched only if Kaios portrait uses a separate preset |
+| `src/tests/characterRenderer.test.ts`, `src/tests/visualCatalog.test.ts` | no-fallback and renderer coverage |
+
+#### Тест-кейсы Sprint 79
+
+- [ ] Kaios Workshop/roster preview has centered facial features.
+- [ ] Kaios battle sprite shows a large two-handed axe held with both hands.
+- [ ] Axe reads as an axe: handle + head/blade visible at battle scale.
+- [ ] Cave minion uses a distinct cave/stony summon silhouette, not default.
+- [ ] Bone guard minion uses a distinct skeletal guard silhouette, not default.
+- [ ] Visual catalog/renderer tests cover Kaios and summon ids without fallback.
 
 ### PM prioritization snapshot — post-sprints 58-60 playtest 2026-06-28
 
@@ -77,6 +186,7 @@ follow-up. Не добавлять задачи в текущий спринт �
 | [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
 | [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P2 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения; брать после trust/payoff или отдельным targeted pass. |
 | [hero-progression-depth](design/active/hero-progression-depth.md) | P2 | Ветки до глубины 5 и реальные билдовые решения; системный scope после архитектурного gate. |
+| [automation-first-onboarding-pivot](design/active/automation-first-onboarding-pivot.md) | P1 | Новый подтверждённый pivot: ручной старт стал слишком сложным, поэтому L1 переводит игрока от `manual-lite` к первому настоящему приказу/скрипту. |
 
 **Рекомендуемая резка после архитектора:** сначала P1 editor-contract + trust
 pair (`editor surface contract` + `combat-target-feedback`), затем
