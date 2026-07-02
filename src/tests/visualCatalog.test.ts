@@ -54,6 +54,27 @@ describe('visualCatalog', () => {
     }
   });
 
+  it('keeps Sprint 79 polish targets routed to concrete non-fallback render kinds', () => {
+    expect(getVisualAssetDefinition('kaios')).toMatchObject({
+      visualId: 'kaios',
+      renderKind: 'kaios',
+      group: 'hero',
+      side: 'player',
+    });
+    expect(getVisualAssetDefinition('cave_minion')).toMatchObject({
+      visualId: 'cave_minion',
+      renderKind: 'cave_minion',
+      group: 'summon',
+      side: 'enemy',
+    });
+    expect(getVisualAssetDefinition('bone_guard_minion')).toMatchObject({
+      visualId: 'bone_guard_minion',
+      renderKind: 'bone_guard_minion',
+      group: 'summon',
+      side: 'enemy',
+    });
+  });
+
   it('covers every story enemy charKind materialized by production level loading', () => {
     const seenEnemyVisualIds = new Set<string>();
 
