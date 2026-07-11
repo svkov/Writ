@@ -56,4 +56,4 @@ status: done
 - Все пять соседних worktree сведены в `main` и удалены после ancestry/clean checks.
 - Title/L1 promise, player-facing sandbox naming, L1 pacing и reward slide counter исправлены.
 - Двойной текст в title action cards удалён; desktop и narrow viewport проверены визуально.
-- 479 unit-тестов, build/process guardrails и 148 E2E сценариев подтверждены; единственный stale Sprint 24 assertion обновлён и перепроверен отдельно.
+- 478 unit-тестов, build/process guardrails и 148 E2E сценариев подтверждены; единственный stale Sprint 24 assertion обновлён и перепроверен отдельно.

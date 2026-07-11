@@ -2241,4 +2241,4 @@ read-only/informational; import-boundary enforcement не включался.
 - Title и L1 сведены с automation-first promise; «Тест-стенд» стал «Свободным боем».
 - L1 speed objective увеличен до 45 секунд, reward counter стал явным `Шаг N из M`.
 - Исправлен дублированный label в title action cards.
-- Verification: 479 unit, production build, process guardrails, 148 E2E; desktop + 390x844 visual QA.
+- Verification: 478 unit, production build, process guardrails, 148 E2E; desktop + 390x844 visual QA.
