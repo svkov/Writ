@@ -2,15 +2,16 @@
 
 Жёсткий реестр запусков [`docs/agents/codebase-auditor.md`](../../agents/codebase-auditor.md). PM и tech-lead читают этот файл перед планированием крупного цикла, чтобы не держать cadence в памяти агента.
 
-- **Last run:** 2026-06-27
-- **Last report:** [docs/audits/codebase-inventory/2026-06-27.md](docs/audits/codebase-inventory/2026-06-27.md)
-- **Next due:** после закрытия Sprint 54-57 docs closeout и refresh domain planning docs или перед следующим крупным architecture boundary
+- **Last run:** 2026-07-11
+- **Last report:** [docs/audits/codebase-inventory/2026-07-11.md](docs/audits/codebase-inventory/2026-07-11.md)
+- **Next due:** после extraction slices `levelCatalog` / onboarding coordinator или через 3-5 продуктовых спринтов
 - **Cadence:** раз в 3-5 спринтов, а также перед крупным рефакторингом или сменой архитектурного boundary
 
 ## Run History
 
 | Date | Report | Scope | Follow-up status |
 |------|--------|-------|------------------|
+| 2026-07-11 | [docs/audits/codebase-inventory/2026-07-11.md](docs/audits/codebase-inventory/2026-07-11.md) | Post-merge architecture and playability audit after Sprint 67-79 | Immediate onboarding fixes routed to playability hardening; large extractions sequenced separately |
 | 2026-06-27 | [docs/audits/codebase-inventory/2026-06-27.md](docs/audits/codebase-inventory/2026-06-27.md) | Read-only audit after Sprint 54-57 text/domain migration wave | Findings routed to PM closeout / architect refresh / text scanner scope; no product-code refactor started |
 | 2026-06-24 | [docs/audits/codebase-inventory/2026-06-24.md](docs/audits/codebase-inventory/2026-06-24.md) | Full codebase inventory after Sprint 49 and before domain migration planning | Findings routed to architecture/test-matrix/roadmap planning; no product-code refactor started |
 | 2026-06-22 | [docs/audits/codebase-inventory/2026-06-22.md](docs/audits/codebase-inventory/2026-06-22.md) | Full codebase inventory after Sprint 43 and before Sprint 44 cadence gate | Cadence gate closed; old worktree blocker cleared; findings routed to PM / architect / tech-lead / dev without starting Sprint 44 |

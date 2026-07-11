@@ -2234,3 +2234,11 @@ read-only/informational; import-boundary enforcement не включался.
 - [x] Старый рекорд Натиска → «Новая игра» → рекорд не показывается как рекорд свежего профиля/команды (F-23)
 - [x] Победа с выбором трофея → выбор на result overlay; `Space`/`Enter` подтверждает default/selected трофей и ведёт дальше (F-3)
 - [x] Мастерская показывает боевой renderer героя; Лира с луком не показывает винтовку под луком; титул не показывает HUD на фоне (F-5/F-21/F-26)
+## Playability hardening — 2026-07-11
+
+- Объединены Sprint 67-79 и очищены завершённые worktree.
+- Проведён architecture/UI/UX/product audit: [codebase inventory 2026-07-11](audits/codebase-inventory/2026-07-11.md).
+- Title и L1 сведены с automation-first promise; «Тест-стенд» стал «Свободным боем».
+- L1 speed objective увеличен до 45 секунд, reward counter стал явным `Шаг N из M`.
+- Исправлен дублированный label в title action cards.
+- Verification: 479 unit, production build, process guardrails, 148 E2E; desktop + 390x844 visual QA.

@@ -18,6 +18,7 @@ import {
   getLevelEnemyCardByName,
   getLevelEnemyCards,
   getLevelEnemySummary,
+  getLevelObjectives,
   isAutomationTutorialLocked,
   layoutParty,
   levelManager,
@@ -105,6 +106,16 @@ describe('getLevelEnemyCards', () => {
     expect(getLevelEnemyCardByName(9, 'Бронебойщик')).toMatchObject({ roleLabel: 'Опасный урон' });
     expect(getLevelEnemyCardByName(9, 'Щитовик')).toMatchObject({ roleLabel: 'Крепкий' });
     expect(getLevelEnemyCardByName(10, 'Маршал бездны')).toMatchObject({ roleLabel: 'Фазовый босс' });
+  });
+});
+
+describe('first battle pacing', () => {
+  it('оставляет время прочитать automation-first обучение до скоростной задачи', () => {
+    expect(getLevelObjectives(1)).toContainEqual(expect.objectContaining({
+      id: 'swift_win',
+      description: 'Победи за 45 секунд',
+      criterion: { type: 'time_limit', seconds: 45 },
+    }));
   });
 });
 

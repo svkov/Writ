@@ -209,7 +209,7 @@ const LEVELS: LevelDef[] = [
     essenceReward: 10,
     objectives: [
       { id: 'no_losses', description: text('level.objective.noLosses'), reward: { xpBonus: 25 }, criterion: { type: 'no_ally_deaths' } },
-      { id: 'swift_win', description: text('level.objective.swift20'), reward: { xpBonus: 25 }, criterion: { type: 'time_limit', seconds: 20 } },
+      { id: 'swift_win', description: text('level.objective.swift45'), reward: { xpBonus: 25 }, criterion: { type: 'time_limit', seconds: 45 } },
     ],
     enemies: [
       { name: text('level.enemy.thug'), x: 480, y: 210, width: 100, height: 100, color: 0xe74c3c,

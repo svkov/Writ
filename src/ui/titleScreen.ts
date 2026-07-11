@@ -213,7 +213,6 @@ export function showTitleScreen(app: Application, options: TitleScreenOptions): 
     actions.forEach(action => {
       const button = document.createElement('button');
       button.dataset.titleAction = action.id;
-      button.textContent = action.label;
       button.style.cssText = [
         'border:none',
         'border-radius:18px',

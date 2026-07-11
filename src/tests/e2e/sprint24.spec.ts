@@ -108,7 +108,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
 
     await startBattleFromPreparation(page);
 
-    await expect(page.locator('#battle-script-panel')).toContainText('Сначала честный ручной бой одним героем');
+    await expect(page.locator('#battle-script-panel')).toContainText('Сделай первый удар сам');
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
     await page.locator('.speed-btn[data-speed="4"]').click();
     await page.locator('.speed-btn[data-speed="8"]').click();

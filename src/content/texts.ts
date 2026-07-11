@@ -64,19 +64,19 @@ export const TEXTS = {
   'title.eyebrow': 'AUTOMATION TACTICS RPG',
   'title.logo': 'WRIT',
   'title.oneLiner': 'Пиши своей пати приказы боя, а потом смотри, как она побеждает за тебя.',
-  'title.subline': 'Сначала проживи цену ручного боя. Потом преврати её в работающий скрипт.',
+  'title.subline': 'Сделай первый удар сам, преврати его в приказ и наблюдай, как отряд продолжает бой.',
   'title.action.continue.label': 'Продолжить',
   'title.action.continue.hint': 'Вернуться на карту мира и текущему отряду.',
   'title.action.new.label': 'Новая игра',
   'title.action.new.hint': 'Сбросить профиль и начать путь заново.',
-  'title.action.sandbox.label': 'Тест-стенд',
-  'title.action.sandbox.hint': 'Быстрый бой без прогрессии, чтобы проверить идеи.',
+  'title.action.sandbox.label': 'Свободный бой',
+  'title.action.sandbox.hint': 'Собрать любой отряд и проверить тактику без прогрессии.',
 
   'worldmap.chapter.1.title': 'ГЛАВА 1 — Разрушенный тракт',
   'worldmap.chapter.2.title': 'ГЛАВА 2 — Пепел и болота',
   'worldmap.subtitle': 'Выбери миссию',
   'worldmap.action.workshop': '🔨 Мастерская',
-  'worldmap.action.sandbox': '🧪 Тест-стенд',
+  'worldmap.action.sandbox': '⚔️ Свободный бой',
   'worldmap.detail.empty': 'Нажми на миссию\nчтобы увидеть детали',
   'worldmap.optional.farm': 'Необязательная тренировка: основной путь к Крепости и Командиру её не требует.',
   'worldmap.optional.side': 'Необязательная ветка: основной путь не блокируется этим квестом.',
@@ -128,7 +128,7 @@ export const TEXTS = {
   'worldmap.rewardLink.hunterBow': 'приоритетный фокус и трофейный лук для Лиры',
   'worldmap.rewardLink.pathfinderBow': 'короткое окно прорыва щита и лук следопыта для Лиры',
 
-  'sandbox.title': 'ТЕСТ-СТЕНД',
+  'sandbox.title': 'СВОБОДНЫЙ БОЙ',
   'sandbox.party.label': 'МОЙ ОТРЯД',
   'sandbox.enemies.label': 'ВРАГИ',
   'sandbox.speed.label': 'Скорость:',
@@ -1015,7 +1015,7 @@ const TEXT_FORMATTERS = {
     speedupLabel: string;
   }) => `${slowdownBinding} — ${slowdownLabel}, ${speedupBinding} — ${speedupLabel}.`,
   'main.automationLock.level1': (_params: Record<string, never>) =>
-    'Сначала честный ручной бой одним героем. После победы к отряду присоединится Фрея, но скрипты ещё останутся закрыты.',
+    'Сделай первый удар сам. Затем игра поможет записать его как приказ, и Лира продолжит бой автоматически.',
   'main.automationLock.mid': ({ hint }: { hint: string }) =>
     `Отряд уже больше одного героя: ${hint}. Автоматизация откроется после ещё нескольких ручных боёв.`,
   'main.automationLock.final': ({ hint }: { hint: string }) =>
@@ -1112,7 +1112,7 @@ const TEXT_FORMATTERS = {
   'result.partyHp': ({ current, max }: { current: number; max: number }) =>
     `Здоровье отряда: ${current}/${max}`,
   'result.slideCounter': ({ current, total }: { current: number; total: number }) =>
-    `${current}/${total}`,
+    `Шаг ${current} из ${total}`,
   'result.growth.heroLevel': ({ level }: { level: number }) => `Ур. ${level}`,
   'result.growth.xpAwarded': ({ xp }: { xp: number }) => `+${xp} XP`,
   'result.growth.xpProgress': ({ current, total }: { current: number; total: number }) =>

@@ -49,7 +49,7 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await openPreparation(page, 'Дорога разбойников');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await startBattleFromPreparation(page);
-    await expect(page.locator('#battle-script-panel')).toContainText('Сначала честный ручной бой одним героем');
+    await expect(page.locator('#battle-script-panel')).toContainText('Сделай первый удар сам');
     await forceVictory(page);
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
     await closeResultOverlay(page, 'ГЛАВА 1');

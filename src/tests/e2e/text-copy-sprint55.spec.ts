@@ -23,7 +23,7 @@ test.describe('Sprint 55 text copy registry surfaces', () => {
     await fastGoto(page);
 
     await page.locator('[data-title-action="sandbox"]').click();
-    await expect(page.locator('[data-text-id="sandbox.title"]')).toHaveText('ТЕСТ-СТЕНД');
+    await expect(page.locator('[data-text-id="sandbox.title"]')).toHaveText('СВОБОДНЫЙ БОЙ');
     await expect(page.locator('[data-text-id="sandbox.party.label"]')).toHaveText('МОЙ ОТРЯД');
     await expect(page.locator('[data-text-id="sandbox.enemies.label"]')).toHaveText('ВРАГИ');
     await expect(page.locator('[data-text-id="sandbox.action.back"]')).toHaveText('Назад');
