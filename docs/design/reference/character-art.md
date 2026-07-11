@@ -244,8 +244,8 @@ Faction: enemy, facing left. **Худощавый** в отличие от Гр�
 
 ### Кайос (`charType: 'kaios'`)
 
-- Силуэт: forward-leaning берсерк, широкий тесак, открытые руки и грубая red-brown броня.
-- Палитра: `0x5b2119` leather, `0xd8c3a4` bandage, `0xa8a39b` blade, `0x7b1f16` blood accent.
+- Силуэт: forward-leaning берсерк, крупный двуручный топор с длинной рукоятью, две grip-точки и грубая red-brown броня.
+- Палитра: `0x5b2119` leather, `0xd8c3a4` bandage, `0x3a2118` axe handle, `0xa8a39b` blade, `0x7b1f16` blood accent.
 - Art note: апгрейды должны усиливать ощущение rush/berserk, а не танкового frontliner.
 
 ### Грим (`charType: 'grim'`)

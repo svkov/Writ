@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [onboarding, editor, gameplay]
 size: L
-status: ready
+status: done
 ---
 
 # automation-first-onboarding-pivot — скрипты с первого уровня вместо сложного ручного старта
@@ -189,6 +189,32 @@ Chosen scope likely touches:
 - first-auto-win/session result policy;
 - Text/Copy for first rule and tutorial hints;
 - E2E fresh profile path.
+
+## Исход
+
+Delivered in Sprint 78.
+
+- L1 fresh-profile path starts manual-lite: the first visible battle hint only asks
+  for one attack, then the first successful manual action pauses the battle and
+  asks the player to confirm a real persisted order.
+- The first order uses canonical `CharacterScript` storage through
+  `createFirstOrderAttackScript()` and `scriptLibrary`: `Если враг жив ->
+  атаковать`.
+- Confirming the first order marks profile onboarding state, opens automation,
+  starts `ScriptEngine` in the same battle and keeps `manualInputUsed` true, so
+  the L1 run cannot trigger pure first-auto-win celebration.
+- L2 uses a separate guided target-priority lesson: the spotlight points at the
+  shared priority row and completes only after P1 is changed to support/`Лекарь`.
+- L3 uses a guided reactive heal lesson: the spotlight completes only after a
+  real healer rule `ally hp_below -> ally_heal` exists.
+- First-auto-win celebration now follows the first later qualifying story script
+  win without manual input rather than the old L4-only gate.
+
+Verification:
+
+- Unit tests: `ruleTemplates.test.ts`, `roster.test.ts`, `firstAutoWin.test.ts`,
+  `hotkeys.test.ts`.
+- E2E: `src/tests/e2e/sprint78-automation-onboarding.spec.ts`.
 
 ## Архитектурный план
 

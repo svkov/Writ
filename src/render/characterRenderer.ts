@@ -407,35 +407,48 @@ export class CharacterRenderer {
     const blade = flash ? 0xffffff : 0xa8a39b;
     const edge = flash ? 0xdddddd : 0x7b1f16;
     const boots = flash ? 0xffffff : 0x1d100d;
+    const handle = flash ? 0xffffff : 0x3a2118;
+    const grip = flash ? 0xffffff : 0x22110c;
 
-    this.legsGfx.roundRect(cx - h * 0.24, h * 0.63, h * 0.18, h * 0.22, 3).fill({ color: pants }).stroke(this.outline);
-    this.legsGfx.roundRect(cx + h * 0.05, h * 0.63, h * 0.18, h * 0.22, 3).fill({ color: pants }).stroke(this.outline);
+    this.legsGfx.roundRect(cx - h * 0.27, h * 0.64, h * 0.19, h * 0.22, 3).fill({ color: pants }).stroke(this.outline);
+    this.legsGfx.roundRect(cx + h * 0.04, h * 0.62, h * 0.19, h * 0.22, 3).fill({ color: pants }).stroke(this.outline);
     this.legsGfx.roundRect(cx - h * 0.24, h * 0.84, h * 0.18, h * 0.14, 2).fill({ color: boots }).stroke(this.outline);
     this.legsGfx.roundRect(cx + h * 0.05, h * 0.84, h * 0.18, h * 0.14, 2).fill({ color: boots }).stroke(this.outline);
 
-    this.offArmGfx.roundRect(cx - f * h * 0.34, h * 0.37, h * 0.14, h * 0.22, 3).fill({ color: skin }).stroke(this.outline);
-    this.offArmGfx.roundRect(cx - f * h * 0.38, h * 0.54, h * 0.1, h * 0.09, 3).fill({ color: leather }).stroke(this.outline);
-    this.offArmGfx.circle(cx - f * h * 0.35, h * 0.58, h * 0.018).fill({ color: edge });
+    const offArmX = f > 0 ? cx - h * 0.28 : cx + h * 0.14;
+    this.offArmGfx.roundRect(offArmX, h * 0.4, h * 0.16, h * 0.16, 4).fill({ color: skin }).stroke(this.outline);
+    this.offArmGfx.roundRect(offArmX + h * 0.03, h * 0.52, h * 0.11, h * 0.08, 3).fill({ color: leather }).stroke(this.outline);
 
     this.bodyGfx.roundRect(cx - h * 0.24, h * 0.31, h * 0.48, h * 0.32, 5).fill({ color: leather }).stroke(this.outline);
     this.bodyGfx.roundRect(cx - h * 0.07, h * 0.29, h * 0.14, h * 0.08, 3).fill({ color: bandage }).stroke(this.outline);
     this.bodyGfx.rect(cx - h * 0.2, h * 0.47, h * 0.4, h * 0.025).fill({ color: edge });
     this.bodyGfx.roundRect(cx - h * 0.11, h * 0.54, h * 0.22, h * 0.08, 3).fill({ color: bandage }).stroke(this.outline);
 
-    this.armGfx.roundRect(-h * 0.075, 0, h * 0.15, h * 0.26, 4).fill({ color: skin }).stroke(this.outline);
-    this.armGfx.roundRect(-h * 0.03, h * 0.12, h * 0.06, h * 0.16, 2).fill({ color: leather }).stroke(this.outline);
-    const cleaverX = f > 0 ? h * 0.02 : -(h * 0.02 + h * 0.28);
-    this.armGfx.roundRect(cleaverX, h * 0.08, h * 0.28, h * 0.1, 3).fill({ color: blade }).stroke(this.outline);
-    const tipX = f > 0 ? h * 0.21 : -(h * 0.21 + h * 0.12);
-    this.armGfx.roundRect(tipX, h * 0.06, h * 0.12, h * 0.13, 3).fill({ color: edge }).stroke(this.outline);
+    this.armGfx.roundRect(-h * 0.08, -h * 0.02, h * 0.16, h * 0.2, 4).fill({ color: skin }).stroke(this.outline);
+    this.armGfx.roundRect(-h * 0.06, h * 0.11, h * 0.12, h * 0.08, 3).fill({ color: leather }).stroke(this.outline);
+
+    const handleX = f > 0 ? -h * 0.28 : -h * 0.54;
+    this.armGfx.roundRect(handleX, h * 0.05, h * 0.82, h * 0.055, 3).fill({ color: handle }).stroke(this.outline);
+    this.armGfx.roundRect(f > 0 ? -h * 0.12 : h * 0.07, h * 0.035, h * 0.06, h * 0.085, 2).fill({ color: grip }).stroke(this.outline);
+    this.armGfx.roundRect(f > 0 ? h * 0.12 : -h * 0.16, h * 0.035, h * 0.06, h * 0.085, 2).fill({ color: grip }).stroke(this.outline);
+
+    const headBackX = f > 0 ? h * 0.32 : -h * 0.57;
+    this.armGfx.roundRect(headBackX, -h * 0.02, h * 0.25, h * 0.19, 4).fill({ color: blade }).stroke(this.outline);
+    const bladeTipX = f > 0 ? h * 0.48 : -h * 0.63;
+    this.armGfx.roundRect(bladeTipX, -h * 0.08, h * 0.19, h * 0.15, 4).fill({ color: edge }).stroke(this.outline);
+    this.armGfx.roundRect(bladeTipX, h * 0.1, h * 0.18, h * 0.14, 4).fill({ color: edge }).stroke(this.outline);
+    this.armGfx.circle(f > 0 ? h * 0.35 : -h * 0.3, h * 0.08, h * 0.026).fill({ color: grip }).stroke(this.outline);
+    this.armGfx.circle(f > 0 ? h * 0.12 : -h * 0.12, h * 0.08, h * 0.033).fill({ color: skin }).stroke(this.outline);
+    this.armGfx.circle(f > 0 ? -h * 0.08 : h * 0.11, h * 0.08, h * 0.033).fill({ color: skin }).stroke(this.outline);
 
     this.headGfx.roundRect(cx - h * 0.16, h * 0.05, h * 0.32, h * 0.25, 5).fill({ color: skin }).stroke(this.outline);
-    this.headGfx.roundRect(cx - h * 0.05, h * 0.0, h * 0.1, h * 0.11, 4).fill({ color: hair }).stroke(this.outline);
-    this.headGfx.rect(cx - h * 0.14, h * 0.14, h * 0.08, h * 0.022).fill({ color: 0x111111 });
-    this.headGfx.rect(cx + h * 0.05, h * 0.14, h * 0.08, h * 0.022).fill({ color: 0x111111 });
-    this.headGfx.rect(cx - h * 0.01, h * 0.2, h * 0.09, h * 0.02).fill({ color: edge });
-    this.headGfx.circle(cx - h * 0.05, h * 0.18, 2).fill({ color: 0x222222 });
-    this.headGfx.circle(cx + h * 0.05, h * 0.18, 2).fill({ color: 0x222222 });
+    this.headGfx.roundRect(cx - h * 0.07, h * 0.0, h * 0.14, h * 0.11, 4).fill({ color: hair }).stroke(this.outline);
+    this.headGfx.roundRect(cx - h * 0.14, h * 0.06, h * 0.28, h * 0.055, 3).fill({ color: hair });
+    this.headGfx.rect(cx - h * 0.11, h * 0.14, h * 0.08, h * 0.022).fill({ color: 0x111111 });
+    this.headGfx.rect(cx + h * 0.03, h * 0.14, h * 0.08, h * 0.022).fill({ color: 0x111111 });
+    this.headGfx.rect(cx - h * 0.045, h * 0.2, h * 0.09, h * 0.02).fill({ color: edge });
+    this.headGfx.circle(cx - h * 0.045, h * 0.18, 2).fill({ color: 0x222222 });
+    this.headGfx.circle(cx + h * 0.045, h * 0.18, 2).fill({ color: 0x222222 });
   }
 
   private drawGrim(flash: boolean) {
@@ -865,21 +878,34 @@ export class CharacterRenderer {
     const h = this.h;
     const f = this.facing;
 
-    const stone = flash ? 0xffffff : 0x6b6661;
+    const stone = flash ? 0xffffff : 0x6f6960;
+    const stoneLight = flash ? 0xffffff : 0x8a8175;
     const glow = flash ? 0xffffff : 0x7fd0ff;
     const dark = flash ? 0xdddddd : 0x3a3632;
 
-    this.legsGfx.roundRect(cx - h * 0.18, h * 0.7, h * 0.12, h * 0.18, 2).fill({ color: stone }).stroke(this.outline);
-    this.legsGfx.roundRect(cx + h * 0.03, h * 0.7, h * 0.12, h * 0.18, 2).fill({ color: stone }).stroke(this.outline);
-    this.bodyGfx.roundRect(cx - h * 0.18, h * 0.4, h * 0.36, h * 0.28, 4).fill({ color: dark }).stroke(this.outline);
-    this.bodyGfx.rect(cx - h * 0.12, h * 0.52, h * 0.24, h * 0.02).fill({ color: glow });
-    this.offArmGfx.roundRect(cx - f * h * 0.28, h * 0.47, h * 0.08, h * 0.13, 2).fill({ color: stone }).stroke(this.outline);
-    this.armGfx.roundRect(-h * 0.05, 0, h * 0.1, h * 0.15, 2).fill({ color: stone }).stroke(this.outline);
-    const bladeX = f > 0 ? h * 0.02 : -(h * 0.02 + h * 0.16);
-    this.armGfx.roundRect(bladeX, h * 0.08, h * 0.16, h * 0.05, 2).fill({ color: stone }).stroke(this.outline);
-    this.headGfx.roundRect(cx - h * 0.14, h * 0.12, h * 0.28, h * 0.18, 4).fill({ color: stone }).stroke(this.outline);
-    this.headGfx.circle(cx - h * 0.04, h * 0.2, 2).fill({ color: glow });
-    this.headGfx.circle(cx + h * 0.04, h * 0.2, 2).fill({ color: glow });
+    this.legsGfx.roundRect(cx - h * 0.22, h * 0.76, h * 0.15, h * 0.13, 3).fill({ color: stone }).stroke(this.outline);
+    this.legsGfx.roundRect(cx + h * 0.07, h * 0.75, h * 0.13, h * 0.13, 3).fill({ color: stoneLight }).stroke(this.outline);
+    this.legsGfx.roundRect(cx - h * 0.25, h * 0.87, h * 0.17, h * 0.08, 2).fill({ color: dark }).stroke(this.outline);
+    this.legsGfx.roundRect(cx + h * 0.07, h * 0.86, h * 0.17, h * 0.08, 2).fill({ color: dark }).stroke(this.outline);
+
+    this.bodyGfx.roundRect(cx - h * 0.25, h * 0.43, h * 0.5, h * 0.28, 6).fill({ color: dark }).stroke(this.outline);
+    this.bodyGfx.roundRect(cx - h * 0.18, h * 0.37, h * 0.2, h * 0.16, 4).fill({ color: stone }).stroke(this.outline);
+    this.bodyGfx.roundRect(cx + h * 0.01, h * 0.39, h * 0.19, h * 0.17, 4).fill({ color: stoneLight }).stroke(this.outline);
+    this.bodyGfx.rect(cx - h * 0.16, h * 0.56, h * 0.32, h * 0.026).fill({ color: glow });
+    this.bodyGfx.circle(cx, h * 0.57, h * 0.05).fill({ color: glow, alpha: 0.28 });
+
+    this.offArmGfx.roundRect(cx - f * h * 0.34, h * 0.5, h * 0.11, h * 0.11, 3).fill({ color: stone }).stroke(this.outline);
+    this.offArmGfx.roundRect(cx - f * h * 0.39, h * 0.57, h * 0.14, h * 0.07, 2).fill({ color: dark }).stroke(this.outline);
+    this.armGfx.roundRect(-h * 0.055, 0, h * 0.11, h * 0.13, 3).fill({ color: stoneLight }).stroke(this.outline);
+    const shardX = f > 0 ? h * 0.02 : -(h * 0.02 + h * 0.2);
+    this.armGfx.roundRect(shardX, h * 0.07, h * 0.2, h * 0.07, 3).fill({ color: stone }).stroke(this.outline);
+    this.armGfx.circle(f > 0 ? h * 0.16 : -h * 0.16, h * 0.1, h * 0.027).fill({ color: glow }).stroke(this.outline);
+
+    this.headGfx.roundRect(cx - h * 0.16, h * 0.17, h * 0.32, h * 0.16, 5).fill({ color: stone }).stroke(this.outline);
+    this.headGfx.rect(cx - h * 0.12, h * 0.14, h * 0.07, h * 0.05).fill({ color: stoneLight });
+    this.headGfx.rect(cx + h * 0.05, h * 0.13, h * 0.08, h * 0.06).fill({ color: dark });
+    this.headGfx.circle(cx - h * 0.045, h * 0.24, 2.2).fill({ color: glow });
+    this.headGfx.circle(cx + h * 0.045, h * 0.24, 2.2).fill({ color: glow });
   }
 
   private drawBoneGuardMinion(flash: boolean) {
@@ -892,19 +918,30 @@ export class CharacterRenderer {
     const glow = flash ? 0xffffff : 0x91f2d1;
     const weapon = flash ? 0xffffff : 0x6a4d34;
 
-    this.legsGfx.roundRect(cx - h * 0.16, h * 0.71, h * 0.08, h * 0.18, 2).fill({ color: bone }).stroke(this.outline);
-    this.legsGfx.roundRect(cx + h * 0.04, h * 0.71, h * 0.08, h * 0.18, 2).fill({ color: bone }).stroke(this.outline);
-    this.bodyGfx.roundRect(cx - h * 0.17, h * 0.41, h * 0.34, h * 0.26, 4).fill({ color: cloth }).stroke(this.outline);
-    this.bodyGfx.roundRect(cx - h * 0.12, h * 0.47, h * 0.24, h * 0.08, 3).fill({ color: bone }).stroke(this.outline);
-    this.offArmGfx.roundRect(cx - f * h * 0.27, h * 0.46, h * 0.08, h * 0.14, 2).fill({ color: bone }).stroke(this.outline);
-    this.offArmGfx.circle(cx - f * h * 0.33, h * 0.41, h * 0.09).fill({ color: cloth }).stroke(this.outline);
-    this.offArmGfx.circle(cx - f * h * 0.33, h * 0.41, h * 0.05).fill({ color: glow, alpha: 0.4 });
-    this.armGfx.roundRect(-h * 0.045, 0, h * 0.09, h * 0.15, 2).fill({ color: bone }).stroke(this.outline);
-    this.armGfx.roundRect(-h * 0.01, -h * 0.18, h * 0.02, h * 0.34, 1).fill({ color: weapon }).stroke(this.outline);
-    this.armGfx.roundRect(f > 0 ? h * 0.01 : -(h * 0.01 + h * 0.12), -h * 0.22, h * 0.12, h * 0.04, 2).fill({ color: bone }).stroke(this.outline);
-    this.headGfx.roundRect(cx - h * 0.13, h * 0.13, h * 0.26, h * 0.16, 4).fill({ color: bone }).stroke(this.outline);
-    this.headGfx.circle(cx - h * 0.04, h * 0.2, 2).fill({ color: glow });
-    this.headGfx.circle(cx + h * 0.04, h * 0.2, 2).fill({ color: glow });
+    this.legsGfx.roundRect(cx - h * 0.15, h * 0.72, h * 0.07, h * 0.18, 2).fill({ color: bone }).stroke(this.outline);
+    this.legsGfx.roundRect(cx + h * 0.06, h * 0.72, h * 0.07, h * 0.18, 2).fill({ color: bone }).stroke(this.outline);
+    this.legsGfx.roundRect(cx - h * 0.18, h * 0.88, h * 0.12, h * 0.06, 2).fill({ color: cloth }).stroke(this.outline);
+    this.legsGfx.roundRect(cx + h * 0.04, h * 0.88, h * 0.12, h * 0.06, 2).fill({ color: cloth }).stroke(this.outline);
+
+    this.bodyGfx.roundRect(cx - h * 0.15, h * 0.42, h * 0.3, h * 0.24, 4).fill({ color: cloth }).stroke(this.outline);
+    this.bodyGfx.roundRect(cx - h * 0.1, h * 0.46, h * 0.2, h * 0.05, 3).fill({ color: bone }).stroke(this.outline);
+    this.bodyGfx.roundRect(cx - h * 0.08, h * 0.54, h * 0.16, h * 0.05, 3).fill({ color: bone }).stroke(this.outline);
+    this.bodyGfx.circle(cx, h * 0.5, h * 0.04).fill({ color: glow, alpha: 0.28 });
+
+    this.offArmGfx.roundRect(cx - f * h * 0.27, h * 0.45, h * 0.08, h * 0.13, 2).fill({ color: bone }).stroke(this.outline);
+    this.offArmGfx.roundRect(cx - f * h * 0.39, h * 0.37, h * 0.16, h * 0.16, 4).fill({ color: cloth }).stroke(this.outline);
+    this.offArmGfx.circle(cx - f * h * 0.31, h * 0.45, h * 0.052).fill({ color: glow, alpha: 0.4 });
+    this.offArmGfx.rect(cx - f * h * 0.37, h * 0.43, h * 0.12, h * 0.018).fill({ color: bone });
+
+    this.armGfx.roundRect(-h * 0.045, 0, h * 0.09, h * 0.14, 2).fill({ color: bone }).stroke(this.outline);
+    this.armGfx.roundRect(-h * 0.012, -h * 0.24, h * 0.024, h * 0.42, 1).fill({ color: weapon }).stroke(this.outline);
+    this.armGfx.roundRect(f > 0 ? h * 0.0 : -h * 0.16, -h * 0.28, h * 0.16, h * 0.045, 2).fill({ color: bone }).stroke(this.outline);
+    this.armGfx.circle(f > 0 ? h * 0.13 : -h * 0.13, -h * 0.255, h * 0.026).fill({ color: glow }).stroke(this.outline);
+
+    this.headGfx.roundRect(cx - h * 0.12, h * 0.14, h * 0.24, h * 0.16, 4).fill({ color: bone }).stroke(this.outline);
+    this.headGfx.rect(cx - h * 0.07, h * 0.25, h * 0.14, h * 0.018).fill({ color: cloth });
+    this.headGfx.circle(cx - h * 0.04, h * 0.21, 2.2).fill({ color: glow });
+    this.headGfx.circle(cx + h * 0.04, h * 0.21, 2.2).fill({ color: glow });
   }
 
   private drawDefault(flash: boolean) {

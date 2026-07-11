@@ -505,6 +505,93 @@ describe('Автоматизация', () => {
     expect(roster.hasSeenSkillAutomationLesson()).toBe(true);
     expect(roster.markSkillAutomationLessonSeen()).toBe(false);
   });
+
+  it('fresh profile начинает Sprint 78 onboarding без пройденных guided-шагов', () => {
+    expect(roster.hasConfirmedFirstOrder()).toBe(false);
+    expect(roster.hasSeenTargetPriorityLesson()).toBe(false);
+    expect(roster.hasSeenReactiveHealLesson()).toBe(false);
+  });
+
+  it('markFirstOrderConfirmed также закрывает legacy first script lesson', () => {
+    expect(roster.markFirstOrderConfirmed()).toBe(true);
+    expect(roster.hasConfirmedFirstOrder()).toBe(true);
+    expect(roster.hasSeenSkillAutomationLesson()).toBe(true);
+    expect(roster.hasSeenFirstEditorTutorial()).toBe(true);
+    expect(roster.markFirstOrderConfirmed()).toBe(false);
+  });
+
+  it('markTargetPriorityLessonSeen и markReactiveHealLessonSeen сохраняют отдельные шаги', () => {
+    expect(roster.markTargetPriorityLessonSeen()).toBe(true);
+    expect(roster.hasSeenTargetPriorityLesson()).toBe(true);
+    expect(roster.markTargetPriorityLessonSeen()).toBe(false);
+
+    expect(roster.markReactiveHealLessonSeen()).toBe(true);
+    expect(roster.hasSeenReactiveHealLesson()).toBe(true);
+    expect(roster.markReactiveHealLessonSeen()).toBe(false);
+  });
+
+  it('мигрирует старый automation save как прошедший Sprint 78 guided-шаги', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 0,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasConfirmedFirstOrder()).toBe(true);
+    expect(migratedRoster.hasSeenTargetPriorityLesson()).toBe(true);
+    expect(migratedRoster.hasSeenReactiveHealLesson()).toBe(true);
+  });
+
+  it('уважает явные false для новых Sprint 78 tutorial flags', () => {
+    const storage = createStorage({
+      automate_rpg_roster_v1: JSON.stringify({
+        states: [
+          {
+            id: 'archer',
+            level: 1,
+            xp: 0,
+            maxHp: 200,
+            atk: 12,
+            def: 8,
+            cd: 1.2,
+            unlocked: true,
+            skillPoints: 0,
+            unlockedNodes: [],
+            equipment: { weapon: null, armor: null, relic: null },
+          },
+        ],
+        inventory: [],
+        essence: 0,
+        automationUnlocked: true,
+        firstOrderConfirmed: false,
+        targetPriorityLessonSeen: false,
+        reactiveHealLessonSeen: false,
+      }),
+    });
+
+    const migratedRoster = new Roster(storage);
+    expect(migratedRoster.hasConfirmedFirstOrder()).toBe(false);
+    expect(migratedRoster.hasSeenTargetPriorityLesson()).toBe(false);
+    expect(migratedRoster.hasSeenReactiveHealLesson()).toBe(false);
+  });
 });
 
 describe('Эссенция и найм', () => {

@@ -58,7 +58,7 @@ describe('hotkey text registry', () => {
   });
 
   it('builds onboarding and confirmation copy from action bindings', () => {
-    expect(getFirstBattleHotkeyTooltipCopy()).toBe('Нажми [Пробел] для атаки. [Tab] — сменить цель, [Q][W] — приёмы.');
+    expect(getFirstBattleHotkeyTooltipCopy()).toBe('Нажми [Пробел] для атаки. После первого удара запишем это действие как приказ.');
     expect(getHealerTargetingTooltipCopy()).toBe('Нажми Tab или клик по Лекарю, чтобы выбранный герой бил нужную цель. 1-5 — переключить героя, Space — атака, Q-W — приёмы.');
     expect(getManualControlDebugCopy()).toBe('Tab / клик — цель | клик по союзнику — выбор | Q — Точный выстрел | W — Залп');
     expect(getPostBattleConfirmHintCopy()).toBe('Пауза на вдох. Нажми Space / Enter, если хочешь сразу посмотреть итоги.');

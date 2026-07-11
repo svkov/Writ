@@ -3,14 +3,14 @@ priority: P1
 epic: core-loop-2
 tags: [graphics, characters, combat, workshop]
 size: M
-status: ready
+status: done
 ---
 
 # kaios-and-summon-art-polish — Кайос и призванные миньоны без заглушек
 
-Активный скоуп: Sprint 79. Можно запускать параллельно со Sprint 78, если
-tech-lead ведёт отдельный graphics worktree: файлы renderer/catalog/test
-почти не пересекаются с onboarding state/copy.
+Доставлено в Sprint 79. Скоуп можно было вести параллельно со Sprint 78 в
+отдельном graphics worktree: файлы renderer/catalog/test почти не пересекаются
+с onboarding state/copy.
 
 ## Проблема
 
@@ -156,15 +156,23 @@ MVP:
 
 ## Тест-кейсы
 
-- [ ] Kaios Workshop/roster preview has centered facial features.
-- [ ] Kaios battle sprite shows a large two-handed axe held with both hands.
-- [ ] Axe reads as an axe: handle + head/blade visible at battle scale.
-- [ ] Cave minion uses a distinct cave/stony summon silhouette, not default.
-- [ ] Bone guard minion uses a distinct skeletal guard silhouette, not default.
-- [ ] Visual catalog/renderer tests cover Kaios and summon ids without fallback.
+- [x] Kaios Workshop/roster preview has centered facial features.
+- [x] Kaios battle sprite shows a large two-handed axe held with both hands.
+- [x] Axe reads as an axe: handle + head/blade visible at battle scale.
+- [x] Cave minion uses a distinct cave/stony summon silhouette, not default.
+- [x] Bone guard minion uses a distinct skeletal guard silhouette, not default.
+- [x] Visual catalog/renderer tests cover Kaios and summon ids without fallback.
+
+## Исход
+
+Сработало по автоматизируемым проверкам: visual catalog/gallery smoke рендерит
+`kaios`, `cave_minion` и `bone_guard_minion` через production preview path, а
+renderer/catalog unit tests явно проверяют resolution этих ids без `default`
+fallback. Визуальная читаемость "берсерк с топором" и "призванный миньон" всё
+ещё требует ручного взгляда по Playtest brief.
 
 ## Открытые вопросы
 
-- Нужно ли менять только battle-preview renderer, or also older SVG portrait
-  preset if still visible anywhere? Dev should inspect current surfaces before
-  touching both paths.
+- Older SVG portrait preset не трогали: Kaios Workshop/roster preview идёт
+  через production character preview renderer, а отдельный `heroPortraits`
+  preset не участвует в целевых Sprint 79 surfaces.

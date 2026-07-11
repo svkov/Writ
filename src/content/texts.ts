@@ -50,6 +50,10 @@ export const TEXTS = {
   'shell.automationLocked.title': '🔒 АВТОМАТИЗАЦИЯ',
   'shell.manualOverride.title': 'Ручной перехват',
   'shell.manualOverride.body': 'Выбери действие активного героя — после него бой продолжит скрипт.',
+  'shell.firstOrder.title': 'ЗАПИШЕМ ЭТО КАК ПРИКАЗ',
+  'shell.firstOrder.body': 'Ты уже показал Лире, что делать. Подтверди правило: «Если враг жив -> атаковать». Дальше она продолжит сама.',
+  'shell.firstOrder.confirm': 'Записать приказ',
+  'shell.firstOrder.saved': 'Приказ записан. Скрипт продолжает бой.',
 
   'title.hero.archer.name': 'Лира',
   'title.hero.archer.line': 'точный фокус',
@@ -62,7 +66,7 @@ export const TEXTS = {
   'title.oneLiner': 'Пиши своей пати приказы боя, а потом смотри, как она побеждает за тебя.',
   'title.subline': 'Сначала проживи цену ручного боя. Потом преврати её в работающий скрипт.',
   'title.action.continue.label': 'Продолжить',
-  'title.action.continue.hint': 'Вернуться на карту мира и текущему ростеру.',
+  'title.action.continue.hint': 'Вернуться на карту мира и текущему отряду.',
   'title.action.new.label': 'Новая игра',
   'title.action.new.hint': 'Сбросить профиль и начать путь заново.',
   'title.action.sandbox.label': 'Тест-стенд',
@@ -348,6 +352,7 @@ export const TEXTS = {
   'ruleTemplate.priority.support': 'P1: саппорт',
   'ruleTemplate.rule.skillReady': 'Если приём готов -> использовать приём',
   'ruleTemplate.rule.attackPriority': 'Атаковать приоритетную цель',
+  'ruleTemplate.rule.firstOrderAttack': 'Если враг жив -> атаковать',
   'ruleTemplate.rule.skillWhenReadySuffix': 'по готовности',
 
   'editor.subject.skill': 'Приём',
@@ -462,7 +467,7 @@ export const TEXTS = {
 
   'editor.select.skillPlaceholder': '— приём —',
   'editor.priority.add': '+ Добавить P',
-  'editor.arbitration.v3': 'За один тик герой выполняет одно действие. Все карточки проверяются независимо, затем выбирается одно действие и показываются причины отклонения остальных.',
+  'editor.arbitration.v3': 'За один тик герой выполняет одно действие. Все карточки проверяются независимо, затем выбирается действие и показываются причины отклонения остальных.',
   'editor.arbitration.legacy': 'Старый формат: за тик срабатывает первая подходящая карточка в списке; цель уже выбрана приоритетами P1, P2...',
   'editor.compat.title': 'СТАРЫЙ ФОРМАТ',
   'editor.compat.v1.body': 'Старые правила со «Сменить цель» продолжают работать в прежнем порядке. Новый формат ниже не применяется автоматически.',
@@ -587,6 +592,12 @@ export const TEXTS = {
   'prep.lesson.automation.title': 'ПЕРВАЯ АВТОМАТИЗАЦИЯ',
   'prep.lesson.automation.body': 'Скрипты настраиваются в нижней вкладке «Скрипт». Открой её и собери первое правило.',
   'prep.lesson.openScript': 'Открыть Скрипт',
+  'prep.lesson.priority.title': 'КОГО БИТЬ ПЕРВЫМ',
+  'prep.lesson.priority.body': 'На этом уровне Лекарь держит Громилу в живых. Открой «Скрипт» и в приоритете P1 выбери класс «Лекарь».',
+  'prep.lesson.priority.confirm': 'Готово: Лекарь стоит выше Громилы. Запусти бой и посмотри, как Лира сначала бьёт его.',
+  'prep.lesson.heal.title': 'ПЕРВОЕ ЛЕЧЕНИЕ ПО ПРАВИЛУ',
+  'prep.lesson.heal.body': 'Выбери Фрею и добавь правило: если союзник ранен — использовать «Лечение».',
+  'prep.lesson.heal.confirm': 'Готово: Фрея будет лечить раненого союзника без ручного контроля.',
   'prep.lesson.step1.title': 'ШАГ 1',
   'prep.lesson.step1.body': 'Добавь правило. В блоке «если» выбери «Приём» и конкретный готовый приём.',
   'prep.lesson.addRule': 'Добавить правило',
@@ -655,7 +666,7 @@ export const TEXTS = {
   'workshop.requirement.available': 'Можно изучить сейчас за 1 очко умения',
   'workshop.requirement.needPoint': 'Нужно хотя бы 1 очко умения',
   'workshop.requirement.locked': 'Пока недоступно',
-  'workshop.roster.title': 'РОСТЕР',
+  'workshop.roster.title': 'ОТРЯД',
   'workshop.roster.noAction': 'Свободных очков умений или подходящих предметов нет.',
   'workshop.badge.quickEquipment': 'Есть быстрый предмет',
   'workshop.badge.skillStep': 'Есть шаг в умениях',
@@ -669,10 +680,10 @@ export const TEXTS = {
   'workshop.hero.actionsTitle': 'ДЕЙСТВИЯ В БОЮ',
   'workshop.hero.passiveEffectsTitle': 'ПАССИВНЫЕ ЭФФЕКТЫ',
   'workshop.hero.passiveEffectsEmpty': 'Пассивные эффекты появятся после изучения узлов дерева.',
-  'workshop.recruits.title': '+ ДОБАВИТЬ В РОСТЕР',
-  'workshop.recruits.body': 'Рекрут теперь добавляется прямо из ростера. После найма герой сразу появится слева и станет активным.',
-  'workshop.recruits.empty': 'Все доступные рекруты уже в ростере.',
-  'workshop.recruits.state': 'Добавить в ростер',
+  'workshop.recruits.title': '+ ДОБАВИТЬ В ОТРЯД',
+  'workshop.recruits.body': 'Новый герой добавляется прямо в отряд. После найма он сразу появится слева и станет активным.',
+  'workshop.recruits.empty': 'Все доступные герои уже в отряде.',
+  'workshop.recruits.state': 'Добавить в отряд',
   'workshop.recruits.hire': 'Нанять',
   'workshop.recruits.actionsTitle': 'СТАРТОВЫЕ ДЕЙСТВИЯ',
   'workshop.skills.title': 'УМЕНИЯ',
@@ -1011,15 +1022,15 @@ const TEXT_FORMATTERS = {
     `Последний ручной бой перед автоматизацией: ${hint} и почувствуй, какие решения хочется отдать скриптам. После победы откроется авто-режим.`,
   'hotkey.tooltip.firstBattle': ({
     basicAttack,
-    targetCycle,
-    firstSkill,
-    secondSkill,
+    targetCycle: _targetCycle,
+    firstSkill: _firstSkill,
+    secondSkill: _secondSkill,
   }: {
     basicAttack: string;
     targetCycle: string;
     firstSkill: string;
     secondSkill: string;
-  }) => `Нажми [${basicAttack}] для атаки. [${targetCycle}] — сменить цель, [${firstSkill}][${secondSkill}] — приёмы.`,
+  }) => `Нажми [${basicAttack}] для атаки. После первого удара запишем это действие как приказ.`,
   'hotkey.tooltip.healerTarget': ({
     targetCycle,
     targetClick,

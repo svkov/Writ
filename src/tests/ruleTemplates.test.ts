@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBasicAttackScript, createTemplateScript } from '../core/ruleTemplates';
+import { createBasicAttackScript, createFirstOrderAttackScript, createTemplateScript } from '../core/ruleTemplates';
 import { isPriorityScript } from '../core/scriptEngine';
 
 function idFactory() {
@@ -16,6 +16,26 @@ describe('rule templates', () => {
     expect(script.rules[0].action).toEqual({ type: 'attack', param: null });
     expect(script.rules[0].condition).toEqual({ subject: 'any_enemy', predicate: 'exists', param: null });
     expect(script.rules.some(rule => rule.action.type === 'use_skill')).toBe(false);
+  });
+
+  it('создаёт первый приказ как persisted v3 attack rule', () => {
+    const script = createFirstOrderAttackScript(idFactory());
+    expect(isPriorityScript(script)).toBe(true);
+    if (!isPriorityScript(script)) throw new Error('expected priority script');
+    expect(script.version).toBe(3);
+    expect(script.targetPriorities).toEqual([
+      expect.objectContaining({
+        label: 'P1: любой враг',
+        selector: { type: 'target_priority', value: 'any' },
+      }),
+    ]);
+    expect(script.rules).toEqual([
+      expect.objectContaining({
+        label: 'Если враг жив -> атаковать',
+        condition: { subject: 'any_enemy', predicate: 'exists', param: null },
+        action: { type: 'attack', param: null },
+      }),
+    ]);
   });
 
   it('создаёт стартовый шаблон первого правила', () => {

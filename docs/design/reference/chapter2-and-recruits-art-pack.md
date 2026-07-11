@@ -72,7 +72,7 @@ Success:
 ## Art notes
 
 - Зара (`charType: 'zara'`) — тонкий battle-caster с crimson-мантией, ember-посохом и ядовитой колбой в off-hand. Любые будущие предметы должны усиливать связку `staff + vial`, а не превращать её в melee-силуэт.
-- Кайос (`charType: 'kaios'`) — forward-leaning берсерк с широким тесаком и асимметричным leather/bandage силуэтом. Его образ должен оставаться про rush и самоподдержку, а не про тяжёлую броню.
+- Кайос (`charType: 'kaios'`) — forward-leaning берсерк с крупным двуручным топором и асимметричным leather/bandage силуэтом. Его образ должен оставаться про rush и самоподдержку, а не про тяжёлую броню.
 - Грим (`charType: 'grim'`) — summon/support silhouette в холодной фиолетовой палитре с костяным staff-top и soul-lantern. Визуалы summon/debuff не должны забивать его silhouette фронтовыми деталями.
 - Шаман болот (`charType: 'swamp_shaman'`) — зелёно-тростниковый баффер с тотемом; он обязан читаться отдельно от бордового `enemy_healer`.
 - Призыватель пещер (`charType: 'cave_summoner'`) — ritual-caster из rope/stone/crystal слоёв; cue = summon/control, а не generic mage.

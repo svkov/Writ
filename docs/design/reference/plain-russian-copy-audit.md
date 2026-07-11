@@ -3,7 +3,7 @@ priority: P1
 epic: core-loop-2
 tags: [ui, editor, gameplay, tech-debt]
 size: M
-status: ready
+status: done
 ---
 
 # plain-russian-copy-audit — вычитка игры на понятный русский язык
@@ -140,3 +140,23 @@ player-facing strings, а не новая архитектура.
   places, but `Герои` may be clearer for the Workshop left rail.
 - Whether to preserve `Рекруты` as a tab name or rename to `Найм героев` before
   RU external validation.
+
+## Исход
+
+Delivered in Sprint 78.
+
+- Fresh L1 hotkey copy no longer shows the full hero/skill/speed legend before
+  the player understands the first order.
+- Workshop roster-facing copy now uses `Отряд` / `новый герой` wording instead
+  of player-facing `Ростер`.
+- Editor arbitration note no longer exposes `v3` in visible copy.
+- New onboarding copy uses `приказ`, `приоритет`, `Лекарь`, `Громила`,
+  `Лечение`, `приём` and avoids raw ids on the onboarding path.
+
+Verification:
+
+- `hotkeys.test.ts` protects the new manual-lite first hint.
+- Targeted search was run for `Ростер`, `roster`, `v3`, `arbitration`, `skill`,
+  `скилл` and suspicious `лекар` forms; remaining matches are code/text ids,
+  test fixtures or explained Russian player labels.
+- `domain:text-copy-report` and `lint:texts` remain part of Sprint 78 gate.

@@ -151,6 +151,9 @@ src/
                         #   shared script editor controls + scriptLibrary
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
+    tutorialSpotlight.ts # shared guided overlay cutout: four dim rectangles around
+                         #   target, target remains bright/readable; used by
+                         #   first-order and prep automation lessons
   main.ts               # точка входа: инициализирует системы, запускает game loop
 ```
 
@@ -227,6 +230,17 @@ XP-пороги: `100 * level^1.5` (100 / 282 / 519 / …). XP за победу
 
 Спринт 27 добавил:
 - `firstAutoWinShown` в профиле — праздник первой авто-победы не повторяется и мигрирует старые сейвы в «уже видено»
+
+Спринт 78 добавил:
+- `firstOrderConfirmed`, `targetPriorityLessonSeen`, `reactiveHealLessonSeen` в
+  профиле — durable guided onboarding flags for `manual-lite -> first order ->
+  target priority -> reactive heal`. Старые сейвы с уже открытой автоматизацией
+  мигрируют эти шаги в seen, чтобы не входить в новый onboarding задним числом.
+- Первый приказ — настоящий `CharacterScript` из `ruleTemplates` и
+  `scriptLibrary`, не отдельное tutorial-only представление.
+- `firstAutoWin` больше не привязан к старому L4-only gate: L1 с ручным вводом
+  не празднуется, первая следующая story script-победа без ручного ввода может
+  показать праздник.
 
 Спринт 52 добавил:
 - `consecutiveLossesByLevel: Record<number, number>` в профиле — consecutive losses per level (Progression/Profile domain state). Инкрементируется при проигрыше на уровне (`recordLoss`), сбрасывается при победе на нём (`recordVictory`). Persistится в `automate_rpg_roster_v1`. При 2+ loss-streak `levelManager.handleDefeat` меняет `primaryLabel` на «В мастерскую» (даже без `nextWorkshopAction`), направляя к усилению, но не блокируя main path (decision-log 2026-06-25).
