@@ -27,6 +27,31 @@ dev-sprint и свернут в будущий graph/level boundary для но�
 отдавать tech-lead после короткого closeout/revalidate, а прогрессию героев и
 новую карту обсуждать как отдельные параллельные product/design tracks.
 
+### Sprint 67 — workshop-attention-badges
+
+**Статус:** done. Design-doc:
+[workshop-attention-badges](design/reference/workshop-attention-badges.md).
+
+- [x] Pure attention-state view-model/tests for skill-point counts and
+      compatible-equipment counts.
+- [x] Roster rail badges/counts per hero.
+- [x] Selected hero section badges for `Умения` and `Экипировка`.
+- [x] Badge counts update after spending/equipping.
+- [x] Post-battle final CTA/reason may say Workshop has actions, without
+      deep-linking to a recommended node/item.
+- [x] No auto-upgrade, no recommendation, no analyzer/script badge in MVP.
+- [x] Player-facing copy through text registry, no raw ids.
+
+#### Тест-кейсы Sprint 67
+
+- [x] Roster hero shows count for unspent очки навыков.
+- [x] Roster hero shows item count only for compatible items.
+- [x] Selected hero sections show attention badges for `Умения` and
+      `Экипировка`.
+- [x] Spending/equipping updates counts.
+- [x] UI does not auto-select or auto-recommend a specific node/item.
+- [x] Post-battle CTA can route to Workshop when there are actions.
+
 Post-merge owner follow-up 2026-06-28 по F-18/F-84/F-92 закрывается отдельным
 dev worktree: raw playtest saved, Chapter 1 hero depth parity, late Chapter 2
 density pass and Workshop/prep editor parity regression. Подробный closeout —
@@ -185,7 +210,7 @@ follow-up. Не добавлять задачи в текущий спринт �
 | [combat-target-feedback-and-priority-regression](design/reference/combat-target-feedback-and-priority-regression.md) | P1 | Reopen/follow-up: стабильный marker без двойного выделения и regression на Эйтана `Лекарь -> минимум HP`. |
 | [workshop-build-hub-followup](design/reference/workshop-build-hub-followup.md) | P2 | Мастерская как build hub остаётся важной, но `Скрипт`-gate/contract надо отделить от recruit/progression UI. |
 | [chapter2-balance-progression-pass](design/reference/chapter2-balance-progression-pass.md) | P2 | Глава 2 должна стать сложнее, но проходимой, с плавной кривой вместо провала напряжения; брать после trust/payoff или отдельным targeted pass. |
-| [hero-progression-depth](design/active/hero-progression-depth.md) | P2 | Ветки до глубины 5 и реальные билдовые решения; системный scope после архитектурного gate. |
+| [hero-progression-depth](design/reference/hero-progression-depth.md) | P2 | Закрыто в Sprint 72: depth-5 ветки и post-capstone Essence sink. |
 | [automation-first-onboarding-pivot](design/active/automation-first-onboarding-pivot.md) | P1 | Новый подтверждённый pivot: ручной старт стал слишком сложным, поэтому L1 переводит игрока от `manual-lite` к первому настоящему приказу/скрипту. |
 
 **Рекомендуемая резка после архитектора:** сначала P1 editor-contract + trust
@@ -213,8 +238,8 @@ progression/storage/script unlock scope.
 | 2 | Battle flow/readability | [battle-flow-readability-followup](design/reference/battle-flow-readability-followup.md) | `done` в Sprint 64 |
 | 3 | Post-battle reward slideshow | [post-battle-reward-slideshow](design/reference/post-battle-reward-slideshow.md) | `done` |
 | 4 | Manual control role after automation | [manual-control-role-after-automation](design/reference/manual-control-role-after-automation.md) | `done` в Sprint 65 |
-| 5 | Workshop attention badges | [workshop-attention-badges](design/active/workshop-attention-badges.md) | `ready` |
-| 6 | Hero progression depth | [hero-progression-depth](design/active/hero-progression-depth.md) | Sprint 68 catalog gate, Sprint 69 Lyra slice and Sprint 70 Chapter 2 data slice закрыты; active for Sprint 71/72 |
+| 5 | Workshop attention badges | [workshop-attention-badges](design/reference/workshop-attention-badges.md) | `done` |
+| 6 | Hero progression depth | [hero-progression-depth](design/reference/hero-progression-depth.md) | `done` in Sprint 72: depth-5 catalog/runtime and branch ascension sink |
 | 7 | Map branching/comeback routes | [map-branching-comeback-routes](design/reference/map-branching-comeback-routes.md) + [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md) | Sprint 73 and Sprint 74 follow-up delivered |
 
 #### Рекомендуемое количество спринтов
@@ -225,12 +250,12 @@ progression/storage/script unlock scope.
 | Core | 64 | `battle-flow-readability-followup`: flow/log split, stable flow panel, one marker, pause speed tutorial | закрыт; reference-контекст для battle readability/manual-control follow-ups |
 | Core | 65 | `manual-control-role-after-automation`: ручной перехват/проверка действия, учёт первой авто-победы | закрыт; reference-контекст для battle/manual follow-ups |
 | Core | 66 | `post-battle-reward-slideshow`: XP/trophy/summary slides and keyboard policy | можно параллельно с 63/64, если result flow files are isolated |
-| Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | после 63 и после 66 next-step contract; не параллелить с Workshop/editor work |
-| Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/active/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
+| Core | 67 | `workshop-attention-badges`: roster/section actionable counts and post-battle Workshop reason | закрыт; reference-контекст для Workshop/post-battle attention follow-ups |
+| Progression | 68 | Progression Catalog Sprint: exact node ids/costs/grants/copy/migration for all heroes, no code | закрыто в [hero-progression-depth](design/reference/hero-progression-depth.md#catalog-complete-gate--sprint-68) |
 | Progression | 69 | Progression architecture + one hero vertical slice | закрыто: schema/migration + Лира vertical slice; см. [completed-phases](completed-phases.md#sprint-69--progression-architecture--lyra-vertical-slice) |
-| Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | закрыто; reference data inside active hero-progression-depth |
-| Progression | 71 | Chapter 1 hero parity + balance polish | после 70 or parallel by hero only after schema stable |
-| Progression | 72 | Branch ascension/Essence sink | after depth-5 trees and balance anchors |
+| Progression | 70 | Chapter 2 heroes depth-5 data slice: Зара/Кайос/Грим | закрыто; reference data inside hero-progression-depth |
+| Progression | 71 | Chapter 1 hero parity + balance polish | закрыто post-merge follow-up 2026-06-28 |
+| Progression | 72 | Branch ascension/Essence sink | закрыто; Progression/Profile branch ascension state and Workshop sink |
 | Map | 73 | Map graph architecture + one optional branch vertical slice | закрыто; reference-контекст для Sprint 74 |
 | Map | 74 | [Side-route content, comeback hints and no-grind regression](design/reference/map-side-route-content-comeback-regression.md) | закрыто; reference-контекст для future map/content tuning |
 
@@ -239,12 +264,12 @@ progression/map development sprints + 1 no-code progression catalog sprint. Ка
 сокращается за счёт параллельной продуктовой проработки progression/map во
 время core-loop dev, но кодовые worktrees должны быть разделены.
 
-### Analytics/balance insight package — после текущего progression track
+### Analytics/balance insight package — после закрытого progression track
 
 **Статус:** architect gate пройден 2026-06-28, dev-ready после явного решения
-пользователя стартовать этот пакет. Не смешивать с Sprint 71/72
-`hero-progression-depth`: телеметрия читает progression facts, но не меняет
-деревья, баланс или сохранения.
+пользователя стартовать этот пакет. Не запускать из Sprint 72 closeout:
+телеметрия читает progression facts, но не меняет деревья, баланс или
+сохранения.
 
 **Цель пакета:** связать качественный сигнал игрока с реальными сессионными
 данными. Пример: пользователь говорит "во второй части враги недостаточно
@@ -254,9 +279,9 @@ regression anchors.
 
 | Track | Спринт | Scope | Можно параллелить |
 |-------|--------|-------|-------------------|
-| Analytics | 75 | [battle-telemetry-ledger](design/active/battle-telemetry-ledger.md): `BattleSummary -> battle_completed`, compact progression/script snapshots, receiver accepts typed facts | после event schema fixed можно прототипировать server validation отдельно от client payload tests |
-| Analytics | 76 | `battle-telemetry-ledger` storage/report slice: SQLite ingest or direct store, `server/battle-report.mjs`, Chapter/level metrics | не параллелить с Sprint 75 result-flow wiring до стабильного payload contract |
-| Analytics | 77 | [agent-balance-review-loop](design/active/agent-balance-review-loop.md): canonical report workflow, interpretation rules, balance-pass integration and agent handoff template | docs/report formatting can parallelize after telemetry store schema lands |
+| Analytics | 75 | [battle-telemetry-ledger](design/reference/battle-telemetry-ledger.md): `BattleSummary -> battle_completed`, compact progression/script snapshots, receiver accepts typed facts | закрыто; capture contract/reference for Sprint 76 |
+| Analytics | 76 | [battle-telemetry-ledger](design/reference/battle-telemetry-ledger.md) storage/report slice: direct NDJSON report, `server/battle-report.mjs`, Chapter/level metrics | закрыто; report contract/reference for Sprint 77 |
+| Analytics | 77 | [agent-balance-review-loop](design/reference/agent-balance-review-loop.md): canonical report workflow, interpretation rules, balance-pass integration and agent handoff template | закрыто; balance claims now use report-backed agent handoff |
 
 **Порядок:** 75 before 76 before 77. Сначала факты, потом queryable store,
 потом агентный процесс. Не начинать balance number changes inside this package:
@@ -290,19 +315,26 @@ numeric fixes remain separate balance/content sprints driven by the reports.
 - `manual-control-role-after-automation` закрыт в Sprint 65: scripts остаются
   default после unlock, ручной перехват работает через паузу на одно действие,
   first-auto-win не засчитывает бои с manual input.
-  `workshop-attention-badges` прошёл PM/architect gate after explicit MVP
-  choices and is `ready`.
-- `hero-progression-depth` прошёл catalog-complete gate in Sprint 68, Sprint
-  69 architecture + Лира vertical slice and Sprint 70 Зара/Кайос/Грим data
-  slice. It remains active for Sprint 71 Chapter 1 parity/balance and Sprint 72
-  branch ascension. Manual/product risk remains in numeric balance and
-  subjective branch attractiveness, not in missing architecture/catalog.
+  `workshop-attention-badges` закрыт в Sprint 67: Workshop показывает
+  neutral attention counts без deep-link recommendation.
+- `hero-progression-depth` закрыт в Sprint 72: Sprint 68 catalog-complete,
+  Sprint 69 architecture + Лира vertical slice, Sprint 70 Зара/Кайос/Грим data
+  slice, Sprint 71 post-merge Chapter 1 parity and Sprint 72 branch ascension
+  sink. Manual/product risk remains in subjective branch attractiveness and
+  future runtime tuning, not in missing architecture/catalog.
 - `map-branching-comeback-routes` delivered Sprint 73 graph/catalog split + one
   optional branch vertical slice. Sprint 74 delivered
   [map-side-route-content-comeback-regression](design/reference/map-side-route-content-comeback-regression.md):
   one more Chapter 2 side route, clearer comeback hints and no-grind
   regression. Runtime progression rewards from side routes remain blocked until
   the progression catalog/runtime gate is merged.
+- `battle-telemetry-ledger` closed in Sprint 75/76: completed battles now emit
+  compact `battle_completed` facts from `BattleSummary` plus owner snapshots,
+  and `server/battle-report.mjs` is the canonical read-only report over the
+  append-only NDJSON store.
+- `agent-balance-review-loop` closed in Sprint 77: balance questions now use the
+  report-backed `agent-workflow` template and route recommendations to
+  `balance-pass` or targeted chapter docs instead of autonomous number edits.
 
 ### Ворота после Core loop 2.0
 

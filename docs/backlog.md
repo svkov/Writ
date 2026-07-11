@@ -82,7 +82,7 @@
 | Глава 3 + сквозной баланс | [chapter-3](design/backlog/chapter-3.md) · [balance-pass](design/backlog/balance-pass.md) |
 | Боевой джус и лицо меты | [combat-juice](design/backlog/combat-juice.md) · [meta-map-visuals](design/backlog/meta-map-visuals.md) · [art-direction](design/backlog/art-direction.md) |
 | Экспедиции (XL, мета-драйвер) | [expeditions](design/backlog/expeditions.md) |
-| Глубина прогрессии | [hero-progression-depth](design/active/hero-progression-depth.md) — PM/architect handoff после PT 2026-06-27 |
+| Глубина прогрессии | [hero-progression-depth](design/reference/hero-progression-depth.md) — закрыто в Sprint 72 |
 | QoL / инфра | [advanced-sandbox](design/backlog/advanced-sandbox.md) · [character-art-pass](design/backlog/character-art-pass.md) · [build-code-splitting](design/backlog/build-code-splitting.md) · [endless-mode-progression](design/backlog/endless-mode-progression.md) |
 | Архитектурные границы | [layered-domain-boundaries](design/backlog/layered-domain-boundaries.md) |
 
@@ -142,7 +142,7 @@
 ## Прогрессия
 
 - **Ветки прокачки до глубины 5** — достроить деревья всех героев до реальных билдовых выборов; пассивные атрибутные эффекты показывать как атрибуты без лишних названий
-  → [design/active/hero-progression-depth.md](design/active/hero-progression-depth.md)
+  → [design/reference/hero-progression-depth.md](design/reference/hero-progression-depth.md)
 - **Приятный инвентарь и экипировка** — карточки предметов, фильтры, иконки, owner badge и сравнение статов
   → [design/backlog/inventory-ui-redesign.md](design/backlog/inventory-ui-redesign.md)
 - **Мастерская 2.0** — персонаж на экране, графичное дерево навыков, окно призывов/гача-рекрутов, глоссарий врагов
@@ -155,14 +155,14 @@
 
 - **Battle/progression telemetry ledger** — реальные завершённые бои и
   прогрессию сохранять как queryable facts для агентной проверки баланса:
-  `BattleSummary -> battle_completed`, progression/script snapshots, затем
-  SQLite/report layer
-  → [design/active/battle-telemetry-ledger.md](design/active/battle-telemetry-ledger.md)
+  `BattleSummary -> battle_completed`, progression/script snapshots and direct
+  NDJSON report layer
+  → [design/reference/battle-telemetry-ledger.md](design/reference/battle-telemetry-ledger.md)
 - **Agent balance review loop** — канонический процесс "claim -> report ->
   recommendation -> regression anchor" для вопросов вроде "Глава 2 слишком
   лёгкая"; агент предлагает scoped fix, но не правит числа без отдельного
   dev-среза
-  → [design/active/agent-balance-review-loop.md](design/active/agent-balance-review-loop.md)
+  → [design/reference/agent-balance-review-loop.md](design/reference/agent-balance-review-loop.md)
 - **Сквозной баланс Глав 1–3** — sandbox как инструмент метрик, проход по кривой, регресс-якоря на seed, мелкий UX-полиш + **debug-API `window.__gameDebug` для агентной проверки решаемости/достижимости** (раздел E)
   → [design/backlog/balance-pass.md](design/backlog/balance-pass.md)
 - **Регресс-сеть прохода Главы 1 (e2e)** `P2` `dx` — отгружено в спринте 26: e2e расширен от навигации до сквозного прохода Гл.1; без скриншот-диффов

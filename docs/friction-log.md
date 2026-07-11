@@ -20,6 +20,10 @@ Append-only журнал проблем, с которыми сталкиваю�
 
 ---
 
+## 2026-06-30 · Спринт 76
+
+- **[test-flaky]** полный `npm run test:e2e -- --workers=1` на fresh Vite прошёл 144/145, но один раз упал `src/tests/e2e/sprint21.spec.ts:61` с `page.evaluate: Execution context was destroyed, most likely because of a navigation` при программном переходе WorldMap → Workshop. Изолированный rerun того же теста и весь `sprint21.spec.ts` прошли без правок · воспроизв.: раз · где: `src/tests/e2e/sprint21.spec.ts:70`, `npm run test:e2e -- --workers=1` · проверено: да · статус: open · действие: не чинить в Sprint 76 report slice; если повторится, стабилизировать helper opening flow вместо добавления retries.
+
 ## 2026-06-28 · Спринт 64
 
 - **[test-flaky]** полный `npm run test:e2e` нестабилен как единый gate в текущей среде: при ручном fresh Vite (`pkill -f vite` → `npm run dev` → `npm run test:e2e`) dev-server получил SIGTERM во время прогона, после чего пачка тестов падала `ERR_CONNECTION_REFUSED`; при Playwright-managed webServer сервер держался дольше, но full-suite всё равно завершился 96/135 PASS с 39 failures в старых arena-prep/post-battle/manual/editor flow сценариях. Релевантный Sprint 64 grep-срез `Combat log|Debug indicators|Sprint 49|Sprint 53|target priority|Sprint 56 text copy` проходит 19/19 PASS в Playwright-managed режиме · воспроизв.: два полных прогона в Sprint 64 worktree · где: `npm run test:e2e`, `playwright.config.ts` webServer/reuseExistingServer and long cross-flow suite · проверено: да · статус: open · действие: не чинить в battle-flow спринте; нужен отдельный DX follow-up по стабильному full-suite режиму и/или разбиению long cross-flow tests.

@@ -101,6 +101,25 @@ reward pipeline или общего UI contract требует architect gate.
 
 Спринт закрыт, когда все его задачи `[x]` **и** все тест-кейсы спринта пройдены. Тогда: пометить спринт «Завершённый», обновить `completed-phases.md`, сделать текущим следующий по роадмапу (только с явного разрешения пользователя).
 
+### Handoff на ручное тестирование
+
+Когда агент или тимлид сообщает пользователю “готово, можно проверять”,
+обязательны оба локальных сервиса из того же worktree, который отдаётся на
+проверку:
+
+```bash
+pkill -f vite
+npm run dev
+node server/receiver.mjs
+```
+
+`npm run dev` держит игру на `http://localhost:5173/` или следующем свободном
+порту. `node server/receiver.mjs` держит telemetry receiver на
+`http://127.0.0.1:4001/` и пишет события в `server/data/events.ndjson`. В
+финальном handoff обязательно указать URL игры, receiver URL и путь к
+`events.ndjson`, чтобы следующая PM-сессия могла создать telemetry-session
+playtest без ручного восстановления контекста.
+
 ### Гигиена active-sprint.md
 
 `active-sprint.md` — рабочий стол: в нём живут только **шапка → один текущий спринт → Roadmap**. Завершённые спринты в нём не копятся.
@@ -117,6 +136,16 @@ reward pipeline или общего UI contract требует architect gate.
 
 **Приём.** Сырой отчёт сохраняется лослесс в [`docs/playtests/`](playtests/) как `YYYY-MM-DD-<кто>.md` (в шапке — **персона** тестера: целевая ниша/случайный, новичок/опытный). Из него агент извлекает пункты в `feedback-log.md`: один пункт = одна строка с полями влияние-на-петлю / **ступень воронки** / область / суть / источник / куда. Ступень (`вход`/`→редактор`/`→авто-победа`/`→конец Гл.1`/`вне воронки`) стыкует качественный фидбек с количественной [`analytics-funnel`](design/reference/analytics-funnel.md).
 
+**Telemetry-session.** Если сессия проходила с включённым receiver, сохранить
+отдельный отчёт по шаблону
+[`docs/playtests/template-telemetry-session.md`](playtests/template-telemetry-session.md)
+как `YYYY-MM-DD-<кто>-telemetry.md`. Такой отчёт фиксирует source file,
+session id/time window, команды `server/battle-report.mjs`, battle timeline,
+report rows, data-quality notes and PM routing. Не вставлять полный raw
+`events.ndjson`, `ipHash` or individual identity-like data. Выводы из
+телеметрии маршрутизируются в `feedback-log.md` or balance design-docs only
+после явного ограничения выборки (`low_sample`, cohort, duplicate/skipped).
+
 **Медиа-фидбек из Telegram.** Если пользователь приносит текст + скриншоты + видео, сначала восстановить сырой сигнал, а не сразу интерпретировать. Для видео извлечь аудио, сделать расшифровку (`whisper-cli`/аналог) и storyboard кадров (`ffmpeg`), затем сохранить в playtest report ключевые реплики как `Расшифровка видео:` и контекст кадров. Для скриншотов сохранить, на какую UI-деталь указывает игрок. В `feedback-log.md` переносить уже нормализованный сигнал. Важно отличать engine bug от UX-багов: если игрок неправильно настроил валидное на вид правило и решил, что навык сломан, это сигнал про диагностику/онбординг редактора.
 
 **Дубли не плодить — копить сигнал.** Та же проблема из нового отчёта не создаёт новую строку, а **добавляет ссылку в «Источник»** существующего пункта. Повторяемость — это сила сигнала.
@@ -124,6 +153,38 @@ reward pipeline или общего UI contract требует architect gate.
 **Линза приоритета — core-петля**, не громкость находки: *ручное утомляет → редактор → скрипт работает → хочу лучше*; мета: *упёрся в потолок → улучшил систему → прошёл*. Шкала: 🔴 блокирует (петля не запускается) · 🟡 трение (работает, но дороже) · ⚪ полиш. **Повторяемость усиливает приоритет:** в пределах одного уровня влияния пункт из нескольких отчётов идёт выше разового.
 
 **Статусы:** open → в доке (`<link>`) → отгружено → **проверено** / отклонено. Ключевое: 🔴/🟡 не закрывается «вслепую» — после фикса он подтверждается **повторным плейтестом** (замыкание Исхода). Не подтвердилось → возвращается в open с заметкой. Только `проверено`/`отклонено` уезжают из «Открытых» в «Обработано».
+
+---
+
+## Agent Balance Review Loop
+
+Если пользователь приносит balance-claim вроде «Глава 2 слишком лёгкая» или
+«после набора всей команды враги не давят», агент не отвечает по ощущениям и не
+читает raw NDJSON руками. Стандартный маршрут:
+
+1. Переформулировать claim в проверяемый вопрос: глава/уровень/кохорта/период.
+2. Запустить canonical report, например:
+
+   ```bash
+   node server/battle-report.mjs --chapter 2
+   node server/battle-report.mjs --level 8 --cohort full-roster --json
+   ```
+
+3. Сверить aggregate rows: `attempts`, `winRate`, `medianDurationSec`,
+   `medianPartyHpPct`, `manualInputRate`, `autoWinRate`, `retryRate`, `notes`.
+4. Применить правила из
+   [`agent-balance-review-loop`](design/reference/agent-balance-review-loop.md):
+   `too_easy` → targeted level/content follow-up, `wall` → counter-tool /
+   unlock / readability review, `low_sample` → dogfood/playtest, `skip_noise`
+   → rerun or caveat.
+5. Вернуть handoff в шаблоне из reference-дока: вопрос, отчёт, данные,
+   интерпретация, владелец, рекомендация, regression anchor, ручная проверка,
+   маршрут и ограничения.
+
+Жёсткие границы: не публиковать индивидуальные timelines, raw feedback text or
+raw NDJSON snippets; не менять числа баланса без отдельного accepted sprint;
+сначала маршрутизировать follow-up в
+[`balance-pass`](design/backlog/balance-pass.md) или targeted chapter design-doc.
 
 ---
 

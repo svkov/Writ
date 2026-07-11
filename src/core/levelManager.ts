@@ -21,6 +21,8 @@ import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import type { ReplayData } from './replayRecorder';
 import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
+import { buildBattleCompletedPayload } from '../analytics/battleTelemetry';
+import { analyticsTracker } from '../analytics/track';
 import {
   applyPostBattleRewardPlan,
   buildPostBattleRewardPlan,
@@ -32,7 +34,7 @@ import {
   type RewardSummaryViewModel,
 } from './postBattleRewards';
 import { shouldCelebrateFirstAutoWin } from './firstAutoWin';
-import { buildBattleSummaryFromRuntime } from './battleSummary';
+import { buildBattleSummaryFromRuntime, type BattleSummary } from './battleSummary';
 import {
   buildEncounterViewModel,
   buildEnemyViewModel,
@@ -40,6 +42,7 @@ import {
   type EnemyViewModel,
 } from './enemyViewModel';
 import { text, textf } from '../content/texts';
+import { scriptLibrary } from './scriptLibrary';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -1457,6 +1460,7 @@ class LevelManager {
       resultLabel: text('level.resultLabel.victory'),
       replayAvailable: replayRecorder.isRecording(),
     });
+    this.emitBattleCompletedTelemetry(summary);
     const def = LEVELS.find(l => l.id === levelId)!;
 
     if (this.sandboxMode) {
@@ -1511,7 +1515,8 @@ class LevelManager {
 
     replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
     const completedObjectives = rewardPlan.objectives.filter(objective => objective.status === 'completed').length;
-    const nextWorkshopAction = roster.getNextWorkshopActionable();
+    const workshopAttention = roster.getWorkshopAttentionState();
+    const hasWorkshopActions = workshopAttention.totalCount > 0;
     const comebackTargetNode = this.currentNodeId
       ? worldMap.getComebackTargetFor(this.currentNodeId)
       : null;
@@ -1525,7 +1530,7 @@ class LevelManager {
       ? textf('level.nextBattle.description', { name: nextMainPathNode.name })
       : text('level.nextBattle.noUpgrade');
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
-      primaryLabel: nextWorkshopAction ? text('level.primary.workshop') : text('result.primary.nextBattle'),
+      primaryLabel: hasWorkshopActions ? text('level.primary.workshop') : text('result.primary.nextBattle'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
         textf('level.objectives.completed', {
@@ -1540,15 +1545,17 @@ class LevelManager {
         ...(routeMetadata ? [textf('level.sideRoute.rewardLink', { reward: routeMetadata.rewardLink.label })] : []),
         ...(comebackTargetNode ? [textf('level.sideRoute.returnHint', { name: comebackTargetNode.name })] : []),
       ],
-      nextStep: nextWorkshopAction
+      nextStep: hasWorkshopActions
         ? {
           label: text('level.summary.fastUpgrade'),
           description: nextMainPathNode
-            ? textf('level.nextWorkshop.description', {
-              action: nextWorkshopAction.description,
+            ? textf('level.nextWorkshop.attentionDescription', {
+              count: workshopAttention.totalCount,
               battle: nextMainPathNode.name,
             })
-            : nextWorkshopAction.description,
+            : textf('level.nextWorkshop.attentionDescriptionNoBattle', {
+              count: workshopAttention.totalCount,
+            }),
         }
         : {
           label: nextMainPathNode
@@ -1567,15 +1574,12 @@ class LevelManager {
     });
     const pickedItem = (await this.callbacks?.onShowPostBattle?.({
       viewModel: rewardViewModel,
-      onPrimary: nextWorkshopAction
+      onPrimary: hasWorkshopActions
         ? async ({ lootChoice }) => {
           if (lootChoice) {
             roster.addItem(lootChoice);
           }
-          await this.callbacks?.onOpenWorkshop?.({
-            initialCharId: nextWorkshopAction.charId,
-            initialSection: nextWorkshopAction.section,
-          });
+          await this.callbacks?.onOpenWorkshop?.();
         }
         : undefined,
       onReplay: async () => {
@@ -1620,6 +1624,7 @@ class LevelManager {
       resultLabel,
       replayAvailable: replayRecorder.isRecording(),
     });
+    this.emitBattleCompletedTelemetry(summary);
 
     if (this.sandboxMode) {
       if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
@@ -1670,17 +1675,18 @@ class LevelManager {
       lootCandidates: [],
     });
     const rewardResult: RewardApplicationResult = applyPostBattleRewardPlan(rewardPlan, this.createRewardApplicationAdapter());
-    // Sprint 52.2 (F-53/F-32): при 2+ consecutive losses на уровне primary CTA —
-    // «В мастерскую», даже без nextWorkshopAction. Направляет к усилению, но не блокирует
-    // main path (decision-log 2026-06-22 «Chapter 1 main path is linear»).
+    // Sprint 52.2 (F-53/F-32): при 2+ consecutive losses показываем подсказку
+    // про усиление. Sprint 67 уточняет CTA: открывать Мастерскую можно только
+    // когда в ней реально есть attention actions, иначе primary остаётся retry.
     const consecutiveLosses = roster.getConsecutiveLosses(this.currentLevel);
     const suggestWorkshopOnLossStreak = consecutiveLosses >= 2;
-    const nextWorkshopAction = suggestWorkshopOnLossStreak ? roster.getNextWorkshopActionable() : null;
+    const workshopAttention = roster.getWorkshopAttentionState();
+    const hasWorkshopActions = suggestWorkshopOnLossStreak && workshopAttention.totalCount > 0;
     const comebackCandidate = this.currentNodeId
       ? worldMap.getComebackCandidatesFor(this.currentNodeId)[0] ?? null
       : null;
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
-      primaryLabel: suggestWorkshopOnLossStreak ? text('level.primary.workshop') : text('level.primary.retry'),
+      primaryLabel: hasWorkshopActions ? text('level.primary.workshop') : text('level.primary.retry'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
         ...(def?.defeatHint ? [textf('level.defeat.hint', { hint: def.defeatHint })] : []),
@@ -1689,9 +1695,11 @@ class LevelManager {
       ],
       ...(suggestWorkshopOnLossStreak ? {
         nextStep: {
-          label: nextWorkshopAction ? text('level.summary.fastUpgrade') : text('level.defeat.upgradeLabel'),
-          description: nextWorkshopAction
-            ? nextWorkshopAction.description
+          label: hasWorkshopActions ? text('level.summary.fastUpgrade') : text('level.defeat.upgradeLabel'),
+          description: hasWorkshopActions
+            ? textf('level.nextWorkshop.attentionDescriptionNoBattle', {
+              count: workshopAttention.totalCount,
+            })
             : text('level.defeat.workshopHint'),
         },
       } : comebackCandidate ? {
@@ -1703,15 +1711,12 @@ class LevelManager {
     });
     await this.callbacks?.onShowPostBattle?.({
       viewModel: rewardViewModel,
-      onPrimary: nextWorkshopAction
+      onPrimary: hasWorkshopActions
         ? async ({ lootChoice }) => {
           if (lootChoice) {
             roster.addItem(lootChoice);
           }
-          await this.callbacks?.onOpenWorkshop?.({
-            initialCharId: nextWorkshopAction.charId,
-            initialSection: nextWorkshopAction.section,
-          });
+          await this.callbacks?.onOpenWorkshop?.();
         }
         : undefined,
       onReplay: async () => {
@@ -1748,6 +1753,19 @@ class LevelManager {
     return this.heroIds
       .map(entityId => this.heroCharMap.get(entityId))
       .filter((charId): charId is string => Boolean(charId));
+  }
+
+  private emitBattleCompletedTelemetry(summary: BattleSummary) {
+    try {
+      const participantCharIds = this.getParticipantCharIds();
+      const payload = buildBattleCompletedPayload(summary, {
+        partySnapshot: roster.getPartyTelemetrySnapshot(participantCharIds),
+        scriptSnapshot: scriptLibrary.getScriptTelemetrySnapshot(participantCharIds),
+      });
+      void analyticsTracker.trackBattleCompleted(payload).catch(() => {});
+    } catch {
+      // Telemetry is observational and must never block result/reward flow.
+    }
   }
 
   private createRewardApplicationAdapter(): RewardApplicationAdapter {

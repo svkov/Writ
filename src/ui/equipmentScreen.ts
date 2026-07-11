@@ -2,8 +2,6 @@ import { CHARACTER_DEFS, roster, type OwnedItemContext } from '../core/roster';
 import {
   EquipmentItem,
   EquipmentSlot,
-  findBestObviousEquipmentUpgrade,
-  getEquipmentItem,
   getItemStatSummary,
 } from '../core/equipment';
 import { text, textf } from '../content/texts';
@@ -118,33 +116,6 @@ function sortContexts(left: OwnedItemContext, right: OwnedItemContext): number {
   if (rarityDelta !== 0) return rarityDelta;
 
   return left.item.name.localeCompare(right.item.name, 'ru');
-}
-
-interface EquipmentUpgradeHint {
-  slot: EquipmentSlot;
-  itemId: string;
-  itemName: string;
-}
-
-export function getCharacterEquipmentUpgradeHint(charId: string): EquipmentUpgradeHint | null {
-  const state = roster.getState(charId);
-  if (!state) return null;
-
-  const contexts = roster.getOwnedItemsForCharacter(charId).sort(sortContexts);
-  for (const slot of SLOT_ORDER) {
-    const currentItem = getEquipmentItem(state.equipment[slot]);
-    const candidates = contexts
-      .filter((context) => context.item.slot === slot && context.canEquip && !context.isEquippedByChar)
-      .map((context) => context.item);
-    const bestUpgrade = findBestObviousEquipmentUpgrade(currentItem, candidates);
-    if (!bestUpgrade) continue;
-    return {
-      slot,
-      itemId: bestUpgrade.id,
-      itemName: bestUpgrade.name,
-    };
-  }
-  return null;
 }
 
 export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElement {

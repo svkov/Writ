@@ -103,4 +103,41 @@ describe('ScriptLibrary', () => {
     expect(library.getActiveRules('archer').version).toBe(3);
     expect(persisted.archer.presets[0].script.version).toBe(3);
   });
+
+  it('строит compact telemetry snapshot без raw rule labels, ids и preset names', () => {
+    const library = new ScriptLibrary(new MemoryStorage());
+    const script = createParallelScript(
+      [{ id: 'priority-raw-id', enabled: true, selector: { type: 'enemy_name', value: 'Лекарь' } }],
+      [{
+        id: 'rule-raw-id',
+        label: 'Срочно лечить героя',
+        enabled: true,
+        condition: { subject: 'ally', predicate: 'hp_below', param: { type: 'percentage', value: 45 } },
+        action: { type: 'use_skill', param: { type: 'skill_id', value: 'heal_ally' } },
+      }],
+    );
+
+    library.ensureCharacter('healer', script);
+    const copy = library.duplicateActive('healer', 'Пресет с видимым названием');
+    expect(copy).not.toBeNull();
+    const snapshot = library.getScriptTelemetrySnapshot(['healer']);
+
+    expect(snapshot.characters[0]).toMatchObject({
+      charId: 'healer',
+      version: 3,
+      ruleCount: 1,
+      enabledRuleCount: 1,
+      targetPriorityCount: 1,
+      enabledTargetPriorityCount: 1,
+      conditionFeatureCounts: { 'ally.hp_below.percentage': 1 },
+      actionFeatureCounts: { 'use_skill.skill_id': 1 },
+    });
+    const serialized = JSON.stringify(snapshot);
+    expect(serialized).not.toContain('rule-raw-id');
+    expect(serialized).not.toContain('priority-raw-id');
+    expect(serialized).not.toContain('Срочно лечить героя');
+    expect(serialized).not.toContain('Пресет с видимым названием');
+    expect(serialized).not.toContain('Лекарь');
+    expect(serialized).not.toContain('heal_ally');
+  });
 });

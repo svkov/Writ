@@ -656,7 +656,7 @@ export const TEXTS = {
   'workshop.requirement.needPoint': 'Нужно хотя бы 1 очко умения',
   'workshop.requirement.locked': 'Пока недоступно',
   'workshop.roster.title': 'РОСТЕР',
-  'workshop.roster.noAction': 'Свободных очков умений или очевидных предметов нет.',
+  'workshop.roster.noAction': 'Свободных очков умений или подходящих предметов нет.',
   'workshop.badge.quickEquipment': 'Есть быстрый предмет',
   'workshop.badge.skillStep': 'Есть шаг в умениях',
   'workshop.addRecruit.title': '+ Добавить',
@@ -676,12 +676,18 @@ export const TEXTS = {
   'workshop.recruits.hire': 'Нанять',
   'workshop.recruits.actionsTitle': 'СТАРТОВЫЕ ДЕЙСТВИЯ',
   'workshop.skills.title': 'УМЕНИЯ',
-  'workshop.skills.body': 'Выбери узел слева, чтобы увидеть пользу. Рекомендуемый узел отмечен как совет; любой доступный узел изучается за очко умения.',
+  'workshop.skills.body': 'Выбери узел слева, чтобы увидеть пользу. Любой доступный узел изучается за очко умения.',
   'workshop.skillState.learned': 'Изучено',
   'workshop.skillState.available': 'Можно изучить',
   'workshop.skillState.locked': 'Пока заблокировано',
   'workshop.skillAction.learned': 'Узел уже изучен',
   'workshop.skillAction.learn': 'Изучить узел',
+  'workshop.ascension.title': 'Возвышение ветки',
+  'workshop.ascension.locked': 'Откроется после узла глубины 5 в этой ветке.',
+  'workshop.ascension.maxed': 'Достигнут максимум Возвышения для этой ветки.',
+  'workshop.ascension.action': 'Возвысить ветку',
+  'workshop.ascension.needEssence': 'Недостаточно Эссенции',
+  'workshop.ascension.maxedAction': 'Максимум достигнут',
   'workshop.script.title': 'СКРИПТ ГЕРОЯ',
   'workshop.script.body': 'Правки сохраняются в тот же активный пресет, который используется на подготовке к бою.',
   'workshop.script.lockedBadge': 'позже',
@@ -744,7 +750,7 @@ export const TEXTS = {
   'level.nextBattle.noUpgrade': 'Новых обязательных апгрейдов нет: возвращайся на карту и выбирай доступный основной бой.',
   'level.primary.workshop': 'В мастерскую',
   'level.primary.retry': 'Попробовать снова',
-  'level.summary.fastUpgrade': 'Быстрый апгрейд готов',
+  'level.summary.fastUpgrade': 'В Мастерской есть действия',
   'level.summary.canContinue': 'Можно идти дальше',
   'level.celebration.autoWin.title': 'Ты автоматизировал бой!',
   'level.celebration.autoWin.body': 'Пати победила по твоему скрипту, без единого ручного действия.',
@@ -1108,6 +1114,10 @@ const TEXT_FORMATTERS = {
     `Задачи выполнены: ${completed}/${total}`,
   'level.nextWorkshop.description': ({ action, battle }: { action: string; battle: string }) =>
     `${action} Затем возвращайся к бою «${battle}».`,
+  'level.nextWorkshop.attentionDescription': ({ count, battle }: { count: number; battle: string }) =>
+    `В Мастерской доступно действий: ${count}. Выбери усиление сам, затем возвращайся к бою «${battle}».`,
+  'level.nextWorkshop.attentionDescriptionNoBattle': ({ count }: { count: number }) =>
+    `В Мастерской доступно действий: ${count}. Выбери усиление сам, без обязательного маршрута.`,
   'level.nextBattle.label': ({ name }: { name: string }) => `Следующий бой: ${name}`,
   'level.comeback.label': ({ name }: { name: string }) => `Боковой маршрут: ${name}`,
   'level.comeback.description': ({ name, reward }: { name: string; reward: string }) =>
@@ -1134,6 +1144,12 @@ const TEXT_FORMATTERS = {
   'workshop.essence': ({ amount }: { amount: number }) => `Эссенция: ${amount}`,
   'workshop.requirement.prereq': ({ name }: { name: string }) => `Сначала открой ${name}`,
   'workshop.roster.nextStep': ({ label }: { label: string }) => `Подсвечен следующий шаг: ${label}.`,
+  'workshop.attention.summary': ({ count }: { count: number }) =>
+    `Доступно действий в Мастерской: ${count}. Выбери героя и раздел сам.`,
+  'workshop.attention.skillBadge': ({ count }: { count: number }) => `Умения ${count}`,
+  'workshop.attention.equipmentBadge': ({ count }: { count: number }) => `Экип. ${count}`,
+  'workshop.attention.sectionLabel': ({ label, count }: { label: string; count: number }) =>
+    `${label} · ${count}`,
   'workshop.level': ({ level }: { level: number }) => `ур. ${level}`,
   'workshop.skillPointsBadge': ({ count }: { count: number }) => `✦ ${count} оч. умения`,
   'workshop.recruitAvailable': ({ name, cost }: { name: string; cost: number }) =>
@@ -1149,6 +1165,10 @@ const TEXT_FORMATTERS = {
   }) => `${classLabel} · ур. ${level} · ${passiveName}`,
   'workshop.quickPath': ({ label }: { label: string }) => `Следующий шаг: ${label}`,
   'workshop.skillPointsAvailable': ({ count }: { count: number }) => `✦ Доступно очков умения: ${count}`,
+  'workshop.skillDepth': ({ depth }: { depth: number }) => `глубина ${depth}`,
+  'workshop.skillCost': ({ count }: { count: number }) => `${count} оч. умения`,
+  'workshop.ascension.step': ({ step, max }: { step: number; max: number }) => `Шаг ${step}/${max}`,
+  'workshop.ascension.cost': ({ cost }: { cost: number }) => `Цена: ${cost} эсс.`,
   'workshop.roleBody': ({ classLabel, quote }: { classLabel: string; quote: string }) => `${classLabel}: ${quote}`,
   'workshop.recruitCost': ({ cost }: { cost: number }) => `${cost} эсс.`,
   'heroAction.basicAttack.description': ({

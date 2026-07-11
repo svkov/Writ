@@ -18,6 +18,6 @@ status: active
 
 - [skill-unlocks](../backlog/skill-unlocks.md) ✓ (спринт 19) — ★-узлы открывают условия/действия и боевые скиллы
 - [equipment](../backlog/equipment.md) (спринт 20) — 3 слота, дропы, статусы от шмота в редакторе
-- [hero-progression-depth](../backlog/hero-progression-depth.md) — полные деревья Гл.2 + «Возвышение»
+- [hero-progression-depth](../reference/hero-progression-depth.md) — полные деревья Гл.2 + «Возвышение»
 
 Stori ссылаются сюда вместо повтора «зачем»; деталь — в самих доках.

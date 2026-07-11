@@ -106,11 +106,11 @@ test.describe('Sprint 44 — linear Chapter 1 and honest skill branches', () => 
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
   });
 
-  test('Фрея может изучить Природу, хотя recommended советует Свет', async ({ page }) => {
+  test('Фрея может изучить Природу без recommended-подсветки конкретного узла', async ({ page }) => {
     await openWorkshopForFreya(page);
 
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
-    await expect(page.locator('[data-skill-node="healer_light_1"]')).toHaveAttribute('data-skill-node-recommended', 'true');
+    await expect(page.locator('[data-skill-node-recommended="true"]')).toHaveCount(0);
     await expect(page.locator('[data-skill-node="healer_nature_1"]')).toHaveAttribute('data-skill-node-state', 'available');
 
     await page.locator('[data-skill-node="healer_nature_1"]').click();

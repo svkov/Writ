@@ -1,7 +1,5 @@
-import {
-  roster,
-  type WorkshopActionableState,
-} from '../core/roster';
+import { roster } from '../core/roster';
+import type { WorkshopAttentionState } from '../core/workshopAttention';
 import {
   createParallelScript,
   getRuleConditions,
@@ -30,7 +28,7 @@ import {
   type HeroPassiveEffectView,
 } from '../core/heroActionViewModel';
 import { createCharacterPreview } from './characterPreview';
-import { createEquipmentPanel, getCharacterEquipmentUpgradeHint } from './equipmentScreen';
+import { createEquipmentPanel } from './equipmentScreen';
 import { renderSkillTree } from './skillTreeScreen';
 import { text, textf } from '../content/texts';
 
@@ -97,7 +95,6 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       onScriptChanged,
     } = options;
 
-    const initialActionable = roster.getNextWorkshopActionable();
     const overlay = document.createElement('div');
     overlay.style.cssText = [
       'position:fixed', 'inset:0', 'background:#090f18', 'z-index:500',
@@ -163,10 +160,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     rightPanel.style.cssText = 'flex:1;padding:20px 24px;overflow-y:auto;';
     body.appendChild(rightPanel);
 
-    let selectedCharId = initialCharId ?? initialActionable?.charId ?? roster.getUnlocked()[0]?.id ?? '';
-    let activeSection: VisibleWorkshopSection = initialSection === 'characters' && initialActionable
-      ? initialActionable.section
-      : toVisibleSection(initialSection);
+    let selectedCharId = initialCharId ?? roster.getUnlocked()[0]?.id ?? '';
+    let activeSection: VisibleWorkshopSection = toVisibleSection(initialSection);
     let selectedSkillNodeId: string | null = null;
     let recruitPanelOpen = initialSection === 'recruits';
     const editorSurface = createEditorSurfaceSession({
@@ -179,22 +174,6 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     function refreshEssence() {
       essenceBadge.textContent = textf('workshop.essence', { amount: roster.getEssence() });
-    }
-
-    function getActionablesByChar() {
-      const map = new Map<string, WorkshopActionableState[]>();
-      roster.getWorkshopActionables().forEach((actionable) => {
-        const list = map.get(actionable.charId) ?? [];
-        list.push(actionable);
-        map.set(actionable.charId, list);
-      });
-      return map;
-    }
-
-    function getSelectedActionable(): WorkshopActionableState | null {
-      const actionable = roster.getNextWorkshopActionable();
-      if (!actionable) return null;
-      return actionable;
     }
 
     function syncSelectedSkillNode(preferredNodeId?: string | null, forcePreferred = false) {
@@ -214,24 +193,10 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       }
     }
 
-    function syncFocusToActionable(forceSection = false) {
-      const actionable = roster.getNextWorkshopActionable();
-      if (!actionable) return;
-      selectedCharId = actionable.charId;
-      if (forceSection) {
-        activeSection = actionable.section;
-        recruitPanelOpen = false;
-      }
-      if (actionable.kind === 'skill') {
-        syncSelectedSkillNode(actionable.nodeId ?? null, true);
-      }
-    }
-
     function selectChar(charId: string) {
       selectedCharId = charId;
       recruitPanelOpen = false;
-      const actionable = roster.getNextWorkshopActionable();
-      syncSelectedSkillNode(actionable?.charId === charId && actionable.kind === 'skill' ? actionable.nodeId ?? null : null, true);
+      syncSelectedSkillNode(null, true);
       renderRoster();
       renderRight();
     }
@@ -343,10 +308,82 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       return text('workshop.requirement.locked');
     }
 
+    function renderBranchAscensionSection(container: HTMLElement, charId: string, branchId: string) {
+      const status = roster.getBranchAscensionStatus(charId, branchId);
+      if (!status) return;
+      if (!status.capstoneUnlocked) return;
+
+      const section = document.createElement('section');
+      section.dataset.branchAscension = branchId;
+      section.style.cssText = 'border-top:1px solid #26374f;padding-top:12px;margin-top:2px;display:flex;flex-direction:column;gap:8px;';
+
+      const title = document.createElement('div');
+      title.dataset.textId = 'workshop.ascension.title';
+      title.style.cssText = 'font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;';
+      title.textContent = text('workshop.ascension.title');
+      section.appendChild(title);
+
+      const step = document.createElement('div');
+      step.dataset.branchAscensionStep = branchId;
+      step.style.cssText = 'font-size:13px;color:#dce6f4;line-height:1.45;';
+      step.textContent = textf('workshop.ascension.step', {
+        step: status.step,
+        max: status.maxSteps,
+      });
+      section.appendChild(step);
+
+      const effect = document.createElement('div');
+      effect.dataset.branchAscensionEffect = branchId;
+      effect.style.cssText = 'font-size:12px;color:#9fb2c9;line-height:1.5;';
+      effect.textContent = status.effectDescription;
+      section.appendChild(effect);
+
+      const stateLine = document.createElement('div');
+      stateLine.dataset.branchAscensionState = branchId;
+      stateLine.style.cssText = 'font-size:12px;color:#8fd3ff;line-height:1.45;';
+      if (status.blockReason === 'capstone_locked') {
+        stateLine.textContent = text('workshop.ascension.locked');
+      } else if (status.blockReason === 'maxed') {
+        stateLine.textContent = text('workshop.ascension.maxed');
+      } else if (status.nextCost !== null) {
+        stateLine.textContent = textf('workshop.ascension.cost', { cost: status.nextCost });
+      }
+      section.appendChild(stateLine);
+
+      const action = document.createElement('button');
+      action.dataset.branchAscensionBuy = branchId;
+      action.textContent = status.blockReason === 'insufficient_essence'
+        ? text('workshop.ascension.needEssence')
+        : status.blockReason === 'maxed'
+          ? text('workshop.ascension.maxedAction')
+          : text('workshop.ascension.action');
+      action.disabled = !status.canPurchase;
+      action.style.cssText = [
+        'border:none',
+        'border-radius:10px',
+        'padding:10px 12px',
+        'font-size:12px',
+        'font-weight:bold',
+        `background:${action.disabled ? '#243041' : '#7255c7'}`,
+        `color:${action.disabled ? '#6f87a5' : '#fff'}`,
+        `cursor:${action.disabled ? 'default' : 'pointer'}`,
+      ].join(';');
+      if (!action.disabled) {
+        action.addEventListener('click', () => {
+          if (!roster.ascendBranch(charId, branchId)) return;
+          refreshEssence();
+          renderRight();
+        });
+      }
+      section.appendChild(action);
+
+      container.appendChild(section);
+    }
+
     function renderRoster() {
       leftPanel.innerHTML = '';
-      const actionablesByChar = getActionablesByChar();
-      const nextActionable = getSelectedActionable();
+      const attention = roster.getWorkshopAttentionState();
+      const attentionByChar = new Map(attention.heroes.map(hero => [hero.charId, hero]));
       const recruitOpportunity = roster.getRecruitOpportunity();
 
       const label = document.createElement('div');
@@ -357,8 +394,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       const note = document.createElement('div');
       note.style.cssText = 'font-size:12px;color:#8da0ba;line-height:1.5;padding:0 6px 10px;';
-      note.textContent = nextActionable
-        ? textf('workshop.roster.nextStep', { label: nextActionable.label })
+      note.textContent = attention.totalCount > 0
+        ? textf('workshop.attention.summary', { count: attention.totalCount })
         : text('workshop.roster.noAction');
       leftPanel.appendChild(note);
 
@@ -367,11 +404,11 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         if (!def) continue;
 
         const isSelected = state.id === selectedCharId;
-        const heroActions = actionablesByChar.get(state.id) ?? [];
-        const isActionable = nextActionable?.charId === state.id;
+        const heroAttention = attentionByChar.get(state.id);
+        const isActionable = (heroAttention?.totalCount ?? 0) > 0;
         const button = document.createElement('button');
         button.dataset.workshopRoster = state.id;
-        if (isActionable) button.dataset.workshopActionableHero = 'true';
+        if (isActionable) button.dataset.workshopAttentionHero = 'true';
         button.style.cssText = [
           'padding:12px 12px',
           'border-radius:14px',
@@ -406,18 +443,24 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         role.textContent = `${CLASS_LABELS[def.characterClass]} · ${def.passiveName}`;
         button.appendChild(role);
 
-        if (state.skillPoints > 0) {
-          const badge = document.createElement('div');
-          badge.style.cssText = 'font-size:11px;color:#f1c40f;margin-top:6px;';
-          badge.textContent = textf('workshop.skillPointsBadge', { count: state.skillPoints });
-          button.appendChild(badge);
-        } else if (heroActions.length > 0) {
-          const badge = document.createElement('div');
-          badge.style.cssText = 'font-size:11px;color:#8fd3ff;margin-top:6px;';
-          badge.textContent = heroActions[0].kind === 'equipment'
-            ? text('workshop.badge.quickEquipment')
-            : text('workshop.badge.skillStep');
-          button.appendChild(badge);
+        if (heroAttention && heroAttention.totalCount > 0) {
+          const badges = document.createElement('div');
+          badges.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;';
+          if (heroAttention.sections.skills.active) {
+            const badge = document.createElement('span');
+            badge.dataset.workshopAttentionBadge = 'skills';
+            badge.style.cssText = 'display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;background:#2b2410;color:#f7d774;font-size:11px;font-weight:bold;';
+            badge.textContent = textf('workshop.attention.skillBadge', { count: heroAttention.sections.skills.count });
+            badges.appendChild(badge);
+          }
+          if (heroAttention.sections.equipment.active) {
+            const badge = document.createElement('span');
+            badge.dataset.workshopAttentionBadge = 'equipment';
+            badge.style.cssText = 'display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;background:#10283a;color:#8fd3ff;font-size:11px;font-weight:bold;';
+            badge.textContent = textf('workshop.attention.equipmentBadge', { count: heroAttention.sections.equipment.count });
+            badges.appendChild(badge);
+          }
+          button.appendChild(badges);
         }
 
         leftPanel.appendChild(button);
@@ -456,13 +499,17 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       leftPanel.appendChild(addBtn);
     }
 
-    function renderSectionTabs(container: HTMLElement, actionable: WorkshopActionableState | null) {
+    function renderSectionTabs(container: HTMLElement, attention: WorkshopAttentionState) {
       const tabs = document.createElement('div');
       tabs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px;';
       const scriptLocked = editorSurface.getLockState().readOnly;
+      const heroAttention = attention.heroes.find(hero => hero.charId === selectedCharId);
 
       (Object.keys(SECTION_LABELS) as VisibleWorkshopSection[]).forEach((section) => {
-        const isActionable = actionable?.charId === selectedCharId && actionable.section === section;
+        const sectionAttention = section === 'skills' || section === 'equipment'
+          ? heroAttention?.sections[section] ?? null
+          : null;
+        const isActionable = sectionAttention?.active ?? false;
         const isLockedScript = section === 'script' && scriptLocked;
         const button = document.createElement('button');
         button.dataset.workshopTab = section;
@@ -470,10 +517,13 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           button.dataset.workshopTabLocked = 'true';
           button.title = text('workshop.script.lockedTitle');
         }
-        if (isActionable) button.dataset.workshopActionableSection = 'true';
-        button.textContent = isLockedScript
+        if (isActionable) button.dataset.workshopAttentionSection = section;
+        const labelText = isLockedScript
           ? `${SECTION_LABELS[section]} · ${text('workshop.script.lockedBadge')}`
           : SECTION_LABELS[section];
+        button.textContent = isActionable && sectionAttention
+          ? textf('workshop.attention.sectionLabel', { label: labelText, count: sectionAttention.count })
+          : labelText;
         button.style.cssText = [
           'border:none',
           'border-radius:999px',
@@ -496,7 +546,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       container.appendChild(tabs);
     }
 
-    function renderHeroHeader(container: HTMLElement, charId: string, actionable: WorkshopActionableState | null) {
+    function renderHeroHeader(container: HTMLElement, charId: string) {
       const hero = getHeroStats(charId);
       if (!hero) return;
       const { state, def, stats } = hero;
@@ -526,14 +576,6 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         <div style="font-size:13px;color:#8fa4bf;margin-top:4px;">${textf('workshop.heroSubtitle', { classLabel: CLASS_LABELS[def.characterClass], level: state.level, passiveName: def.passiveName })}</div>
       `;
       info.appendChild(heading);
-
-      if (actionable?.charId === charId) {
-        const quickPath = document.createElement('div');
-        quickPath.dataset.workshopQuickPath = 'true';
-        quickPath.style.cssText = 'padding:10px 12px;border-radius:12px;background:rgba(240,195,106,0.12);border:1px solid rgba(240,195,106,0.36);font-size:12px;color:#f7d774;line-height:1.55;';
-        quickPath.textContent = textf('workshop.quickPath', { label: actionable.label });
-        info.appendChild(quickPath);
-      }
 
       const statsGrid = document.createElement('div');
       statsGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;';
@@ -712,8 +754,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       }
     }
 
-    function renderSkillsSection(container: HTMLElement, charId: string, actionable: WorkshopActionableState | null) {
-      syncSelectedSkillNode(actionable?.charId === charId && actionable.kind === 'skill' ? actionable.nodeId ?? null : null);
+    function renderSkillsSection(container: HTMLElement, charId: string) {
+      syncSelectedSkillNode();
       const tree = getTree(charId);
       const state = roster.getState(charId);
       if (!tree || !state) return;
@@ -733,15 +775,11 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       treeCard.appendChild(treeContainer);
       renderSkillTree(treeContainer, charId, {
         selectedNodeId: selectedSkillNodeId,
-        recommendedNodeId: actionable?.charId === charId && actionable.kind === 'skill'
-          ? actionable.nodeId ?? null
-          : null,
         onNodeSelected: (nodeId) => {
           selectedSkillNodeId = nodeId;
           renderRight();
         },
         onUpdate: () => {
-          syncFocusToActionable(true);
           renderRoster();
           renderRight();
         },
@@ -762,7 +800,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
             : text('workshop.skillState.locked');
 
         const heading = document.createElement('div');
-        heading.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${branchName.toUpperCase()} · D${activeNode.depth} · ${activeNode.cost.skillPoints} SP</div><div style="font-size:22px;font-weight:bold;color:#fff;margin-top:6px;">${activeNode.name}</div><div style="font-size:12px;color:#8fa4bf;margin-top:4px;">${stateLabel}</div>`;
+        heading.innerHTML = `<div style="font-size:11px;color:#f0c36a;font-weight:bold;letter-spacing:.05em;">${branchName.toUpperCase()} · ${textf('workshop.skillDepth', { depth: activeNode.depth })} · ${textf('workshop.skillCost', { count: activeNode.cost.skillPoints })}</div><div style="font-size:22px;font-weight:bold;color:#fff;margin-top:6px;">${activeNode.name}</div><div style="font-size:12px;color:#8fa4bf;margin-top:4px;">${stateLabel}</div>`;
         detailCard.appendChild(heading);
 
         const requirement = document.createElement('div');
@@ -777,10 +815,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           detailCard.appendChild(row);
         });
 
+        renderBranchAscensionSection(detailCard, charId, activeNode.branch);
+
         const unlockBtn = document.createElement('button');
-        if (actionable?.kind === 'skill' && actionable.charId === charId && actionable.nodeId === activeNode.id) {
-          unlockBtn.dataset.workshopActionableNode = 'true';
-        }
         unlockBtn.textContent = state.unlockedNodes.includes(activeNode.id)
           ? text('workshop.skillAction.learned')
           : text('workshop.skillAction.learn');
@@ -792,14 +829,13 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           'padding:12px 14px',
           'font-size:13px',
           'font-weight:bold',
-          `background:${unlockBtn.disabled ? '#243041' : actionable?.nodeId === activeNode.id ? '#f0c36a' : '#1f8f55'}`,
-          `color:${unlockBtn.disabled ? '#6f87a5' : actionable?.nodeId === activeNode.id ? '#1b2230' : '#fff'}`,
+          `background:${unlockBtn.disabled ? '#243041' : '#1f8f55'}`,
+          `color:${unlockBtn.disabled ? '#6f87a5' : '#fff'}`,
           `cursor:${unlockBtn.disabled ? 'default' : 'pointer'}`,
         ].join(';');
         if (!unlockBtn.disabled) {
           unlockBtn.addEventListener('click', () => {
             if (!roster.unlockSkillNode(charId, activeNode.id)) return;
-            syncFocusToActionable(true);
             renderRoster();
             renderRight();
           });
@@ -1074,7 +1110,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     function renderRight() {
       rightPanel.innerHTML = '';
-      const actionable = getSelectedActionable();
+      const attention = roster.getWorkshopAttentionState();
 
       if (recruitPanelOpen) {
         renderRecruitPanel(rightPanel);
@@ -1090,8 +1126,8 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         return;
       }
 
-      renderHeroHeader(rightPanel, selectedCharId, actionable);
-      renderSectionTabs(rightPanel, actionable);
+      renderHeroHeader(rightPanel, selectedCharId);
+      renderSectionTabs(rightPanel, attention);
 
       if (activeSection === 'characters') {
         renderCharactersSection(rightPanel, selectedCharId);
@@ -1099,7 +1135,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       }
 
       if (activeSection === 'skills') {
-        renderSkillsSection(rightPanel, selectedCharId, actionable);
+        renderSkillsSection(rightPanel, selectedCharId);
         return;
       }
 
@@ -1108,26 +1144,19 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         return;
       }
 
-      const equipmentHint = getCharacterEquipmentUpgradeHint(selectedCharId);
       rightPanel.appendChild(createEquipmentPanel({
         activeCharId: selectedCharId,
         onActiveCharChange: (charId) => selectChar(charId),
         onEquipmentChanged: () => {
-          syncFocusToActionable(true);
           renderRoster();
           renderRight();
         },
-        actionableItemId: actionable?.charId === selectedCharId && actionable.kind === 'equipment'
-          ? actionable.itemId ?? null
-          : equipmentHint?.itemId ?? null,
       }));
     }
 
     refreshEssence();
     if (selectedCharId) {
-      syncSelectedSkillNode(initialActionable?.charId === selectedCharId && initialActionable.kind === 'skill'
-        ? initialActionable.nodeId ?? null
-        : null, true);
+      syncSelectedSkillNode(null, true);
     }
     renderRoster();
     renderRight();

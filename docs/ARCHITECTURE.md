@@ -5,8 +5,12 @@
 ```
 src/
   analytics/
+    battleTelemetry.ts # pure BattleSummary -> battle_completed payload builder:
+                       #   redacts runtime entity ids/names and full traces,
+                       #   attaches compact Progression/Automation snapshots
     funnelHooks.ts     # локальный event-bus funnel-событий: editor_opened / first_auto_win / chapter1_complete
-    track.ts           # клиентский трекер: anonId, localStorage buffer/retry, sendBeacon/fetch keepalive, /feedback
+    track.ts           # клиентский трекер: anonId/sessionId, localStorage buffer/retry,
+                       #   repeatable battle_completed, sendBeacon/fetch keepalive, /feedback
   content/
     texts.ts            # Text/Copy domain registry: typed TextId, text(), textf()
                         #   и data-text-id helpers для player-facing copy;
@@ -64,6 +68,9 @@ src/
     postBattleRewards.ts # Rewards/Post-Battle contract: PostBattleRewardPlan,
                          #   RewardApplicationResult, RewardSummaryViewModel
                          #   и shared auto-grant single drop vs real choice
+    workshopAttention.ts # pure Workshop attention view-model: per-hero counts
+                         #   of unspent skill points and compatible free items;
+                         #   no recommended node/item selection
     replayPlayer.ts     # восстановление состояния replay по событийному логу без ECS-снапшотов
     replayRecorder.ts   # запись последнего боя/серии в память до старта следующего боя
     scriptEngine.ts     # движок скриптов: v1/v2 compat + v3 independent rules,
@@ -78,8 +85,9 @@ src/
     scriptLibrary.ts    # пресеты скриптов по персонажам, хранение в localStorage
     skillTree.ts        # Progression/Profile catalog: stable skill node ids,
                         #   branch depth/cost/prerequisite schema, unlock grants,
-                        #   unlockedNodes migration normalization and orphaned
-                        #   unknown node preservation for save compatibility
+                        #   branch ascension costs/effect metadata,
+                        #   unlockedNodes/branchAscension migration normalization
+                        #   and orphaned unknown node preservation for save compatibility
     roster.ts           # ростер: CharacterDef/State, XP, level-up, бонусы, ownedItems,
                         #   equipment per hero, Эссенция и покупка рекрутов; синглтон `roster`
     titleFlow.ts        # чистая модель стартового меню титула: действия Continue / New Game / Sandbox
@@ -144,6 +152,21 @@ src/
     tooltipSystem.ts    # одноразовые контекстные подсказки; show(id, text, anchorEl?)
                         #   fade-in, 6с, клик; seen-state в localStorage (tip_seen_<id>)
   main.ts               # точка входа: инициализирует системы, запускает game loop
+```
+
+## Структура server/
+
+```
+server/
+  receiver.mjs            # private analytics/feedback HTTP receiver:
+                          #   validates payloads and appends NDJSON records
+  analyticsValidation.mjs # `/e` payload guardrails for funnel events and
+                          #   compact battle_completed telemetry
+  funnel.mjs              # offline launch funnel report over events.ndjson
+  battle-report.mjs       # offline balance report over battle_completed:
+                          #   chapter/level/cohort filters, story-only default,
+                          #   win/duration/HP/manual/auto/retry metrics and
+                          #   agent-readable table/JSON output
 ```
 
 ## Архитектурные решения
@@ -216,6 +239,16 @@ Sprint 69 добавил:
 - Лира получила depth-5 vertical slice (`accuracy`, `volley`, `shadow`) с
   новыми active skills `piercing_shot` and `pinning_shot`, которые идут через
   тот же Progression/Automation contract, что Workshop/prep/editor/battle.
+
+Sprint 72 добавил:
+- `CharacterState.branchAscension: Record<branchId, step>` в существующий
+  `automate_rpg_roster_v1` profile payload;
+- `skillTree.ts` owns branch ascension costs `80/120/180`, max 3 steps,
+  capstone-depth-5 availability helper, branch-style effect metadata and
+  `normalizeBranchAscension()`;
+- `Roster.ascendBranch()` spends Essence and persists the selected branch step.
+  The MVP is progression-visible only: Workshop displays the effect, but combat
+  runtime and Chapter 2 balance do not consume ascension steps yet.
 
 Спринт 22 не меняет ростер во время Натиска:
 - рекорды endless mode живут отдельно в `endlessModeManager`
@@ -369,6 +402,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `ecs.test.ts` | Создание/удаление сущностей, компоненты, `reset` |
 | `battleSystem.test.ts` | Формула урона, кулдауны, авто-цель при смерти, лечение, activateSkill |
 | `battleSummary.test.ts` | Immutable BattleSummary contract: clone/freeze, runtime adapter flags/objectives/stats/party HP/D5a traces |
+| `battleTelemetry.test.ts` | `BattleSummary -> battle_completed` payload shape, trace aggregation and runtime-id/name redaction |
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
 | `worldMap.test.ts` | Доступность узлов карты, main path без обязательного side/farm, persistence/migration |
@@ -379,12 +413,15 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `scriptLibrary.test.ts` | Пресеты скриптов в localStorage и операции над ними |
 | `equipment.test.ts` | Чистая логика предметов: ограничения, занятость, бонусы, rollLootItems |
 | `roster.test.ts` | CharacterState, XP, level-up, бонусы, разблокировка |
+| `workshopAttention.test.ts` | Pure attention-state counts for Workshop skill points and compatible equipment |
 | `sceneLayout.test.ts` | Геометрия сцены боя: горизонт, склон, контактные тени |
 | `characterAnimation.test.ts` | Чистые позы анимации атаки, включая guard override |
 | `visualCatalog.test.ts` | Полнота Graphics catalog: герои, story enemy `charKind`, summon visual ids и gallery inventory |
 | `worldMap.test.ts` | Цепочка открытия узлов карты мира, включая Главу 2 |
 | `postBattleRewards.test.ts` | Чистая логика post-battle лута: auto-grant single drop vs выбор |
 | `funnelHooks.test.ts` | Локальный event-bus funnel-событий (`editor_opened`, `first_auto_win`, `chapter1_complete`) |
-| `track.test.ts` | Чистая логика analytics tracker: anonId, дедуп, буфер/ретрай, session_end, feedback delivery |
+| `track.test.ts` | Чистая логика analytics tracker: anonId/sessionId, funnel дедуп, repeatable battle_completed, no-track, буфер/ретрай, session_end, feedback delivery |
+| `server/analyticsValidation.test.mjs` | Server `/e` validation for funnel and compact `battle_completed` payloads |
+| `server/battle-report.test.mjs` | Offline battle report filters and metrics: Chapter/level rows, cohorts, `too_easy`/`wall`/`low_sample`/`skip_noise` notes |
 
 Не тестируется напрямую (зависят от Canvas/Pixi): `RenderSystem`, `CharacterRenderer`, `BattleBackground`, `InputSystem`.

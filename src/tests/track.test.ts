@@ -4,6 +4,7 @@ import {
   normalizeFeedbackMessage,
   type FeedbackDraft,
 } from '../analytics/track';
+import type { BattleCompletedPayload } from '../analytics/battleTelemetry';
 
 class MemoryStorage {
   private values = new Map<string, string>();
@@ -59,6 +60,64 @@ function makeFeedbackDraft(overrides: Partial<FeedbackDraft> = {}): FeedbackDraf
     levelId: 4,
     message: 'Сломался экран наград',
     screen: 'battle',
+    ...overrides,
+  };
+}
+
+function makeBattleCompletedPayload(overrides: Partial<BattleCompletedPayload> = {}): BattleCompletedPayload {
+  return {
+    type: 'battle_completed',
+    runMode: 'story',
+    levelId: 4,
+    nodeId: 'main-4',
+    battleLabel: 'Крепость',
+    outcome: 'victory',
+    elapsedSec: 24,
+    skipped: false,
+    partyHpCurrent: 90,
+    partyHpMax: 120,
+    partyHpPct: 0.75,
+    manualInputUsed: false,
+    wonWithoutInput: true,
+    objectiveStatuses: [{ id: 'no_losses', status: 'completed' }],
+    entityStats: [{
+      slot: 0,
+      damageDealt: 30,
+      damageReceived: 5,
+      healingDone: 0,
+      scriptFirings: 2,
+      scriptSilences: 0,
+    }],
+    combatTraceSummary: {
+      traceCount: 1,
+      damageTraceCount: 1,
+      healTraceCount: 0,
+      damageApplied: 30,
+      healingApplied: 0,
+      preventedAmount: 3,
+      shieldAbsorbed: 0,
+      cappedCount: 0,
+    },
+    partySnapshot: {
+      participants: [{ charId: 'archer', level: 2 }],
+      ownedRecruitIds: [],
+      branchDepths: { archer: { accuracy: 1 } },
+      branchAscension: {},
+    },
+    scriptSnapshot: {
+      characters: [{
+        charId: 'archer',
+        activePresetHash: 'active',
+        scriptHash: 'script',
+        version: 3,
+        ruleCount: 1,
+        enabledRuleCount: 1,
+        targetPriorityCount: 0,
+        enabledTargetPriorityCount: 0,
+        conditionFeatureCounts: { 'current_enemy.exists.none': 1 },
+        actionFeatureCounts: { 'attack.none': 1 },
+      }],
+    },
     ...overrides,
   };
 }
@@ -139,6 +198,44 @@ describe('AnalyticsClient', () => {
     const client = createClient({ storage, transport });
 
     const result = await client.trackChapter1Complete();
+
+    expect(result).toEqual({
+      accepted: false,
+      buffered: false,
+      delivered: false,
+    });
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it('не дедуплицирует repeatable battle_completed и добавляет session metadata', async () => {
+    const transport = new TransportStub();
+    const client = createClient({ storage: new MemoryStorage(), transport });
+
+    await client.trackBattleCompleted(makeBattleCompletedPayload({ elapsedSec: 10 }));
+    await client.trackBattleCompleted(makeBattleCompletedPayload({ elapsedSec: 20 }));
+
+    expect(transport.requests).toHaveLength(2);
+    expect(transport.requests[0]?.payload).toMatchObject({
+      type: 'battle_completed',
+      anonId: 'anon-test',
+      sessionId: 'session-anon-test',
+      version: '1.2.3',
+      elapsedSec: 10,
+    });
+    expect(transport.requests[1]?.payload).toMatchObject({
+      type: 'battle_completed',
+      sessionId: 'session-anon-test',
+      elapsedSec: 20,
+    });
+  });
+
+  it('не отправляет battle_completed при __noTrack', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem('__noTrack', '1');
+    const transport = new TransportStub();
+    const client = createClient({ storage, transport });
+
+    const result = await client.trackBattleCompleted(makeBattleCompletedPayload());
 
     expect(result).toEqual({
       accepted: false,

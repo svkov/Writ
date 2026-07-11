@@ -1,5 +1,16 @@
 import { AttackType, CharacterClass } from './components';
-import { canUnlock, applyNodeBonus, getTree, normalizeUnlockedNodes, setSkillTreeStateProvider, type SkillNode } from './skillTree';
+import {
+  canUnlock,
+  applyNodeBonus,
+  getBranchAscensionCost,
+  getBranchAscensionStatus,
+  getTree,
+  normalizeBranchAscension,
+  normalizeUnlockedNodes,
+  setSkillTreeStateProvider,
+  type BranchAscensionStatus,
+  type SkillNode,
+} from './skillTree';
 import {
   applyEquipmentStats,
   canEquipItem,
@@ -14,6 +25,7 @@ import {
 } from './equipment';
 import { ROSTER_STORAGE_KEY } from './storageRegistry';
 import { text, textf } from '../content/texts';
+import { buildWorkshopAttentionState, type WorkshopAttentionState } from './workshopAttention';
 
 export interface CharacterDef {
   id: string;
@@ -47,6 +59,7 @@ export interface CharacterState {
   skillPoints: number;
   unlockedNodes: string[];
   orphanedUnlockedNodes?: string[];
+  branchAscension: Record<string, number>;
   equipment: EquipmentLoadout;
 }
 
@@ -95,6 +108,18 @@ export interface WorkshopActionableState {
   slot?: EquipmentSlot;
   itemId?: string;
   itemName?: string;
+}
+
+export interface PartyTelemetryHeroSnapshot {
+  charId: string;
+  level: number;
+}
+
+export interface PartyTelemetrySnapshot {
+  participants: PartyTelemetryHeroSnapshot[];
+  ownedRecruitIds: string[];
+  branchDepths: Record<string, Record<string, number>>;
+  branchAscension: Record<string, Record<string, number>>;
 }
 
 const STORAGE_KEY = ROSTER_STORAGE_KEY;
@@ -276,6 +301,7 @@ export class Roster {
         skillPoints: 0,
         unlockedNodes: [],
         orphanedUnlockedNodes: [],
+        branchAscension: {},
         equipment: createEmptyLoadout(),
       });
     }
@@ -465,6 +491,37 @@ export class Roster {
     return true;
   }
 
+  getBranchAscensionStatus(charId: string, branchId: string): BranchAscensionStatus | null {
+    const state = this.states.get(charId);
+    if (!state) return null;
+    return getBranchAscensionStatus(state, branchId, this.essence);
+  }
+
+  getBranchAscensionStep(charId: string, branchId: string): number {
+    const state = this.states.get(charId);
+    if (!state) return 0;
+    return normalizeBranchAscension(charId, state.branchAscension)[branchId] ?? 0;
+  }
+
+  ascendBranch(charId: string, branchId: string): boolean {
+    const state = this.states.get(charId);
+    if (!state) return false;
+
+    const status = getBranchAscensionStatus(state, branchId, this.essence);
+    if (!status?.canPurchase) return false;
+
+    const cost = getBranchAscensionCost(status.step);
+    if (cost === null || this.essence < cost) return false;
+
+    this.essence -= cost;
+    state.branchAscension = {
+      ...normalizeBranchAscension(charId, state.branchAscension),
+      [branchId]: status.step + 1,
+    };
+    this.save();
+    return true;
+  }
+
   // Суммарное кол-во непотраченных очков по всем разблокированным персонажам
   totalPendingSkillPoints(): number {
     let total = 0;
@@ -629,6 +686,63 @@ export class Roster {
     return actions;
   }
 
+  getWorkshopAttentionState(): WorkshopAttentionState {
+    return buildWorkshopAttentionState({
+      heroes: this.getUnlocked().flatMap((state) => {
+        const def = this.getDef(state.id);
+        if (!def) return [];
+        return [{
+          charId: state.id,
+          charName: def.name,
+          unlocked: state.unlocked,
+          skillPoints: state.skillPoints,
+          equipmentItems: this.getOwnedItemsForCharacter(state.id).map(context => ({
+            canEquip: context.canEquip,
+            isEquippedByChar: context.isEquippedByChar,
+          })),
+        }];
+      }),
+    });
+  }
+
+  getPartyTelemetrySnapshot(participantCharIds: readonly string[]): PartyTelemetrySnapshot {
+    const participantSet = new Set(participantCharIds);
+    const participants = this.getUnlocked()
+      .filter(state => participantSet.has(state.id))
+      .map(state => ({ charId: state.id, level: state.level }));
+    const ownedRecruitIds = this.getRecruitable()
+      .filter(def => this.states.get(def.id)?.unlocked)
+      .map(def => def.id);
+    const branchDepths: Record<string, Record<string, number>> = {};
+    const branchAscension: Record<string, Record<string, number>> = {};
+
+    for (const state of this.getUnlocked()) {
+      const tree = getTree(state.id);
+      if (!tree) continue;
+
+      const unlockedNodes = new Set(state.unlockedNodes);
+      const depths: Record<string, number> = {};
+      for (const branch of tree.branches) {
+        depths[branch.id] = branch.nodes.reduce((maxDepth, node) => (
+          unlockedNodes.has(node.id) ? Math.max(maxDepth, node.depth) : maxDepth
+        ), 0);
+      }
+      branchDepths[state.id] = depths;
+
+      const normalizedAscension = normalizeBranchAscension(state.id, state.branchAscension);
+      if (Object.keys(normalizedAscension).length > 0) {
+        branchAscension[state.id] = normalizedAscension;
+      }
+    }
+
+    return {
+      participants,
+      ownedRecruitIds,
+      branchDepths,
+      branchAscension,
+    };
+  }
+
   private getSkillActionableForChar(charId: string): WorkshopActionableState | null {
     const state = this.getState(charId);
     const def = this.getDef(charId);
@@ -722,6 +836,7 @@ export class Roster {
           skillPoints: saved?.skillPoints ?? 0,
           unlockedNodes: normalizedNodes.unlockedNodes,
           orphanedUnlockedNodes: normalizedNodes.orphanedUnlockedNodes,
+          branchAscension: normalizeBranchAscension(def.id, saved?.branchAscension),
           equipment: {
             weapon: getEquipmentItem(saved?.equipment?.weapon)?.slot === 'weapon' ? saved?.equipment?.weapon ?? null : null,
             armor: getEquipmentItem(saved?.equipment?.armor)?.slot === 'armor' ? saved?.equipment?.armor ?? null : null,

@@ -43,6 +43,171 @@ of that exact test PASS (1/1).
 
 ---
 
+## Sprint 72 — Branch ascension / Essence sink
+
+**Тема:** закрыть `hero-progression-depth` post-capstone стоком Эссенции:
+ветка после depth-5 capstone получает видимый, ограниченный и профильный
+`Возвышение ветки`, не становясь скрытым gate для Главы 2.
+
+- [x] **Profile state** — `CharacterState.branchAscension` хранится в
+  существующем `automate_rpg_roster_v1`; старые save без поля загружаются как
+  `{}`, неизвестные ветки игнорируются, шаги clamp-ятся в `0..3`.
+- [x] **Progression contract** — `skillTree.ts` владеет ценами `80/120/180`,
+  max 3 steps, capstone-depth-5 availability and branch-style effect metadata.
+- [x] **Purchase path** — `Roster.ascendBranch()` списывает Essence только при
+  валидной покупке, сохраняет выбранную ветку and blocks insufficient Essence /
+  maxed state.
+- [x] **Workshop surface** — раздел `Возвышение ветки` появляется только после
+  capstone выбранной ветки, показывает шаг, цену/status, эффект и action.
+- [x] **Scope control** — combat runtime/balance не consume-ит ascension steps;
+  эффект пока progression-visible metadata until a future tuning/runtime doc.
+- [x] **Док-гигиена** — [hero-progression-depth](design/reference/hero-progression-depth.md)
+  перенесён в reference, active sprint/backlog links updated.
+
+### Тест-кейсы Sprint 72
+
+- [x] Без depth-5 capstone покупка `Возвышения ветки` недоступна.
+- [x] Нехватка Эссенции блокирует покупку; цена растёт `80 -> 120 -> 180`.
+- [x] После 3 шагов branch ascension maxed and no longer spends Essence.
+- [x] Старый save без `branchAscension` мигрирует без сброса existing profile.
+- [x] Workshop после capstone показывает section/action and persists purchase.
+- [x] До capstone Workshop не добавляет лишнюю disabled action button в детали
+  обычного узла.
+
+**Проверки:** `npm test` PASS (455/455) · `npm run lint:docs` PASS ·
+`npm run lint:exports` PASS · `npm run lint:process` PASS ·
+`npm run build` PASS · targeted
+`npm run test:e2e -- src/tests/e2e/sprint44.spec.ts src/tests/e2e/progression-vertical.spec.ts`
+PASS (6/6) · fresh Vite full
+`npm run test:e2e -- --workers=1` PASS (145/145).
+
+**Ручная feel-проверка:** дать игроку ветку с открытым capstone and limited
+Essence. Здоровый ответ: "докачиваю выбранный стиль", not "надо фармить это,
+иначе Глава 2 не проходится".
+
+---
+
+## Sprint 75 — Battle telemetry capture contract
+
+**Тема:** связать завершённые бои с queryable analytics facts: результат боя
+берётся из immutable `BattleSummary`, а progression/script context приходит из
+compact owner snapshots без второго combat/runtime model.
+
+- [x] **Battle payload** — добавлен pure serializer
+  `src/analytics/battleTelemetry.ts`, который строит `battle_completed` из
+  `BattleSummary`, агрегирует combat traces and redacts runtime ids/names.
+- [x] **Repeatable analytics event** — `AnalyticsClient.trackBattleCompleted()`
+  шлёт повторяемые battle events с `anonId`, `sessionId`, `ts` and `version`,
+  while funnel events remain session-deduped.
+- [x] **Owner snapshots** — `Roster.getPartyTelemetrySnapshot()` отдаёт
+  participants/recruits/branch depth/branch ascension; `ScriptLibrary`
+  отдаёт hashed active preset/script structure and rule feature counts.
+- [x] **Result-flow wiring** — victory/defeat paths in `levelManager` emit
+  telemetry once per completed battle and never block rewards, replay or
+  post-battle flow if delivery fails.
+- [x] **Receiver validation** — `/e` validates funnel and `battle_completed`
+  records through `server/analyticsValidation.mjs`, rejecting malformed or
+  oversized telemetry before append-only NDJSON write.
+- [x] **Scope control** — no SQL/report slice, no balance changes and no raw
+  replay logs/raw feedback/raw player text in battle telemetry.
+
+### Тест-кейсы Sprint 75
+
+- [x] Story victory emits exactly one `battle_completed` with story context.
+- [x] Story defeat emits exactly one `battle_completed` with defeat context.
+- [x] `__noTrack` blocks `battle_completed` just like funnel events.
+- [x] Repeatable `battle_completed` events are not deduped within a session.
+- [x] Payload redacts runtime entity ids, display names, raw trace fields,
+  rule ids, preset names and raw skill/predicate values.
+- [x] Receiver accepts compact battle records and rejects malformed/oversized
+  telemetry without breaking existing funnel records.
+
+**Проверки:** targeted
+`npm test -- src/tests/battleTelemetry.test.ts src/tests/track.test.ts src/tests/scriptLibrary.test.ts src/tests/levelManager.test.ts server/analyticsValidation.test.mjs`
+PASS (56/56). Full sprint-batch checks live in the commit report.
+
+**Follow-up:** Sprint 76 below adds the canonical `server/battle-report.mjs`
+read-only report over persisted `battle_completed` records. Separate
+`progression_changed` events stay deferred until a report question proves that
+attached battle snapshots are insufficient.
+
+---
+
+## Sprint 76 — Battle telemetry report slice
+
+**Тема:** сделать queryable balance report поверх уже принятых
+`battle_completed` фактов без второго combat model, без balance changes and
+без ручного чтения raw NDJSON в ответах агента.
+
+- [x] **Direct event store report** — добавлен `server/battle-report.mjs`,
+  читающий append-only `server/data/events.ndjson` без изменения receiver или
+  gameplay runtime.
+- [x] **Report filters** — поддержаны `--chapter`, `--level`, `--cohort`,
+  `--since`, `--story-only`, `--all-runs`, `--include-skipped`, `--json` and
+  `--file`.
+- [x] **Balance metrics** — report rows show attempts, unique players, win
+  rate, median duration, median remaining HP, manual-input rate, auto-win rate,
+  retry rate and dominant party shape.
+- [x] **Agent notes** — generated flags cover `too_easy`, `wall`,
+  `low_sample` and `skip_noise` without changing balance data.
+- [x] **Docs/reference handoff** — `battle-telemetry-ledger` moved to
+  reference, `active-sprint.md` now points Sprint 77 to the canonical report,
+  and `balance-pass` references telemetry reports as a real-session complement
+  to sandbox/headless checks.
+
+### Тест-кейсы Sprint 76
+
+- [x] Default story report excludes sandbox/endless/skipped battles.
+- [x] Chapter 2 fixture reports attempts, win rate, median duration, remaining
+  HP, manual-input rate and auto-win rate.
+- [x] High win rate + short duration + high remaining HP + auto-wins flags
+  `too_easy`.
+- [x] Repeated defeat clusters compute retry rate and flag `wall`.
+- [x] Low samples flag `low_sample` and skipped included runs flag
+  `skip_noise`.
+- [x] Full-roster cohort and CLI parsing are covered by fixture tests.
+
+**Проверки:** targeted
+`npm test -- server/battle-report.test.mjs server/analyticsValidation.test.mjs`
+PASS. Full sprint-batch checks live in the commit report.
+
+---
+
+## Sprint 77 — Agent balance review loop
+
+**Тема:** закрепить repeatable process, по которому агент отвечает на
+balance-claims через canonical telemetry report, aggregate evidence, scoped
+recommendation and regression anchor, without raw NDJSON snippets or silent
+number edits.
+
+- [x] **Agent workflow** — в `docs/agent-workflow.md` добавлен раздел
+  `Agent Balance Review Loop` с командой report, aggregate metrics and hard
+  boundaries.
+- [x] **Review template** — `agent-balance-review-loop` перенесён в reference и
+  содержит output contract: вопрос, отчёт, данные, интерпретация, владелец,
+  рекомендация, regression anchor, ручная проверка, маршрут and ограничения.
+- [x] **Interpretation routing** — `too_easy`, `wall`, `low_sample` and
+  `skip_noise` route to different follow-ups; low samples do not create balance
+  changes.
+- [x] **Balance-pass integration** — broad curve work points to `balance-pass`,
+  while focused Chapter tuning can become a targeted design-doc/sprint.
+- [x] **Privacy/process boundary** — no individual timelines, raw feedback text
+  or autonomous combat formula changes in default review answers.
+
+### Тест-кейсы Sprint 77
+
+- [x] Report fixture tests already cover `too_easy`, `low_sample`,
+  sandbox/endless filtering, cohort grouping and JSON/table output contract.
+- [x] Agent review template has evidence, owner, recommendation and
+  regression-anchor sections.
+- [x] Proposed balance follow-up routes to `balance-pass` or a targeted chapter
+  design-doc instead of changing combat formulas by default.
+
+**Проверки:** docs/process guardrails in commit report. No gameplay code changed
+in Sprint 77.
+
+---
+
 ## Sprint 65 — Manual control role after automation
 
 **Тема:** после открытия автоматизации scripts остаются управлением по
@@ -312,6 +477,45 @@ Vite, остальные в legacy arena/workshop/post-battle specs вне Sprin
 
 **Ручная feel-проверка:** глазами подтвердить, что 900ms XP animation, trophy
 card and final CTA ощущаются как наградная сцена, а не как лишняя задержка.
+
+---
+
+## Sprint 67 — Workshop attention badges
+
+**Тема:** Мастерская показывает доступные действия через нейтральные счётчики
+по героям и разделам, а post-battle CTA может вести в Workshop без выбора
+"лучшего" узла или предмета за игрока.
+
+- [x] **Pure attention view-model** — добавлен
+  `src/core/workshopAttention.ts`: counts unspent skill points and compatible
+  free equipment per unlocked hero, without choosing a recommended node/item.
+- [x] **Roster rail badges** — hero rail shows separate `Умения` and
+  `Экип.` counts.
+- [x] **Selected hero section badges** — tabs for `Умения` and `Экипировка`
+  show actionable counts for the selected hero only.
+- [x] **Count clearing** — spending a point or equipping an item decrements or
+  removes the relevant badge.
+- [x] **Post-battle CTA** — final reward summary may say Workshop has actions
+  and opens Workshop without `initialCharId`/`initialSection` deep-linking.
+- [x] **Док-гигиена** — design-doc перенесён в
+  [reference/workshop-attention-badges.md](design/reference/workshop-attention-badges.md)
+  с `Исход`.
+
+### Тест-кейсы Sprint 67
+
+- [x] Roster hero shows count for unspent очки навыков.
+- [x] Roster hero shows item count only for compatible items.
+- [x] Selected hero sections show attention badges for `Умения` and
+  `Экипировка`.
+- [x] Spending/equipping updates counts.
+- [x] UI does not auto-select or auto-recommend a specific node/item.
+- [x] Post-battle CTA can route to Workshop when there are actions.
+
+**Проверки:** см. sprint commit report.
+
+**Ручная feel-проверка:** после победы спросить "кого можно улучшить и как ты
+это понял?" and "игра выбрала билд за тебя?" Целевой ответ: игрок видит
+доступные действия, но выбирает сам.
 
 ---
 

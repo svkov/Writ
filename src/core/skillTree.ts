@@ -48,6 +48,28 @@ export interface CharacterSkillTree {
   branches: SkillBranch[];
 }
 
+export const BRANCH_ASCENSION_COSTS = [80, 120, 180] as const;
+export const MAX_BRANCH_ASCENSION_STEPS = BRANCH_ASCENSION_COSTS.length;
+
+export type BranchAscensionBlockReason =
+  | 'capstone_locked'
+  | 'insufficient_essence'
+  | 'maxed';
+
+export interface BranchAscensionStatus {
+  charId: string;
+  branchId: string;
+  branchName: string;
+  step: number;
+  maxSteps: number;
+  effectDescription: string;
+  capstoneNodeId: string;
+  capstoneUnlocked: boolean;
+  nextCost: number | null;
+  canPurchase: boolean;
+  blockReason: BranchAscensionBlockReason | null;
+}
+
 type SkillNodeInput = Omit<SkillNode, 'depth' | 'cost' | 'prerequisiteId'> & {
   depth?: number;
   cost?: SkillNodeCost;
@@ -744,6 +766,40 @@ const NODE_MAP = new Map<string, SkillNode>(
   TREES.flatMap(t => t.branches.flatMap(b => b.nodes)).map(n => [n.id, n])
 );
 
+const BRANCH_ASCENSION_EFFECTS: Record<string, Record<string, string>> = {
+  archer: {
+    accuracy: '+2% урона по раненым целям за шаг',
+    volley: '+2% урона разлёта за шаг',
+    shadow: '+0.5с длительности метки за шаг',
+  },
+  healer: {
+    light: '+2% прочности щитов за шаг',
+    nature: '+1 силы тика регенерации за шаг',
+    dark: '+2% лечения от вытягивания жизни за шаг',
+  },
+  paladin: {
+    shield: '+2% смягчения провокации за шаг',
+    wrath: '+2% урона Возмездия за шаг',
+    command: '+0.5с длительности воодушевления за шаг',
+    guard: '+2% смягчения прикрытия за шаг',
+  },
+  zara: {
+    embers: '+2% урона огня и горения за шаг',
+    venom: '+1 силы тика яда за шаг',
+    zara_control: '+0.25с контроля обычных врагов за шаг',
+  },
+  kaios: {
+    rage: '+2% урона на низком HP за шаг',
+    feral: '+1% скорости атаки под воодушевлением за шаг',
+    kaios_stalwart: '+2% прочности личного щита за шаг',
+  },
+  grim: {
+    grave: '+2% урона по ослабленным целям за шаг',
+    bone: '+2% здоровья призыва за шаг',
+    grim_bond: '+2% лимита перенаправленного урона за шаг',
+  },
+};
+
 let characterStateProvider: ((charId: string) => CharacterState | undefined) | null = null;
 
 export function setSkillTreeStateProvider(provider: (charId: string) => CharacterState | undefined): void {
@@ -761,6 +817,83 @@ export function getTree(charId: string): CharacterSkillTree | undefined {
 
 export function getNode(nodeId: string): SkillNode | undefined {
   return NODE_MAP.get(nodeId);
+}
+
+export function getBranchAscensionCost(currentStep: number): number | null {
+  if (!Number.isInteger(currentStep) || currentStep < 0) return BRANCH_ASCENSION_COSTS[0];
+  return BRANCH_ASCENSION_COSTS[currentStep] ?? null;
+}
+
+function normalizeAscensionStep(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(MAX_BRANCH_ASCENSION_STEPS, Math.floor(value)));
+}
+
+export function normalizeBranchAscension(charId: string, branchAscension: unknown): Record<string, number> {
+  if (!branchAscension || typeof branchAscension !== 'object' || Array.isArray(branchAscension)) {
+    return {};
+  }
+
+  const tree = getTree(charId);
+  if (!tree) return {};
+
+  const knownBranches = new Set(tree.branches.map(branch => branch.id));
+  const normalized: Record<string, number> = {};
+  for (const [branchId, value] of Object.entries(branchAscension)) {
+    if (!knownBranches.has(branchId)) continue;
+    const step = normalizeAscensionStep(value);
+    if (step > 0) normalized[branchId] = step;
+  }
+  return normalized;
+}
+
+export function getBranchCapstoneNode(charId: string, branchId: string): SkillNode | null {
+  const branch = getTree(charId)?.branches.find(candidate => candidate.id === branchId);
+  if (!branch) return null;
+  return branch.nodes.reduce<SkillNode | null>((capstone, node) => {
+    if (!capstone || node.depth > capstone.depth) return node;
+    return capstone;
+  }, null);
+}
+
+export function getBranchAscensionStatus(
+  charState: CharacterState,
+  branchId: string,
+  essence: number,
+): BranchAscensionStatus | null {
+  const tree = getTree(charState.id);
+  const branch = tree?.branches.find(candidate => candidate.id === branchId);
+  const effectDescription = BRANCH_ASCENSION_EFFECTS[charState.id]?.[branchId];
+  const capstone = getBranchCapstoneNode(charState.id, branchId);
+  if (!tree || !branch || !effectDescription || !capstone) return null;
+
+  const normalizedSteps = normalizeBranchAscension(charState.id, charState.branchAscension);
+  const step = normalizedSteps[branchId] ?? 0;
+  const nextCost = getBranchAscensionCost(step);
+  const capstoneUnlocked = capstone.depth >= 5 && charState.unlockedNodes.includes(capstone.id);
+  const isMaxed = step >= MAX_BRANCH_ASCENSION_STEPS || nextCost === null;
+  const canPurchase = capstoneUnlocked && !isMaxed && essence >= (nextCost ?? Infinity);
+  const blockReason: BranchAscensionBlockReason | null = canPurchase
+    ? null
+    : !capstoneUnlocked
+      ? 'capstone_locked'
+      : isMaxed
+        ? 'maxed'
+        : 'insufficient_essence';
+
+  return {
+    charId: charState.id,
+    branchId,
+    branchName: branch.name,
+    step,
+    maxSteps: MAX_BRANCH_ASCENSION_STEPS,
+    effectDescription,
+    capstoneNodeId: capstone.id,
+    capstoneUnlocked,
+    nextCost,
+    canPurchase,
+    blockReason,
+  };
 }
 
 export function getSkillNodeBonusLines(bonus: SkillNodeBonus): string[] {
