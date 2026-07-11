@@ -4,13 +4,14 @@
 
 - **Last run:** 2026-07-11
 - **Last report:** [docs/audits/codebase-inventory/2026-07-11.md](docs/audits/codebase-inventory/2026-07-11.md)
-- **Next due:** после extraction slices `levelCatalog` / onboarding coordinator или через 3-5 продуктовых спринтов
+- **Next due:** после первого vertical slice `Chapter 4 -> siege -> castle`, либо через 3-5 продуктовых спринтов
 - **Cadence:** раз в 3-5 спринтов, а также перед крупным рефакторингом или сменой архитектурного boundary
 
 ## Run History
 
 | Date | Report | Scope | Follow-up status |
 |------|--------|-------|------------------|
+| 2026-07-11 | [docs/audits/codebase-inventory/2026-07-11-strategy-cycle.md](docs/audits/codebase-inventory/2026-07-11-strategy-cycle.md) | Pre-cycle boundaries for Chapters 3-4, reusable siege and procedural castle strategy | Findings routed to PM/architect scope; no product-code refactor started |
 | 2026-07-11 | [docs/audits/codebase-inventory/2026-07-11.md](docs/audits/codebase-inventory/2026-07-11.md) | Post-merge architecture and playability audit after Sprint 67-79 | Immediate onboarding fixes routed to playability hardening; large extractions sequenced separately |
 | 2026-06-27 | [docs/audits/codebase-inventory/2026-06-27.md](docs/audits/codebase-inventory/2026-06-27.md) | Read-only audit after Sprint 54-57 text/domain migration wave | Findings routed to PM closeout / architect refresh / text scanner scope; no product-code refactor started |
 | 2026-06-24 | [docs/audits/codebase-inventory/2026-06-24.md](docs/audits/codebase-inventory/2026-06-24.md) | Full codebase inventory after Sprint 49 and before domain migration planning | Findings routed to architecture/test-matrix/roadmap planning; no product-code refactor started |

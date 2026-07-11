@@ -8,6 +8,66 @@
 - `superseded` — решение заменено новым.
 - `abandoned` — решение было спланировано или сделано в ветке/worktree, но не принято в текущую линию.
 
+## 2026-07-11 — Campaign, battle session and strategy world are separate owners
+
+- **Статус:** accepted
+- **Контекст:** новый цикл соединяет authored Главы 1–4, повторяемую осаду и
+  persistent procedural world. Текущий `levelManager` смешивает content и mode
+  lifecycle, а campaign `WorldState` описывает линейный граф; расширение этих
+  объектов создало бы конкурирующие значения карты и сохранения.
+- **Решение:** authored facts выделяются в pure Campaign/Encounter catalog;
+  discriminated `BattleSession` владеет mode policies; campaign map state и
+  procedural `DomainWorldState` остаются разными persisted models. Переход
+  происходит только через idempotent castle-capture command в versioned
+  StrategySave.
+- **Инвариант:** catalog не владеет mutable state; mode policy не живёт в
+  `main`/UI/BattleSystem; campaign `WorldMapManager` не получает territories,
+  castle economy или generated-world fields; old saves мигрируют явно и
+  capture bootstrap выполняется ровно один раз.
+- **Затронутые системы:** future campaign catalog, `src/core/levelManager.ts`,
+  `src/main.ts`, `src/core/worldMap.ts`, BattleSession adapters, StrategySave,
+  persistence migration and contract/E2E tests.
+- **Ссылки:** [campaign-to-castle-sandbox](../design/active/campaign-to-castle-sandbox.md), [castle-domain-sandbox](../design/active/castle-domain-sandbox.md), [strategy-cycle audit](../audits/codebase-inventory/2026-07-11-strategy-cycle.md)
+
+## 2026-07-11 — Siege composes the single combat runtime through typed objectives
+
+- **Статус:** accepted
+- **Контекст:** осада должна повторяться для нескольких замков и переносить
+  последствия между фазами. Реализация как большой story level или новый ECS
+  закрепила бы id-specific branches и вторую боевую семантику.
+- **Решение:** Siege domain владеет data-driven definition, pure phase reducer
+  and outcome. BattleSession adapter последовательно запускает encounters в
+  существующих ECS/BattleSystem/ScriptEngine и принимает typed objective/event
+  snapshots. Castle domain принимает только successful capture outcome.
+- **Инвариант:** в проекте остаются один ECS, один BattleSystem и один
+  ScriptEngine evaluator; `siegeId` не ветвит их и UI; вторая fixture
+  `SiegeDefinition` обязана проходить тот же pipeline; capture идемпотентен.
+- **Затронутые системы:** BattleSession, future Siege domain, objectives,
+  BattleSummary/telemetry, application shell, Castle capture port, unit/E2E.
+- **Ссылки:** [siege-mode](../design/active/siege-mode.md), [campaign-to-castle-sandbox](../design/active/campaign-to-castle-sandbox.md)
+
+## 2026-07-11 — Castle strategy uses canonical hero assets and causal event facts
+
+- **Статус:** accepted
+- **Контекст:** groups, recruitment, crafting, operations and world reactions
+  touch existing roster/equipment/scripts while adding long-lived economy and
+  world state. Copies inside squads or Workshop mutations would create split
+  ownership and unexplained random reactions.
+- **Решение:** StrategySave composes Castle/Economy, Operations and World
+  state. Squad definitions reference canonical hero/script identities;
+  recruit/craft commands go through Progression/Profile ports. World reactions
+  are append-only domain events carrying source command/action ids; UI consumes
+  projections. Generator is pure over seed + version + template with fixed
+  reachable anchors.
+- **Инвариант:** Castle/World do not copy roster, inventory or scripts;
+  Workshop is a leaf UI, not aggregate owner; heroes cannot be assigned to two
+  concurrent operations; resources mutate atomically; every displayed causal
+  reaction references its source; existing saves pin generator version.
+- **Затронутые системы:** future StrategySave, Castle/Economy, Squad/Operations,
+  World generator/state/event ledger, `src/core/roster.ts`, equipment,
+  Workshop/application projections, persistence/property tests.
+- **Ссылки:** [castle-domain-sandbox](../design/active/castle-domain-sandbox.md), [strategy-cycle audit](../audits/codebase-inventory/2026-07-11-strategy-cycle.md)
+
 ## 2026-07-02 — First-auto-win follows first-order onboarding, not L4-only gate
 
 - **Статус:** accepted

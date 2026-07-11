@@ -15,6 +15,86 @@
 
 ## Текущий спринт
 
+### Sprint 80 — battle-session foundation for campaign and siege
+
+**Статус:** ready for tech-lead. Architecture gate пройден 2026-07-11; новый product direction подтверждён
+пользователем 2026-07-11. Master scope:
+[campaign-to-castle-sandbox](design/active/campaign-to-castle-sandbox.md),
+[siege-mode](design/active/siege-mode.md),
+[castle-domain-sandbox](design/active/castle-domain-sandbox.md). Свежая
+инвентаризация: [strategy-cycle audit](audits/codebase-inventory/2026-07-11-strategy-cycle.md).
+
+**Цель спринта:** подготовить один расширяемый запуск/завершение боевой сессии и
+data-driven authored campaign catalog, не меняя текущую семантику story,
+sandbox и endless. Это первый обязательный срез перед контентом Главы 3 и новой
+осадой; он не добавляет замковую экономику.
+
+- [ ] Вынести authored level/enemy facts и preview metadata из
+      `levelManager` в чистый Campaign/Encounter catalog без изменения id и
+      баланса существующих уровней.
+- [ ] Ввести discriminated `BattleSession`/mode contract для `story`,
+      `sandbox`, `endless` и будущего `siege`: вход, reward policy, persistence
+      policy, result route и telemetry mode.
+- [ ] Перевести существующие три режима на контракт без второго battle runtime
+      и без mode-specific ветвления в UI за пределами адаптера.
+- [ ] Добавить чистые contract/regression tests и E2E smoke для story, sandbox,
+      endless; `siege` в этом спринте представлен только compile/test fixture,
+      не player-facing режимом.
+- [ ] Обновить `ARCHITECTURE.md` и decision-log с инвариантами: один ECS,
+      `battleSystem` и `scriptEngine`; campaign catalog не владеет mutable world
+      state; mode policy не живёт в `main`/UI.
+
+#### Порядок и зависимости
+
+1. Зафиксировать characterization tests текущих mode/result/reward semantics.
+2. Вынести catalog facts без изменения поведения.
+3. Ввести pure `BattleSession` policy/contract и адаптировать story.
+4. Адаптировать sandbox/endless, затем добавить siege fixture.
+5. Прогнать unit/build/E2E и только после этого начинать Sprint 81 (Глава 3).
+
+#### Общие файлы
+
+| Поверхность | Почему общая |
+|-------------|--------------|
+| `src/core/levelManager.ts`, будущий campaign catalog | level facts сейчас смешаны с orchestration |
+| `src/main.ts`, application shell | запуск и result routing разных режимов |
+| `src/core/endlessModeManager.ts`, `src/ui/sandboxScreen.ts` | существующие mode adapters должны сохранить поведение |
+| analytics/battle report | новый mode обязан быть явным и не загрязнять story balance |
+| `src/tests/*`, `src/tests/e2e/*` | characterization и mode smoke |
+
+#### Feel Contract
+
+Это архитектурный спринт без нового player-facing ощущения. Guardrail — текущие
+story/sandbox/endless проходят визуально и по результатам идентично baseline;
+никаких новых экранов, задержек, наград или терминов игроку.
+
+#### Тест-кейсы Sprint 80
+
+- [ ] Existing story victory обновляет карту/ростер и выдаёт те же награды.
+- [ ] Sandbox не меняет прогресс и возвращает в прежний маршрут.
+- [ ] Endless сохраняет только собственный run/result contract.
+- [ ] Каждый mode имеет явные reward/persistence/result/telemetry policies.
+- [ ] Неизвестный mode и несовместимый result отклоняются типами/guard.
+- [ ] Siege fixture может пройти start → battle → result без знания siege id в
+      `battleSystem`, `main` и UI.
+- [ ] Unit tests, build и fresh-Vite E2E зелёные.
+
+### Roadmap нового цикла
+
+| Sprint | Результат | Gate |
+|--------|-----------|------|
+| 80 | Campaign catalog + BattleSession/mode boundary | architecture + regression |
+| 81 | Глава 3: три authored боя с комбинированными контрпланами | 12–15 min playtest |
+| 82 | Глава 4: командные цели/события и подготовка к осаде | doctrine contract |
+| 83 | Стартовая осада: две группы, три фазы, захват замка | reusable siege definition |
+| 84 | Castle MVP: группы, разведка, вылазка, стройка, рекрут, крафт | save transition |
+| 85 | Seeded-регион + фиксированный второй замок | generator invariants |
+| 86 | Армия и повторная осада; реакции мира и economy tuning | end-to-end loop |
+
+Не начинать Sprint 81 до закрытия Sprint 80. Roadmap после Sprint 83
+перепроверяется по часовому playtest: если главы 1–4 выходят за 65 минут,
+сжимать encounters/tutorial friction, а не переносить обучение в замковую мету.
+
 Последний аудит — [codebase inventory 2026-06-27](audits/codebase-inventory/2026-06-27.md).
 Sprint 54-57 Text/Copy package закрыт и переехал в
 [completed-phases](completed-phases.md#sprint-54-57--textcopy-domain-registry).

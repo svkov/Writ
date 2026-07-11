@@ -172,6 +172,39 @@ server/
                           #   agent-readable table/JSON output
 ```
 
+## Planned campaign → siege → strategy boundaries
+
+Новый цикл реализуется последовательно и не меняет действующие owners до
+соответствующего dev-спринта:
+
+- **Campaign Content:** pure authored campaign/encounter catalog хранит ids,
+  enemy facts, preview и balance data. `WorldMapManager` хранит только mutable
+  state рукотворной campaign map; catalog не хранит runtime state.
+- **Battle Session:** discriminated mode contract задаёт input, reward,
+  persistence, result route и telemetry policy для story/sandbox/endless/siege.
+  Он оркестрирует существующий единый ECS/BattleSystem, но не является вторым
+  combat runtime.
+- **Siege:** `SiegeDefinition` + pure phase/run reducer композируют обычные
+  encounters и typed objectives/events. Siege id не ветвит BattleSystem/UI;
+  успешный `SiegeOutcome` передаётся Castle domain как idempotent capture.
+- **Squad/Doctrine:** squad хранит stable id, members и ссылки на канонические
+  CharacterScript/doctrine facts. Progression/Profile остаётся владельцем
+  героев, предметов и scripts; ScriptEngine остаётся единственным evaluator.
+- **Strategy world:** отдельные immutable `WorldTemplate`/`GeneratedWorld` и
+  mutable `DomainWorldState` не расширяют campaign `WorldState`. Pure generator
+  принимает seed + generator version; save хранит их и snapshot изменённого
+  мира, поэтому обновление генератора не перестраивает старый мир.
+- **Castle/Operations/Economy:** versioned StrategySave aggregate владеет
+  замками, ресурсным ledger, buildings/queue, squad assignments и operations.
+  Recruit/craft services используют canonical roster/equipment ports без копии
+  inventory. Causal domain-event ledger связывает реакцию мира с породившей её
+  command/action; UI строит только read projections.
+
+Порядок внедрения: characterization и catalog → BattleSession → authored
+Главы 3–4 и doctrine → reusable siege → capture/StrategySave → fixed-world
+Castle MVP → seeded region → army/repeated siege. До появления конкретных
+модулей это план owners, а не описание уже доступного runtime.
+
 ## Архитектурные решения
 
 Долгоживущие системные инварианты фиксируются в [`docs/architecture/decision-log.md`](architecture/decision-log.md). Design-doc описывает фичу и success-метрику; decision-log фиксирует, какое архитектурное правило теперь действует, где оно проверяется и не было ли решение `superseded`/`abandoned`.

@@ -72,16 +72,24 @@
 
 **Маркетинг-канал к запуску:** «Шаринг стратегий» (ссылка `#s=`) + экспорт GIF победы — вытащить из «Горизонта» ближе к показу (прямой указ launch-plan): для этого жанра шаринг решений — не фича, а канал роста.
 
-### После валидации — глубина (10ч-план, отложен)
+### После валидации — часовая кампания и стратегическая песочница
 
-Расконсервируется **только если срез подтвердит хук**. Направление прежнее — «Одиночная глубина → ~10 часов»: 3 рукотворные главы как обучающая спина + Экспедиции как мета-драйвер (заменяют главы 4–6) + Натиск как хвост. Всё ниже — **P3 до валидации**.
+Новый user direction 2026-07-11 заменяет прежний 10ч-план: четыре рукотворные
+главы образуют часовую обучающую кампанию, затем отдельная осада передаёт игроку
+замок и открывает seeded стратегическую песочницу. Канонический продуктовый
+scope — [campaign-to-castle-sandbox](design/active/campaign-to-castle-sandbox.md),
+[siege-mode](design/active/siege-mode.md) и
+[castle-domain-sandbox](design/active/castle-domain-sandbox.md). Старые
+`chapter-3` и `expeditions` остаются источниками механик, но не определяют
+roadmap: ручная Глава 4 теперь обязательна, а постоянные территории/замки
+заменяют roguelike-забег как главную мету.
 
 | Тема | Доки |
 |------|------|
 | Глубина редактора | [editor-priority-groups](design/backlog/editor-priority-groups.md) |
-| Глава 3 + сквозной баланс | [chapter-3](design/backlog/chapter-3.md) · [balance-pass](design/backlog/balance-pass.md) |
+| Главы 3–4 + сквозной баланс | [campaign-to-castle-sandbox](design/active/campaign-to-castle-sandbox.md) · [chapter-3](design/backlog/chapter-3.md) · [balance-pass](design/backlog/balance-pass.md) |
 | Боевой джус и лицо меты | [combat-juice](design/backlog/combat-juice.md) · [meta-map-visuals](design/backlog/meta-map-visuals.md) · [art-direction](design/backlog/art-direction.md) |
-| Экспедиции (XL, мета-драйвер) | [expeditions](design/backlog/expeditions.md) |
+| Осада и замковая песочница (XL, мета-драйвер) | [siege-mode](design/active/siege-mode.md) · [castle-domain-sandbox](design/active/castle-domain-sandbox.md) |
 | Глубина прогрессии | [hero-progression-depth](design/reference/hero-progression-depth.md) — закрыто в Sprint 72 |
 | QoL / инфра | [advanced-sandbox](design/backlog/advanced-sandbox.md) · [character-art-pass](design/backlog/character-art-pass.md) · [build-code-splitting](design/backlog/build-code-splitting.md) · [endless-mode-progression](design/backlog/endless-mode-progression.md) |
 | Архитектурные границы | [layered-domain-boundaries](design/backlog/layered-domain-boundaries.md) |
