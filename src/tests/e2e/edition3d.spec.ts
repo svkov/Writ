@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { join } from 'node:path';
+import { approachSeconds, castSeconds, releasePhase, swingSeconds } from '../../core/actionTiming';
 import { test, expect, type Page } from 'playwright/test';
 import { dismissDialogs, e2eStorageKeys, unlockedProfileSave } from './helpers';
 
@@ -383,7 +384,9 @@ test('3D · Лира выпускает стрелу с тетивы, остал
       },
       { seconds, attack },
     );
-  const ready = await step(0.2, true);
+  const arrowRelease = castSeconds * releasePhase;
+  const swordContact = approachSeconds + swingSeconds * releasePhase;
+  const ready = await step(arrowRelease - 0.04, true);
   expect(ready.visible).toBe(true);
   expect(ready.origins).toHaveLength(0);
   expect(ready.waiting).toBe(6);
@@ -401,7 +404,7 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   expect(Math.min(...flight.origins)).toBeGreaterThan(1);
   expect(flight.hits).toBe(0);
   await capture(page, 'motion-flight');
-  const strike = await step(0.174);
+  const strike = await step(swordContact - arrowRelease - 0.08 + 0.001);
   expect(Math.max(...strike.reach)).toBeLessThan(95);
   expect(Math.min(...strike.moved)).toBeGreaterThan(60);
   await capture(page, 'motion-strike');
@@ -412,7 +415,7 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   await capture(page, 'motion-impact');
   const home = await step(0.37);
   expect(Math.max(...home.moved)).toBeLessThan(0.01);
-  const clicks = await page.evaluate(async () => {
+  const clicks = await page.evaluate(async (duration) => {
     // @ts-expect-error browser-side Vite source import
     const { battleSystem } = await import('/src/core/battleSystem.ts');
     // @ts-expect-error browser-side Vite source import
@@ -421,9 +424,9 @@ test('3D · Лира выпускает стрелу с тетивы, остал
     battleSystem.update(1.1, 0);
     const first = battleSystem.activateSkill(id, 0);
     const second = battleSystem.activateSkill(id, 1);
-    battleSystem.update(0.51, 0);
+    battleSystem.update(duration, 0);
     return [first, second, battleSystem.activateSkill(id, 1)];
-  });
+  }, castSeconds);
   expect(clicks).toEqual([true, false, true]);
   expect(errors).toEqual([]);
 });

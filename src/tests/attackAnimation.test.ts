@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { BattleSystem, battleSystem as battle } from '../core/battleSystem';
 import type { ActiveSkillsComponent, SkillComponent } from '../core/components';
+import { castSeconds } from '../core/actionTiming';
 import { ecs } from '../core/ecs';
 
 beforeEach(() => {
@@ -144,7 +145,7 @@ it('3D rejects simultaneous casts without spending another cooldown, independent
   ).toBe(0);
   b.update(0, 0);
   expect(b.actionRemaining(hero)).toBe(1);
-  b.update(0.49, 0);
+  b.update(castSeconds - 0.01, 0);
   expect(b.activateSkill(hero, 1, 'script')).toBe(false);
   b.update(0.01, 0);
   expect(b.activateSkill(hero, 1, 'script')).toBe(true);

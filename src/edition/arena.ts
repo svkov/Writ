@@ -216,7 +216,7 @@ export class Arena {
       bake(root);
     }
     const orientation = actor.muzzle.getWorldQuaternion(new T.Quaternion());
-    const duration = melee ? 0.13 : T.MathUtils.clamp(distance / 1750, 0.14, 0.34);
+    const duration = melee ? 0.13 : T.MathUtils.clamp(distance / 1750, 0.14, castSeconds * (1 - RELEASE));
     const flight: Flight = {
       root,
       elapsed: 0,

@@ -1,5 +1,5 @@
 // Both the simulation and the pose sampler use game seconds, even in a skipped fight.
-export const castSeconds = 0.5;
+export const castSeconds = 0.4;
 export const approachSeconds = 0.34;
 export const swingSeconds = 0.32;
 export const returnSeconds = 0.34;

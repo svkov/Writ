@@ -305,20 +305,6 @@ function applyScriptsByCharId(scripts: Record<string, CharacterScriptInput>) {
   scriptEngine.start();
 }
 
-function simulateChapter2Battle(
-  levelId: number,
-  scripts: Record<string, CharacterScriptInput>,
-  {
-    party = ['archer', 'healer', 'paladin'],
-    maxTicks = 1200,
-    maxSeconds = 120,
-  }: { party?: string[]; maxTicks?: number; maxSeconds?: number } = {},
-) {
-  levelManager.loadLevel(levelId, party, `Chapter 2 fixture L${levelId}`, `fixture-l${levelId}`);
-  applyScriptsByCharId(scripts);
-  return battleSystem.simulateToEnd(maxTicks, maxSeconds);
-}
-
 function livingPartyHpRatio() {
   const heroes = playerEntities();
   const totals = heroes.reduce((acc, entity) => {
@@ -496,6 +482,24 @@ describe('chapter 2 balance anchors', () => {
       hp: 720,
     });
   });
+});
+
+describe.each([false, true])('chapter 2 battle balance, animated=%s', (animated) => {
+  function simulateChapter2Battle(
+    levelId: number,
+    scripts: Record<string, CharacterScriptInput>,
+    {
+      party = ['archer', 'healer', 'paladin'],
+      maxTicks = 1200,
+      maxSeconds = 120,
+    }: { party?: string[]; maxTicks?: number; maxSeconds?: number } = {},
+  ) {
+    levelManager.loadLevel(levelId, party, `Chapter 2 fixture L${levelId}`, `fixture-l${levelId}`);
+    applyScriptsByCharId(scripts);
+    const simulation = new BattleSystem(animated);
+    simulation.beginBattle();
+    return simulation.simulateToEnd(maxTicks, maxSeconds);
+  }
 
   it('L7 entry check is not trivial for attack-only automation', () => {
     setupChapter2Baseline('entry');
@@ -631,7 +635,9 @@ describe('chapter 2 balance anchors', () => {
     expect(tunedResult.outcome).toBe('victory');
     expect(livingPartyHpRatio()).toBeGreaterThan(0.15);
   });
+});
 
+describe('chapter 2 progression and rewards', () => {
   it('story path unlocks the Chapter 2 final without mandatory side-node grind', () => {
     const store = new Map<string, string>();
     const wm = new WorldMapManager({
