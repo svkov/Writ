@@ -3,6 +3,7 @@ import {
   NODE_ICONS as CATALOG_NODE_ICONS,
   NODE_TYPE_LABELS as CATALOG_NODE_TYPE_LABELS,
   WORLD_NODES,
+  chapterOf,
   getComebackRoutesForTarget,
   getWorldNodeById,
   isMainPathNode,
@@ -39,12 +40,12 @@ export class WorldMapManager {
     this.load();
   }
 
-  get currentChapter(): 1 | 2 {
-    const chapter2Unlocked = ['s5', 'side2', 's6', 'side3', 's7', 's8', 'endless1'].some(nodeId => {
-      const state = this.nodeStates.get(nodeId);
-      return state === 'available' || state === 'completed' || state === 'failed';
-    });
-    return chapter2Unlocked ? 2 : 1;
+  get currentChapter(): 1 | 2 | 3 {
+    let chapter: 1 | 2 | 3 = 1;
+    for (const node of WORLD_NODES) {
+      if (this.getState(node.id) !== 'locked' && chapterOf(node) > chapter) chapter = chapterOf(node);
+    }
+    return chapter;
   }
 
   reset(skipSave = false) {
@@ -119,7 +120,7 @@ export class WorldMapManager {
   }
 
   isLastNode(nodeId: string): boolean {
-    return nodeId === 's8';
+    return nodeId === 's12';
   }
 
   private _unlockChildren(completedNodeId: string) {

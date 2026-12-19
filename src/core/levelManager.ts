@@ -17,7 +17,6 @@ import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
 import { getEquipmentVisual, rollLootItems } from './equipment';
 import { worldMap, type WorldNode } from './worldMap';
-import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import type { ReplayData } from './replayRecorder';
 import { emitChapter1Complete, emitFirstAutoWin } from '../analytics/funnelHooks';
@@ -43,6 +42,7 @@ import {
 } from './enemyViewModel';
 import { text, textf } from '../content/texts';
 import { scriptLibrary } from './scriptLibrary';
+import { FROST_CROWN } from './frostCrown';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -56,7 +56,7 @@ interface EnemyPreview {
   focusHint?: string;
 }
 
-interface EnemyConfig {
+export interface EnemyConfig {
   name: string;
   x: number;
   y: number;
@@ -80,7 +80,7 @@ interface EnemyConfig {
   preview?: EnemyPreview;
 }
 
-interface LevelDef {
+export interface LevelDef {
   id: number;
   enemies: EnemyConfig[];
   defeatHint: string;
@@ -90,15 +90,6 @@ interface LevelDef {
   objectives: LevelObjective[];
   biome: BiomeId;
 }
-
-interface EndlessRunState {
-  wave: number;
-  clearedWaves: number;
-  intermissionEndsAt: number | null;
-  partyLabel: string;
-}
-
-const ENDLESS_LEVEL_ID = 999;
 
 const CHAPTER2_SUMMON = {
   limit: 2,
@@ -641,6 +632,7 @@ const LEVELS: LevelDef[] = [
     defeatHint: text('level.defeatHint.l10'),
     victoryHint: text('level.victoryHint.l10'),
   },
+  ...FROST_CROWN,
 ];
 
 export type LevelEnemyCard = EnemyViewModel;
@@ -758,23 +750,12 @@ interface LevelManagerCallbacks {
   }) => Promise<{ lootChoice: string | null }>;
   onShowReplay?: (replay?: ReplayData | null) => Promise<void>;
   onShowBattleStats?: (args: { elapsedSec: number; stats: EntityBattleStats[] }) => Promise<void>;
-  onShowEndlessResult?: (data: {
-    wavesCleared: number;
-    currentWave: number;
-    elapsedSec: number;
-    partyLabel: string;
-    personalBestWave: number;
-    partyBestWave: number;
-    isNewPersonalBest: boolean;
-    isNewPartyBest: boolean;
-    topPerformer: { name: string; damage: number } | null;
-  }, replayAvailable: boolean) => Promise<'map' | 'replay'>;
 }
 
 class LevelManager {
   public currentLevel: number = 1;
   private _battleEnded: boolean = false;
-  private runMode: 'story' | 'sandbox' | 'endless' = 'story';
+  private runMode: 'story' | 'sandbox' = 'story';
   private startTime: number = 0;
   private primaryHeroId: string | null = null;
   private heroIds: string[] = [];
@@ -787,18 +768,15 @@ class LevelManager {
   private currentSelectedCharIds: string[] = [];
   private sandboxMode = false;
   private sandboxAutoRestart = false;
-  private endlessRun: EndlessRunState | null = null;
   private pendingResultNotes: string[] = [];
   private currentBattleSkipped = false;
 
   get battleEnded(): boolean { return this._battleEnded; }
-  get isEndlessMode(): boolean { return this.runMode === 'endless'; }
 
   abortBattle() { this._battleEnded = true; }
 
   canSkipBattle(): boolean {
     return !this._battleEnded
-      && this.runMode !== 'endless'
       && !(this.runMode === 'story' && isAutomationTutorialLocked(this.currentLevel, roster.isAutomationUnlocked()));
   }
 
@@ -818,10 +796,6 @@ class LevelManager {
   }
 
   restartLevel() {
-    if (this.runMode === 'endless') {
-      this.loadEndlessRun(this.currentSelectedCharIds, this.currentNodeName, this.currentNodeId);
-      return;
-    }
     this.loadLevel(this.currentLevel, this.currentSelectedCharIds, this.currentNodeName, this.currentNodeId);
   }
 
@@ -846,14 +820,6 @@ class LevelManager {
     this.callbacks = callbacks;
   }
 
-  update() {
-    if (!this.endlessRun?.intermissionEndsAt) return;
-    if (performance.now() < this.endlessRun.intermissionEndsAt) return;
-    this.endlessRun.intermissionEndsAt = null;
-    this.endlessRun.wave += 1;
-    this.spawnEndlessWave(this.endlessRun.wave);
-  }
-
   getReplayParticipants(): ReplayParticipant[] {
     return ecs.getEntities().flatMap(entity => {
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
@@ -871,71 +837,18 @@ class LevelManager {
     });
   }
 
-  getReplayMode(): 'story' | 'sandbox' | 'endless' {
+  getReplayMode(): 'story' | 'sandbox' {
     return this.runMode;
   }
 
   getCurrentBattleLabel(): string {
-    return this.currentNodeName || (this.runMode === 'endless'
-      ? text('level.label.endless')
-      : textf('level.label.number', { level: this.currentLevel }));
-  }
-
-  getEndlessHudState() {
-    if (!this.endlessRun) return null;
-    const intermissionMs = this.endlessRun.intermissionEndsAt
-      ? Math.max(0, this.endlessRun.intermissionEndsAt - performance.now())
-      : null;
-    return {
-      wave: this.endlessRun.wave,
-      clearedWaves: this.endlessRun.clearedWaves,
-      partyHpText: `${this.getPartyHpSummary().current}/${this.getPartyHpSummary().max}`,
-      personalBestWave: endlessModeManager.getPersonalBestWave(),
-      partyBestWave: endlessModeManager.getPartyBestWave(this.currentSelectedCharIds),
-      intermissionSec: intermissionMs !== null ? intermissionMs / 1000 : null,
-    };
-  }
-
-  loadEndlessRun(selectedCharIds?: string[], displayName = text('level.label.endless'), nodeId = 'endless1') {
-    this._battleEnded = false;
-    this.currentLevel = ENDLESS_LEVEL_ID;
-    this.currentNodeName = displayName;
-    this.currentNodeId = nodeId;
-    this.currentSelectedCharIds = selectedCharIds ?? [];
-    this.startTime = performance.now();
-    this.runMode = 'endless';
-    this.sandboxMode = false;
-    this.heroIds = [];
-    this.heroCharMap.clear();
-    this.endlessRun = {
-      wave: 1,
-      clearedWaves: 0,
-      intermissionEndsAt: null,
-      partyLabel: this.getPartyLabel(selectedCharIds ?? []),
-    };
-    this.pendingResultNotes = [];
-    this.currentBattleSkipped = false;
-
-    this.callbacks?.onBeforeLoad();
-    ecs.reset();
-
-    const charsToUse = this.getSelectedCharacters(selectedCharIds);
-    combatStats.start([], charsToUse.map(char => char.id));
-    this.materializeParty(charsToUse);
-    this.spawnEndlessWave(1);
-    this.finalizeBattleLoad(charsToUse);
+    return this.currentNodeName || textf('level.label.number', { level: this.currentLevel });
   }
 
   private getSelectedCharacters(selectedCharIds?: string[]): CharacterState[] {
     const unlockedChars = roster.getUnlocked();
     if (!selectedCharIds || selectedCharIds.length === 0) return unlockedChars;
     return unlockedChars.filter(candidate => selectedCharIds.includes(candidate.id));
-  }
-
-  private getPartyLabel(selectedCharIds: string[]): string {
-    return this.getSelectedCharacters(selectedCharIds)
-      .map(candidate => roster.getDef(candidate.id)?.name ?? candidate.id)
-      .join(' + ');
   }
 
   private materializeParty(charsToUse: CharacterState[]) {
@@ -968,7 +881,6 @@ class LevelManager {
     }
     battleSystem.onVictory = () => this.handleVictory();
     battleSystem.onDefeat = () => this.handleDefeat();
-    battleSystem.onAllEnemiesDefeated = () => this.runMode === 'endless' ? this.beginEndlessIntermission() : false;
 
     this.updateLevelDisplay(this.currentNodeName);
     if (this.primaryHeroId) {
@@ -1007,7 +919,6 @@ class LevelManager {
     this.currentSelectedCharIds = selectedCharIds ?? [];
     this.startTime = startBattle ? performance.now() : 0;
     this.runMode = this.sandboxMode ? 'sandbox' : 'story';
-    this.endlessRun = null;
     this.pendingResultNotes = [];
     this.currentBattleSkipped = false;
     this.heroIds = [];
@@ -1115,7 +1026,7 @@ class LevelManager {
       if (entity) this.enemyCardByEntityId.set(entity.id, buildEnemyViewModel(cfg));
     });
 
-    this.assignTargetsForWave(enemies);
+    this.assignInitialTargets(enemies);
     replayRecorder.registerParticipants(enemies.map(entity => ({
       entityId: entity.id,
       name: ecs.getComponent<NameComponent>(entity, 'name')?.name ?? text('battle.log.fallback.target'),
@@ -1126,7 +1037,7 @@ class LevelManager {
     return enemies;
   }
 
-  private assignTargetsForWave(enemyEntities: Entity[]) {
+  private assignInitialTargets(enemyEntities: Entity[]) {
     const firstEnemy = enemyEntities[0];
 
     for (const entityId of this.heroIds) {
@@ -1147,125 +1058,6 @@ class LevelManager {
         battleSystem.assignPreferredTarget(enemy.id);
       }
     }
-  }
-
-  private beginEndlessIntermission(): boolean {
-    if (!this.endlessRun) return false;
-    if (this.endlessRun.intermissionEndsAt) return true;
-    this.endlessRun.clearedWaves = this.endlessRun.wave;
-    this.endlessRun.intermissionEndsAt = performance.now() + endlessModeManager.getWavePlan(this.endlessRun.wave).pauseSec * 1000;
-    return true;
-  }
-
-  private spawnEndlessWave(wave: number) {
-    const plan = endlessModeManager.getWavePlan(wave);
-    const bgSeed = (wave * 1000 + Date.now()) & 0xffffffff;
-    this.callbacks?.onSetBackground?.(plan.biome, bgSeed);
-    replayRecorder.record({ type: 'wave_start', wave });
-    this.spawnEnemyGroup(this.buildEndlessEnemyConfigs(plan.archetypes, plan.difficultyMultiplier));
-  }
-
-  private buildEndlessEnemyConfigs(archetypes: EndlessArchetypeId[], multiplier: number): EnemyConfig[] {
-    const positions = [
-      { x: 540, y: 150 },
-      { x: 670, y: 270 },
-      { x: 420, y: 300 },
-      { x: 560, y: 80 },
-    ];
-    const baseConfigs: Record<EndlessArchetypeId, Omit<EnemyConfig, 'x' | 'y'>> = {
-      thug: {
-        name: text('level.enemy.thug'), width: 100, height: 100, color: 0xe74c3c, hp: 120, atk: 14, def: 6, cdSec: 1.5,
-        characterClass: 'warrior', attackType: 'melee', charKind: 'thug',
-      },
-      enemy_healer: {
-        name: text('level.enemy.healer'), width: 100, height: 100, color: 0x9b59b6, hp: 80, atk: 5, def: 3, cdSec: 2.0,
-        characterClass: 'support', attackType: 'magic', charKind: 'enemy_healer', heal: { value: 0.20, cooldown: 4.0 },
-      },
-      guard: {
-        name: text('level.enemy.guard'), width: 100, height: 100, color: 0xc0392b, hp: 130, atk: 12, def: 8, cdSec: 1.8,
-        characterClass: 'warrior', attackType: 'melee', charKind: 'guard',
-        statusSkill: { type: 'stun', duration: 1.5, cooldown: 6.0 },
-      },
-      swamp_shaman: {
-        name: text('level.enemy.shaman'), width: 100, height: 100, color: 0x6b8f5f, hp: 120, atk: 16, def: 6, cdSec: 1.9,
-        characterClass: 'support', attackType: 'magic', charKind: 'swamp_shaman',
-        skill: {
-          id: 'rally_swamp',
-          type: 'buff',
-          value: 0,
-          cooldown: 6,
-          initialCooldown: 0,
-          targetType: 'all_allies',
-          tags: ['buff'],
-          appliesStatus: { type: 'rallied', duration: 6 },
-        },
-      },
-      cave_summoner: {
-        name: text('level.enemy.summoner'), width: 100, height: 100, color: 0x7f6a57, hp: 145, atk: 18, def: 7, cdSec: 1.8,
-        characterClass: 'mage', attackType: 'magic', charKind: 'cave_summoner',
-        skill: {
-          id: 'cave_summon',
-          type: 'summon',
-          value: 0,
-          cooldown: 7,
-          initialCooldown: 1.5,
-          targetType: 'self',
-          tags: ['summon'],
-          summon: CHAPTER2_SUMMON,
-        },
-      },
-      shield_bearer: {
-        name: text('level.enemy.shieldBearer'), width: 100, height: 100, color: 0xe67e22, hp: 210, atk: 18, def: 14, cdSec: 1.8,
-        characterClass: 'warrior', attackType: 'melee', charKind: 'shield_bearer',
-        skill: {
-          id: 'lava_shield',
-          type: 'buff',
-          value: 0,
-          cooldown: 9,
-          initialCooldown: 0,
-          targetType: 'self',
-          tags: ['buff'],
-          appliesStatus: { type: 'shield', duration: 18, power: 38 },
-        },
-      },
-      armor_breaker: {
-        name: text('level.enemy.armorBreaker'), width: 100, height: 100, color: 0xd35400, hp: 170, atk: 26, def: 8, cdSec: 1.3,
-        characterClass: 'warrior', attackType: 'melee', charKind: 'armor_breaker',
-      },
-      chapter2_boss: {
-        name: text('level.enemy.onslaughtMarshal'), width: 110, height: 110, color: 0x4b3b6b, hp: 360, atk: 22, def: 12, cdSec: 1.8,
-        characterClass: 'mage', attackType: 'magic', charKind: 'chapter2_boss',
-        skill: {
-          id: CHAPTER2_BOSS_PHASES[0].skill.id,
-          type: CHAPTER2_BOSS_PHASES[0].skill.type,
-          value: CHAPTER2_BOSS_PHASES[0].skill.value,
-          cooldown: CHAPTER2_BOSS_PHASES[0].skill.cooldown,
-          targetType: CHAPTER2_BOSS_PHASES[0].skill.targetType,
-          tags: CHAPTER2_BOSS_PHASES[0].skill.tags,
-          appliesStatus: CHAPTER2_BOSS_PHASES[0].skill.appliesStatus,
-          summon: CHAPTER2_BOSS_PHASES[0].skill.summon,
-        },
-        damageAffinity: {
-          vulnerableTo: CHAPTER2_BOSS_PHASES[0].vulnerableTo,
-          multiplier: CHAPTER2_BOSS_PHASES[0].vulnerabilityMultiplier,
-          fallbackMultiplier: CHAPTER2_BOSS_PHASES[0].fallbackMultiplier,
-        },
-        bossPhases: CHAPTER2_BOSS_PHASES,
-      },
-    };
-
-    return archetypes.map((archetype, index) => {
-      const base = baseConfigs[archetype];
-      const position = positions[index] ?? positions[positions.length - 1];
-      return {
-        ...base,
-        x: position.x,
-        y: position.y,
-        hp: Math.round(base.hp * multiplier),
-        atk: Math.round(base.atk * multiplier),
-        def: Math.max(0, Math.round(base.def * (1 + (multiplier - 1) * 0.6))),
-      };
-    });
   }
 
   private createHero(charState: CharacterState, x: number, y: number, row: BattleRow): string {
@@ -1442,8 +1234,6 @@ class LevelManager {
     if (this._battleEnded) return;
     this._battleEnded = true;
 
-    if (this.runMode === 'endless') return;
-
     const levelId = this.currentLevel;
     // Sprint 52.2 (F-53/F-32): сбрасываем loss-streak при победе на уровне.
     roster.recordVictory(levelId);
@@ -1592,26 +1382,13 @@ class LevelManager {
     this.callbacks?.onNextLevel?.(levelId);
   }
 
-  private getPartyHpSummary(): { current: number; max: number } {
-    let current = 0, max = 0;
-    for (const entityId of this.heroIds) {
-      const entity = ecs.getEntity(entityId);
-      if (!entity) continue;
-      const hp = ecs.getComponent<HealthComponent>(entity, 'health');
-      if (hp) { current += hp.current; max += hp.max; }
-    }
-    return { current, max };
-  }
-
   private async handleDefeat() {
     if (this._battleEnded) return;
     this._battleEnded = true;
     // Sprint 52.2 (F-53/F-32): инкрементируем loss-streak при поражении на уровне.
     roster.recordLoss(this.currentLevel);
     const defeatTimeSec = Math.round((performance.now() - this.startTime) / 1000);
-    const resultLabel = this.runMode === 'endless' && this.endlessRun
-      ? textf('level.defeat.resultLabel.endless', { wave: this.endlessRun.wave })
-      : text('level.resultLabel.defeat');
+    const resultLabel = text('level.resultLabel.defeat');
     const summary = buildBattleSummaryFromRuntime({
       outcome: 'defeat',
       runMode: this.runMode,
@@ -1630,38 +1407,6 @@ class LevelManager {
       if (this.sandboxAutoRestart) setTimeout(() => this.restartLevel(), 250);
       else this.showDefeatOverlay(this.currentLevel, text('level.sandbox.noProgress'));
       return;
-    }
-    if (this.runMode === 'endless' && this.endlessRun) {
-      replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
-      await this.callbacks?.onShowBattleStats?.({ elapsedSec: summary.elapsedSec, stats: [...summary.entityStats] });
-
-      const topPerformer = [...summary.entityStats]
-        .sort((left, right) => right.damageDealt - left.damageDealt)[0];
-      const recordResult = endlessModeManager.recordRun(
-        this.currentSelectedCharIds,
-        this.endlessRun.partyLabel,
-        this.endlessRun.clearedWaves,
-      );
-
-      while (true) {
-        const action = await this.callbacks?.onShowEndlessResult?.({
-          wavesCleared: this.endlessRun.clearedWaves,
-          currentWave: this.endlessRun.wave,
-          elapsedSec: summary.elapsedSec,
-          partyLabel: this.endlessRun.partyLabel,
-          personalBestWave: recordResult.personalBestWave,
-          partyBestWave: recordResult.partyBestWave,
-          isNewPersonalBest: recordResult.isNewPersonalBest,
-          isNewPartyBest: recordResult.isNewPartyBest,
-          topPerformer: topPerformer ? { name: topPerformer.displayName, damage: topPerformer.damageDealt } : null,
-        }, summary.replayAvailable) ?? 'map';
-        if (action === 'replay') {
-          await this.callbacks?.onShowReplay?.();
-          continue;
-        }
-        this.callbacks?.onNextLevel?.(ENDLESS_LEVEL_ID);
-        return;
-      }
     }
     const def = LEVELS.find(l => l.id === this.currentLevel);
     replayRecorder.finishRecording({ resultLabel: summary.resultLabel });

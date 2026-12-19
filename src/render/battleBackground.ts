@@ -1,7 +1,7 @@
 import { Application, Graphics, Container } from 'pixi.js';
 import { BATTLE_GROUND_TOP_Y, getBattleBackgroundLayout } from './sceneLayout';
 
-export type BiomeId = 'meadow' | 'dark_forest' | 'ruins' | 'fortress' | 'cave' | 'swamp' | 'volcano';
+export type BiomeId = 'meadow' | 'dark_forest' | 'ruins' | 'fortress' | 'cave' | 'swamp' | 'volcano' | 'frost' | 'glacier' | 'ice_palace';
 
 interface BiomeConfig {
   skyTop: number;
@@ -46,6 +46,21 @@ const BIOMES: Record<BiomeId, BiomeConfig> = {
     skyTop: 0x304d42, skyMid: 0x4f6f5b, skyBottom: 0x809173,
     groundBase: 0x3f4526, groundLight: 0x5d6738, groundDark: 0x212613,
     farColor: 0x53684b, midColor: 0x33422f, accentColor: 0xc3d878, fogColor: 0x7d8f67,
+  },
+  frost: {
+    skyTop: 0x204777, skyMid: 0x67a2be, skyBottom: 0xe9fdff,
+    groundBase: 0x6484a4, groundLight: 0x9ebed8, groundDark: 0x3f6286,
+    farColor: 0x42658a, midColor: 0x163b56, accentColor: 0xe4f6ff, fogColor: 0xb4e3ef,
+  },
+  glacier: {
+    skyTop: 0x11203e, skyMid: 0x26456e, skyBottom: 0x72b2c2,
+    groundBase: 0x405778, groundLight: 0x6184a5, groundDark: 0x243b59,
+    farColor: 0x263e60, midColor: 0x286785, accentColor: 0x77f3fe, fogColor: 0x547ea7,
+  },
+  ice_palace: {
+    skyTop: 0x1b1938, skyMid: 0x33396b, skyBottom: 0x9da6de,
+    groundBase: 0x434968, groundLight: 0x627797, groundDark: 0x292f53,
+    farColor: 0x373a65, midColor: 0x121e41, accentColor: 0x83deff, fogColor: 0x9eaee1,
   },
   volcano: {
     skyTop: 0x250d09, skyMid: 0x5f1a10, skyBottom: 0xa63e1b,
@@ -124,12 +139,12 @@ export class BattleBackground {
     const gfx = new Graphics();
     const horizonY = layout.groundTopY + 18;
 
-    if (biome === 'fortress') {
+    if (biome === 'fortress' || biome === 'ice_palace') {
       gfx.rect(0, horizonY - 32, W, 44).fill({ color: cfg.farColor, alpha: 0.92 });
       for (let x = 0; x < W + 40; x += 42) {
         gfx.rect(x, horizonY - 52, 22, 20).fill({ color: cfg.farColor, alpha: 0.92 });
       }
-    } else if (biome === 'cave') {
+    } else if (biome === 'cave' || biome === 'glacier') {
       gfx.poly([
         0, horizonY + 30,
         W * 0.2, horizonY - 22,
@@ -177,15 +192,18 @@ export class BattleBackground {
         case 'meadow':
           this.drawBushCluster(gfx, x, jitterY, scale, cfg.midColor, cfg.accentColor, alpha);
           break;
+        case 'frost':
         case 'dark_forest':
           this.drawTreeSilhouette(gfx, x, jitterY, scale * 1.2, cfg.midColor, alpha);
           break;
         case 'ruins':
           this.drawBrokenColumn(gfx, x, jitterY, scale, cfg.midColor, cfg.accentColor, alpha);
           break;
+        case 'ice_palace':
         case 'fortress':
           this.drawFortressDetail(gfx, x, jitterY, scale, cfg.midColor, cfg.accentColor, alpha);
           break;
+        case 'glacier':
         case 'cave':
           this.drawCaveSpire(gfx, x, jitterY, scale, cfg.midColor, cfg.accentColor, alpha);
           break;
@@ -350,7 +368,7 @@ export class BattleBackground {
       return;
     }
 
-    if (biome === 'dark_forest') {
+    if (biome === 'dark_forest' || biome === 'frost') {
       gfx.rect(x - 1, y - 7 * scale, 2, 7 * scale).fill({ color: cfg.midColor, alpha: 0.8 });
       gfx.circle(x, y - 8 * scale, 4 * scale).fill({ color: cfg.fogColor, alpha: 0.22 });
       return;
@@ -371,7 +389,7 @@ export class BattleBackground {
       return;
     }
 
-    if (biome === 'fortress') {
+    if (biome === 'fortress' || biome === 'ice_palace') {
       gfx.rect(x - 6 * scale, y - 4 * scale, 12 * scale, 4 * scale).fill({ color: cfg.midColor, alpha: 0.82 });
       gfx.rect(x - 2 * scale, y - 12 * scale, 4 * scale, 8 * scale).fill({ color: cfg.accentColor, alpha: 0.65 });
       return;

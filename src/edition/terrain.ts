@@ -10,6 +10,9 @@ const palettes: Record<BiomeId, string[]> = {
   ruins: ['#604d45', '#77665a', '#847161', '#bf9a6a', '#ffca62', '#543944', '#af5645', '#c59685'],
   fortress: ['#363a4a', '#454857', '#504f60', '#887193', '#ff9e56', '#222434', '#32344e', '#676789'],
   cave: ['#262538', '#302e48', '#3c3651', '#655593', '#8bfbff', '#272539', '#25759e', '#375269'],
+  frost: ['#688195', '#8098a9', '#7793a9', '#b6d5e0', '#e4faff', '#264961', '#b2d8ea', '#95bdd9'],
+  glacier: ['#294460', '#325774', '#35627c', '#88cde2', '#8af6ff', '#222e51', '#4489af', '#437f9c'],
+  ice_palace: ['#3b3e60', '#4b5574', '#4a4d6c', '#bbc6ec', '#a8f4ff', '#25294e', '#91bde6', '#5574a4'],
   volcano: ['#422935', '#55323c', '#4c3441', '#932e26', '#ff8a30', '#2a1c30', '#934429', '#c65747'],
 };
 
@@ -73,9 +76,11 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
   const land = group(scene);
   scene.background = new T.Color(sky);
   scene.fog = new T.Fog(sky, 4810, 5800);
-  const lush = ['meadow', 'dark_forest', 'swamp'].includes(biome);
-  const stone = biome === 'fortress' || biome === 'ruins';
-  const cave = biome === 'cave';
+  const palace = biome === 'ice_palace';
+  const winter = palace || biome === 'glacier' || biome === 'frost';
+  const lush = ['meadow', 'dark_forest', 'swamp', 'frost'].includes(biome);
+  const stone = palace || biome === 'fortress' || biome === 'ruins';
+  const cave = biome === 'cave' || biome === 'glacier';
   const floor = group(land);
   // Tall viewports place the last party member beyond the decorated part of the arena.
   box(floor, base, 375, -29, 2000, 3600, 51, 4410);
@@ -101,8 +106,8 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
   const dais = group(floor, 354, 0, 610);
   // The highest inlay (8 units) must sit below contact shadows at 1.5 and target rings at 2.
   dais.scale.y = 0.15;
-  const slab = stone ? '#65606c' : lush ? '#647664' : '#483b4c';
-  const trim = stone ? '#b1996c' : lush ? '#a59f6b' : '#89615e';
+  const slab = winter ? '#456581' : stone ? '#65606c' : lush ? '#647664' : '#483b4c';
+  const trim = winter ? '#bdddea' : stone ? '#b1996c' : lush ? '#a59f6b' : '#89615e';
   // Worn stone circle and a compass inlay mark the centre of the arena.
   for (let i = 0; i < 36; i++) {
     const section = group(dais);
@@ -133,7 +138,7 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
       pine(floor, x, -54, -110 - rand() * 200, 190 + rand() * 175, bark, tip);
       pine(floor, x, -19, rand() * 127 - 60, 112 + rand() * 102, bark, tip);
     } else if (stone) {
-      if (i % 4 === 0) spire(floor, x, -22, -161, 46, 129 + rand() * 170, bark, '#722e48', true);
+      if (i % 4 === 0) spire(floor, x, -22, -161, 46, 129 + rand() * 170, bark, palace ? '#73bad4' : '#722e48', true);
       box(floor, a, x, -10, -20, 82, 179, 73);
       for (const s of [-1, 1]) box(floor, b, x + s * 20, 94, -20, 22, 32, 74);
     }
@@ -157,7 +162,12 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
     } else {
       rock(floor, i % 3 === 0 ? b : bark, x, -10, z, 45, 20 + rand() * 37, 34);
       if (lush && i % 4 === 0) pine(floor, x, 0, z, 110 + rand() * 143, bark, tip);
-      if (stone && i % 6 === 0) {
+      if (palace && i % 6 === 0) {
+        taper(floor, '#26365f', x, 47, z, 23, 18, 106, 6);
+        for (const y of [16, 95]) taper(floor, '#b39b74', x, y, z, 24, 24, 6, 6);
+        rock(floor, tip, x, 115, z, 15, 44, 15, true);
+        rock(floor, '!' + shimmer, x, 104, z + 10, 5, 23, 6, true);
+      } else if (stone && i % 6 === 0) {
         taper(floor, '#727080', x, 48, z, 26, 22, 112, 7);
         box(floor, '#8e8a94', x, 107, z, 50, 14, 54);
       }
@@ -199,7 +209,7 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
     rock(post, color, 0, 86, 4, 6, 16, 2, true);
   }
   bake(floor);
-  const mote = dust(land, 1500, 455, 71, shimmer);
+  const mote = dust(land, 1500, 455, winter ? 156 : 71, shimmer);
   const flames = campX.map((x) => fire(land, x, 0, campZ, 0.65));
   return {
     land,

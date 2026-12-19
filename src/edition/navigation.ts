@@ -11,7 +11,7 @@ export function acceptsBattleKeys() {
   return (
     document.body.dataset.scene === 'battle' &&
     !shown(
-      'dialog[open],.writ-replay,.writ-endless,[data-feedback-panel],[data-first-order-lesson],#dialogue-overlay,#result-overlay,#battle-stats-overlay',
+      'dialog[open],.writ-replay,[data-feedback-panel],[data-first-order-lesson],#dialogue-overlay,#result-overlay,#battle-stats-overlay',
     )
   );
 }

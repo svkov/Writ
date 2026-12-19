@@ -97,7 +97,7 @@ test.describe('Спринт 32 — профиль, трофеи и визуал�
       anonId: 'anon-s32',
       buffer: JSON.stringify(trackBuffer),
       worldS1: 'available',
-      worldEndless: 'locked',
+      worldEndless: null,
     });
   });
 

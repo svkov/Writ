@@ -149,9 +149,13 @@ test('3D · workshop, sandbox and preparation shortcuts', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-async function chapterTwoProfile(page: Page, party?: string[]) {
+async function chapterTwoProfile(
+  page: Page,
+  party?: string[],
+  progress: 'second' | 'legacy' | 'finished' = 'second',
+) {
   await page.addInitScript(
-    ({ keys, save, party }) => {
+    ({ keys, save, party, progress }) => {
       localStorage.setItem(
         'writ3d:' + keys.roster,
         JSON.stringify({
@@ -176,13 +180,14 @@ async function chapterTwoProfile(page: Page, party?: string[]) {
             s5: 'completed',
             s6: 'completed',
             s7: 'completed',
-            s8: 'completed',
-            endless1: 'available',
+            s8: progress === 'second' ? 'available' : 'completed',
+            ...(progress === 'legacy' ? { endless1: 'available' } : {}),
+            ...(progress === 'finished' ? { s9: 'completed', s10: 'completed', s11: 'completed' } : {}),
           },
         }),
       );
     },
-    { keys: e2eStorageKeys, save: unlockedProfileSave, party },
+    { keys: e2eStorageKeys, save: unlockedProfileSave, party, progress },
   );
 }
 
@@ -229,13 +234,14 @@ test('3D · Вулканический пролом с четырьмя геро
 
 test('3D · обзор всех арен кампании и побочных заданий', async ({ page }) => {
   test.skip(!process.env.WRIT_SHOTS, 'Visual review with WRIT_SHOTS');
-  test.setTimeout(300000);
-  await chapterTwoProfile(page);
+  test.setTimeout(400000);
+  await chapterTwoProfile(page, undefined, 'finished');
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
   for (const [chapter, ids] of [
     [1, ['s1', 's2', 'side1', 's3', 'farm1', 's4', 's4b', 'boss1']],
-    [2, ['s5', 'side2', 's6', 'side3', 's7', 's8', 'endless1']],
+    [2, ['s5', 'side2', 's6', 'side3', 's7', 's8']],
+    [3, ['s9', 's10', 's11', 's12']],
   ] as const) {
     for (const id of ids) {
       await page.locator(`[data-chapter="${chapter}"]`).click();
@@ -249,25 +255,51 @@ test('3D · обзор всех арен кампании и побочных з
   expect(errors).toEqual([]);
 });
 
-test('3D · second chapter, biomes and endless arena', async ({ page }) => {
+test('3D · Ледяной венец открывается в старом профиле, подготовка и бой доступны', async ({ page }) => {
+  test.setTimeout(120000);
+  await chapterTwoProfile(page, undefined, 'legacy');
+  const errors = await open(page);
+  await page.locator('[data-title-action=continue]').click();
+  await expect(page.locator('[data-world-map-chapter="3"]')).toBeVisible();
+  await expect(page.locator('.atlas h1')).toContainText('Ледяной венец');
+  await expect(page.locator('[data-world-map-node]')).toHaveCount(4);
+  await expect(page.locator('[data-world-map-node=s9]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-atlas-advice]')).toContainText('Ловчий');
+  await capture(page, 'chapter3');
+  await page.locator('[data-world-map-node=s12]').click();
+  await expect(page.locator('[data-world-map-start]')).toHaveCount(0);
+  await page.locator('[data-world-map-node=s9]').click();
+  await page.locator('[data-world-map-start]').click();
+  await expect(page.locator('[data-start-battle]')).toBeVisible();
+  await capture(page, 'frost-prep');
+  await page.locator('[data-start-battle]').click();
+  await dismissDialogs(page);
+  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+  await expect(page.locator('#endless-hud')).toHaveCount(0);
+  await capture(page, 'frost-battle');
+  expect(errors).toEqual([]);
+});
+
+test('3D · second chapter, biomes and exit from battle', async ({ page }) => {
   test.setTimeout(160000);
   await chapterTwoProfile(page);
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
   await expect(page.locator('[data-world-map-chapter="2"]')).toBeVisible();
   await capture(page, 'chapter2');
-  for (const id of ['s3', 's5', 's6', 's7', 's8', 'endless1']) {
+  await expect(page.locator('[data-world-map-node=endless1]')).toHaveCount(0);
+  for (const id of ['s3', 's5', 's6', 's7', 's8']) {
     if (id === 's3') await page.locator('[data-chapter="1"]').click();
     await page.locator('[data-world-map-node="' + id + '"]').click();
     await page.locator('[data-world-map-start]').click();
     await expect(page.locator('[data-start-battle]')).toBeVisible();
     await expect(page.locator('canvas.writ-view')).toBeVisible();
     await capture(page, id);
-    if (id !== 'endless1') await page.locator('[data-prep-back]').click();
+    if (id !== 's8') await page.locator('[data-prep-back]').click();
   }
   await page.locator('[data-start-battle]').click();
-  await expect(page.locator('#endless-hud')).toBeVisible();
-  await capture(page, 'endless');
+  await dismissDialogs(page);
+  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.writ-confirm')).toBeVisible();
   await page.keyboard.press('KeyZ');

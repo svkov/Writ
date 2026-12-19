@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WorldMapManager, WORLDMAP_STORAGE_KEY } from '../core/worldMap';
-import { WORLD_NODES } from '../core/worldMapCatalog';
+import { chapterOf, WORLD_NODES } from '../core/worldMapCatalog';
 
 const STORY_SPINE = ['s1', 's2', 's3', 's4', 's4b', 'boss1', 's5', 's6', 's7', 's8'];
 
@@ -145,7 +145,7 @@ describe('worldMap chapter 2 progression', () => {
     expect(wm.getState('farm1')).toBe('available');
     expect(wm.getState('side2')).toBe('available');
     expect(wm.getState('side3')).toBe('available');
-    expect(wm.getState('endless1')).toBe('available');
+    expect(wm.getSuggestedMainPathNode()?.id).toBe('s9');
   });
 
   it('показывает comeback candidate для проваленного main wall и target после side victory', () => {
@@ -174,13 +174,36 @@ describe('worldMap chapter 2 progression', () => {
     expect(wm.getComebackTargetFor('side3')?.id).toBe('s7');
   });
 
-  it('открывает Натиск только после финального узла истории', () => {
+  it('продолжает путь третьей главой и заканчивается победой над королевой', () => {
     const wm = makeMap();
-    expect(wm.getState('endless1')).toBe('locked');
-
+    for (const id of STORY_SPINE.slice(0, -1)) wm.markCompleted(id);
+    expect(wm.getState('s9')).toBe('locked');
+    expect(wm.getSuggestedMainPathNode('s8')?.id).toBe('s9');
+    expect(wm.isLastNode('s8')).toBe(false);
     wm.markCompleted('s8');
+    for (const id of ['s9', 's10', 's11', 's12']) {
+      expect(wm.currentChapter).toBe(3);
+      expect(wm.getSuggestedMainPathNode()?.id).toBe(id);
+      expect(chapterOf(wm.getNodeById(id)!)).toBe(3);
+      wm.markCompleted(id);
+    }
+    expect(wm.isLastNode('s12')).toBe(true);
+    expect(wm.getSuggestedMainPathNode()).toBeNull();
+  });
 
-    expect(wm.getState('endless1')).toBe('available');
+  it('обновляет профиль с пройденным Маршалом и записью об открытом Натиске', () => {
+    const storage = makeStorage();
+    const nodes = Object.fromEntries(STORY_SPINE.map((id) => [id, 'completed']));
+    storage.set(WORLDMAP_STORAGE_KEY, JSON.stringify({ nodes: { ...nodes, endless1: 'available' } }));
+    const wm = makeMap(storage);
+    expect(wm.currentChapter).toBe(3);
+    expect(wm.getNodeById('endless1')).toBeUndefined();
+    expect(wm.getNodes().some(node => node.levelId === 999)).toBe(false);
+    expect(wm.getState('s9')).toBe('available');
+    expect(wm.getState('s10')).toBe('locked');
+    wm.markCompleted('s9');
+    expect(makeMap(storage).getState('s10')).toBe('available');
+    expect(makeMap(storage).getState('s8')).toBe('completed');
   });
 });
 

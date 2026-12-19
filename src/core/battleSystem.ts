@@ -89,7 +89,6 @@ export class BattleSystem {
   public onVictory?: () => void;
   public onDefeat?: () => void;
   public onAllyDefeated?: () => void;
-  public onAllEnemiesDefeated?: () => boolean;
   private actions = new ActionTimers();
   private resultDelay = 0;
 
@@ -111,7 +110,6 @@ export class BattleSystem {
     this.damageCalculationTraces = [];
     this.onVictory = undefined;
     this.onDefeat = undefined;
-    this.onAllEnemiesDefeated = undefined;
     this.actions.clear();
     this.resultDelay = 0;
     this.resolvedOutcome = null;
@@ -1876,7 +1874,6 @@ export class BattleSystem {
       this.wonWithoutInput = false;
       combatStats.finish(false);
     } else if (enemies.length === 0) {
-      if (this.onAllEnemiesDefeated?.()) return;
       console.log('🎉 ПОБЕДА: Все враги повержены!');
       this.resolvedOutcome = 'victory';
       this.battleActive = false;

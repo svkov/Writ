@@ -163,13 +163,39 @@ export const WORLD_NODES: WorldNode[] = [
     repeatable: false,
   },
   {
-    id: 'endless1', type: 'farm', name: text('worldmap.node.endless1.name'),
-    enemies: text('worldmap.node.endless1.enemies'), levelId: 999,
-    col: 1, row: 9,
+    id: 's9', type: 'story', name: text('worldmap.node.s9.name'),
+    enemies: text('worldmap.node.s9.enemies'), levelId: 11,
+    col: 0, row: 10,
     unlockCondition: { type: 'complete', nodeId: 's8' },
-    repeatable: true,
+    repeatable: false,
+  },
+  {
+    id: 's10', type: 'story', name: text('worldmap.node.s10.name'),
+    enemies: text('worldmap.node.s10.enemies'), levelId: 12,
+    col: 0, row: 11,
+    unlockCondition: { type: 'complete', nodeId: 's9' },
+    repeatable: false,
+  },
+  {
+    id: 's11', type: 'story', name: text('worldmap.node.s11.name'),
+    enemies: text('worldmap.node.s11.enemies'), levelId: 13,
+    col: 0, row: 12,
+    unlockCondition: { type: 'complete', nodeId: 's10' },
+    repeatable: false,
+  },
+  {
+    id: 's12', type: 'boss', name: text('worldmap.node.s12.name'),
+    enemies: text('worldmap.node.s12.enemies'), levelId: 14,
+    col: 0, row: 13,
+    unlockCondition: { type: 'complete', nodeId: 's11' },
+    repeatable: false,
   },
 ];
+
+export function chapterOf(node: WorldNode): 1 | 2 | 3 {
+  if (node.row >= 10) return 3;
+  return node.row >= 6 ? 2 : 1;
+}
 
 export function getWorldNodeById(id: string): WorldNode | undefined {
   return WORLD_NODES.find(node => node.id === id);

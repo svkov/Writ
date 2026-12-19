@@ -222,36 +222,27 @@ test.describe('Sprint 42 — arena-prep fixes v4', () => {
     expect(Math.round(handleRectAfter!.y)).toBe(Math.round(handleRectInitial!.y));
   });
 
-  test('G: Натиск (endless, L999) открывается через арену-prep (#battle-script-panel.planning-mode), не старый modal', async ({ page }) => {
+  test('G: после обновления сохранения вместо Натиска открывается подготовка третьей главы', async ({ page }) => {
     await addStorageInitScript(page, {
       roster: unlockedProfileSave,
       worldMap: {
         nodes: {
           s1: 'completed', s2: 'completed', side1: 'completed',
-          s3: 'completed', s4: 'completed', boss1: 'completed',
+          s3: 'completed', s4: 'completed', s4b: 'completed', boss1: 'completed',
           s5: 'completed', side2: 'completed', s6: 'completed',
-          s7: 'completed', s8: 'completed', boss2: 'completed',
+          s7: 'completed', s8: 'completed',
           endless1: 'available',
         },
       },
     });
 
     await waitForAppReady(page);
-    await waitForWorldMap(page, 'ГЛАВА');
+    await waitForWorldMap(page, 'ГЛАВА 3');
+    await expect(page.locator('[data-world-map-node=endless1]')).toHaveCount(0);
+    await expect(page.locator('[data-world-map-node=s9]')).toHaveAttribute('data-world-map-node-state', 'available');
+    await page.locator('[data-world-map-node=s9]').click();
+    await page.locator('[data-world-map-start]').click();
 
-    await page.evaluate(() => {
-      const nodes = [...document.querySelectorAll<HTMLElement>('[style*="cursor: pointer"]')];
-      const endlessNode = nodes.find(n => n.textContent?.includes('Натиск'));
-      endlessNode?.click();
-    });
-    await page.waitForTimeout(500);
-
-    await page.evaluate(() => {
-      (document.querySelector('[data-world-map-start="true"]') as HTMLElement | null)?.click();
-    });
-    await page.waitForTimeout(1500);
-
-    // Открылся аренa-prep (planning-mode), а не старый modal.
     await expect(page.locator('#battle-script-panel')).toHaveClass(/planning-mode/);
     await expect(page.locator('[data-arena-planning="true"]')).toBeVisible();
   });

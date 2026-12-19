@@ -313,14 +313,14 @@ async function dismissStartOverlays(page: Page) {
   await page.waitForTimeout(300);
 }
 
+function worldMapSelector(chapterHeading: string) {
+  const chapter = chapterHeading.match(/\d+/)?.[0];
+  return '[data-world-map-screen="true"]' + (chapter ? `[data-world-map-chapter="${chapter}"]` : '');
+}
+
 export async function waitForWorldMap(page: Page, chapterHeading = 'ГЛАВА 1') {
   await dismissTitleScreen(page);
-  if (chapterHeading === 'ГЛАВА') {
-    await page.waitForSelector('[data-world-map-screen="true"]', { timeout: 30000 });
-    return;
-  }
-  const chapter = chapterHeading.includes('2') ? '2' : '1';
-  await page.waitForSelector(`[data-world-map-screen="true"][data-world-map-chapter="${chapter}"]`, { timeout: 30000 });
+  await page.waitForSelector(worldMapSelector(chapterHeading), { timeout: 30000 });
 }
 
 export async function openPreparation(page: Page, nodeName = 'Дорога') {
@@ -551,7 +551,7 @@ export async function advancePostBattleToSlide(page: Page, slideId: 'growth' | '
 
 export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВА 1') {
   let workshopVisible = false;
-  const chapter = chapterHeading.includes('2') ? '2' : '1';
+  const mapSelector = worldMapSelector(chapterHeading);
   for (let attempt = 0; attempt < 16; attempt += 1) {
     const overlayVisible = await page.evaluate(() => {
       const el = document.getElementById('result-overlay');
@@ -564,7 +564,7 @@ export async function closeResultOverlay(page: Page, chapterHeading = 'ГЛАВ�
     workshopVisible = await page.evaluate(() =>
       document.body.innerText.includes('МАСТЕРСКАЯ'),
     );
-    const worldMapVisible = await page.locator(`[data-world-map-screen="true"][data-world-map-chapter="${chapter}"]`).count()
+    const worldMapVisible = await page.locator(mapSelector).count()
       .then(count => count > 0);
     if (workshopVisible || worldMapVisible) break;
     await page.waitForTimeout(100);

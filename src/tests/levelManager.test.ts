@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { battleSystem } from '../core/battleSystem';
+import { BattleSystem, battleSystem } from '../core/battleSystem';
 import { ecs } from '../core/ecs';
 import {
   ActiveSkillsComponent,
   BattlePositionComponent,
   CharacterClassComponent,
+  DamageAffinityComponent,
   CharIdComponent,
   EquipmentVisualComponent,
   FactionComponent,
@@ -983,5 +984,78 @@ describe('levelManager sprint 19 materialization', () => {
     expect(rowByCharId.get('archer')).toBe('back');
     expect(rowByCharId.get('healer')).toBe('back');
     expect(rowByCharId.get('zara')).toBe('back');
+  });
+});
+
+describe('Глава III — Ледяной венец', () => {
+  function run(levelId: number, priorities: PrioritySelector[], animated = true) {
+    battleSystem.reset();
+    ecs.reset();
+    roster.reset();
+    setupChapter2Baseline('late');
+    vi.mocked(Math.random).mockReturnValue(0.6);
+    const party = ['archer', 'healer', 'paladin', 'zara', 'kaios', 'grim'];
+    for (const id of party) {
+      const state = roster.getState(id)!;
+      state.xp = roster.xpThreshold(state.level);
+      roster.levelUp(id);
+    }
+    levelManager.loadLevel(levelId, party);
+    applyScriptsByCharId({
+      archer: chapter2Script(priorities, ['mark', 'shrapnel', 'precise_shot', 'volley']),
+      healer: chapter2Script(priorities, ['faith_shield'], ['ally_heal']),
+      paladin: chapter2Script(priorities, ['taunt']),
+      zara: chapter2Script(priorities, ['firestorm', 'ember_bolt']),
+      kaios: chapter2Script(priorities, ['blood_cleave', 'frenzy_roar']),
+      grim: chapter2Script(priorities, ['weakening_hex', 'life_link']),
+    });
+    const simulation = new BattleSystem(animated);
+    simulation.beginBattle();
+    return simulation.simulateToEnd().outcome;
+  }
+
+  it.each([true, false])('четыре боя проходимы, если менять приоритеты, анимации %s', (animated) => {
+    for (const [level, name] of [[11, 'Ловчий'], [12, 'Оракул'], [13, 'Страж льда'], [14, 'Страж льда']] as const) {
+      expect(run(level, [
+        { type: 'enemy_name', value: name },
+        { type: 'target_priority', value: 'lowest_hp' },
+      ], animated), 'Уровень ' + level).toBe('victory');
+    }
+  });
+
+  it('победа над Маршалом не гарантирует победу над Королевой при тех же скриптах', () => {
+    const priority: PrioritySelector[] = [
+      { type: 'enemy_class', value: 'mage' },
+      { type: 'target_priority', value: 'highest_hp' },
+    ];
+    expect(run(10, priority)).toBe('victory');
+    expect(run(14, priority)).toBe('defeat');
+  });
+
+  it('Оракул восстанавливает здоровье всего отряда, Страж накрывает его щитом', () => {
+    levelManager.loadLevel(14, ['archer']);
+    const simulation = new BattleSystem();
+    simulation.beginBattle();
+    simulation.update(4.1, performance.now() / 1000 + 5);
+    for (const enemy of enemyEntities()) {
+      const effects = simulation.getStatusEffects(enemy.id).map(effect => effect.type);
+      expect(effects).toContain('regeneration');
+      expect(effects).toContain('shield');
+    }
+  });
+
+  it('Королева меняет уязвимость и тип действия на 65% и 30% здоровья', () => {
+    levelManager.loadLevel(14, ['archer']);
+    const queen = enemyEntities().find(e => ecs.getComponent<CharIdComponent>(e, 'charId')?.charId === 'frost_queen')!;
+    const hp = ecs.getComponent<HealthComponent>(queen, 'health')!;
+    const simulation = new BattleSystem();
+    simulation.beginBattle();
+    const clock = performance.now() / 1000;
+    for (const [ratio, type, skill] of [[1, 'magic', 'queen_rime'], [0.65, 'ranged', 'queen_hail'], [0.3, 'melee', 'queen_blizzard']] as const) {
+      hp.current = hp.max * ratio;
+      simulation.update(0.2, clock + 2 - ratio);
+      expect(ecs.getComponent<DamageAffinityComponent>(queen, 'damageAffinity')?.vulnerableTo).toBe(type);
+      expect(ecs.getComponent<SkillComponent>(queen, 'skill')?.id).toBe(skill);
+    }
   });
 });

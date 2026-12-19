@@ -9,7 +9,6 @@ import { uiManager, PartyMemberInfo } from './ui/uiManager';
 import { inputSystem } from './core/inputSystem';
 import {
   getLevelEncounterViewModel,
-  getLevelEnemyCards,
   getLevelEnemyNames,
   getLevelObjectives,
   isAutomationTutorialLocked,
@@ -29,7 +28,6 @@ import { playerSettings, type BattleSpeed } from './core/playerSettings';
 import { objectiveTracker } from './ui/objectiveTracker';
 import { combatStats } from './core/combatStats';
 import { showWorkshopScreen } from './ui/workshopScreen';
-import { endlessHud } from './ui/endlessHud';
 import { replayRecorder } from './core/replayRecorder';
 import { roster } from './core/roster';
 import { showTitleScreen } from './ui/titleScreen';
@@ -37,13 +35,12 @@ import { isProfileResetAction } from './core/titleFlow';
 import { analyticsTracker } from './analytics/track';
 import { onFunnelEvent } from './analytics/funnelHooks';
 import { feedbackButton } from './ui/feedbackButton';
-import { endlessModeManager } from './core/endlessModeManager';
+import { ENDLESS_RECORDS_STORAGE_KEY } from './core/storageRegistry';
 import type { CharacterScript, CharacterScriptInput } from './core/scriptEngine';
 import { createFirstOrderAttackScript } from './core/ruleTemplates';
 import { isVisualGalleryRoute, showVisualGalleryScreen } from './ui/visualGalleryScreen';
 import { showDialogue } from './ui/dialogueBox';
 import { showBattleStatsScreen } from './ui/battleStatsScreen';
-import { showEndlessResultScreen } from './ui/endlessResultScreen';
 import { showPostBattleOverlay } from './ui/postBattleOverlay';
 import { showReplayScreen } from './ui/replayScreen';
 import {
@@ -349,89 +346,6 @@ async function init() {
     uiManager.setScreen('preparation', node.levelId);
     const scripts = readActiveScripts();
 
-    if (node.levelId === 999) {
-      // Sprint 42 G: Натиск (endless) использует аренa-prep flow (showArenaPrepScreen),
-      // не старый modal (showPreparationScreen). Состав — все разблокированные герои;
-      // preview загружается через loadEndlessRun с planningPreviewActive=true (пауза).
-      const endlessInitialCharIds = roster.getUnlocked().map(state => state.id);
-      const endlessResumeSpeed = uiManager.timeScale === 0 ? 1 : uiManager.timeScale;
-      planningAutomationUnlocked = !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked());
-      planningAutomationLockReason = getAutomationLockReason(node.levelId);
-      planningFocusedCharId = null;
-      planningScripts = new Map(scripts);
-      planningPreviewActive = true;
-      uiManager.setPlanningModeActive(true);
-      inputSystem.setManualActionsEnabled(false);
-      inputSystem.setBattleMode(false);
-      uiManager.setTimeScale(0, false);
-      nodeEditor.setEnemyNames(getLevelEnemyNames(node.levelId));
-      levelManager.loadEndlessRun(endlessInitialCharIds, node.name, nodeId);
-
-      const endlessResult = await showArenaPrepScreen({
-        quickLesson: edition?.quickLesson,
-        planPanel: edition?.planPanel,
-        levelId: node.levelId,
-        missionName: node.name,
-        missionEnemies: node.enemies,
-        enemyCards: getLevelEnemyCards(node.levelId),
-        objectives: getLevelObjectives(node.levelId),
-        automationUnlocked: planningAutomationUnlocked,
-        defaultAutoMode: roster.isAutomationUnlocked(),
-        automationLockReason: planningAutomationLockReason,
-        initialSelectedCharIds: endlessInitialCharIds,
-        getEnemyCardForEntity: (entityId) => levelManager.getEnemyCardByEntityId(entityId),
-        onSelectionChanged: (selectedCharIds) => {
-          planningScripts = nodeEditor.getCharScripts();
-          uiManager.setTimeScale(0, false);
-          levelManager.loadEndlessRun(selectedCharIds, node.name, nodeId);
-        },
-        onFocusCharacter: (charId) => {
-          planningFocusedCharId = charId;
-          focusPartyMember(charId);
-        },
-        getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
-        updateScriptForChar: applyQuickOrder,
-        openWorkshop: async (workshopOptions) => {
-          uiManager.setScreen('workshop', node.levelId);
-          await showWorkshopScreen({
-            quickEditor: edition?.quickEditor,
-            closeLabel: text('workshop.close.arena'),
-            initialSection: workshopOptions?.initialSection,
-            initialCharId: workshopOptions?.initialCharId,
-            enemyNames: getLevelEnemyNames(node.levelId),
-            automationUnlocked: planningAutomationUnlocked,
-            automationLockReason: planningAutomationLockReason,
-            getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
-            onScriptChanged: syncPlanningScript,
-          });
-          uiManager.setScreen('preparation', node.levelId);
-        },
-      });
-      planningPreviewActive = false;
-      uiManager.setPlanningModeActive(false);
-      uiManager.exitPlanningMode();
-
-      if (endlessResult.cancelled) {
-        inputSystem.setManualActionsEnabled(true);
-        uiManager.setTimeScale(endlessResumeSpeed, false);
-        levelManager.abortBattle();
-        await goToWorldMap();
-        return;
-      }
-
-      planningScripts = nodeEditor.getCharScripts();
-      nodeEditor.setCharScripts(planningScripts);
-      for (const [charId, rules] of planningScripts) {
-        scriptLibrary.updateActiveRules(charId, rules);
-      }
-      pendingAutoMode = endlessResult.autoMode;
-      inputSystem.setManualActionsEnabled(true);
-      uiManager.setTimeScale(endlessResumeSpeed, false);
-      // Финальный loadEndlessRun с итоговым составом — запускает бой (wave 1).
-      levelManager.loadEndlessRun(endlessResult.selectedCharIds, node.name, nodeId);
-      return;
-    }
-
     planningScripts = new Map(scripts);
     planningAutomationUnlocked = !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked());
     planningAutomationLockReason = getAutomationLockReason(node.levelId);
@@ -560,7 +474,6 @@ async function init() {
     },
     onShowReplay: (replay) => showReplayScreen(replay),
     onShowBattleStats: (args) => showBattleStatsScreen(args),
-    onShowEndlessResult: (data, replayAvailable) => showEndlessResultScreen(data, replayAvailable),
     onBeforeLoad: () => {
       hideFirstOrderPrompt();
       firstOrderPromptShownForRun = false;
@@ -577,7 +490,6 @@ async function init() {
       combatLog.clear();
       combatLogPanel.hide();
       objectiveTracker.hide();
-      endlessHud.hide();
       battleAutomationLocked = false;
     },
     onHeroCreated: (_id) => {
@@ -652,10 +564,6 @@ async function init() {
         ),
         partyOrder: party.map(member => member.charId),
       });
-      if (levelManager.isEndlessMode) {
-        replayRecorder.record({ type: 'wave_start', wave: 1 });
-      }
-
       uiManager.enterBattleMode(
         async () => {
           if (levelManager.battleEnded) return;
@@ -691,8 +599,6 @@ async function init() {
         }
       }
 
-      const endlessState = levelManager.getEndlessHudState();
-      if (endlessState) endlessHud.show(endlessState);
 
       if (!edition && levelManager.currentLevel === 1 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
@@ -749,7 +655,6 @@ async function init() {
 
     if (deltaTime > 0) {
       battleSystem.update(deltaTime, currentTime);
-      levelManager.update();
     }
     renderSystem.update(deltaTime);
     updateSkillUI();
@@ -757,8 +662,6 @@ async function init() {
     nodeEditor.update();
     combatLogPanel.update();
     objectiveTracker.update();
-    const endlessState = levelManager.getEndlessHudState();
-    if (endlessState) endlessHud.update(endlessState);
     if (uiManager.currentEntityId) {
       uiManager.tickBattleScriptHighlights(uiManager.currentEntityId);
     }
@@ -781,7 +684,7 @@ async function init() {
       scriptLibrary.reset();
       playerSettings.reset();
       uiManager.setTimeScale(playerSettings.getBattleSpeed(), false);
-      endlessModeManager.reset();
+      localStorage.removeItem(ENDLESS_RECORDS_STORAGE_KEY);
       tooltipSystem.resetSeen();
       worldMap.reset();
     }

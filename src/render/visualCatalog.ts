@@ -196,6 +196,15 @@ export const VISUAL_ASSET_CATALOG = [
     supportedStates: BASE_STATES,
     preview: { width: 196, height: 196, scale: 0.72 },
   },
+  ...(['frost_archer', 'frost_reaver', 'frost_oracle', 'frost_warden', 'frost_queen'] as const).map(visualId => ({
+    visualId,
+    renderKind: visualId,
+    side: 'enemy' as const,
+    group: 'enemy' as const,
+    displayLabel: `enemy.${visualId}`,
+    supportedStates: BASE_STATES,
+    preview: STANDARD_PREVIEW,
+  })),
   {
     visualId: 'cave_minion',
     renderKind: 'cave_minion',

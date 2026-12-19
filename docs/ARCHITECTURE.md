@@ -34,7 +34,7 @@ src/
                         #   как read-only trace API для combat calculation tests/debug
                         #   manualInputUsed / wonWithoutInput для первой авто-победы
                         #   механики врагов Главы 2 (buff / summon / boss phases)
-                        #   и hooks записи replay / endless wave clear
+                        #   запись replay и стадии босса третьей главы
     combatStats.ts      # статистика текущего боя и вычисление статусов задач уровня
     combatTrace.ts      # pure contract DamageCalculationTrace для одного damage/heal
                         #   calculation event: source/target ids, defense,
@@ -44,7 +44,9 @@ src/
                         #   outcome/context, party HP, manual-input flags,
                         #   objective statuses, entity stats, replay metadata
                         #   и cloned D5a traces для downstream result/replay/rewards
-    endlessModeManager.ts # генерация волн Натиска и localStorage-рекорды по составу/личные
+    frostCrown.ts       # четыре боя третьей главы, враги и фазы королевы
+    actionTiming.ts     # время действия каждого бойца в 3D, включая быстрый расчёт
+    presentationTransform.ts # проекция движущейся модели для HUD и выбора цели
     equipment.ts        # data-модель снаряжения/лута: предметы, ограничения по классам,
                         #   бонусы статов, condition unlocks, rollLootItems()
     hotkeys.ts          # player-facing labels/copy для физических хоткеев из inputSystem
@@ -63,7 +65,7 @@ src/
     levelManager.ts     # менеджер уровней: пачка из roster, победа/поражение, прогрессия,
                         #   материализация снаряжения/новых рекрутов, Эссенция, unified result flow,
                         #   BattleSummary adapter для result/replay/reward entrypoints,
-                        #   endless run, bounded skip-simulation, result-entrypoints для replay,
+                        #   bounded skip-simulation, result-entrypoints для replay,
                         #   праздник первой авто-победы, auto-grant single-loot и Chapter 2
                         #   balance anchors для L7-L10 content curve
     worldMap.ts         # World Map manager: node states,
@@ -109,8 +111,6 @@ src/
     visualCatalog.ts    # Graphics / Visual Assets contract: visualId/renderKind,
                         #   preview variants и gallery inventory для production renderer path
   ui/
-    endlessHud.ts       # HUD Натиска: волна, HP отряда, личный/партийный рекорд, межволновая пауза
-    endlessResultScreen.ts # итог серии Натиска: волны, рекорды, топ-урон, entrypoint в replay
     equipmentScreen.ts  # секция снаряжения в preparationScreen: слоты, совместимые предметы, сводка бонусов
     feedbackButton.ts   # глобальная кнопка фидбека: форма, screen/levelId context и отправка через analytics tracker
     heroPortraits.ts    # процедурные SVG-портреты героев для титула и Мастерской
@@ -144,8 +144,7 @@ src/
                         #   убран из правой панели в Sprint 42 D); arena-prep и
                         #   будущий sandbox-prep используют его
     preparationScreen.ts # DEPRECATED (Sprint 42 G): старый modal-экран подготовки.
-                        #   Прод-код больше не вызывает showPreparationScreen — endless
-                        #   переведён на arenaPrepScreen. Файл оставлен как testing
+                        #   Игра использует arenaPrepScreen. Файл оставлен как testing
                         #   entrypoint для E2E (target-priority-and-actions.spec.ts).
     titleScreen.ts      # титульный экран Writ: логотип, one-liner, стартовые кнопки и живой фон
     visualGalleryScreen.ts # dev-gallery `?gallery=visuals`: все visual catalog
@@ -189,7 +188,7 @@ server/
   enemy facts, preview и balance data. `WorldMapManager` хранит только mutable
   state рукотворной campaign map; catalog не хранит runtime state.
 - **Battle Session:** discriminated mode contract задаёт input, reward,
-  persistence, result route и telemetry policy для story/sandbox/endless/siege.
+  persistence, result route и telemetry policy для story/sandbox/siege.
   Он оркестрирует существующий единый ECS/BattleSystem, но не является вторым
   combat runtime.
 - **Siege:** `SiegeDefinition` + pure phase/run reducer композируют обычные
@@ -305,9 +304,9 @@ Sprint 72 добавил:
   The MVP is progression-visible only: Workshop displays the effect, but combat
   runtime and Chapter 2 balance do not consume ascension steps yet.
 
-Спринт 22 не меняет ростер во время Натиска:
-- рекорды endless mode живут отдельно в `endlessModeManager`
-- replay хранится только в памяти и очищается при старте следующего боя
+После победы над Маршалом бездны открывается глава «Ледяной венец». При загрузке пройденной второй главы карта восстанавливает доступ к третьей главе. Старые рекорды удалённого режима не влияют на прогресс. Повтор хранится в памяти и очищается при старте следующего боя.
+
+В WRIT 3D [граф навыков](design/reference/skill-graph.md) и [примерка](design/reference/gear-3d.md) читают тот же ростер. [Время действия](design/reference/battle-rhythm.md) измеряется в игровых секундах. Перемещение в ближнем бою не меняет расстановку в ECS. [Музыка и эффекты](design/reference/score.md) используют Web Audio и не влияют на время симуляции.
 
 Материализация идёт в два шага:
 - `roster.getEffectiveStats(charId)` считает базовые статы + бонусы предметов
@@ -461,7 +460,7 @@ Warn если `attackType` задан без `characterClass` в EnemyConfig.
 | `combatStats.test.ts` | Агрегация статистики боя и статус задач уровня |
 | `levelManager.test.ts` | Переходы уровней, прогрессия и боевые экраны на чистой логике |
 | `worldMap.test.ts` | Доступность узлов карты, main path без обязательного side/farm, persistence/migration |
-| `endlessModeManager.test.ts` | Генерация волн Натиска и localStorage-рекорды |
+| `worldMap.test.ts`, `levelManager.test.ts` | Открытие главы «Ледяной венец», тактики и фазы королевы |
 | `replayPlayer.test.ts` | Восстановление replay-state и timeline marks |
 | `ruleTemplates.test.ts` | Стартовые шаблоны правил и их состав |
 | `scriptEngine.test.ts` | Все условия, evaluateScript, двухпроходная логика, activeRuleId |

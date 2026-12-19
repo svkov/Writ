@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { text, textf } from '../content/texts';
 import { worldMap, NODE_TYPE_LABELS, type WorldNode } from '../core/worldMap';
+import { chapterOf } from '../core/worldMapCatalog';
 import { getLevelEncounterViewModel, getLevelEnemyNames, getLevelObjectives } from '../core/levelManager';
 import { bake, box, dispose, glow, group, lights, rock, rod, taper } from './geometry';
 import { randomSequence, spire, pine } from './scenery';
@@ -23,7 +24,10 @@ const sites: Record<string, Point> = {
   side3: [-106, -210],
   s7: [169, 208],
   s8: [270, -47],
-  endless1: [149, -257],
+  s9: [-286, 208],
+  s10: [-170, -106],
+  s11: [84, 146],
+  s12: [252, -176],
 };
 
 const paths = {
@@ -45,14 +49,28 @@ function landmark(parent: T.Group, node: WorldNode) {
   const [x, z] = sites[node.id];
   const p = group(parent, x, 0, z);
   const lit = worldMap.getState(node.id) !== 'locked';
-  const accent = lit ? '#d67832' : '#873b48';
-  const stone = '#81919a';
+  const winter = chapterOf(node) === 3;
+  const accent = winter ? (lit ? '#2b92ae' : '#505989') : lit ? '#d67832' : '#873b48';
+  const stone = winter ? '#b1c6de' : '#81919a';
   p.rotation.y = Math.sin(node.row + 1) * 0.34;
   taper(p, '#192e33', 0, 1, 0, 49, 47, 5, 12);
   taper(p, lit ? '!#ffcd76' : '#b99b6f', 0, 4, 0, 47, 45, 2, 12);
   taper(p, '#334750', 0, 6, 0, 44, 43, 3, 12);
 
-  if (node.type === 'boss' || node.id === 's4b') {
+  if (node.id === 's10') {
+    for (let i = -2; i <= 2; i++) {
+      const height = 37 - Math.abs(i) * 7;
+      const crystal = rock(p, i % 2 ? '#579ed2' : '#a9effa', i * 13, height + 5, i % 2 ? 10 : -3, 10, height, 12, true);
+      crystal.rotation.z = -i * 0.19;
+    }
+    glow(p, '#58edff', 0, 27, 18, 83, 0.68);
+  } else if (node.type === 'boss' || node.id === 's4b' || node.id === 's11') {
+    if (winter) {
+      for (let i = -2; i <= 2; i++) {
+        rock(p, '#90e8ff', i * 10, 40, 10, 4, 17 - Math.abs(i) * 3, 5, true);
+      }
+      glow(p, '#74f6ff', 0, 28, 20, 72, 0.6);
+    }
     if (node.type === 'boss') spire(p, 0, 6, -12, 18, 69, stone, accent, true);
     box(p, stone, 0, 20, 10, 57, 25, 11);
     box(p, '#142234', 0, 19, 16, 15, 23, 2);
@@ -90,14 +108,16 @@ function landmark(parent: T.Group, node: WorldNode) {
   }
 }
 
-function landscape(nodes: WorldNode[], ash: boolean) {
+function landscape(nodes: WorldNode[], chapter: 1 | 2 | 3) {
+  const ash = chapter === 2;
+  const winter = chapter === 3;
   const land = new T.Group();
-  const rand = randomSequence(ash ? 134 : 52);
-  const grass = ash ? '#493949' : '#27585c';
-  const foliage = ash ? '#754147' : '#1c5d57';
+  const rand = randomSequence(winter ? 263 : ash ? 134 : 52);
+  const grass = winter ? '#7796ae' : ash ? '#493949' : '#27585c';
+  const foliage = winter ? '#204765' : ash ? '#754147' : '#1c5d57';
   box(land, '#10293e', 0, -73, 0, 8000, 2, 8000);
-  taper(land, '#377383', 0, -71, 0, 589, 581, 4, 22).scale.z *= 0.86;
-  taper(land, '#283643', 0, -41, 0, 550, 514, 70, 19).scale.z *= 0.86;
+  taper(land, winter ? '#6cb4c9' : '#377383', 0, -71, 0, 589, 581, 4, 22).scale.z *= 0.86;
+  taper(land, winter ? '#36456c' : '#283643', 0, -41, 0, 550, 514, 70, 19).scale.z *= 0.86;
   taper(land, grass, 0, -6, 0, 516, 500, 12, 19).scale.z *= 0.86;
   for (let i = 0; i < 65; i++) {
     const a = (2 * Math.PI * i) / 65;
@@ -128,7 +148,7 @@ function landscape(nodes: WorldNode[], ash: boolean) {
         v = pz + (z - pz) * t + (x - px) * bend;
       if (Math.min(Math.hypot(u - x, v - z), Math.hypot(u - px, v - pz)) < 50) continue;
       trail.push([u, v]);
-      taper(land, node.col ? '!#80d3cb' : '!#e4b466', u, 2, v, 4, 4, 3, 6);
+      taper(land, winter ? '!#19385b' : node.col ? '!#80d3cb' : '!#e4b466', u, 2, v, 4, 4, 3, 6);
     }
   }
   const anchors = nodes.map((node) => sites[node.id]);
@@ -142,18 +162,24 @@ function landscape(nodes: WorldNode[], ash: boolean) {
     )
       continue;
     if (i % 5 === 0) {
-      rock(land, '#546673', x, 1, z, 10 + rand() * 15, rand() * 19, 17);
+      if (winter && i % 10 === 0) {
+        const height = 14 + rand() * 18;
+        rock(land, '#66cae2', x, height - 2, z, 8, height, 8, true).rotation.z = rand() * 0.45 - 0.22;
+        rock(land, '#badff1', x + 7, height * 0.4, z, 5, height * 0.6, 6, true).rotation.z = -0.3;
+      } else {
+        rock(land, winter ? '#d5e7f2' : '#546673', x, 1, z, 10 + rand() * 15, rand() * 19, 17);
+      }
     } else {
       const h = 12 + rand() * 40;
       rock(land, ash ? '#302432' : '#183d42', x + h * 0.13, 0.5, z, h * 0.35, 0.7, h * 0.26);
-      pine(land, x, 0, z, h, foliage, ash ? '#955453' : '#377c66');
+      pine(land, x, 0, z, h, foliage, winter ? '#e5f8ff' : ash ? '#955453' : '#377c66');
     }
   }
   for (let i = 0; i < 220; i++) {
     const x = rand() * 940 - 470,
       z = rand() * 820 - 410;
     if (Math.hypot(x, z / 0.86) > 455) continue;
-    const c = ash ? ['#583a45', '#413643'] : ['#326061', '#25505a'];
+    const c = winter ? ['#91aabd', '#6c89a7'] : ash ? ['#583a45', '#413643'] : ['#326061', '#25505a'];
     rock(land, c[i % 2], x, -1, z, 20 + rand() * 74, 1.3 + rand(), 20 + rand() * 36);
   }
   for (let i = 0; i < 24; i++) {
@@ -161,7 +187,7 @@ function landscape(nodes: WorldNode[], ash: boolean) {
       z = rand() * 130 - 394;
     if (anchors.some(([u, v]) => Math.hypot(x - u, z - v) < 105)) continue;
     const h = 60 + rand() * 130;
-    taper(land, '#515a73', x, h * 0.4, z, h * 0.52, h * 0.1, h * 0.8, 6);
+    taper(land, winter ? '#354875' : '#515a73', x, h * 0.4, z, h * 0.52, h * 0.1, h * 0.8, 6);
     taper(land, ash ? '#ec7958' : '#c6daed', x, h * 0.87, z, h * 0.18, 0.1, h * 0.3, 6);
   }
   bake(land);
@@ -234,7 +260,7 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
         <button data-world-map-action="sandbox">${icon('battle')} Свободный бой</button>
       </header>
       <main>
-        <nav><button data-chapter="1">Глава I</button><button data-chapter="2">Глава II</button></nav>
+        <nav><button data-chapter="1">Глава I</button><button data-chapter="2">Глава II</button><button data-chapter="3">Глава III</button></nav>
         <div class="atlas-places"></div>
       </main>
       <aside aria-live="polite"></aside>`;
@@ -290,15 +316,15 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
       if (staticMap) draw(0);
     }
 
-    function open(chapter: 1 | 2) {
-      const nodes = worldMap.getNodes().filter((node) => (chapter === 1 ? node.row < 6 : node.row >= 6));
+    function open(chapter: 1 | 2 | 3) {
+      const nodes = worldMap.getNodes().filter((node) => chapterOf(node) === chapter);
       overlay.dataset.worldMapChapter = String(chapter);
       overlay.querySelector('h1')!.textContent = text(`worldmap.chapter.${chapter}.title`);
       overlay.querySelectorAll<HTMLElement>('[data-chapter]').forEach((button) => {
         button.setAttribute('aria-pressed', String(button.dataset.chapter === String(chapter)));
       });
       if (land) dispose(land);
-      land = landscape(nodes, chapter === 2);
+      land = landscape(nodes, chapter);
       scene.add(land);
       places.innerHTML = nodes
         .map((node) => {
@@ -329,7 +355,7 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
       pin.position.x += (x - pin.position.x) * blend;
       pin.position.z += (z - pin.position.z) * blend;
       beacon.position.set(pin.position.x, 35, pin.position.z + 16);
-      pin.position.y = (selected.type === 'boss' ? 176 : selected.id === 's4b' ? 126 : 94) + phase * 7;
+      pin.position.y = (selected.type === 'boss' ? 176 : selected.id === 's4b' || selected.id === 's11' ? 126 : 94) + phase * 7;
       pin.rotation.y = ms * 0.0015;
       beacon.material.opacity = 0.52 + phase * 0.14;
       renderer.render(scene, camera);
@@ -347,7 +373,7 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
       if (!button) return;
       const data = button.dataset;
       if (data.worldMapAction) finish(data.worldMapAction);
-      if (data.chapter) open(data.chapter === '1' ? 1 : 2);
+      if (data.chapter) open(data.chapter === '1' ? 1 : data.chapter === '2' ? 2 : 3);
       if (data.worldMapNode) choose(worldMap.getNodeById(data.worldMapNode)!);
       if (data.worldMapStart && worldMap.getState(selected.id) !== 'locked') finish(selected.id);
     };

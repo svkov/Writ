@@ -42,7 +42,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
     header.style.cssText = 'padding:18px 24px 14px;border-bottom:1px solid #222;flex-shrink:0;';
     const h1 = document.createElement('div');
     h1.style.cssText = 'font-size:20px;font-weight:bold;color:#f1c40f;';
-    setText(h1, worldMap.currentChapter === 2 ? 'worldmap.chapter.2.title' : 'worldmap.chapter.1.title');
+    setText(h1, `worldmap.chapter.${worldMap.currentChapter}.title`);
     header.appendChild(h1);
     const h2 = document.createElement('div');
     h2.style.cssText = 'font-size:13px;color:#555;margin-top:3px;';
@@ -176,7 +176,7 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
       const eEl = document.createElement('div');
       eEl.style.cssText = 'color:#ccc;font-size:13px;margin-bottom:20px;';
       const encounter = getLevelEncounterViewModel(node.levelId);
-      eEl.textContent = node.levelId === 999 ? node.enemies : encounter.summary;
+      eEl.textContent = encounter.summary;
       detailPanel.appendChild(eEl);
 
       const enemyCards = encounter.enemies;
@@ -387,5 +387,8 @@ export function showWorldMap(): Promise<string | 'sandbox' | 'workshop'> {
     renderMap();
     renderDetail();
     document.body.appendChild(overlay);
+    if (selectedNodeId) {
+      mapArea.querySelector<HTMLElement>(`[data-world-map-node="${selectedNodeId}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
   });
 }

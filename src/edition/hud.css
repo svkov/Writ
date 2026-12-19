@@ -12,7 +12,7 @@
   --hud-action: linear-gradient(175deg, #ffe9b2, #ebc582 64%, #d7a866);
 }
 
-:is(#app, .writ-workshop, .writ-sandbox, .writ-replay, .writ-endless, [data-arena-planning],
+:is(#app, .writ-workshop, .writ-sandbox, .writ-replay, [data-arena-planning],
     #dialogue-overlay, #battle-stats-overlay, #levelup-overlay, #unlock-overlay, #result-overlay) {
   font-family: var(--hud-face) !important;
   font-variant-numeric: tabular-nums;
@@ -227,10 +227,10 @@
   background: #163337 !important;
   border: 1px solid #7bc9bc40;
 }
-.writ-sandbox, .writ-endless, .writ-replay, #result-overlay, #levelup-overlay, #unlock-overlay, #battle-stats-overlay {
+.writ-sandbox, .writ-replay, #result-overlay, #levelup-overlay, #unlock-overlay, #battle-stats-overlay {
   background: #040d1a96 !important;
 }
-:is(.writ-sandbox, .writ-endless, .writ-replay) > :first-child,
+:is(.writ-sandbox, .writ-replay) > :first-child,
 #result-box, #unlock-box, #levelup-box, #dialogue-box, #bstats-box,
 [data-enemy-scene-card], [data-first-order-card], [data-skill-automation-step], [data-speed-lesson-card] {
   border: 1px solid #cdaa70a6 !important;
@@ -255,7 +255,7 @@
   color: #f8edda !important;
 }
 .writ-sandbox h2, [data-text-id="workshop.title"], #bstats-title, #unlock-char-name,
-#levelup-level, .writ-endless > :first-child > :first-child {
+#levelup-level {
   color: var(--hud-gold) !important;
   font-family: var(--hud-title);
 }
@@ -264,7 +264,7 @@
 :is(#dialogue-next, #result-btn, #levelup-ok-btn, #unlock-btn, #bstats-btn, [data-start-battle],
   [data-confirm-first-order], [data-skill-lesson-close], [data-add-skill-rule], [data-open-script-tab],
   [data-text-id="sandbox.action.start"], [data-text-id="result.action.showSummary"],
-  [data-recruit-hire], [data-branch-ascension-buy], .writ-endless > div > :last-child button:last-child):enabled {
+  [data-recruit-hire], [data-branch-ascension-buy]):enabled {
   background: var(--hud-action) !important;
   color: #221d1a !important;
   border-radius: 5px !important;
@@ -278,8 +278,8 @@
   to { opacity: 1; translate: 0 0 }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(#app,.writ-workshop,.writ-sandbox,.writ-replay,.writ-endless,#dialogue-overlay,#result-overlay),
-  :is(#app,.writ-workshop,.writ-sandbox,.writ-replay,.writ-endless,#dialogue-overlay,#result-overlay) * {
+  :is(#app,.writ-workshop,.writ-sandbox,.writ-replay,#dialogue-overlay,#result-overlay),
+  :is(#app,.writ-workshop,.writ-sandbox,.writ-replay,#dialogue-overlay,#result-overlay) * {
     animation: none !important;
     transition: none !important;
   }

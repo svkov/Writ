@@ -78,7 +78,7 @@ describe('visualCatalog', () => {
   it('covers every story enemy charKind materialized by production level loading', () => {
     const seenEnemyVisualIds = new Set<string>();
 
-    for (const levelId of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    for (const levelId of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
       levelManager.loadLevel(levelId, ['archer'], `visual-catalog-${levelId}`, `visual-catalog-${levelId}`);
       for (const entity of ecs.getEntities()) {
         const side = ecs.getComponent<FactionComponent>(entity, 'faction')?.side;
@@ -96,6 +96,11 @@ describe('visualCatalog', () => {
       'cave_summoner',
       'chapter2_boss',
       'enemy_healer',
+      'frost_archer',
+      'frost_oracle',
+      'frost_queen',
+      'frost_reaver',
+      'frost_warden',
       'guard',
       'shield_bearer',
       'swamp_shaman',

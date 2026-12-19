@@ -60,9 +60,11 @@ export class CharacterRenderer {
     private equipmentVisual?: EquipmentVisualComponent,
   ) {
     this.facing = faction === 'player' ? 1 : -1;
+    if (charType === 'frost_archer') this.equipmentVisual = { weaponStyle: 'bow' };
 
     this.container = new Container();
     this.inner = new Container();
+    if (charType.startsWith('frost_')) this.inner.tint = 0xa2e9ff;
     this.container.addChild(this.inner);
 
     this.legsGfx = new Graphics();
@@ -98,20 +100,25 @@ export class CharacterRenderer {
     this.headGfx.clear();
 
     switch (this.charType) {
+      case 'frost_archer':
       case 'archer': this.drawArcher(flash); break;
       case 'healer': this.drawHealer(flash); break;
       case 'paladin': this.drawPaladin(flash); break;
       case 'zara': this.drawZara(flash); break;
+      case 'frost_reaver':
       case 'kaios': this.drawKaios(flash); break;
       case 'grim': this.drawGrim(flash); break;
       case 'thug': this.drawThug(flash); break;
       case 'guard': this.drawGuard(flash); break;
       case 'enemy_healer': this.drawEnemyHealer(flash); break;
       case 'warlock': this.drawCaveSummoner(flash); break;
+      case 'frost_oracle':
       case 'swamp_shaman': this.drawSwampShaman(flash); break;
       case 'cave_summoner': this.drawCaveSummoner(flash); break;
       case 'armor_breaker': this.drawArmorBreaker(flash); break;
+      case 'frost_warden':
       case 'shield_bearer': this.drawShieldBearer(flash); break;
+      case 'frost_queen':
       case 'chapter2_boss': this.drawChapter2Boss(flash); break;
       case 'cave_minion': this.drawCaveMinion(flash); break;
       case 'bone_guard_minion': this.drawBoneGuardMinion(flash); break;
@@ -1053,6 +1060,8 @@ export class CharacterRenderer {
           this.charType === 'grim' ||
           this.charType === 'swamp_shaman' ||
           this.charType === 'cave_summoner' ||
+          this.charType === 'frost_oracle' ||
+          this.charType === 'frost_queen' ||
           this.charType === 'chapter2_boss'
         ) {
           this.armGfx.rotation = Math.sin(this.stateTime * 12) * 0.3 * this.facing;
