@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { text, textf } from '../content/texts';
 import { worldMap, NODE_TYPE_LABELS, type WorldNode } from '../core/worldMap';
-import { chapterOf } from '../core/worldMapCatalog';
+import { chapterOf, type Chapter } from '../core/worldMapCatalog';
 import { getLevelEncounterViewModel, getLevelEnemyNames, getLevelObjectives } from '../core/levelManager';
 import { bake, box, dispose, glow, group, lights, rock, rod, taper } from './geometry';
 import { randomSequence, spire, pine } from './scenery';
@@ -28,6 +28,18 @@ const sites: Record<string, Point> = {
   s10: [-170, -106],
   s11: [84, 146],
   s12: [252, -176],
+  s13: [-288, 180],
+  s14: [-110, -132],
+  s15: [93, 176],
+  s16: [283, -152],
+};
+
+const chapterNames = ['I', 'II', 'III', 'IV'];
+const stormAdvice: Record<string, string> = {
+  s13: text('worldmap.storm.s13'),
+  s14: text('worldmap.storm.s14'),
+  s15: text('worldmap.storm.s15'),
+  s16: text('worldmap.storm.s16'),
 };
 
 const paths = {
@@ -45,6 +57,49 @@ function icon(id: keyof typeof paths) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`;
 }
 
+function coast(p: T.Group, id: string, lit: boolean) {
+  const lamp = lit ? '#ffd478' : '#71ebff';
+  const slate = '#414269', brass = '#db985b';
+  if (id === 's16') {
+    taper(p, slate, 0, 47, 0, 32, 18, 83, 10);
+    for (const y of [26, 52, 78]) taper(p, brass, 0, y, 0, 36 - y / 6, 35 - y / 6, 4, 10);
+    taper(p, slate, 0, 86, 0, 28, 29, 9, 10);
+    taper(p, '!' + lamp, 0, 102, 0, 16, 16, 23);
+    for (const x of [-16, 16]) rod(p, brass, [x, 84, 9], [x, 117, 9], 2.5);
+    taper(p, '#874668', 0, 124, 0, 27, 0, 27);
+    glow(p, lamp, 0, 102, 15, 155);
+  } else if (id === 's14') {
+    box(p, slate, 0, 24, 0, 68, 34, 20);
+    box(p, '#191a35', 0, 19, 11, 16, 26, 2);
+    for (const side of [-1, 1]) {
+      spire(p, side * 28, 6, 0, 13, 44, '#8582a7', '#80456d', true);
+      box(p, brass, side * 10, 22, 12, 3, 32, 3);
+    }
+    rock(p, '!' + lamp, 0, 43, 11, 6, 11, 6, true);
+    glow(p, lamp, 0, 43, 16, 70);
+  } else {
+    taper(p, '#1b8caa', 0, 8, 0, 43, 43, 3, 12);
+    if (id === 's15') {
+      p.rotation.y = -0.55;
+      taper(p, '#583246', 0, 15, 0, 29, 42, 17).scale.z = 16;
+      taper(p, brass, 0, 24, 0, 42, 42, 3).scale.z = 16;
+      rod(p, brass, [0, 20, 0], [0, 83, 0], 2);
+      rod(p, brass, [-22, 68, 0], [22, 68, 0], 2);
+      box(p, '#e3d8c6', 0, 51, 2, 39, 31, 3).rotation.x = -0.2;
+      rock(p, '#884268', 0, 51, 6, 7, 12, 2, true);
+      box(p, '#d64b5f', 9, 80, 0, 18, 8, 2);
+    } else {
+      box(p, '#8a749a', 0, 18, 0, 78, 7, 23);
+      for (const side of [-1, 1]) {
+        taper(p, slate, side * 27, 23, 0, 11, 9, 32);
+        rock(p, '!' + lamp, side * 27, 50, 0, 7, 13, 7, true);
+        glow(p, lamp, side * 27, 50, 5, 65);
+        rod(p, brass, [-27, 32, 10 * side], [27, 32, 10 * side], 2);
+      }
+    }
+  }
+}
+
 function landmark(parent: T.Group, node: WorldNode) {
   const [x, z] = sites[node.id];
   const p = group(parent, x, 0, z);
@@ -57,7 +112,9 @@ function landmark(parent: T.Group, node: WorldNode) {
   taper(p, lit ? '!#ffcd76' : '#b99b6f', 0, 4, 0, 47, 45, 2, 12);
   taper(p, '#334750', 0, 6, 0, 44, 43, 3, 12);
 
-  if (node.id === 's10') {
+  if (chapterOf(node) === 4) {
+    coast(p, node.id, lit);
+  } else if (node.id === 's10') {
     for (let i = -2; i <= 2; i++) {
       const height = 37 - Math.abs(i) * 7;
       const crystal = rock(p, i % 2 ? '#579ed2' : '#a9effa', i * 13, height + 5, i % 2 ? 10 : -3, 10, height, 12, true);
@@ -108,15 +165,16 @@ function landmark(parent: T.Group, node: WorldNode) {
   }
 }
 
-function landscape(nodes: WorldNode[], chapter: 1 | 2 | 3) {
+function landscape(nodes: WorldNode[], chapter: Chapter) {
   const ash = chapter === 2;
   const winter = chapter === 3;
+  const storm = chapter === 4;
   const land = new T.Group();
-  const rand = randomSequence(winter ? 263 : ash ? 134 : 52);
-  const grass = winter ? '#7796ae' : ash ? '#493949' : '#27585c';
-  const foliage = winter ? '#204765' : ash ? '#754147' : '#1c5d57';
-  box(land, '#10293e', 0, -73, 0, 8000, 2, 8000);
-  taper(land, winter ? '#6cb4c9' : '#377383', 0, -71, 0, 589, 581, 4, 22).scale.z *= 0.86;
+  const rand = randomSequence(storm ? 401 : winter ? 263 : ash ? 134 : 52);
+  const grass = storm ? '#424468' : winter ? '#7796ae' : ash ? '#493949' : '#27585c';
+  const foliage = storm ? '#273e56' : winter ? '#204765' : ash ? '#754147' : '#1c5d57';
+  box(land, storm ? '#142441' : '#10293e', 0, -73, 0, 8000, 2, 8000);
+  taper(land, storm ? '#338fa7' : winter ? '#6cb4c9' : '#377383', 0, -71, 0, 589, 581, 4, 22).scale.z *= 0.86;
   taper(land, winter ? '#36456c' : '#283643', 0, -41, 0, 550, 514, 70, 19).scale.z *= 0.86;
   taper(land, grass, 0, -6, 0, 516, 500, 12, 19).scale.z *= 0.86;
   for (let i = 0; i < 65; i++) {
@@ -148,7 +206,7 @@ function landscape(nodes: WorldNode[], chapter: 1 | 2 | 3) {
         v = pz + (z - pz) * t + (x - px) * bend;
       if (Math.min(Math.hypot(u - x, v - z), Math.hypot(u - px, v - pz)) < 50) continue;
       trail.push([u, v]);
-      taper(land, winter ? '!#19385b' : node.col ? '!#80d3cb' : '!#e4b466', u, 2, v, 4, 4, 3, 6);
+      taper(land, storm ? '!#78e7f2' : winter ? '!#19385b' : node.col ? '!#80d3cb' : '!#e4b466', u, 2, v, 4, 4, 3, 6);
     }
   }
   const anchors = nodes.map((node) => sites[node.id]);
@@ -172,14 +230,14 @@ function landscape(nodes: WorldNode[], chapter: 1 | 2 | 3) {
     } else {
       const h = 12 + rand() * 40;
       rock(land, ash ? '#302432' : '#183d42', x + h * 0.13, 0.5, z, h * 0.35, 0.7, h * 0.26);
-      pine(land, x, 0, z, h, foliage, winter ? '#e5f8ff' : ash ? '#955453' : '#377c66');
+      pine(land, x, 0, z, h, foliage, storm ? '#467790' : winter ? '#e5f8ff' : ash ? '#955453' : '#377c66');
     }
   }
   for (let i = 0; i < 220; i++) {
     const x = rand() * 940 - 470,
       z = rand() * 820 - 410;
     if (Math.hypot(x, z / 0.86) > 455) continue;
-    const c = winter ? ['#91aabd', '#6c89a7'] : ash ? ['#583a45', '#413643'] : ['#326061', '#25505a'];
+    const c = storm ? ['#4b5672', '#393e61'] : winter ? ['#91aabd', '#6c89a7'] : ash ? ['#583a45', '#413643'] : ['#326061', '#25505a'];
     rock(land, c[i % 2], x, -1, z, 20 + rand() * 74, 1.3 + rand(), 20 + rand() * 36);
   }
   for (let i = 0; i < 24; i++) {
@@ -188,7 +246,7 @@ function landscape(nodes: WorldNode[], chapter: 1 | 2 | 3) {
     if (anchors.some(([u, v]) => Math.hypot(x - u, z - v) < 105)) continue;
     const h = 60 + rand() * 130;
     taper(land, winter ? '#354875' : '#515a73', x, h * 0.4, z, h * 0.52, h * 0.1, h * 0.8, 6);
-    taper(land, ash ? '#ec7958' : '#c6daed', x, h * 0.87, z, h * 0.18, 0.1, h * 0.3, 6);
+    taper(land, storm ? '#a58ebe' : ash ? '#ec7958' : '#c6daed', x, h * 0.87, z, h * 0.18, 0.1, h * 0.3, 6);
   }
   bake(land);
   return land;
@@ -216,6 +274,7 @@ function briefing(node: WorldNode, suggestedId?: string) {
       <small>${NODE_TYPE_LABELS[node.type]} · ${status}</small>
       <h2>${node.name}</h2>
       ${suggestedId === node.id ? `<strong>${text('worldmap.nextMission')}</strong>` : ''}
+      ${stormAdvice[node.id] ? `<p data-storm-advice>${stormAdvice[node.id]}</p>` : ''}
       ${node.col ? `<p data-worldmap-optional="true">${node.repeatable ? 'Можно проходить повторно.' : 'Можно пропустить и продолжить путь по главе.'}</p>` : ''}
       ${node.route ? `<p data-world-map-route="${node.id}" ${routeData(node)}>Возможный трофей — ${node.route.rewardLink.label}.</p>` : ''}
       ${worldMap.hasComebackMarker(node.id) ? `<p data-world-map-comeback="${node.id}">${text('worldmap.comeback.marker')}</p>` : ''}
@@ -260,7 +319,7 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
         <button data-world-map-action="sandbox">${icon('battle')} Свободный бой</button>
       </header>
       <main>
-        <nav><button data-chapter="1">Глава I</button><button data-chapter="2">Глава II</button><button data-chapter="3">Глава III</button></nav>
+        <nav aria-label="Главы">${chapterNames.map((name, i) => `<button data-chapter="${i+1}">Глава ${name}</button>`).join('')}</nav>
         <div class="atlas-places"></div>
       </main>
       <aside aria-live="polite"></aside>`;
@@ -316,7 +375,7 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
       if (staticMap) draw(0);
     }
 
-    function open(chapter: 1 | 2 | 3) {
+    function open(chapter: Chapter) {
       const nodes = worldMap.getNodes().filter((node) => chapterOf(node) === chapter);
       overlay.dataset.worldMapChapter = String(chapter);
       overlay.querySelector('h1')!.textContent = text(`worldmap.chapter.${chapter}.title`);
@@ -355,7 +414,8 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
       pin.position.x += (x - pin.position.x) * blend;
       pin.position.z += (z - pin.position.z) * blend;
       beacon.position.set(pin.position.x, 35, pin.position.z + 16);
-      pin.position.y = (selected.type === 'boss' ? 176 : selected.id === 's4b' || selected.id === 's11' ? 126 : 94) + phase * 7;
+      pin.position.y = (selected.type === 'boss' ? 176 :
+        ['s4b', 's11', 's14', 's15'].includes(selected.id) ? 126 : 94) + phase * 7;
       pin.rotation.y = ms * 0.0015;
       beacon.material.opacity = 0.52 + phase * 0.14;
       renderer.render(scene, camera);
@@ -373,7 +433,7 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
       if (!button) return;
       const data = button.dataset;
       if (data.worldMapAction) finish(data.worldMapAction);
-      if (data.chapter) open(data.chapter === '1' ? 1 : data.chapter === '2' ? 2 : 3);
+      if (data.chapter) open(Number(data.chapter) as Chapter);
       if (data.worldMapNode) choose(worldMap.getNodeById(data.worldMapNode)!);
       if (data.worldMapStart && worldMap.getState(selected.id) !== 'locked') finish(selected.id);
     };

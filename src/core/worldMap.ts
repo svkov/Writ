@@ -7,6 +7,7 @@ import {
   getComebackRoutesForTarget,
   getWorldNodeById,
   isMainPathNode,
+  type Chapter,
   type NodeState,
   type NodeType,
   type UnlockCondition,
@@ -40,8 +41,8 @@ export class WorldMapManager {
     this.load();
   }
 
-  get currentChapter(): 1 | 2 | 3 {
-    let chapter: 1 | 2 | 3 = 1;
+  get currentChapter(): Chapter {
+    let chapter: Chapter = 1;
     for (const node of WORLD_NODES) {
       if (this.getState(node.id) !== 'locked' && chapterOf(node) > chapter) chapter = chapterOf(node);
     }
@@ -70,10 +71,12 @@ export class WorldMapManager {
   }
 
   getSuggestedMainPathNode(completedNodeId?: string): WorldNode | null {
-    return WORLD_NODES.find((node) =>
-      isMainPathNode(node) &&
-      this.getProjectedState(node, completedNodeId) === 'available'
-    ) ?? null;
+    // Partial saves can omit an earlier chapter while retaining a later boss victory.
+    for (let i = WORLD_NODES.length - 1; i >= 0; i--) {
+      const node = WORLD_NODES[i];
+      if (isMainPathNode(node) && this.getProjectedState(node, completedNodeId) === 'available') return node;
+    }
+    return null;
   }
 
   getComebackCandidatesFor(targetNodeId: string): WorldNode[] {
@@ -120,7 +123,12 @@ export class WorldMapManager {
   }
 
   isLastNode(nodeId: string): boolean {
-    return nodeId === 's12';
+    const node = this.getNodeById(nodeId);
+    return !!node && isMainPathNode(node) && !WORLD_NODES.some(next =>
+      isMainPathNode(next) &&
+      next.unlockCondition.type === 'complete' &&
+      next.unlockCondition.nodeId === nodeId
+    );
   }
 
   private _unlockChildren(completedNodeId: string) {

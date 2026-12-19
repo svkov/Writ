@@ -1,4 +1,7 @@
 import { text } from '../content/texts';
+import { is3D } from '../editionMode';
+
+export type Chapter = 1 | 2 | 3 | 4;
 
 export type NodeType = 'story' | 'side' | 'boss' | 'farm';
 export type NodeState = 'locked' | 'available' | 'completed' | 'failed';
@@ -44,6 +47,37 @@ export const NODE_TYPE_LABELS: Record<NodeType, string> = {
   boss:  text('worldmap.nodeType.boss'),
   farm:  text('worldmap.nodeType.farm'),
 };
+
+const STORM_NODES: WorldNode[] = [
+  {
+    id: 's13', type: 'story', name: text('worldmap.node.s13.name'),
+    enemies: text('worldmap.node.s13.enemies'), levelId: 15,
+    col: 0, row: 14,
+    unlockCondition: { type: 'complete', nodeId: 's12' },
+    repeatable: false,
+  },
+  {
+    id: 's14', type: 'story', name: text('worldmap.node.s14.name'),
+    enemies: text('worldmap.node.s14.enemies'), levelId: 16,
+    col: 0, row: 15,
+    unlockCondition: { type: 'complete', nodeId: 's13' },
+    repeatable: false,
+  },
+  {
+    id: 's15', type: 'story', name: text('worldmap.node.s15.name'),
+    enemies: text('worldmap.node.s15.enemies'), levelId: 17,
+    col: 0, row: 16,
+    unlockCondition: { type: 'complete', nodeId: 's14' },
+    repeatable: false,
+  },
+  {
+    id: 's16', type: 'boss', name: text('worldmap.node.s16.name'),
+    enemies: text('worldmap.node.s16.enemies'), levelId: 18,
+    col: 0, row: 17,
+    unlockCondition: { type: 'complete', nodeId: 's15' },
+    repeatable: false,
+  },
+];
 
 export const WORLD_NODES: WorldNode[] = [
   {
@@ -190,9 +224,11 @@ export const WORLD_NODES: WorldNode[] = [
     unlockCondition: { type: 'complete', nodeId: 's11' },
     repeatable: false,
   },
+  ...(is3D ? STORM_NODES : []),
 ];
 
-export function chapterOf(node: WorldNode): 1 | 2 | 3 {
+export function chapterOf(node: WorldNode): Chapter {
+  if (node.row >= 14) return 4;
   if (node.row >= 10) return 3;
   return node.row >= 6 ? 2 : 1;
 }

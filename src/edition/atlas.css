@@ -53,8 +53,9 @@
   margin-top:16px;
   gap:4px;
   padding:4px;
+  max-width:calc(100% - 12px);
 }
-.atlas nav button { padding:7px 22px; background:transparent; color:#bccce3; border-color:transparent }
+.atlas nav button { padding:7px clamp(9px,1.9vw,22px); background:transparent; color:#bccce3; border-color:transparent; white-space:nowrap }
 .atlas nav button[aria-pressed=true] { border:var(--edge); color:var(--gold); background:#58463085 }
 .atlas-places { position:relative; flex:1; container-type:inline-size }
 .atlas-places button {
@@ -110,6 +111,7 @@
 .atlas-report strong { color:var(--mint) }
 .atlas-report h3 { margin:24px 0 8px; border-top:var(--edge); padding-top:20px }
 .atlas-report p,.atlas-report ul { margin:6px 0 0 }
+.atlas-report [data-storm-advice] { border-left:2px solid #86ddff; padding:2px 0 2px 12px; margin-top:14px; color:#c0e8ff }
 .atlas-report ul { padding-left:19px; margin-bottom:18px }
 .atlas-report li::marker { color:var(--gold) }
 .atlas-report article {
@@ -123,6 +125,9 @@
 .atlas-report article b { color:#effff9; font-size:16px }
 .atlas-report details { border-top:var(--edge); padding:10px 0; font-size:13px }
 .atlas-report summary { cursor:pointer; font-weight:700; color:#dae5f4 }
+.atlas[data-world-map-chapter="4"] .atlas-report { line-height:1.45 }
+.atlas[data-world-map-chapter="4"] .atlas-report > h3 { margin:15px 0 6px; padding-top:12px }
+.atlas[data-world-map-chapter="4"] .atlas-report article { margin-top:12px; padding:12px }
 .atlas footer { color:#c3d1e4; font-size:14px; padding:15px 0 0; border-top:var(--edge) }
 .atlas button[data-world-map-start] {
   padding:15px;
@@ -146,7 +151,7 @@
   .atlas header h1 { width:80%; font-size:16px }
   .atlas aside { margin:8px; gap:8px; padding:12px }
   .atlas nav { margin-top:4px }
-  .atlas nav button { padding:4px 12px; font-size:12px }
+  .atlas nav button { padding:5px clamp(4px,2.4vw,12px); font-size:clamp(10px,3vw,12px) }
   .atlas button[data-world-map-start] { padding:7px }
   .atlas-report h2 { font-size:20px; margin:4px 0 }
 }

@@ -43,6 +43,8 @@ import {
 import { text, textf } from '../content/texts';
 import { scriptLibrary } from './scriptLibrary';
 import { FROST_CROWN } from './frostCrown';
+import { STORM_FRONT } from './stormFront';
+import { is3D } from '../editionMode';
 
 export interface EnemyAiCard {
   rank: 'elite' | 'boss';
@@ -655,6 +657,7 @@ const LEVELS: LevelDef[] = [
     victoryHint: text('level.victoryHint.l10'),
   },
   ...FROST_CROWN,
+  ...(is3D ? STORM_FRONT : []),
 ];
 
 export type LevelEnemyCard = EnemyViewModel;
@@ -1329,7 +1332,10 @@ class LevelManager {
     replayRecorder.finishRecording({ resultLabel: summary.resultLabel });
     const completedObjectives = rewardPlan.objectives.filter(objective => objective.status === 'completed').length;
     const workshopAttention = roster.getWorkshopAttentionState();
-    const hasWorkshopActions = workshopAttention.totalCount > 0;
+    const finishedCampaign = is3D && worldMap.isLastNode(this.currentNodeId);
+    // The map unlocks field orders in onNextLevel, after the results screen closes.
+    const opensStorm = is3D && this.currentNodeId === 's12' && worldMap.getState('s13') === 'locked';
+    const hasWorkshopActions = !finishedCampaign && !opensStorm && workshopAttention.totalCount > 0;
     const comebackTargetNode = this.currentNodeId
       ? worldMap.getComebackTargetFor(this.currentNodeId)
       : null;
@@ -1343,7 +1349,8 @@ class LevelManager {
       ? textf('level.nextBattle.description', { name: nextMainPathNode.name })
       : text('level.nextBattle.noUpgrade');
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
-      primaryLabel: hasWorkshopActions ? text('level.primary.workshop') : text('result.primary.nextBattle'),
+      primaryLabel: finishedCampaign ? text('level.storm.map')
+        : hasWorkshopActions ? text('level.primary.workshop') : text('result.primary.nextBattle'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
         textf('level.objectives.completed', {
@@ -1358,7 +1365,9 @@ class LevelManager {
         ...(routeMetadata ? [textf('level.sideRoute.rewardLink', { reward: routeMetadata.rewardLink.label })] : []),
         ...(comebackTargetNode ? [textf('level.sideRoute.returnHint', { name: comebackTargetNode.name })] : []),
       ],
-      nextStep: hasWorkshopActions
+      nextStep: finishedCampaign
+        ? { label: text('level.storm.complete'), description: text('level.storm.return') }
+        : hasWorkshopActions
         ? {
           label: text('level.summary.fastUpgrade'),
           description: nextMainPathNode

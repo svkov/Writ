@@ -1,4 +1,5 @@
 import { text } from '../content/texts';
+import { is3D } from '../editionMode';
 import type { BossPhaseDef } from './components';
 import type { EnemyConfig, LevelDef } from './levelManager';
 
@@ -174,6 +175,6 @@ export const FROST_CROWN: LevelDef[] = [
     ],
     objectives: opening(warden, text('level.objective.wardenFirst')),
     defeatHint: text('level.defeatHint.l14'),
-    victoryHint: text('level.victoryHint.l14'),
+    victoryHint: is3D ? text('level.victoryHint.stormRoad') : text('level.victoryHint.l14'),
   },
 ];
