@@ -487,6 +487,7 @@ test('3D · свободное поле, переключение отряда �
   await expect.poll(async () => (await position()).x, {timeout: 10000}).toBeGreaterThan(before.x + 50);
   await page.keyboard.press('Space');
   await page.keyboard.press('KeyZ');
+  await expect(page.locator('[data-speed="0"]')).toHaveClass(/active/);
   await capture(page, 'field');
   await hud.locator('.battle-self').click();
   const journal = page.locator('dialog.writ-journal');

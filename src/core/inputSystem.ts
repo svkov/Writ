@@ -128,9 +128,9 @@ class InputSystem {
         e.preventDefault();
         this.cycleTarget();
       } else if (e.code === BASIC_ATTACK_HOTKEY) {
-        // Пропускаем если диалог открыт (Space там перелистывает реплики)
-        const dialogueOverlay = document.getElementById('dialogue-overlay');
-        if (dialogueOverlay && dialogueOverlay.style.display !== 'none') return;
+        if (!this.battleMode || e.defaultPrevented || isTextEntryTarget(e.target)) return;
+        // До первого диалога слой скрыт через CSS. В 3D его уже проверил acceptsKeys.
+        if (!acceptsKeys && document.getElementById('dialogue-overlay')?.getClientRects().length) return;
         e.preventDefault();
         if (!this.manualActionsEnabled) return;
         this.triggerBasicAttack();
