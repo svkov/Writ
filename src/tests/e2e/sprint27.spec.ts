@@ -142,7 +142,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
 
     await waitForResultOverlay(page);
 
-    await expect(page.locator('#result-title')).toContainText('Ты автоматизировал бой');
+    await expect(page.locator('#result-title')).toContainText('Первая победа по скрипту');
 
     await expect.poll(async () => {
       return page.evaluate(() => {
@@ -191,7 +191,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
     await forceVictory(page);
 
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
-    await expect(page.locator('#result-box')).not.toContainText('Ты автоматизировал бой');
+    await expect(page.locator('#result-box')).not.toContainText('Первая победа по скрипту');
     await expect.poll(async () => {
       return page.evaluate(() => {
         return ((window as Window & { __S27_FUNNEL_EVENTS__?: Array<{ type: string }> }).__S27_FUNNEL_EVENTS__ ?? [])
@@ -227,7 +227,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
     await forceVictory(page);
 
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
-    await expect(page.locator('#result-box')).not.toContainText('Ты автоматизировал бой');
+    await expect(page.locator('#result-box')).not.toContainText('Первая победа по скрипту');
 
     await expect.poll(async () => {
       return page.evaluate(() => {
@@ -288,7 +288,7 @@ test.describe('Спринт 27 — conversion moment и post-battle flow', () =>
 
     await expect(page.getByRole('button', { name: /Трофей/ })).toHaveCount(0);
     await advancePostBattleToSlide(page, 'loot');
-    await expect(page.locator('#result-detail')).toContainText('ТРОФЕЙ / НАГРАДА');
+    await expect(page.locator('#result-detail')).toContainText('ТРОФЕЙ');
 
     await expect.poll(async () => {
       return page.evaluate(async () => {

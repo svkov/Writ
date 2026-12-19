@@ -216,8 +216,8 @@ function briefing(node: WorldNode, suggestedId?: string) {
       <small>${NODE_TYPE_LABELS[node.type]} · ${status}</small>
       <h2>${node.name}</h2>
       ${suggestedId === node.id ? `<strong>${text('worldmap.nextMission')}</strong>` : ''}
-      ${node.col ? `<p data-worldmap-optional="true">${node.repeatable ? 'Можно проходить повторно.' : 'Задание вне основного пути.'}</p>` : ''}
-      ${node.route ? `<p data-world-map-route="${node.id}" ${routeData(node)}>Награда — ${node.route.rewardLink.label}.</p>` : ''}
+      ${node.col ? `<p data-worldmap-optional="true">${node.repeatable ? 'Можно проходить повторно.' : 'Можно пропустить и продолжить путь по главе.'}</p>` : ''}
+      ${node.route ? `<p data-world-map-route="${node.id}" ${routeData(node)}>Возможный трофей — ${node.route.rewardLink.label}.</p>` : ''}
       ${worldMap.hasComebackMarker(node.id) ? `<p data-world-map-comeback="${node.id}">${text('worldmap.comeback.marker')}</p>` : ''}
       <h3>${icon('battle')} Противники</h3>
       <p>${encounter.summary || node.enemies}</p>
@@ -229,7 +229,7 @@ function briefing(node: WorldNode, suggestedId?: string) {
       }
       ${
         objectives.length
-          ? `<h3>${icon('available')} Дополнительные цели</h3>
+          ? `<h3>${icon('available')} Дополнительные задания</h3>
         <ul>${objectives.map((o) => `<li>${o.description}</li>`).join('')}</ul>`
           : ''
       }

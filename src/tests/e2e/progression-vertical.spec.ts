@@ -103,7 +103,7 @@ test.describe('Sprint 69 progression vertical slice', () => {
     await page.waitForSelector('[data-skill-node="archer_accuracy_5"]');
 
     await page.locator('[data-skill-node="archer_accuracy_5"]').click();
-    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('ТОЧНОСТЬ · глубина 5 · 1 оч. умения');
+    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('ТОЧНОСТЬ · ступень 5 · 1 оч. умения');
     await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('Глаз охотника');
     await expect(page.locator('[data-skill-node-detail="true"]')).not.toContainText('archer_accuracy_5');
 
@@ -111,7 +111,7 @@ test.describe('Sprint 69 progression vertical slice', () => {
     const actions = page.locator('[data-hero-action-list="true"]');
     await expect(actions).toContainText('Пронзающий выстрел');
     await expect(actions).toContainText('Прижать');
-    await expect(page.locator('[data-hero-passive-effects="true"]')).toContainText('+2 Урон');
+    await expect(page.locator('[data-hero-passive-effects="true"]')).toContainText('+2 к урону');
   });
 
   test('prep editor sees unlocked 35% condition and Lyra active skill', async ({ page }) => {
@@ -185,7 +185,7 @@ test.describe('Sprint 70 Chapter 2 progression data slice', () => {
     await page.waitForSelector('[data-skill-node="zara_embers_5"]');
 
     await page.locator('[data-skill-node="zara_embers_5"]').click();
-    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('УГЛИ · глубина 5 · 1 оч. умения');
+    await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('УГЛИ · ступень 5 · 1 оч. умения');
     await expect(page.locator('[data-skill-node-detail="true"]')).toContainText('Пожар');
     await expect(page.locator('[data-skill-node-detail="true"]')).not.toContainText('zara_embers_5');
 
@@ -207,7 +207,7 @@ test.describe('Sprint 72 branch ascension', () => {
     await expect(page.locator('[data-branch-ascension="accuracy"]')).toContainText('Возвышение ветки');
     await expect(page.locator('[data-branch-ascension-step="accuracy"]')).toContainText('Шаг 0/3');
     await expect(page.locator('[data-branch-ascension-state="accuracy"]')).toContainText('Цена: 80 эсс.');
-    await expect(page.locator('[data-branch-ascension-effect="accuracy"]')).toContainText('урона по раненым');
+    await expect(page.locator('[data-branch-ascension-effect="accuracy"]')).toContainText('В бою оно пока не даёт бонусов');
 
     await page.locator('[data-branch-ascension-buy="accuracy"]').click();
 

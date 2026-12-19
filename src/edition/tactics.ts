@@ -17,11 +17,11 @@ export function planOpening(encounter: EncounterViewModel, names: string[], obje
   if (!target) return null;
   const reason =
     cards.length === 1
-      ? 'Атакуй вручную. После первого удара закрепи приказ, чтобы отряд продолжал бой сам.'
+      ? 'Сделай первый выстрел за Лиру. Затем нажми «Записать приказ».'
       : target.name === bonus
-        ? 'Победи первым для дополнительной награды. ' + target.summary
+        ? 'Добей эту цель первой, чтобы получить награду. ' + target.summary
         : target.characterClass === 'support'
-          ? 'Устрани поддержку до атаки на передний ряд.'
+          ? target.focusHint || target.summary
           : target.summary;
   return { name: target.name, reason };
 }

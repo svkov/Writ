@@ -88,7 +88,7 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
     await expect.poll(async () => explanation.textContent(), { timeout: 10000 }).toContain('Подошли: 2');
     await expect(explanation).toContainText('Отклонено: 1');
     await expect(page.locator('#battle-script-flow .flow-reject-note').filter({
-      hasText: /есть действие выше рангом|базовая атака восстанавливается|несколько действий подходят/,
+      hasText: /другой приказ важнее|базовая атака восстанавливается|при равном приоритете/,
     }).first()).toBeVisible();
 
     const flowSizing = await page.locator('#battle-script-flow').evaluate((flow) => {
@@ -152,7 +152,7 @@ test.describe('Sprint 49 — parallel default rule semantics', () => {
     await page.locator('.tab-btn[data-tab="script"]').click();
 
     await expect(page.locator('[data-legacy-compat="true"]')).toContainText('СТАРЫЙ ФОРМАТ v1');
-    await expect(page.locator('[data-migration-preview="true"]')).toContainText('Новый формат');
+    await expect(page.locator('[data-migration-preview="true"]')).toContainText('После обновления');
     await expect.poll(async () => page.evaluate((keys) => {
       const raw = localStorage.getItem(keys.scriptLibrary);
       return raw ? JSON.parse(raw).archer.presets[0].script.version : null;

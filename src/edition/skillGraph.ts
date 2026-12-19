@@ -71,7 +71,7 @@ function effects(node: SkillNode) {
       if (node.grantsSkill && line.startsWith(node.grantsSkill.icon)) {
         return node.grantsSkill.description;
       }
-      return line.replace(/^★\s*/, '').replace(/^Капстоун [^:]+: /, '');
+      return line.replace(/^★\s*/, '');
     });
 }
 
@@ -101,7 +101,7 @@ export function skillGraph(options: GraphOptions) {
   surface.setAttribute('role', 'group');
   surface.setAttribute(
     'aria-label',
-    'Дерево навыков. Стрелки переключают узлы. Плюс и минус меняют масштаб. Home возвращает общий вид.',
+    'Дерево умений. Стрелки выбирают узел. Плюс и минус меняют масштаб. Home показывает дерево целиком.',
   );
   const world = el('div', 'sg-world');
   const sky = document.createElementNS(svgNS, 'svg');
@@ -139,7 +139,7 @@ export function skillGraph(options: GraphOptions) {
     const count = el('span', '');
     position(label, branch, branch.color);
     label.append(count);
-    label.title = 'Перейти к следующему навыку ветки';
+    label.title = 'Следующее умение ветки';
     label.onclick = () => select(next(branch.nodes), true);
     world.append(label);
     return count;
@@ -187,7 +187,7 @@ export function skillGraph(options: GraphOptions) {
     branches.forEach(({ nodes: list }, i) => {
       labels[i].textContent = list.filter(learned).length + '/' + list.length;
     });
-    points.textContent = 'Очки навыков · ' + state.skillPoints;
+    points.textContent = 'Очки умений · ' + state.skillPoints;
     for (const entry of nodes) {
       const value = status(entry);
       const button = controls.get(entry)!;
@@ -277,13 +277,13 @@ export function skillGraph(options: GraphOptions) {
       }
     } else {
       const cost = node.cost.skillPoints;
-      const price = cost === 1 ? '1 очко навыка' : cost + ' очк. навыков';
+      const price = cost === 1 ? '1 очко' : cost + ' очк.';
       if (required) {
         const jump = el('button', '', 'Сначала изучи «' + required.node.name + '»');
         jump.dataset.skillRequirement = required.node.id;
         jump.onclick = () => select(required, true);
         footer.append(jump);
-      } else if (!available) footer.append(el('span', '', 'При повышении уровня герой получит очко навыка.'));
+      } else if (!available) footer.append(el('span', '', 'Следующее очко герой получит при повышении уровня.'));
       const learn = el('button', 'sg-learn', 'Изучить · ' + price);
       learn.dataset.skillLearn = node.id;
       learn.disabled = !available;

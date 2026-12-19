@@ -1,3 +1,4 @@
+import { text } from '../content/texts';
 import { roster, CHARACTER_DEFS } from '../core/roster';
 import {
   createParallelScript,
@@ -229,7 +230,7 @@ export function showPreparationScreen(options: {
 
         const starterBody = document.createElement('div');
         starterBody.style.cssText = 'font-size:12px;color:#dce6f4;line-height:1.55;margin-bottom:10px;';
-        starterBody.textContent = 'Переведи старый пресет в новую модель: P1 лечащий враг, P2 любой живой враг, затем приём и атака.';
+        starterBody.textContent = 'Лира сначала целится в лекаря, затем в любого врага. Пока приём восстанавливается, она стреляет обычными стрелами.';
         starterPanel.appendChild(starterBody);
 
         const starterBtn = document.createElement('button');
@@ -382,7 +383,7 @@ export function showPreparationScreen(options: {
         const labelInput = document.createElement('input');
         labelInput.type = 'text';
         labelInput.value = rule.label ?? '';
-        labelInput.placeholder = '✏ Название правила...';
+        labelInput.placeholder = text('editor.node.rulePlaceholder');
         labelInput.style.cssText =
           'flex-basis:calc(100% - 42px);margin-left:38px;background:#1d1d1d;color:#ddd;' +
           'border:1px solid #444;border-radius:4px;padding:4px 7px;font-size:11px;';
@@ -627,7 +628,7 @@ export function showPreparationScreen(options: {
       previewBox.style.cssText = 'background:#171e2b;border:1px solid #2f4d68;border-radius:10px;padding:12px 14px;';
       const previewTitle = document.createElement('div');
       previewTitle.style.cssText = 'font-size:12px;font-weight:bold;color:#8ab4d8;letter-spacing:.05em;margin-bottom:10px;';
-      previewTitle.textContent = 'ФОКУС ГЕРОЯ';
+      previewTitle.textContent = 'ВЫБРАННЫЙ ГЕРОЙ';
       previewBox.appendChild(previewTitle);
 
       if (previewCharId && previewState && previewDef && previewStats) {
@@ -638,7 +639,7 @@ export function showPreparationScreen(options: {
 
         const heroMeta = document.createElement('div');
         heroMeta.style.cssText = 'font-size:12px;color:#8fa4bf;margin:4px 0 10px;';
-        heroMeta.textContent = `${previewDef.characterClass.toUpperCase()} · ур. ${previewState.level}`;
+        heroMeta.textContent = `${text(`workshop.class.${previewDef.characterClass}`)} · ур. ${previewState.level}`;
         previewBox.appendChild(heroMeta);
 
         const statGrid = document.createElement('div');
@@ -684,7 +685,7 @@ export function showPreparationScreen(options: {
       // ── Выбор пачки ────────────────────────────────────────────────────
       const partyLabel = document.createElement('div');
       partyLabel.style.cssText = 'font-size:12px;font-weight:bold;color:#aaa;letter-spacing:.05em;margin-bottom:10px;';
-      partyLabel.textContent = 'ВЫБЕРИ ПАЧКУ:';
+      partyLabel.textContent = 'СОСТАВ ОТРЯДА';
       box.appendChild(partyLabel);
 
       const cardsRow = document.createElement('div');
@@ -870,10 +871,10 @@ export function showPreparationScreen(options: {
           const onboardingBody = document.createElement('div');
           onboardingBody.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:13px;color:#dce6f4;line-height:1.55;';
           [
-            'Правило отвечает на вопрос: когда сделать действие?',
-            'Приоритет атаки отвечает на вопрос: кого бьём первым.',
+            'Условие определяет, когда выполнить приказ.',
+            'Приоритет атаки определяет первую цель.',
             'Атака и боевые приёмы применяются к приоритетной цели.',
-            'Правила идут сверху вниз: сработало первое — остальные пропускаются.',
+            'Если приоритеты равны, сработает верхний приказ.',
           ].forEach((line) => {
             const row = document.createElement('div');
             row.textContent = line;
@@ -946,7 +947,7 @@ export function showPreparationScreen(options: {
         if (!activeCharId) {
           const noCharHint = document.createElement('div');
           noCharHint.style.cssText = 'color:#e74c3c;font-size:13px;padding:8px 0;';
-          noCharHint.textContent = 'Выбери хотя бы 1 персонажа чтобы редактировать скрипт.';
+          noCharHint.textContent = 'Выбери героя, чтобы настроить приказы.';
           box.appendChild(noCharHint);
         } else if (scriptViewMode === 'flow') {
           const flowContainer = document.createElement('div');
@@ -984,7 +985,7 @@ export function showPreparationScreen(options: {
       if (!canStart) {
         const hint = document.createElement('div');
         hint.style.cssText = 'color:#e74c3c;font-size:12px;';
-        hint.textContent = 'Выбери хотя бы 1 персонажа';
+        hint.textContent = 'Добавь героя в отряд';
         footer.appendChild(hint);
       }
 

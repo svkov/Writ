@@ -686,7 +686,7 @@ describe('chapter 2 progression and rewards', () => {
 
     const viewModel = expectRewardViewModel(resultViewModel);
     expect(viewModel.primaryLabel).toBe('Попробовать снова');
-    expect(viewModel.nextStep.description).toContain('Поражения повторяются');
+    expect(viewModel.nextStep.description).toContain('Набери опыт на Арене');
     expect(primaryCallback).toBeUndefined();
   });
 
@@ -713,9 +713,9 @@ describe('chapter 2 progression and rewards', () => {
 
     const viewModel = expectRewardViewModel(resultViewModel);
     expect(viewModel.summaryLines.join('\n')).toContain('Пещера эха');
-    expect(viewModel.summaryLines.join('\n')).toContain('приоритетный фокус');
+    expect(viewModel.summaryLines.join('\n')).toContain('охотничий лук для Лиры');
     expect(viewModel.nextStep.label).toBe('Вернуться: Пещера эха');
-    expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
+    expect(viewModel.nextStep.description).toContain('Задание выполнено');
   });
 
   it('second side-route defeat hint and victory return stay in result flow metadata', async () => {
@@ -756,9 +756,9 @@ describe('chapter 2 progression and rewards', () => {
 
     viewModel = expectRewardViewModel(resultViewModel);
     expect(viewModel.summaryLines.join('\n')).toContain('Вулканический пролом');
-    expect(viewModel.summaryLines.join('\n')).toContain('окно прорыва щита');
+    expect(viewModel.summaryLines.join('\n')).toContain('лук следопыта для Лиры');
     expect(viewModel.nextStep.label).toBe('Вернуться: Вулканический пролом');
-    expect(viewModel.nextStep.description).toContain('Боковой маршрут закрыт');
+    expect(viewModel.nextStep.description).toContain('Задание выполнено');
   });
 });
 

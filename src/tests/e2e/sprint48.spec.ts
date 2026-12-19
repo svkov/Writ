@@ -91,7 +91,7 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
     await expect(ruleRow.locator('[data-control="action-type"]')).toHaveValue('use_skill');
     await expect(ruleRow.locator('[data-control="action-param"]')).toHaveValue('precise_shot');
 
-    await expect(page.locator('[data-skill-automation-complete-hint="true"]')).toContainText('Остальных героев');
+    await expect(page.locator('[data-skill-automation-complete-hint="true"]')).toContainText('Выбери другого героя');
     await expect.poll(async () => page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
       const { roster } = await import('/src/core/roster.ts');
@@ -141,7 +141,7 @@ test.describe('Sprint 48 — UI/onboarding cleanup', () => {
     await expect(priorityRow).toContainText('P1: любой враг');
     await priorityRow.locator('[data-control="priority-type"]').selectOption('enemy_class');
     await priorityRow.locator('[data-control="priority-value"]').selectOption('support');
-    await expect(priorityRow).toContainText('P1: саппорт');
+    await expect(priorityRow).toContainText('P1: поддержка');
     await expect(priorityRow).not.toContainText('P1: любой враг');
 
     const ruleRow = page.locator('#tab-script .rule-row').first();

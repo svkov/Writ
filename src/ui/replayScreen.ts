@@ -1,7 +1,7 @@
 import { buildReplayMarks, buildReplayState } from '../core/replayPlayer';
 import { ReplayEvent, replayRecorder } from '../core/replayRecorder';
 import { getSkillDisplayName, normalizeCharacterScript } from '../core/scriptEngine';
-import { getCharacterDisplayName, text } from '../content/texts';
+import { getCharacterDisplayName, text, textf } from '../content/texts';
 import { renderFlowDiagram } from './flowRenderer';
 import { is3D } from '../editionMode';
 
@@ -22,7 +22,7 @@ function eventLabel(event: ReplayEvent, names: Map<string, string>): string {
     case 'skill':
       return `${actorName(event.who)}: ${getSkillDisplayName(event.skill)}${event.target ? ` → ${targetName(event.target)}` : ''}`;
     case 'death':
-      return `${actorName(event.who)} погиб`;
+      return textf('battle.log.death', { target: actorName(event.who) });
     case 'rule_fired':
       return `${getCharacterDisplayName(event.charId)}: ${event.ruleLabel}`;
     case 'hp_change': {
@@ -232,7 +232,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
     function renderScriptTabs() {
       scriptTabs.innerHTML = '';
       if (availableChars.length === 0) {
-        scriptFlow.innerHTML = '<div style="color:#8ea1b8;font-size:13px;">В этом бою нет сохранённых скриптов персонажей.</div>';
+        scriptFlow.innerHTML = '<div style="color:#8ea1b8;font-size:13px;">Для этого боя приказы не сохранились.</div>';
         return;
       }
       availableChars.forEach(charId => {
@@ -324,7 +324,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
       const replayState = buildReplayState(replay, currentTime);
       stage?.draw(replayState);
       slider.value = String(Math.floor(currentTime));
-      timeLabel.textContent = `${formatTime(currentTime)} / ${formatTime(replay.durationMs)} · Волна ${replayState.activeWave}`;
+      timeLabel.textContent = `${formatTime(currentTime)} / ${formatTime(replay.durationMs)}`;
       latestEventEl.textContent = replayState.latestEvent ? eventLabel(replayState.latestEvent, names) : 'Бой ещё не начался.';
       renderParticipants(replayState);
 

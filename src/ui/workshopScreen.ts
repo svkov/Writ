@@ -350,7 +350,7 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
       const effect = document.createElement('div');
       effect.dataset.branchAscensionEffect = branchId;
       effect.style.cssText = 'font-size:12px;color:#9fb2c9;line-height:1.5;';
-      effect.textContent = status.effectDescription;
+      effect.textContent = text('workshop.ascension.notice');
       section.appendChild(effect);
 
       const stateLine = document.createElement('div');

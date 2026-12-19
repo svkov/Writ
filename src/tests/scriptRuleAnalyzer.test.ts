@@ -77,7 +77,7 @@ describe('scriptRuleAnalyzer', () => {
 
     const analysis = analyzeRule(tested, { charId: 'archer' });
 
-    expect(analysis.impossibleReasons).toEqual(['Лечение недоступен этому герою.']);
+    expect(analysis.impossibleReasons).toEqual(['Герой не владеет приёмом «Лечение».']);
     expect(analysis.warnings.every(warning => warning.severity === 'error')).toBe(true);
   });
 

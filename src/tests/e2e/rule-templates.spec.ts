@@ -81,13 +81,13 @@ test.describe('rule templates', () => {
     // Применить шаблон ротации приёмов.
     await page.evaluate(() => {
       const tplBtn = [...document.querySelectorAll<HTMLButtonElement>('button')]
-        .find(b => b.textContent?.includes('Ротация приёмов'));
+        .find(b => b.textContent?.includes('Приёмы по готовности'));
       tplBtn?.click();
     });
     await page.waitForTimeout(400);
 
     // Правила должны появиться
-    const ruleCount = await page.locator('input[placeholder="✏ Название правила..."]').count();
+    const ruleCount = await page.locator('input[placeholder="Название правила"]').count();
     expect(ruleCount).toBeGreaterThan(0);
 
     // Кнопка сброса должна быть видна
@@ -98,7 +98,7 @@ test.describe('rule templates', () => {
     expect(resetVisible).toBe(true);
 
     // Изменить название первого правила
-    const labelInput = page.locator('input[placeholder="✏ Название правила..."]').first();
+    const labelInput = page.locator('input[placeholder="Название правила"]').first();
     await labelInput.fill('МОЁ НАЗВАНИЕ');
     await page.waitForTimeout(200);
 
@@ -111,7 +111,7 @@ test.describe('rule templates', () => {
     await page.waitForTimeout(400);
 
     // Название первого правила должно сброситься
-    const labelAfterReset = await page.locator('input[placeholder="✏ Название правила..."]').first().inputValue();
+    const labelAfterReset = await page.locator('input[placeholder="Название правила"]').first().inputValue();
     expect(labelAfterReset).not.toBe('МОЁ НАЗВАНИЕ');
   });
 });

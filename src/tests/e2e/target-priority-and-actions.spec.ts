@@ -190,7 +190,7 @@ test.describe('target priority and actions', () => {
     expect(laterMarker?.activeHeroId).not.toBe(laterMarker?.targetId);
 
     const priorityLine = page.locator('#battle-script-flow [data-flow-priority-explanation]');
-    await expect(priorityLine).toContainText(/Цель: выбран P1:.*Лекарь/);
+    await expect(priorityLine).toContainText(/Цель по приоритету «P1:.*Лекарь/);
     await expect(priorityLine).not.toContainText('p1-healer');
 
     await page.evaluate(async () => {
@@ -243,7 +243,7 @@ test.describe('target priority and actions', () => {
       marker: { targetName: 'Громила 2', visible: true, markerShape: 'corner_brackets' },
     });
 
-    await expect(priorityLine).toContainText(/Цель: выбран P2:.*Громила 2/);
+    await expect(priorityLine).toContainText(/Цель по приоритету «P2:.*Громила 2/);
     await expect(priorityLine).not.toContainText('p2-lowest-hp');
   });
 
@@ -294,7 +294,7 @@ test.describe('target priority and actions', () => {
     });
     await page.waitForSelector('[data-prep-threats="true"]');
 
-    await expect(page.locator('[data-legacy-compat="true"]')).toContainText('Старые правила со «Сменить цель» продолжают работать');
+    await expect(page.locator('[data-legacy-compat="true"]')).toContainText('Сейчас герой меняет цель по приказу «Сменить цель»');
     await expect(page.locator('[data-migrate-legacy="true"]')).toBeVisible();
   });
 

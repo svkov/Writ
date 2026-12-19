@@ -11,8 +11,8 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
       {
         name: 'Лекарь',
         roleLabel: 'Лечит',
-        summary: 'Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.',
-        focusHint: 'Сначала выбери его целью.',
+        summary: 'Лечит раненого Громилу, но не может вылечить себя.',
+        focusHint: 'Направь первые выстрелы Лиры в Лекаря.',
         count: 1,
         hp: 90,
         atk: 6,
@@ -20,7 +20,7 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
         characterClass: 'support',
         attackType: 'magic',
         rank: undefined,
-        tactics: ['Возвращает здоровье союзникам. Если оставить его в живых, бой затянется.'],
+        tactics: ['Лечит раненого Громилу, но не может вылечить себя.'],
         weaknesses: undefined,
       },
     ]);
@@ -34,8 +34,8 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
       {
         name: 'Лекарь ×2',
         roleLabel: 'Лечит',
-        summary: 'Возвращает здоровье всей передней линии, пока стоит в живых.',
-        focusHint: 'Двух лекарей выгодно снимать как можно раньше.',
+        summary: 'Лекари лечат друг друга и раненых бойцов.',
+        focusHint: 'Сначала атакуй одного Лекаря всем отрядом, затем второго.',
         count: 2,
         hp: 88,
         atk: 6,
@@ -43,7 +43,7 @@ describe('EnemyViewModel / EncounterViewModel contract', () => {
         characterClass: 'support',
         attackType: 'magic',
         rank: undefined,
-        tactics: ['Возвращает здоровье всей передней линии, пока стоит в живых.'],
+        tactics: ['Лекари лечат друг друга и раненых бойцов.'],
         weaknesses: undefined,
       },
     ]);

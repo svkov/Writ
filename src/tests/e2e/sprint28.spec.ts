@@ -40,17 +40,17 @@ test.describe('Спринт 28 — мастерская читабельна и 
 
     const detailCard = page.locator('[data-skill-node-detail="true"]');
     const initialText = await detailCard.textContent();
-    const damageMatches = initialText?.match(/\+2 Урон/g) ?? [];
+    const damageMatches = initialText?.match(/\+2 к урону/g) ?? [];
     expect(damageMatches).toHaveLength(1);
 
     await page.locator('[data-skill-node="archer_volley_2"]').click();
-    await expect(detailCard).toContainText('🪓 Осколки: 120% урона по врагу с максимальной защитой');
-    await expect(detailCard).toContainText('Открывает команду редактора: использовать «Осколки»');
+    await expect(detailCard).toContainText('🪓 Осколки: Наносит 120% урона врагу с самой высокой защитой');
+    await expect(detailCard).toContainText('Новый приказ — применить «Осколки»');
     await expect(detailCard).not.toContainText('action:');
     await expect(detailCard).not.toContainText('shrapnel');
 
     await page.locator('[data-skill-node="archer_shadow_2"]').click();
-    await expect(detailCard).toContainText('Открывает условие редактора: цель помечена');
+    await expect(detailCard).toContainText('Новое условие — цель помечена');
     await expect(detailCard).not.toContainText('condition:');
     await expect(detailCard).not.toContainText('marked');
   });
@@ -65,8 +65,8 @@ test.describe('Спринт 28 — мастерская читабельна и 
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Фрея');
 
     await page.locator('[data-workshop-tab="recruits"]').click();
-    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('добавляется прямо в отряд');
-    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('сразу появится слева');
+    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('Выбери героя и заплати эссенцией');
+    await expect(page.locator('[data-workshop-roster-scope="true"]')).toContainText('Сразу после найма можно настроить его приказы');
     await expect(page.locator('[data-workshop-hero="true"]')).toHaveCount(0);
 
     await page.locator('[data-workshop-roster="healer"]').click();

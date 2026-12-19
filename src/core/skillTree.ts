@@ -186,7 +186,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'archer_accuracy_4',
             name: 'Прицел добивания',
-            description: 'Открывает условие "враг ранен"',
+            description: 'Позволяет добивать врагов, когда у них осталось меньше 35% здоровья.',
             tier: 4,
             branch: 'accuracy',
             bonus: { atk: 2 },
@@ -195,7 +195,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'archer_accuracy_5',
             name: 'Глаз охотника',
-            description: 'Пронзающий выстрел быстрее добивает раненую цель',
+            description: '«Пронзающий выстрел» восстанавливается на 2 с быстрее. Если у цели осталось 35% здоровья или меньше, урон вырастает со 135% до 165%.',
             tier: 5,
             branch: 'accuracy',
             bonus: {},
@@ -225,7 +225,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'archer_volley_3',
             name: 'Пристрелка залпом',
-            description: 'Залп помечает основную цель для команды',
+            description: 'Открывает путь к быстрой перезарядке.',
             tier: 3,
             branch: 'volley',
             bonus: {},
@@ -235,7 +235,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'archer_volley_5',
             name: 'Каскад осколков',
-            description: 'Осколки цепляют отмеченные цели разлётом',
+            description: 'Открывает возвышение ветки «Залп».',
             tier: 5,
             branch: 'volley',
             bonus: {},
@@ -258,7 +258,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
               name: text('skill.mark.name'),
               icon: '🏹',
               cooldown: 6,
-              description: 'Помечает цель на 6с: союзники наносят +15% урона',
+              description: 'Весь отряд наносит помеченной цели на 15% больше урона в течение 6 с',
             },
             unlocksCondition: SKILL_UNLOCK_KEYS.archerMarkedCondition,
             appliesStatus: 'marked',
@@ -266,7 +266,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'archer_shadow_3',
             name: 'Смена позиции',
-            description: 'Можно искать цель без метки',
+            description: 'Позволяет пропускать уже отмеченных врагов.',
             tier: 3,
             branch: 'shadow',
             bonus: { cd: -0.1 },
@@ -292,7 +292,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'archer_shadow_5',
             name: 'Теневая охота',
-            description: 'Атаки по отмеченной цели ускоряют контроль',
+            description: 'Открывает возвышение ветки «Тень».',
             tier: 5,
             branch: 'shadow',
             bonus: {},
@@ -325,9 +325,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
             unlocksCondition: SKILL_UNLOCK_KEYS.healerShieldCondition,
             appliesStatus: 'shield',
           },
-          { id: 'healer_light_3', name: 'Мягкий барьер', description: 'Щит веры держит слабого союзника в бою дольше', tier: 3, branch: 'light', bonus: { def: 2 } },
+          { id: 'healer_light_3', name: 'Мягкий барьер', description: textf('stat.bonus.defense', { amount: 2 }), tier: 3, branch: 'light', bonus: { def: 2 } },
           { id: 'healer_light_4', name: 'Быстрая молитва', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'light', bonus: { cd: -0.2 } },
-          { id: 'healer_light_5', name: 'Светлый обет', description: 'Капстоун ветки щита: Фрея лучше переживает затяжной бой', tier: 5, branch: 'light', bonus: { hp: 20 } },
+          { id: 'healer_light_5', name: 'Светлый обет', description: textf('stat.bonus.health', { amount: 20 }), tier: 5, branch: 'light', bonus: { hp: 20 } },
         ],
       },
       {
@@ -337,7 +337,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'healer_nature_2',
             name: 'Регенерация',
-            description: '★ Лечение накладывает регенерацию',
+            description: 'После «Лечения» союзник восстанавливает здоровье ещё 3 с.',
             tier: 2,
             branch: 'nature',
             bonus: {},
@@ -346,7 +346,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           },
           { id: 'healer_nature_3', name: 'Длинное дыхание', description: textf('stat.bonus.health', { amount: 20 }), tier: 3, branch: 'nature', bonus: { hp: 20 } },
           { id: 'healer_nature_4', name: 'Спокойный ритм', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'nature', bonus: { cd: -0.2 } },
-          { id: 'healer_nature_5', name: 'Живой круг', description: 'Капстоун ветки восстановления: Фрея надёжнее поддерживает всю группу', tier: 5, branch: 'nature', bonus: { def: 2 } },
+          { id: 'healer_nature_5', name: 'Живой круг', description: textf('stat.bonus.defense', { amount: 2 }), tier: 5, branch: 'nature', bonus: { def: 2 } },
         ],
       },
       {
@@ -356,7 +356,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           { id: 'healer_dark_2', name: 'Истощение',       description: textf('stat.bonus.attackRecovery', { amount: -0.3 }), tier: 2, branch: 'dark', bonus: { cd: -0.3 } },
           { id: 'healer_dark_3', name: 'Сдержанный вред', description: textf('stat.bonus.damage', { amount: 2 }), tier: 3, branch: 'dark', bonus: { atk: 2 } },
           { id: 'healer_dark_4', name: 'Тень между ударами', description: textf('stat.bonus.defense', { amount: 2 }), tier: 4, branch: 'dark', bonus: { def: 2 } },
-          { id: 'healer_dark_5', name: 'Чёрная милость', description: 'Капстоун боевой ветки: Фрея может помогать уроном, не теряя роль поддержки', tier: 5, branch: 'dark', bonus: { hp: 15 } },
+          { id: 'healer_dark_5', name: 'Чёрная милость', description: textf('stat.bonus.health', { amount: 15 }), tier: 5, branch: 'dark', bonus: { hp: 15 } },
         ],
       },
     ],
@@ -371,7 +371,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           { id: 'paladin_shield_2', name: 'Несокрушимый',   description: textf('stat.bonus.health', { amount: 40 }), tier: 2, branch: 'shield', bonus: { hp: 40 } },
           { id: 'paladin_shield_3', name: 'Стойка стены', description: textf('stat.bonus.defense', { amount: 3 }), tier: 3, branch: 'shield', bonus: { def: 3 } },
           { id: 'paladin_shield_4', name: 'Глухая оборона', description: textf('stat.bonus.health', { amount: 25 }), tier: 4, branch: 'shield', bonus: { hp: 25 } },
-          { id: 'paladin_shield_5', name: 'Не сдвинуть', description: 'Капстоун танка: Эйтан держит строй в длинной драке', tier: 5, branch: 'shield', bonus: { def: 3 } },
+          { id: 'paladin_shield_5', name: 'Не сдвинуть', description: textf('stat.bonus.defense', { amount: 3 }), tier: 5, branch: 'shield', bonus: { def: 3 } },
         ],
       },
       {
@@ -381,7 +381,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           { id: 'paladin_wrath_2', name: 'Отражение', description: textf('stat.bonus.damage', { amount: 3 }), tier: 2, branch: 'wrath', bonus: { atk: 3 } },
           { id: 'paladin_wrath_3', name: 'Слом строя', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 3, branch: 'wrath', bonus: { cd: -0.2 } },
           { id: 'paladin_wrath_4', name: 'Праведный натиск', description: textf('stat.bonus.damage', { amount: 3 }), tier: 4, branch: 'wrath', bonus: { atk: 3 } },
-          { id: 'paladin_wrath_5', name: 'Судный шаг', description: 'Капстоун боевой ветки: Эйтан быстрее закрывает опасные цели', tier: 5, branch: 'wrath', bonus: { hp: 15 } },
+          { id: 'paladin_wrath_5', name: 'Судный шаг', description: textf('stat.bonus.health', { amount: 15 }), tier: 5, branch: 'wrath', bonus: { hp: 15 } },
         ],
       },
       {
@@ -390,7 +390,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'paladin_command_1',
             name: 'Боевой клич',
-            description: '★ Провокация даёт воодушевление союзникам',
+            description: 'После «Провокации» союзники Эйтана наносят на 10% больше урона в течение 6 с.',
             tier: 1,
             branch: 'command',
             bonus: { atk: 3 },
@@ -400,7 +400,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           { id: 'paladin_command_2', name: 'Вдохновение',  description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 2, branch: 'command', bonus: { cd: -0.2 } },
           { id: 'paladin_command_3', name: 'Держать линию', description: textf('stat.bonus.defense', { amount: 2 }), tier: 3, branch: 'command', bonus: { def: 2 } },
           { id: 'paladin_command_4', name: 'Сигнал к атаке', description: textf('stat.bonus.damage', { amount: 2 }), tier: 4, branch: 'command', bonus: { atk: 2 } },
-          { id: 'paladin_command_5', name: 'Военный порядок', description: 'Капстоун командования: скрипты лучше используют окно воодушевления', tier: 5, branch: 'command', bonus: { cd: -0.2 } },
+          { id: 'paladin_command_5', name: 'Военный порядок', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 5, branch: 'command', bonus: { cd: -0.2 } },
         ],
       },
       {
@@ -425,7 +425,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           { id: 'paladin_guard_2', name: 'Жертвенность', description: textf('stat.bonus.health', { amount: 20 }), tier: 2, branch: 'guard', bonus: { hp: 20 } },
           { id: 'paladin_guard_3', name: 'Шаг навстречу', description: textf('stat.bonus.defense', { amount: 3 }), tier: 3, branch: 'guard', bonus: { def: 3 } },
           { id: 'paladin_guard_4', name: 'Цена долга', description: textf('stat.bonus.health', { amount: 25 }), tier: 4, branch: 'guard', bonus: { hp: 25 } },
-          { id: 'paladin_guard_5', name: 'Последний заслон', description: 'Капстоун защиты союзников: Эйтан надёжнее страхует слабую цель', tier: 5, branch: 'guard', bonus: { def: 2 } },
+          { id: 'paladin_guard_5', name: 'Последний заслон', description: textf('stat.bonus.defense', { amount: 2 }), tier: 5, branch: 'guard', bonus: { def: 2 } },
         ],
       },
     ],
@@ -456,17 +456,17 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'zara_embers_3',
             name: 'Горящая цель',
-            description: 'Открывает условие от горения',
+            description: 'Позволяет направить удар на горящего врага.',
             tier: 3,
             branch: 'embers',
             bonus: {},
             unlocksCondition: SKILL_UNLOCK_KEYS.zaraBurningEnemyCondition,
           },
-          { id: 'zara_embers_4', name: 'Долгое пламя', description: 'Пламя держится дольше; -0.2с КД атаки', tier: 4, branch: 'embers', bonus: { cd: -0.2 }, appliesStatus: 'burn' },
+          { id: 'zara_embers_4', name: 'Долгое пламя', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'embers', bonus: { cd: -0.2 }, appliesStatus: 'burn' },
           {
             id: 'zara_embers_5',
             name: 'Пожар',
-            description: 'Огненный ливень сильнее бьёт уже горящих врагов',
+            description: '«Огненный ливень» наносит горящим врагам 95% урона вместо 70%.',
             tier: 5,
             branch: 'embers',
             bonus: {},
@@ -481,7 +481,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'zara_venom_3',
             name: 'Тленный болт',
-            description: '★ Яд для долгой драки',
+            description: 'Тленный болт отравляет врага на 5 с',
             tier: 3,
             branch: 'venom',
             bonus: {},
@@ -498,7 +498,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'zara_venom_4',
             name: 'Тление',
-            description: 'Можно ловить отравленную цель',
+            description: 'Позволяет выбрать отравленного врага.',
             tier: 4,
             branch: 'venom',
             bonus: { atk: 2 },
@@ -507,7 +507,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'zara_venom_5',
             name: 'Нарастающий тлен',
-            description: 'Яд опасен в затяжном бою',
+            description: 'Открывает возвышение ветки «Яд».',
             tier: 5,
             branch: 'venom',
             bonus: {},
@@ -521,7 +521,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'zara_control_2',
             name: 'Пепельные путы',
-            description: '★ Коротко остановить врага',
+            description: text('skilltree.ashBind.description'),
             tier: 2,
             branch: 'zara_control',
             bonus: {},
@@ -535,9 +535,9 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
             unlocksAction: SKILL_UNLOCK_KEYS.zaraAshBindAction,
             appliesStatus: 'stun',
           },
-          { id: 'zara_control_3', name: 'Сорвать ритуал', description: 'Цель для контроля призывателя', tier: 3, branch: 'zara_control', bonus: { hp: 10 } },
-          { id: 'zara_control_4', name: 'Пепельный перенос', description: 'Контроль переносит статус', tier: 4, branch: 'zara_control', bonus: {} },
-          { id: 'zara_control_5', name: 'Воля пепла', description: 'Первый контроль сильной цели короче, но надёжнее', tier: 5, branch: 'zara_control', bonus: {} },
+          { id: 'zara_control_3', name: 'Сорвать ритуал', description: textf('stat.bonus.health', { amount: 10 }), tier: 3, branch: 'zara_control', bonus: { hp: 10 } },
+          { id: 'zara_control_4', name: 'Пепельный перенос', description: 'Открывает путь к «Воле пепла».', tier: 4, branch: 'zara_control', bonus: {} },
+          { id: 'zara_control_5', name: 'Воля пепла', description: 'Открывает возвышение ветки «Контроль».', tier: 5, branch: 'zara_control', bonus: {} },
         ],
       },
     ],
@@ -552,7 +552,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_rage_2',
             name: 'Кровавый разлом',
-            description: '★ Открывает удар с вампиризмом',
+            description: 'Часть урона от удара восстанавливает здоровье Кайоса.',
             tier: 2,
             branch: 'rage',
             bonus: {},
@@ -567,17 +567,17 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_rage_3',
             name: 'Берсерк',
-            description: 'Использовать разлом на низком HP',
+            description: 'Позволяет задать приказ, когда у Кайоса меньше половины здоровья.',
             tier: 3,
             branch: 'rage',
             bonus: {},
             unlocksCondition: SKILL_UNLOCK_KEYS.kaiosSelfHpBelow50Condition,
           },
-          { id: 'kaios_rage_4', name: 'Ярость дороже защиты', description: 'Больше урона, больше риска', tier: 4, branch: 'rage', bonus: { atk: 3 } },
+          { id: 'kaios_rage_4', name: 'Ярость дороже защиты', description: textf('stat.bonus.damage', { amount: 3 }), tier: 4, branch: 'rage', bonus: { atk: 3 } },
           {
             id: 'kaios_rage_5',
             name: 'Красная черта',
-            description: 'Риск даёт второй разлом',
+            description: '«Кровавый разлом» восстанавливается за 7 с вместо 9 с.',
             tier: 5,
             branch: 'rage',
             bonus: {},
@@ -592,7 +592,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_feral_3',
             name: 'Рёв ярости',
-            description: '★ Ускорить собственный натиск',
+            description: 'Рёв ярости усиливает удары Кайоса.',
             tier: 3,
             branch: 'feral',
             bonus: {},
@@ -609,13 +609,13 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_feral_4',
             name: 'Срыв тормозов',
-            description: 'Скрипт видит разгон Кайоса',
+            description: 'Позволяет приберечь удар до воодушевления.',
             tier: 4,
             branch: 'feral',
             bonus: { atk: 2 },
             unlocksCondition: SKILL_UNLOCK_KEYS.kaiosSelfRalliedCondition,
           },
-          { id: 'kaios_feral_5', name: 'Дикая серия', description: 'Темп превращается в выживание', tier: 5, branch: 'feral', bonus: {} },
+          { id: 'kaios_feral_5', name: 'Дикая серия', description: 'Открывает возвышение ветки «Берсерк».', tier: 5, branch: 'feral', bonus: {} },
         ],
       },
       {
@@ -626,7 +626,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_stalwart_3',
             name: 'Железная выдержка',
-            description: '★ Пережить входящий удар',
+            description: 'Кайос получает щит на 8 с.',
             tier: 3,
             branch: 'kaios_stalwart',
             bonus: {},
@@ -643,13 +643,13 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_stalwart_4',
             name: 'Держать строй',
-            description: 'Скрипт видит личный щит',
+            description: 'Позволяет действовать, пока Кайоса защищает щит.',
             tier: 4,
             branch: 'kaios_stalwart',
             bonus: { def: 3 },
             unlocksCondition: SKILL_UNLOCK_KEYS.kaiosSelfHasShieldCondition,
           },
-          { id: 'kaios_stalwart_5', name: 'Несломленный', description: 'Удар по щиту заводит Кайоса', tier: 5, branch: 'kaios_stalwart', bonus: {} },
+          { id: 'kaios_stalwart_5', name: 'Несломленный', description: 'Открывает возвышение ветки «Стойкость».', tier: 5, branch: 'kaios_stalwart', bonus: {} },
         ],
       },
     ],
@@ -680,15 +680,15 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'grim_grave_3',
             name: 'Цель под порчей',
-            description: 'Скрипт видит ослабление',
+            description: 'Позволяет направить удар на ослабленного врага.',
             tier: 3,
             branch: 'grave',
             bonus: {},
             unlocksCondition: SKILL_UNLOCK_KEYS.grimEnemyWeakenedCondition,
             unlocksAction: SKILL_UNLOCK_KEYS.grimWeakeningHexAction,
           },
-          { id: 'grim_grave_4', name: 'Долгая печать', description: 'Печать держится дольше; -0.2с КД атаки', tier: 4, branch: 'grave', bonus: { cd: -0.2 } },
-          { id: 'grim_grave_5', name: 'Могильный приговор', description: 'Слуги добивают ослабленных', tier: 5, branch: 'grave', bonus: {} },
+          { id: 'grim_grave_4', name: 'Долгая печать', description: textf('stat.bonus.attackRecovery', { amount: -0.2 }), tier: 4, branch: 'grave', bonus: { cd: -0.2 } },
+          { id: 'grim_grave_5', name: 'Могильный приговор', description: 'Открывает возвышение ветки «Могильник».', tier: 5, branch: 'grave', bonus: {} },
         ],
       },
       {
@@ -699,7 +699,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'grim_bone_3',
             name: 'Костяной дозор',
-            description: '★ Скрипт видит живого стража',
+            description: 'Позволяет отдать приказ, пока Костяной страж жив.',
             tier: 3,
             branch: 'bone',
             bonus: {},
@@ -708,7 +708,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'grim_bone_4',
             name: 'Костяные шипы',
-            description: 'Страж отвечает уроном',
+            description: 'Костяные шипы бьют по выбранной цели.',
             tier: 4,
             branch: 'bone',
             bonus: {},
@@ -721,7 +721,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
             },
             unlocksAction: SKILL_UNLOCK_KEYS.grimBoneSpikesAction,
           },
-          { id: 'grim_bone_5', name: 'Панцирь стража', description: 'Первый слуга начинает со щитом', tier: 5, branch: 'bone', bonus: {} },
+          { id: 'grim_bone_5', name: 'Панцирь стража', description: 'Открывает возвышение ветки «Кости».', tier: 5, branch: 'bone', bonus: {} },
         ],
       },
       {
@@ -731,7 +731,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'grim_bond_2',
             name: 'Нить жизни',
-            description: '★ Связать слабого союзника со стражем',
+            description: 'Защищает раненого союзника щитом на 10 с.',
             tier: 2,
             branch: 'grim_bond',
             bonus: {},
@@ -747,15 +747,15 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'grim_bond_3',
             name: 'Связанный союзник',
-            description: 'Скрипт видит, кого защищает связь',
+            description: 'Позволяет выбрать союзника под защитой «Нити жизни».',
             tier: 3,
             branch: 'grim_bond',
             bonus: {},
             unlocksCondition: SKILL_UNLOCK_KEYS.grimLinkedAllyCondition,
             appliesStatus: 'shield',
           },
-          { id: 'grim_bond_4', name: 'Узел связи', description: 'Связь забирает больше удара', tier: 4, branch: 'grim_bond', bonus: { def: 3 } },
-          { id: 'grim_bond_5', name: 'Клятва праха', description: 'Страж отвлекает удар от связанного', tier: 5, branch: 'grim_bond', bonus: {} },
+          { id: 'grim_bond_4', name: 'Узел связи', description: textf('stat.bonus.defense', { amount: 3 }), tier: 4, branch: 'grim_bond', bonus: { def: 3 } },
+          { id: 'grim_bond_5', name: 'Клятва праха', description: 'Открывает возвышение ветки «Связь».', tier: 5, branch: 'grim_bond', bonus: {} },
         ],
       },
     ],
@@ -770,26 +770,26 @@ const BRANCH_ASCENSION_EFFECTS: Record<string, Record<string, string>> = {
   archer: {
     accuracy: '+2% урона по раненым целям за шаг',
     volley: '+2% урона разлёта за шаг',
-    shadow: '+0.5с длительности метки за шаг',
+    shadow: '+0,5 с к длительности метки за шаг',
   },
   healer: {
     light: '+2% прочности щитов за шаг',
-    nature: '+1 силы тика регенерации за шаг',
+    nature: '+1 к восстановлению здоровья за шаг',
     dark: '+2% лечения от вытягивания жизни за шаг',
   },
   paladin: {
     shield: '+2% смягчения провокации за шаг',
     wrath: '+2% урона Возмездия за шаг',
-    command: '+0.5с длительности воодушевления за шаг',
+    command: '+0,5 с воодушевления за шаг',
     guard: '+2% смягчения прикрытия за шаг',
   },
   zara: {
     embers: '+2% урона огня и горения за шаг',
-    venom: '+1 силы тика яда за шаг',
-    zara_control: '+0.25с контроля обычных врагов за шаг',
+    venom: '+1 к урону от яда за шаг',
+    zara_control: '+0,25 с оглушения обычных врагов за шаг',
   },
   kaios: {
-    rage: '+2% урона на низком HP за шаг',
+    rage: '+2% урона при низком здоровье за шаг',
     feral: '+1% скорости атаки под воодушевлением за шаг',
     kaios_stalwart: '+2% прочности личного щита за шаг',
   },
@@ -931,16 +931,17 @@ export function describeSkillNode(node: SkillNode): string[] {
   }
 
   if (node.unlocksCondition) {
-    pushLine(`Открывает условие редактора: ${getUnlockConditionLabel(node.unlocksCondition)}`);
+    pushLine(`Новое условие — ${getUnlockConditionLabel(node.unlocksCondition)}`);
   }
 
   if (node.unlocksAction) {
-    const actionName = node.grantsSkill?.name ?? node.unlocksAction;
-    pushLine(`Открывает команду редактора: использовать «${actionName}»`);
+    const actionName = node.grantsSkill?.name ??
+      (node.unlocksAction === SKILL_UNLOCK_KEYS.grimWeakeningHexAction ? text('skill.weakening_hex.name') : null);
+    if (actionName) pushLine(`Новый приказ — применить «${actionName}»`);
   }
 
   if (node.appliesStatus && !node.grantsSkill && !node.unlocksCondition) {
-    pushLine(`Связан со статусом: ${getStatusLabel(node.appliesStatus)}`);
+    pushLine(`Эффект — ${getStatusLabel(node.appliesStatus)}`);
   }
 
   return lines;

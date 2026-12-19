@@ -288,7 +288,7 @@ test.describe('arena battle prep', () => {
     // показывается через canvas-hover (scene mode) — кликаем по Лекарю на сцене.
     await clickSceneEntity(page, 'Лекарь');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит');
-    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Возвращает здоровье союзникам');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит раненого Громилу');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Способности');
   });
 
@@ -645,12 +645,12 @@ test.describe('arena battle prep', () => {
     // zara — recruit-only (recruitCost), должна быть disabled с текстом найма.
     const zaraCard = page.locator('#tab-party [data-prep-char="zara"]');
     await expect(zaraCard).toBeDisabled();
-    await expect(zaraCard).toContainText('Нанимается');
+    await expect(zaraCard).toContainText('Наём в Мастерской');
 
     // paladin — unlock by level, disabled с текстом уровня.
     const paladinCard = page.locator('#tab-party [data-prep-char="paladin"]');
     await expect(paladinCard).toBeDisabled();
-    await expect(paladinCard).toContainText('Открывается');
+    await expect(paladinCard).toContainText('Пройди уровень');
   });
 
   test('Sprint 41: drag-resize #right-panel-resize-handle меняет ширину #battle-script-panel и persist-ится', async ({ page }) => {

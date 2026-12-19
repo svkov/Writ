@@ -117,7 +117,7 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
     await expect(page.locator('[data-owner-badge="bloodstone"]')).toContainText('На Лире');
     await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Реликвия');
     await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Необычный');
-    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('Убийство лечит носителя на 10 Здоровья');
+    await expect(page.locator('[data-item-card="bloodstone"]')).toContainText('+10 здоровья за убитого врага');
 
     await page.locator('[data-inventory-filter="equippable"]').click();
     await expect(page.locator('[data-item-card="restoration_wand"]')).toBeVisible();
@@ -144,7 +144,7 @@ test.describe('Спринт 25 — preparation pre-flight', () => {
 
     await page.locator('[data-workshop-tab="equipment"]').click();
     await expect(page.locator('[data-workshop-equipment="true"]')).toBeVisible();
-    await expect(page.locator('[data-workshop-equipment="true"]')).toContainText('Фрея: надень предмет кликом по карточке.');
+    await expect(page.locator('[data-workshop-equipment="true"]')).toContainText('Фрея · Нажми на предмет, чтобы надеть или снять его.');
 
     await page.locator('[data-workshop-tab="recruits"]').click();
     await expect(page.locator('[data-recruit-card="zara"]')).toBeVisible();

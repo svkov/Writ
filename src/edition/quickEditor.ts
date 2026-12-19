@@ -235,10 +235,10 @@ function conditions(
     param: { type: 'enemy_class', value: 'support' },
   };
   const presets = [
-    { id: 'target', label: 'Цель < 50%', condition: health('current_enemy', 50) },
+    { id: 'target', label: 'Здоровье цели < 50%', condition: health('current_enemy', 50) },
     { id: 'support', label: 'Цель — поддержка', condition: support },
-    { id: 'ally', label: 'Союзник < 70%', condition: health('ally', 70) },
-    { id: 'self', label: 'Герой < 30%', condition: health('self', 30) },
+    { id: 'ally', label: 'Здоровье союзника < 70%', condition: health('ally', 70) },
+    { id: 'self', label: 'Здоровье героя < 30%', condition: health('self', 30) },
   ];
   if (rule.action.type === 'use_skill') {
     presets.unshift({
@@ -569,7 +569,7 @@ function board(params: EditorParams, history: OrderHistory) {
         action.id === 'attack'
           ? 'Пока есть враг'
           : action.id === 'ally_heal'
-            ? 'Союзник ниже 70%'
+            ? 'Здоровье ниже 70%'
             : action.cooldown
               ? action.cooldown + ' с · по готовности'
               : (action.description ?? '');
@@ -619,7 +619,7 @@ function board(params: EditorParams, history: OrderHistory) {
     const then = el('label', 'qo-then');
     const label = el('span', 'qo-info');
     label.append(el('b', '', name));
-    if (rule.label && rule.label !== name && rule.label !== text('ruleTemplate.rule.firstOrderAttack'))
+    if (rule.label && rule.label !== name && rule.label.replace(' -> ', ' → ') !== text('ruleTemplate.rule.firstOrderAttack'))
       label.append(el('small', '', rule.label));
     const selectAction = dropdown(
       'Изменить действие',
@@ -732,8 +732,8 @@ function board(params: EditorParams, history: OrderHistory) {
     const line = el('div', 'qo-heading');
     const help =
       script.version === 3
-        ? 'При равном приоритете сработает верхний приказ.'
-        : 'Первым сработает подходящий приказ сверху.';
+        ? 'Приём важнее атаки. При равенстве сработает верхний приказ.'
+        : 'Сработает первый подходящий приказ сверху вниз.';
     line.title = help;
     line.append(
       el('span', 'qo-label', 'Приказы · ' + items.length),

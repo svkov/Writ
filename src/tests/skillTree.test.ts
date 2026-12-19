@@ -56,16 +56,20 @@ describe('skillTree unlock helpers', () => {
   });
 
   it('строит человекочитаемый payoff без дублей и tech-id', () => {
-    expect(describeSkillNode(getNode('archer_accuracy_1')!)).toEqual(['+2 Урон']);
+    expect(describeSkillNode(getNode('archer_accuracy_1')!)).toEqual(['+2 к урону']);
 
     const paladinGuard = describeSkillNode(getNode('paladin_guard_1')!);
     expect(paladinGuard).toContain('🛡️ Прикрыть: Перехватывает следующий удар по самому слабому союзнику');
-    expect(paladinGuard).toContain('Открывает команду редактора: использовать «Прикрыть»');
+    expect(paladinGuard).toContain('Новый приказ — применить «Прикрыть»');
     expect(paladinGuard.join(' ')).not.toMatch(/action:|condition:|cover_ally/);
 
     const archerMark = describeSkillNode(getNode('archer_shadow_2')!);
     expect(archerMark.join(' ')).not.toMatch(/marked|condition:/);
-    expect(archerMark).toContain('Открывает условие редактора: цель помечена');
+    expect(archerMark).toContain('Новое условие — цель помечена');
+
+    const hex = describeSkillNode(getNode('grim_grave_3')!);
+    expect(hex).toContain('Новый приказ — применить «Печать упадка»');
+    expect(hex.join(' ')).not.toMatch(/action:|condition:|weakening_hex/);
   });
 
   it('задаёт depth/cost/prerequisite для Лиры до глубины 5', () => {
@@ -104,7 +108,7 @@ describe('skillTree unlock helpers', () => {
     roster.unlockSkillNode('archer', 'archer_accuracy_5');
     expect(getUnlockedSkills('archer').find(skill => skill.id === 'piercing_shot')).toMatchObject({
       cooldown: 6,
-      description: 'Быстрее перезаряжается и сильнее бьёт раненые цели',
+      description: 'Игнорирует половину защиты. Наносит 165% урона при здоровье цели до 35% включительно, иначе 135%',
     });
   });
 
@@ -199,7 +203,7 @@ describe('skillTree unlock helpers', () => {
     roster.unlockSkillNode('kaios', 'kaios_rage_5');
     expect(getUnlockedSkills('kaios').find(skill => skill.id === 'blood_cleave')).toMatchObject({
       cooldown: 7,
-      description: 'Быстрее возвращается на критическом здоровье',
+      description: 'Наносит 150% урона, лечит Кайоса на четверть урона и восстанавливается на 2 с быстрее',
     });
   });
 

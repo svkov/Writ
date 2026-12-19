@@ -75,7 +75,7 @@ export function showMenu(saved: boolean): Promise<TitleAction> {
       row(action.id, action.label, action.primary).onclick = () => {
         if (action.id !== 'new' || !saved) return choose(action.id);
         article.innerHTML = `<h2>Начать заново?</h2>
-          <p>Прогресс кампании, приказы и рекорды в 3D-версии будут сброшены.</p>
+          <p>Ты потеряешь прогресс 3D-кампании, героев, предметы и приказы. Отменить это нельзя.</p>
           <button class="gold">Начать новую игру</button><button>Отмена</button>`;
         article.querySelector('button')!.onclick = () => choose('new');
         article.querySelectorAll('button')[1].onclick = () => dialog.close();
@@ -84,9 +84,9 @@ export function showMenu(saved: boolean): Promise<TitleAction> {
     }
     row('guide', 'Как играть').onclick = () => {
       article.innerHTML = `<h2>Командование отрядом</h2>
-        <p><b>Кампания</b> · Выбери путь на карте. Перед боем проверь состав отряда и наведи курсор на врага, чтобы узнать его тактику.</p>
-        <p><b>Первый приказ</b> · Ударь сам и подтверди приказ. В следующих боях настрой выбор цели и условия для умений каждого героя.</p>
-        <p><b>Свободный бой</b> · Проверяй тактику без наград и продвижения по карте.</p>
+        <p><b>Кампания</b> · Выбери бой на карте. На подготовке нажми на врага, чтобы узнать его тактику. Состав меняется во вкладке «Отряд».</p>
+        <p><b>Первый приказ</b> · Сделай первый выстрел за Лиру и нажми «Записать приказ». Дальше задай героям цели и условия во вкладке «Скрипт».</p>
+        <p><b>Свободный бой</b> · Испытай отряд без наград и продвижения по карте.</p>
         <div>${getBattleHotkeyHintCopy()
           .split(' | ')
           .map((s) => '<span>' + s + '</span>')

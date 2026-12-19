@@ -23,7 +23,7 @@ export function showBattleStatsScreen(args: BattleStatsArgs): Promise<void> {
     const header = document.createElement('tr');
     header.innerHTML = `
       <th></th>
-      <th>Урон нанесён</th>
+      <th>Нанесено урона</th>
       <th>Лечение</th>
       <th>Получено урона</th>
       <th>Скрипт</th>
@@ -33,7 +33,7 @@ export function showBattleStatsScreen(args: BattleStatsArgs): Promise<void> {
     for (const s of args.stats) {
       const row = document.createElement('tr');
       const scriptInfo = s.scriptFirings > 0 || s.scriptSilences > 0
-        ? `${s.scriptFirings} сраб. / ${s.scriptSilences} тихо`
+        ? `Сработал ${s.scriptFirings} · Пропусков ${s.scriptSilences}`
         : '—';
       row.innerHTML = `
         <td class="bstats-name">${s.displayName}</td>

@@ -37,7 +37,7 @@ export function quickLesson({ kind, selectedCharIds, objectives, read, apply }: 
     script.rules.some((rule) => rule.action.type === 'switch_target') ||
     (kind === 'priority' && script.version === 1)
   ) {
-    body.textContent = 'В этом скрипте смену цели задают сами приказы. Проверь их условия во вкладке «Скрипт».';
+    body.textContent = 'Цель зависит от условий приказа «Сменить цель». Проверь их во вкладке «Скрипт».';
     return card;
   }
 
@@ -55,7 +55,7 @@ export function quickLesson({ kind, selectedCharIds, objectives, read, apply }: 
       body.textContent = 'Приоритет лекарей отключён. Включи его в редакторе и поставь первым.';
       return card;
     }
-    body.textContent = 'Лекарь восстанавливает здоровье Громиле. Пусть Лира сначала атакует лекарей.';
+    body.textContent = 'Пока Лекарь жив, он лечит Громилу. Пусть Лира начнёт с Лекаря.';
     button.textContent = 'Сначала бить лекарей';
     button.onclick = () => apply(hero, setQuickTarget(read(hero), { type: 'enemy_class', value: 'support' }));
   } else {
@@ -72,7 +72,7 @@ export function quickLesson({ kind, selectedCharIds, objectives, read, apply }: 
       return card;
     }
     body.textContent = healer
-      ? 'Если здоровье союзника ниже 70%, Фрея применит лечение, как только оно будет готово.'
+      ? 'Фрея вылечит союзника, если у него останется меньше 70% здоровья.'
       : `Лира применит «${skill.name}», как только приём будет готов.`;
     button.textContent = `Добавить «${skill.name}»`;
     // Another edit may leave the lesson text unchanged. Always use the current script.

@@ -72,7 +72,7 @@ test.describe('Спринт 36 — workshop fast upgrades', () => {
     await expect(page.locator('[data-workshop-hero="true"]')).toHaveCount(0);
     await expect(page.locator('[data-recruit-card="zara"]')).toBeVisible();
     await expect(page.locator('[data-recruit-preview="zara"] [data-character-preview="zara"]')).toBeVisible();
-    await expect(page.locator('[data-recruit-card="zara"] [data-hero-action-list="true"]')).toContainText('Авто-атака');
+    await expect(page.locator('[data-recruit-card="zara"] [data-hero-action-list="true"]')).toContainText('Обычная атака');
     await expect(page.locator('[data-recruit-card="zara"] [data-hero-action-list="true"]')).toContainText('Ядовитый болт');
     await page.locator('[data-recruit-hire="zara"]').click();
 
@@ -130,7 +130,7 @@ test.describe('Спринт 36 — workshop fast upgrades', () => {
     });
 
     await expect(page.locator('[data-workshop-hero="true"]')).toContainText('Лира');
-    await expect(page.locator('[data-hero-action-list="true"]')).toContainText('Авто-атака');
+    await expect(page.locator('[data-hero-action-list="true"]')).toContainText('Обычная атака');
     await expect(page.locator('[data-hero-action-list="true"]')).toContainText('Точный выстрел');
     await expect(page.locator('[data-hero-action-list="true"]')).toContainText('Залп');
     await expect(page.locator('[data-hero-action-list="true"]')).not.toContainText('precise_shot');

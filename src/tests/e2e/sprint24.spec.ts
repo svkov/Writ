@@ -108,7 +108,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
 
     await startBattleFromPreparation(page);
 
-    await expect(page.locator('#battle-script-panel')).toContainText('Сделай первый удар сам');
+    await expect(page.locator('#battle-script-panel')).toContainText('Сделай первый выстрел');
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
     await page.locator('.speed-btn[data-speed="4"]').click();
     await page.locator('.speed-btn[data-speed="8"]').click();
@@ -166,7 +166,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
     });
     await expect(page.locator('#battle-skip-btn')).toBeHidden();
     await forceVictory(page);
-    await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
+    await expect(page.locator('#result-detail')).toContainText('можно выбрать «По скриптам»');
 
     const automationUnlocked = await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import
@@ -211,7 +211,7 @@ test.describe('Спринт 24 — онбординг и поток сессии
     await expect(page.locator('#result-overlay')).toBeVisible();
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
     await advancePostBattleToSlide(page, 'summary');
-    await expect(page.locator('#result-detail')).toContainText('skip-симуляцию');
+    await expect(page.locator('#result-detail')).toContainText('Бой завершён по приказам отряда');
 
     const progress = await page.evaluate(async () => {
       // @ts-expect-error browser-side Vite source import

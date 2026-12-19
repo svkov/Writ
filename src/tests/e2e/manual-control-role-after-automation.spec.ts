@@ -72,7 +72,7 @@ test.describe('Sprint 65 — manual control role after automation', () => {
       const { uiManager } = await import('/src/ui/uiManager.ts');
       uiManager.setTimeScale(0, false);
     });
-    await expect(page.locator('[data-manual-override-hint="true"]')).toContainText('Ручной перехват');
+    await expect(page.locator('[data-manual-override-hint="true"]')).toContainText('Ручной приказ');
 
     await pressPhysical(page, 'Digit2');
     await expect(page.locator('[data-active-hero-indicator="paladin"]')).toBeVisible();
@@ -103,8 +103,8 @@ test.describe('Sprint 65 — manual control role after automation', () => {
     await pressPhysical(page, 'KeyQ');
     await forceVictory(page);
 
-    await expect(page.locator('#result-box')).not.toContainText('Ты автоматизировал бой');
+    await expect(page.locator('#result-box')).not.toContainText('Первая победа по скрипту');
     await advancePostBattleToSlide(page, 'summary');
-    await expect(page.locator('#result-detail')).toContainText('В бою был ручной перехват');
+    await expect(page.locator('#result-detail')).toContainText('Для первой победы по скрипту пройди бой без ручных приказов');
   });
 });

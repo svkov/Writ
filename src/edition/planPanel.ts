@@ -96,12 +96,12 @@ export function planPanel(params: PlanPanelParams): HTMLElement {
         : opening.name;
     advice.textContent =
       names.length > 1
-        ? `Совет — ${opening.name}. ${opening.reason}`
-        : 'Один противник. Проверь приказ на атаку.';
+        ? `${opening.name} · ${opening.reason}`
+        : 'Проверь, есть ли в скрипте приказ атаковать.';
   } else {
     panel.querySelector('.order-target')!.remove();
     advice.textContent =
-      'Противники меняются с каждой волной. В редакторе можно выбрать цель по классу или запасу здоровья.';
+      'В редакторе можно задать приоритет по классу врага или запасу здоровья.';
   }
 
   const suggestion = panel.querySelector('details')!;
@@ -115,8 +115,8 @@ export function planPanel(params: PlanPanelParams): HTMLElement {
     const next = offer();
     suggestion.hidden = !next;
     if (next) {
-      suggestion.querySelector('summary')!.textContent = 'Предложить приказ · ' + next.title;
-      suggestion.querySelector('p')!.textContent = next.when + ' → ' + next.title + '. ' + (next.why ?? '');
+      suggestion.querySelector('summary')!.textContent = 'Совет · ' + next.title;
+      suggestion.querySelector('p')!.textContent = next.when + (next.why ? '. ' + next.why : '');
     }
     const input = params.read();
     const first = 'targetPriorities' in input && input.targetPriorities.find((p) => p.enabled);
@@ -132,7 +132,7 @@ export function planPanel(params: PlanPanelParams): HTMLElement {
       : 'любой враг';
     status.textContent = legacy
       ? 'Цель меняется по условию. Настрой её в редакторе.'
-      : `Первый приоритет — ${current}. ` +
+      : `Первая цель — ${current}. ` +
         (!autoMode
           ? 'Действует в режиме «По скриптам».'
           : !rules.some((rule) => rule.enabled)

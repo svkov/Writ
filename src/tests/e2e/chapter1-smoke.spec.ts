@@ -49,7 +49,7 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await openPreparation(page, 'Дорога разбойников');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await startBattleFromPreparation(page);
-    await expect(page.locator('#battle-script-panel')).toContainText('Сделай первый удар сам');
+    await expect(page.locator('#battle-script-panel')).toContainText('Сделай первый выстрел');
     await forceVictory(page);
     await expect(page.locator('#result-title')).toContainText('ПОБЕДА');
     await closeResultOverlay(page, 'ГЛАВА 1');
@@ -59,11 +59,11 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     // Sprint 42 D: compact threats убран — карточка врага через canvas-hover.
     await clickSceneEntity(page, 'Лекарь');
     await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Лечит');
-    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Сначала выбери его целью');
+    await expect(page.locator('[data-enemy-scene-card="true"]')).toContainText('Направь первые выстрелы Лиры в Лекаря');
     await startBattleFromPreparation(page);
     await forceVictory(page);
     await advancePostBattleToSlide(page, 'summary');
-    await expect(page.locator('#result-detail')).toContainText('P1: Лекарь');
+    await expect(page.locator('#result-detail')).toContainText('поставь его первым в списке целей');
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Логово громил');
@@ -77,9 +77,9 @@ test.describe('Спринт 26 — smoke Chapter 1', () => {
     await openPreparation(page, 'Два лекаря');
     await expect(page.locator('[data-automation-locked="true"]')).toHaveCount(0);
     await startBattleFromPreparation(page);
-    await expect(page.locator('#battle-script-panel')).toContainText('Последний ручной бой перед автоматизацией');
+    await expect(page.locator('#battle-script-panel')).toContainText('После победы откроется режим «По скриптам»');
     await forceVictory(page);
-    await expect(page.locator('#result-detail')).toContainText('Автоматизация открыта');
+    await expect(page.locator('#result-detail')).toContainText('можно выбрать «По скриптам»');
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await openPreparation(page, 'Страж у ворот');

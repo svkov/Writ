@@ -27,10 +27,10 @@ export function navigation() {
   }).observe(bar);
   const prep = document.createElement('span');
   prep.className = 'prep-guide';
-  prep.textContent = 'Выбери героя на поле или нажми на врага, чтобы изучить его тактику.';
+  prep.textContent = 'Нажми на героя, чтобы отдать приказы, или на врага, чтобы узнать его тактику.';
   const guide = document.createElement('span');
   guide.className = 'prep-guide quick-guide';
-  guide.textContent = 'Нажми на врага, чтобы выбрать первую цель. Перетащи приказ, чтобы изменить порядок.';
+  guide.textContent = 'Нажми на врага, чтобы назначить первую цель. Перетаскивай приказы, чтобы изменить их порядок.';
   document.querySelector('#top-bar')!.append(prep, guide);
   window.addEventListener('keydown', (event) => {
     const scene = document.body.dataset.scene;

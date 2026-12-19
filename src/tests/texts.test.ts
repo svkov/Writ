@@ -16,7 +16,7 @@ describe('Text/Copy registry', () => {
   it('formats parameterized copy without local UI string assembly', () => {
     expect(textf('worldmap.locked.complete', { missionName: 'Дорога разбойников' }))
       .toBe('Для разблокировки пройди «Дорога разбойников»');
-    expect(textf('stat.bonus.damage', { amount: 2 })).toBe('+2 Урон');
+    expect(textf('stat.bonus.damage', { amount: 2 })).toBe('+2 к урону');
   });
 
   it('writes stable data-text-id hooks for migrated UI copy', () => {
@@ -71,5 +71,12 @@ describe('Text/Copy registry', () => {
     expect(getCharacterDisplayName('archer')).toBe('Лира');
     expect(getCharacterDisplayName('healer')).toBe('Фрея');
     expect(getCharacterDisplayName('unknown_runtime_id')).toBe('Герой');
+  });
+
+  it('объясняет запасную цель, приказы и пропуск боя без слов из отладчика', () => {
+    const fallback = textf('editor.flow.priorityFallbackTarget', { target: 'Лекарь' });
+    expect(fallback).toContain('Лекарь');
+    const messages = [fallback, ...Object.values(TEXTS)];
+    expect(messages.filter(line => /\b(?:fallback|anonId|skip)\b|за тик|исполнимо[гме]|в цикл|пресет|апгрейд/i.test(line))).toEqual([]);
   });
 });

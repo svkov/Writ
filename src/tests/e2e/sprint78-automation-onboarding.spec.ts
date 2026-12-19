@@ -21,7 +21,7 @@ const firstOrderScript = {
   rules: [{
     id: 'first-order',
     enabled: true,
-    label: 'Если враг жив -> атаковать',
+    label: 'Если враг жив → атаковать',
     condition: { subject: 'any_enemy' as const, predicate: 'exists' as const, param: null },
     action: { type: 'attack' as const, param: null },
   }],
@@ -85,7 +85,7 @@ test.describe('Sprint 78 — automation-first onboarding', () => {
       scriptRunning: true,
       manualInputUsed: true,
     });
-    expect(state.storedScript).toContain('Если враг жив -> атаковать');
+    expect(state.storedScript).toContain('Если враг жив → атаковать');
   });
 
   test('L2: priority tutorial требует поставить Лекаря первым', async ({ page }) => {

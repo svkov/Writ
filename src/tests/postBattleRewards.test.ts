@@ -237,7 +237,7 @@ describe('RewardSummaryViewModel pipeline', () => {
 
     expect(result.levelUps).toHaveLength(1);
     expect(viewModel.growth.levelUpLines).toEqual([
-      'Лира: Ур. 2 · +15 Здоровье · +1.5 Урон · +0.5 Защита · +1 очко умений',
+      'Лира: Ур. 2 · +15 к здоровью · +1.5 к урону · +0.5 к защите · +1 очко умений',
     ]);
     expect(viewModel.growth.partyRows).toEqual([expect.objectContaining({
       characterId: 'archer',
@@ -272,7 +272,7 @@ describe('RewardSummaryViewModel pipeline', () => {
 
     expect(result.automationUnlocked).toBe(true);
     expect(addedItems).toContain('unlock:healer');
-    expect(viewModel.growth.automationUnlockedText).toContain('Автоматизация открыта');
+    expect(viewModel.growth.automationUnlockedText).toContain('можно выбрать «По скриптам»');
     expect(viewModel.growth.unlockedCharLines[0]).toContain('Фрея');
   });
 

@@ -53,7 +53,7 @@ async function openWorkshopForFreya(page: Page) {
 test.describe('Sprint 44 — linear Chapter 1 and honest skill branches', () => {
   test.setTimeout(180000);
 
-  test('новый профиль идёт к Крепости и Командиру без захода на Арену', async ({ page }) => {
+  test('новый профиль идёт к Для прохождения главы этот бой не обязателен без захода на Арену', async ({ page }) => {
     await addStorageInitScript(page, {
       roster: {
         states: [],
@@ -85,8 +85,8 @@ test.describe('Sprint 44 — linear Chapter 1 and honest skill branches', () => 
     await closeResultOverlay(page, 'ГЛАВА 1');
 
     await selectWorldMapNode(page, 'Арена');
-    await expect(page.locator('[data-worldmap-optional="true"]')).toContainText('Необязательная тренировка');
-    await expect(page.locator('[data-worldmap-optional="true"]')).toContainText('Крепости и Командиру');
+    await expect(page.locator('[data-worldmap-optional="true"]')).toContainText('Здесь можно набрать опыт');
+    await expect(page.locator('[data-worldmap-optional="true"]')).toContainText('Для прохождения главы этот бой не обязателен');
 
     await openPreparation(page, 'Два лекаря');
     await startBattleFromPreparation(page);

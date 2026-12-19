@@ -14,7 +14,7 @@ describe('hero action view-model', () => {
     const model = buildHeroActionViewModel('archer');
 
     expect(model.actions.map(action => action.name)).toEqual([
-      'Авто-атака',
+      'Обычная атака',
       'Точный выстрел',
       'Залп',
     ]);
@@ -25,7 +25,7 @@ describe('hero action view-model', () => {
     const actions = buildHeroStartingActions('zara');
 
     expect(actions.map(action => action.name)).toEqual([
-      'Авто-атака',
+      'Обычная атака',
       'Ядовитый болт',
     ]);
     expect(roster.getState('zara')?.unlocked).toBe(false);
@@ -58,7 +58,7 @@ describe('hero action view-model', () => {
     const model = buildHeroActionViewModel('archer');
     const attributeEffects = model.passiveEffects.filter(effect => effect.kind === 'attribute');
 
-    expect(attributeEffects.map(effect => effect.label)).toContain('+2 Урон');
+    expect(attributeEffects.map(effect => effect.label)).toContain('+2 к урону');
     expect(attributeEffects.map(effect => effect.label).join(' ')).not.toContain('archer_accuracy_1');
   });
 });

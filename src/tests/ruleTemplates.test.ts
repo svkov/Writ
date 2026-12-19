@@ -31,7 +31,7 @@ describe('rule templates', () => {
     ]);
     expect(script.rules).toEqual([
       expect.objectContaining({
-        label: 'Если враг жив -> атаковать',
+        label: 'Если враг жив → атаковать',
         condition: { subject: 'any_enemy', predicate: 'exists', param: null },
         action: { type: 'attack', param: null },
       }),
@@ -55,7 +55,7 @@ describe('rule templates', () => {
       ],
       rules: [
         expect.objectContaining({
-          label: 'Если приём готов -> использовать приём',
+          label: 'Если приём готов → применить',
           action: { type: 'use_skill', param: { type: 'skill_id', value: 'precise_shot' } },
         }),
         expect.objectContaining({
