@@ -11,7 +11,7 @@ import {
   EquipmentVisualComponent,
   StatusEffectsComponent,
 } from '../core/components';
-import { battleSystem } from '../core/battleSystem';
+import { battleSystem, type DamageEvent } from '../core/battleSystem';
 import { DamageNumbers } from './damageNumbers';
 import { CharacterRenderer, resolveProceduralRendererKind } from './characterRenderer';
 import { BattleBackground, BiomeId } from './battleBackground';
@@ -21,7 +21,7 @@ import { EntityStatusLayer } from './statusVisuals';
 interface ArenaRenderer {
   setBackground(biome: BiomeId, seed: number): void;
   reset(): void;
-  update(delta: number, ally: string | null, target: string | null): void;
+  update(delta: number, ally: string | null, target: string | null): DamageEvent[];
 }
 
 export class RenderSystem {
@@ -96,11 +96,11 @@ export class RenderSystem {
   update(deltaTime: number) {
     const entities = ecs.getEntities();
     const activeTargetId = this.resolveActiveHeroTargetId(entities);
-    if (this.arena) this.arena.update(deltaTime, this.selectedAllyId, activeTargetId);
-    else this.background.update(deltaTime);
+    const numbers = this.arena?.update(deltaTime, this.selectedAllyId, activeTargetId) ?? battleSystem.pendingEvents;
+    if (!this.arena) this.background.update(deltaTime);
 
     // Проигрываем события урона/лечения
-    for (const event of battleSystem.pendingEvents) {
+    for (const event of numbers) {
       this.damageNumbers.spawn(event);
     }
     battleSystem.pendingEvents = [];
@@ -252,6 +252,8 @@ export class RenderSystem {
         this.drawTargetMarker(gfx, transform);
       }
 
+      // In tight formations the next ally's two-line label would cover the ring above it.
+      const inlineName = this.arena && faction?.side === 'player' && name ? 46 : 0;
       // HP-бар
       if (health) {
         let hb = this.healthBars.get(entity.id);
@@ -262,9 +264,9 @@ export class RenderSystem {
         }
 
         hb.clear();
-        const barWidth = transform.width;
+        const barWidth = transform.width - inlineName;
         const barHeight = 6;
-        const barX = transform.x;
+        const barX = transform.x + inlineName;
         const barY = transform.y - 12;
 
         if (this.arena) {
@@ -298,8 +300,8 @@ export class RenderSystem {
           this.nameTexts.set(entity.id, nt);
         }
         nt.text = name.name;
-        nt.x = transform.x + transform.width / 2 - nt.width / 2;
-        nt.y = transform.y - (this.arena ? 32 : 28);
+        nt.x = transform.x + ((inlineName || transform.width) - nt.width) / 2;
+        nt.y = transform.y - (inlineName ? 18 : this.arena ? 32 : 28);
       }
     }
   }

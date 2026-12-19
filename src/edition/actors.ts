@@ -1,6 +1,10 @@
-import { Group } from 'three';
+import { Group, MathUtils, Quaternion, Vector3 } from 'three';
+import { arrow, bowRig } from './bow';
 import type { EquipmentVisualComponent } from '../core/components';
 import { bake, box, glow, group, rock, rod, taper } from './geometry';
+
+export { arrow };
+export const RELEASE = 0.48;
 
 const gold = '#e5a645',
   bright = '#ffe4a0',
@@ -75,25 +79,6 @@ function horns(head: Group) {
   }
 }
 
-function bow(hand: Group, crossbow: boolean) {
-  const grip = group(hand, -2, 0, 1);
-  if (crossbow) {
-    grip.rotation.x = Math.PI / 2;
-    grip.scale.setScalar(0.68);
-    box(hand, leather, 6, 0, 0, 39, 5, 6);
-    rod(hand, steel, [-18, 3, 0], [17, 3, 0], 1);
-  } else grip.rotation.z = 0.13;
-  for (const s of [-1, 1]) {
-    rod(grip, gold, [0, 0, 0], [-4, s * 16, 0], 2.4);
-    rod(grip, leather, [-4, s * 16, 0], [3, s * 30, 0], 2.2);
-    rod(grip, gold, [3, s * 30, 0], [10, s * 36, 0], 1.55);
-    rod(grip, bright, [10, s * 36, 0], [13, 0, 0], 0.38);
-    rock(grip, gold, -4, s * 15, 0, 4, 9, 3, true);
-    rock(grip, '!#80fff1', -4, s * 15, 3, 1.5, 4, 1.5, true);
-    rock(grip, gold, 10, s * 36, 0, 2, 5, 2, true).rotation.z = 0.22 * s;
-  }
-}
-
 function staff(hand: Group, jewel: string, short: boolean) {
   const shaft = group(hand, -1, 0, 0);
   shaft.rotation.z = 0.085;
@@ -108,6 +93,7 @@ function staff(hand: Group, jewel: string, short: boolean) {
   rock(shaft, jewel, 0, 53, 0, 6, 11, 6, true);
   rock(shaft, '!#fffbee', 0, 54, 5, 2.2, 6, 1, true);
   glow(shaft, jewel, 0, 53, 7, 50);
+  return group(shaft, 0, 53, 0);
 }
 
 function sword(hand: Group, axe: boolean, jewel: string) {
@@ -129,6 +115,7 @@ function sword(hand: Group, axe: boolean, jewel: string) {
     rock(grip, gold, 0, 13, 0, 6, 9, 4, true);
     rock(grip, '!' + jewel, 0, 13, 4, 2, 4, 1, true);
   }
+  return axe ? group(grip, 18, 29, 0) : group(grip, 0, 58, 0);
 }
 
 function shield(hand: Group, cloth: string, jewel: string) {
@@ -155,7 +142,11 @@ export class Actor {
   private readonly right = group(this.torso, 17, 50, 0);
   private readonly grip = group(this.right, 8, -13, 10);
   private readonly offhand = group(this.left, -8, -13, 10);
+  readonly muzzle = new Group();
   readonly weapon: Weapon;
+  private readonly bow?: ReturnType<typeof bowRig>;
+  private readonly orientation = new Quaternion();
+  private readonly direction = new Vector3();
   readonly tint: string;
   private readonly phase: number;
 
@@ -237,56 +228,113 @@ export class Actor {
       taper(quiver, leather, 0, 0, 0, 6, 8, 34);
       taper(quiver, gold, 0, 16, 0, 8, 8, 3);
       for (let i = -1; i <= 1; i++) {
-        const arrow = group(quiver, 4 * i, 15, 0);
-        arrow.rotation.z = i * 0.13;
-        rod(arrow, bright, [0, 0, 0], [0, 23, 0], 0.7);
-        rock(arrow, '#ef7636', 0, 20, 0, 2.7, 7, 1, true);
+        const feather = group(quiver, 4 * i, 15, 0);
+        feather.rotation.z = i * 0.13;
+        rod(feather, bright, [0, 0, 0], [0, 23, 0], 0.7);
+        rock(feather, '#ef7636', 0, 20, 0, 2.7, 7, 1, true);
       }
     }
 
     for (const arm of [this.left, this.right]) {
       const sign = arm === this.left ? -1 : 1;
       const hand = arm === this.left ? this.offhand : this.grip;
-      rod(arm, plate, [0, 0, 0], [sign * 8, -13, 10], 6);
+      if (weapon !== 'bow') rod(arm, plate, [0, 0, 0], [sign * 8, -13, 10], 6);
       rock(arm, trim, sign * 3, -1, 0, heavy ? 13 : 9, 8, 11);
       rock(arm, heavy ? plate : cloth, sign * 3, 2, 0, heavy ? 13 : 9, 8, 11);
+      if (weapon === 'bow') continue;
       rock(hand, ink, 0, 0, 0, 6, 6, 6);
       if (sign === -1) {
         if (knight) shield(hand, cloth, jewel);
-        if (weapon === 'bow') bow(hand, equipment?.weaponStyle === 'crossbow');
-        if (weapon === 'staff') staff(hand, jewel, equipment?.weaponStyle === 'wand');
+        if (weapon === 'staff') staff(hand, jewel, equipment?.weaponStyle === 'wand').add(this.muzzle);
       } else {
-        if (weapon === 'axe' || knight) sword(hand, !knight, jewel);
+        if (weapon === 'axe' || knight) sword(hand, !knight, jewel).add(this.muzzle);
         if (weapon === 'vial') {
           rock(hand, jewel, 0, 7, 0, 8, 9, 8);
           taper(hand, gold, 0, 16, 0, 4, 4, 5);
           glow(hand, jewel, 0, 7, 8, 35);
+          group(hand, 0, 7, 0).add(this.muzzle);
         }
       }
     }
-    for (const part of [this.left, this.right, head, mantle, torso, body]) bake(part);
+    for (const part of [this.grip, this.offhand, this.left, this.right, head, mantle, torso, body])
+      bake(part);
+    if (weapon === 'bow') {
+      this.bow = bowRig(body, this.muzzle, equipment?.weaponStyle === 'crossbow', jewel, plate);
+      this.animate(0, null, 0, false);
+    }
   }
 
-  animate(seconds: number, action: 'attack' | 'spell' | null, progress: number, hit: boolean) {
+  animate(seconds: number, action: 'attack' | 'spell' | null, progress: number, hit: boolean, aim?: Vector3) {
     const t = seconds + this.phase;
     const breath = Math.sin(t * 2.6);
-    const beat = action ? Math.sin(Math.PI * progress) : 0;
-    const cast = action === 'spell' ? beat : 0;
-    const strike = action === 'attack' ? beat : 0;
-    const swing = this.weapon === 'sword' || this.weapon === 'axe';
-    this.torso.position.y = breath * 0.85 + cast * 2;
-    this.body.position.z = strike * (swing ? 12 : 3) - (hit ? 4 : 0);
-    this.body.rotation.x = strike * 0.18 - (hit ? 0.14 : 0);
-    this.head.rotation.set(0.025 * breath - cast * 0.16, Math.sin(t * 1.4) * 0.08, 0.025 * Math.cos(t));
-    this.torso.rotation.y = strike * (swing ? -0.42 : 0.36);
-    this.mantle.rotation.x = 0.075 * Math.sin(t * 3) + beat * 0.36;
-    this.mantle.rotation.z = 0.05 * Math.cos(t * 2.5);
-    this.left.rotation.x = -0.06 * breath - cast * 0.82 - (swing ? 0 : strike * 0.85);
-    this.left.rotation.z = -beat * 0.27;
-    this.right.rotation.x = 0.045 * breath - beat * 0.75;
-    const slash = swing ? strike * Math.sin((progress - 0.32) * Math.PI) : 0;
-    this.right.rotation.z = cast * 0.52 - strike * (swing ? 0.25 : 0.45) - slash * 0.6;
-    this.grip.rotation.x = strike * 0.75 + slash * 1.6;
-    this.offhand.rotation.x = cast * 0.88 + (swing ? 0 : strike * 0.85);
+    const p = action ? MathUtils.clamp(progress, 0, 1) : 0;
+    const smooth = (a: number, b: number) => MathUtils.smoothstep(p, a, b);
+    const prepare = smooth(0, 0.28) - smooth(0.28, RELEASE);
+    const thrust = smooth(0.28, RELEASE) - smooth(0.54, 0.93);
+    const follow = smooth(RELEASE, 0.63) - smooth(0.63, 1);
+    const pose = smooth(0, 0.29) - smooth(0.64, 1);
+    const cast = action === 'spell';
+    const melee = this.weapon === 'sword' || this.weapon === 'axe';
+    let yaw = 0,
+      pitch = 0;
+    if (action && aim?.lengthSq()) {
+      // The arena already rotates the root toward the opposing team.
+      const d = this.direction
+        .copy(aim)
+        .applyQuaternion(this.root.getWorldQuaternion(this.orientation).invert());
+      yaw = Math.atan2(d.x, d.z);
+      pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    }
+
+    this.body.rotation.set(hit && !this.bow ? -0.13 : 0, pose * yaw, 0, 'YXZ');
+    this.body.position.z = hit ? -4 : 0;
+    this.torso.position.y = breath * 0.85 + prepare * 2 - thrust * 1.5;
+    this.head.rotation.set(
+      0.025 * breath - pitch * pose - prepare * 0.12,
+      Math.sin(t * 1.4) * 0.08,
+      0.025 * Math.cos(t),
+    );
+    this.mantle.rotation.x = 0.075 * Math.sin(t * 3) + thrust * 0.35 + follow * 0.17;
+    this.mantle.rotation.z = 0.05 * Math.cos(t * 2.5) + follow * 0.12;
+    if (this.bow) {
+      const twist = cast ? 0 : 1.24 * pose;
+      this.torso.rotation.y = twist;
+      this.head.rotation.y -= twist * 0.91;
+      this.bow(this.torso.position.y, breath, twist, pitch, cast ? 0 : p, RELEASE);
+      return;
+    }
+
+    const lunge = melee && !cast ? 11 : 4;
+    this.body.position.x = Math.sin(yaw) * lunge * thrust;
+    this.body.position.z += Math.cos(yaw) * lunge * thrust;
+    this.body.rotation.x += -0.07 * prepare + 0.11 * thrust;
+    this.left.rotation.x = -0.06 * breath;
+    this.right.rotation.x = 0.045 * breath;
+    if (melee && !cast) {
+      // Bring the blade above the shoulder, then cut through the target and recover.
+      this.torso.rotation.y = 0.46 * prepare - 0.57 * thrust - 0.48 * follow;
+      this.right.rotation.x -= 1.58 * prepare + 0.96 * thrust + 0.47 * follow;
+      this.grip.rotation.x =
+        -this.right.rotation.x + 0.05 * breath - 0.38 * prepare + (1.43 - pitch) * thrust + 1.05 * follow;
+      this.grip.rotation.z = -0.37 * prepare + 0.32 * thrust + 0.76 * follow;
+      this.left.rotation.x -= 0.46 * prepare - 0.25 * thrust;
+      this.offhand.rotation.x = -0.55 * this.left.rotation.x;
+    } else {
+      this.torso.rotation.y = (this.weapon === 'staff' ? 1 : -1) * (0.31 * thrust - 0.27 * prepare);
+      const left = this.weapon === 'staff';
+      const arm = left ? this.left : this.right;
+      const wrist = left ? this.offhand : this.grip;
+      const other = left ? this.right : this.left;
+      const otherWrist = left ? this.grip : this.offhand;
+      arm.rotation.x -= 1.94 * prepare + 1.04 * thrust + 0.5 * follow;
+      other.rotation.x -= 0.63 * pose;
+      otherWrist.rotation.set(0.6 * pose, 0, 0);
+      wrist.rotation.set(
+        -arm.rotation.x * pose - 0.32 * prepare + (cast ? 0.46 : 0.97 - pitch) * thrust + 0.28 * follow,
+        0,
+        left ? -0.18 * pose : 0.19 * pose,
+      );
+    }
+    this.head.rotation.y -= this.torso.rotation.y * 0.76;
   }
 }

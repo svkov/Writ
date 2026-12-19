@@ -20,7 +20,7 @@ function lavaPools(floor: T.Group, rand: () => number) {
     [-52, 813, 85, 185],
     [795, 495, 82, 166],
     [778, 1026, 60, 127],
-    [405, 1260, 174, 108],
+    [465, 1260, 174, 108],
   ];
   return pools.map(([x, z, width, depth]) => {
     const basin = group(floor, x, 0, z);
@@ -47,6 +47,8 @@ function lavaPools(floor: T.Group, rand: () => number) {
         size * 1.18,
       );
       stone.rotation.y = angle;
+      // The rear rank's rings reach x = 48. Reserve a margin for the rotated stones.
+      if (x < 0) stone.position.x = Math.min(stone.position.x, 40 - x - size * 1.18);
     }
     for (let i = 0; i < 9; i++) {
       const size = 4 + rand() * 14;
@@ -75,10 +77,11 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
   const stone = biome === 'fortress' || biome === 'ruins';
   const cave = biome === 'cave';
   const floor = group(land);
-  box(floor, base, 375, -29, 720, 3600, 51, 1850);
+  // Tall viewports place the last party member beyond the decorated part of the arena.
+  box(floor, base, 375, -29, 2000, 3600, 51, 4410);
   const surface = group(floor, 380, 0, 650);
-  // Shallow variations keep the actors' contact points on the same plane.
-  for (let i = 0; i < 195; i++) {
+  const patchCount = 195;
+  for (let i = 0; i < patchCount; i++) {
     const x = rand() * 1700 - 850,
       z = rand() * 1700 - 800;
     const c = i % 4 === 0 ? a : i % 4 === 1 ? b : base;
@@ -87,12 +90,17 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
         row = Math.floor(i / 15);
       box(surface, c, (col - 7) * 96 + (row % 2) * 47, -5 + rand(), (row - 6) * 117, 93, 7, 114);
     } else {
-      const patch = taper(surface, c, x, -7 + rand() * 2.5, z, 63, 38 + rand() * 76, 8, 7);
+      // Separate overlapping colours in depth without exposing dark, sloping sides.
+      const y = -3 + ((i + rand() * 0.5) * 2.5) / patchCount;
+      const radius = 38 + rand() * 76;
+      const patch = taper(surface, c, x, y, z, radius, radius, 0.002, 7);
       patch.rotation.y = rand() * 6.28;
       patch.scale.z *= 1.28;
     }
   }
   const dais = group(floor, 354, 0, 610);
+  // The highest inlay (8 units) must sit below contact shadows at 1.5 and target rings at 2.
+  dais.scale.y = 0.15;
   const slab = stone ? '#65606c' : lush ? '#647664' : '#483b4c';
   const trim = stone ? '#b1996c' : lush ? '#a59f6b' : '#89615e';
   // Worn stone circle and a compass inlay mark the centre of the arena.
@@ -130,9 +138,14 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
       for (const s of [-1, 1]) box(floor, b, x + s * 20, 94, -20, 22, 32, 74);
     }
   }
+  const campX = [190, 560];
+  const campZ = 158;
   for (let i = 0; i < 170; i++) {
-    const z = i < 60 ? rand() * 199 - 72 : rand() * 1580;
+    let z = i < 60 ? rand() * 199 - 72 : rand() * 1580;
     const x = i < 60 ? -530 + rand() * 1860 : (i % 2 ? -1 : 1) * (450 + rand() * 330) + 375;
+    if (campX.some((cx) => Math.abs(cx - x) < 115)) {
+      z = Math.min(z, campZ - (cave || biome === 'volcano' ? 120 : 70));
+    }
     if (cave || biome === 'volcano') {
       rock(floor, bark, x, 0, z, 85, rand() * 191, 87);
       if (i % 3 === 0) {
@@ -154,21 +167,30 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
     const x = rand() * 1230 - 230,
       z = rand() * 1450;
     if (Math.hypot(x - 354, z - 610) < 250) continue;
+    const inFormation = x > 30 && x < 780 && z > 210 && (x < 260 || z < 930);
+    const nearFire = campX.some((cx) => Math.hypot(cx - x, campZ - z) < 53);
+    // Sample sizes before omitting clutter so later details (including lava) keep the same seed.
     if (lush || biome === 'ruins') {
       const length = (rand() * 10 + 6) * (x < 0 || x > 760 || z < 220 ? 2 : 1);
+      if (inFormation || nearFire) continue;
       for (let j = -1; j < 2; j++) {
         taper(floor, i % 2 ? leaf : a, x + 3 * j, length * 0.4, z, 3, 0, length, 3).rotation.z = -j * 0.45;
       }
       if (i % 6 === 0) rock(floor, '!' + shimmer, x + 2, length, z, 3, 4, 3);
     } else {
-      rock(floor, a, x, 0, z, rand() * 10, rand() * 6, rand() * 8);
+      const width = rand() * 10,
+        height = rand() * 6,
+        depth = rand() * 8;
+      if (inFormation || nearFire) continue;
+      rock(floor, a, x, 0, z, width, height, depth);
     }
   }
   const embers = biome === 'volcano' ? lavaPools(floor, rand) : [];
-  for (const x of [54, 693]) {
+  for (const x of [14, 736]) {
     const post = group(floor, x, 0, 290);
-    rod(post, '#483145', [0, 0, 0], [0, 145, 0], 4);
-    rock(post, '#ffd688', 0, 148, 0, 7, 16, 7, true);
+    post.scale.x = 0.8;
+    rod(post, '#483145', [0, 0, -6], [0, 145, -6], 4);
+    rock(post, '#ffd688', 0, 148, -6, 7, 16, 7, true);
     rod(post, '#c7a364', [-37, 133, 0], [37, 133, 0], 3);
     const color = x < 200 ? '#164d78' : '#992f36';
     box(post, color, 0, 91, 0, 53, 78, 3);
@@ -178,7 +200,7 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
   }
   bake(floor);
   const mote = dust(land, 1500, 455, 71, shimmer);
-  const flames = [fire(land, 131, 0, 200, 0.65), fire(land, 594, 0, 204, 0.65)];
+  const flames = campX.map((x) => fire(land, x, 0, campZ, 0.65));
   return {
     land,
     animate(t: number) {

@@ -227,6 +227,28 @@ test('3D · Вулканический пролом с четырьмя геро
   expect(errors).toEqual([]);
 });
 
+test('3D · обзор всех арен кампании и побочных заданий', async ({ page }) => {
+  test.skip(!process.env.WRIT_SHOTS, 'Visual review with WRIT_SHOTS');
+  test.setTimeout(300000);
+  await chapterTwoProfile(page);
+  const errors = await open(page);
+  await page.locator('[data-title-action=continue]').click();
+  for (const [chapter, ids] of [
+    [1, ['s1', 's2', 'side1', 's3', 'farm1', 's4', 's4b', 'boss1']],
+    [2, ['s5', 'side2', 's6', 'side3', 's7', 's8', 'endless1']],
+  ] as const) {
+    for (const id of ids) {
+      await page.locator(`[data-chapter="${chapter}"]`).click();
+      await page.locator(`[data-world-map-node="${id}"]`).click();
+      await page.locator('[data-world-map-start]').click();
+      await expect(page.locator('[data-start-battle]')).toBeVisible();
+      await capture(page, 'review-' + id);
+      await page.locator('[data-prep-back]').click();
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
 test('3D · second chapter, biomes and endless arena', async ({ page }) => {
   test.setTimeout(160000);
   await chapterTwoProfile(page);
@@ -252,5 +274,91 @@ test('3D · second chapter, biomes and endless arena', async ({ page }) => {
   await expect(page.locator('.speed-btn.active')).toHaveAttribute('data-speed', '0');
   await page.locator('.writ-confirm [value=ok]').click();
   await expect(page.locator('[data-world-map-screen]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('3D · Лира выпускает стрелу с тетивы, остальные герои атакуют от оружия', async ({ page }) => {
+  test.setTimeout(110000);
+  await chapterTwoProfile(page);
+  const errors = await open(page);
+  await page.locator('[data-title-action=continue]').click();
+  await page.locator('[data-world-map-node=s7]').click();
+  await page.locator('[data-world-map-start]').click();
+  await page.locator('[data-plan-mode=manual]').click();
+  await page.locator('[data-start-battle]').click();
+  await dismissDialogs(page);
+  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+
+  // Advance only the renderer between captures, keeping the simulation paused.
+  const step = (seconds: number, attack = false) =>
+    page.evaluate(
+      async ({ seconds, attack }) => {
+        type Unit = { actor: import('../../edition/actors').Actor; hitTime: number; incoming: number };
+        type Arena = {
+          actors: Map<string, Unit>;
+          fx: { root: import('three').Group; finish?: () => void }[];
+        };
+        const game = (
+          window as Window & {
+            __AUTO_RPG_DEBUG__?: { getRenderSystem: () => { arena: Arena; update: (dt: number) => void } };
+          }
+        ).__AUTO_RPG_DEBUG__!.getRenderSystem();
+        const { arena } = game;
+        if (attack) {
+          // @ts-expect-error browser-side Vite source import
+          const { uiManager } = await import('/src/ui/uiManager.ts');
+          // @ts-expect-error browser-side Vite source import
+          const { battleSystem } = await import('/src/core/battleSystem.ts');
+          // @ts-expect-error browser-side Vite source import
+          const { ecs } = await import('/src/core/ecs.ts');
+          uiManager.setTimeScale(0, false);
+          for (let i = 0; i < 3; i++) game.update(1);
+          const enemies = [...arena.actors.keys()].filter(
+            (id) => ecs.getEntity(id)?.components.get('faction').side === 'enemy',
+          );
+          let n = 0;
+          for (const id of arena.actors.keys()) {
+            const entity = ecs.getEntity(id);
+            if (entity?.components.get('faction').side !== 'player') continue;
+            entity.components.get('cooldown').current = 0;
+            entity.components.get('target').targetId = enemies[n++ % enemies.length];
+            battleSystem.triggerBasicAttack(id);
+          }
+        }
+        game.update(seconds);
+        const units = [...arena.actors.values()];
+        const archer = units.find((unit) => unit.actor.weapon === 'bow')!;
+        const flights = arena.fx.filter((item) => item.finish);
+        const tips = units.map(({ actor }) => actor.muzzle.getWorldPosition(actor.muzzle.position.clone()));
+        return {
+          visible: archer.actor.muzzle.children[0].visible,
+          origins: flights.map((f) => Math.min(...tips.map((tip) => tip.distanceTo(f.root.position)))),
+          hits: units.filter((unit) => unit.hitTime > 0).length,
+          waiting: units.reduce((n, unit) => n + unit.incoming, 0),
+        };
+      },
+      { seconds, attack },
+    );
+  const ready = await step(0.2, true);
+  expect(ready.visible).toBe(true);
+  expect(ready.origins).toHaveLength(0);
+  expect(ready.waiting).toBe(6);
+  expect(ready.hits).toBe(0);
+  await capture(page, 'motion-draw');
+  const release = await step(0.04);
+  expect(release.visible).toBe(false);
+  expect(release.origins).toHaveLength(6);
+  expect(Math.max(...release.origins)).toBeLessThan(0.01);
+  await capture(page, 'motion-release');
+  const flight = await step(0.08);
+  expect(flight.origins).toHaveLength(6);
+  expect(Math.min(...flight.origins)).toBeGreaterThan(1);
+  expect(flight.hits).toBe(0);
+  await capture(page, 'motion-flight');
+  const landed = await step(0.32);
+  expect(landed.waiting).toBe(0);
+  expect(landed.origins).toHaveLength(0);
+  expect(landed.hits).toBeGreaterThan(0);
+  await capture(page, 'motion-impact');
   expect(errors).toEqual([]);
 });

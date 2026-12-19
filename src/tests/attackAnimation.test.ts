@@ -1,0 +1,130 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { battleSystem as battle } from '../core/battleSystem';
+import type { ActiveSkillsComponent, SkillComponent } from '../core/components';
+import { ecs } from '../core/ecs';
+
+beforeEach(() => {
+  ecs.reset();
+  battle.reset();
+});
+
+function unit(side: 'player' | 'enemy', x: number, current = 100) {
+  const entity = ecs.createEntity();
+  ecs.addComponent(entity, 'faction', { side });
+  ecs.addComponent(entity, 'health', { current, max: 100 });
+  ecs.addComponent(entity, 'stats', { atk: 20, def: 0, attackCooldown: 1 });
+  ecs.addComponent(entity, 'cooldown', { current: 0, max: 1 });
+  ecs.addComponent(entity, 'transform', { x, y: 120, width: 100, height: 100, color: 0 });
+  return entity;
+}
+
+function archer(targetId: string) {
+  const hero = unit('player', 10);
+  ecs.addComponent(hero, 'target', { targetId });
+  ecs.addComponent<ActiveSkillsComponent>(hero, 'activeSkills', {
+    skills: ['precise_shot', 'volley', 'mark'].map((id) => ({
+      id,
+      name: id,
+      icon: '',
+      cooldown: 8,
+      currentCd: 0,
+    })),
+  });
+  return hero.id;
+}
+
+it.each(['attack', 'precise_shot'])('%s follows the guard who actually received the hit', (action) => {
+  const enemy = unit('enemy', 350);
+  const guard = unit('enemy', 500);
+  ecs.addComponent(enemy, 'coverGuard', { guardedById: guard.id });
+  const hero = archer(enemy.id);
+  const basic = action === 'attack';
+  expect(basic ? battle.triggerBasicAttack(hero) : battle.activateSkill(hero, 0)).toBe(true);
+  expect(battle.pendingEvents).toEqual([
+    { targetId: guard.id, x: 550, y: 120, faction: 'enemy', type: 'damage', amount: basic ? 20 : 50 },
+  ]);
+  expect(battle.pendingAnimations).toMatchObject([
+    {
+      entityId: hero,
+      state: basic ? 'attack' : 'spell',
+      targetId: guard.id,
+      impacts: [{ targetId: guard.id }],
+    },
+  ]);
+  expect(battle.pendingAnimations[0].impacts![0]).toBe(battle.pendingEvents[0]);
+});
+
+it('volley keeps blocked shots in the flight list and two distinct impacts on the same guard', () => {
+  const blocked = unit('enemy', 250);
+  const enemy = unit('enemy', 350);
+  const guard = unit('enemy', 500);
+  ecs.addComponent(blocked, 'statusEffects', { effects: [{ type: 'shield', duration: 10, power: 50 }] });
+  ecs.addComponent(enemy, 'coverGuard', { guardedById: guard.id });
+  expect(battle.activateSkill(archer(blocked.id), 1)).toBe(true);
+  expect(battle.pendingShieldImpacts).toEqual([blocked.id]);
+  expect(battle.pendingAnimations).toHaveLength(1);
+  const [volley] = battle.pendingAnimations;
+  expect(volley.targetIds).toEqual([blocked.id, guard.id, guard.id]);
+  expect(volley.impacts?.map((hit) => hit.targetId)).toEqual([guard.id, guard.id]);
+  expect(battle.pendingEvents).toHaveLength(2);
+  expect(battle.pendingEvents[0]).not.toBe(battle.pendingEvents[1]);
+  battle.pendingEvents.forEach((event, index) => {
+    expect(event).toMatchObject({ x: 550, amount: 16, type: 'damage' });
+    expect(volley.impacts![index]).toBe(event);
+  });
+});
+
+it('healing follows the most injured ally instead of the selected enemy', () => {
+  const healer = unit('player', 50);
+  ecs.addComponent(healer, 'target', { targetId: unit('enemy', 400).id });
+  ecs.addComponent<SkillComponent>(healer, 'skill', {
+    id: 'ally_heal',
+    type: 'heal',
+    value: 0.2,
+    cooldown: 4,
+    currentCd: 0,
+    targetType: 'lowest_hp_ally',
+  });
+  unit('player', 100, 70);
+  const ally = unit('player', 200, 30);
+  expect(battle.activateEntitySkill(healer.id)).toBe(true);
+  expect(battle.pendingEvents).toEqual([
+    { targetId: ally.id, x: 250, y: 120, faction: 'player', type: 'heal', amount: 20 },
+  ]);
+  expect(battle.pendingAnimations).toMatchObject([
+    { entityId: healer.id, state: 'spell', targetId: ally.id, impacts: [{ targetId: ally.id }] },
+  ]);
+  expect(battle.pendingAnimations[0].impacts![0]).toBe(battle.pendingEvents[0]);
+});
+
+it('keeps the paladin counterattack separate from the incoming blow', () => {
+  const hero = unit('player', 70);
+  const enemy = unit('enemy', 450);
+  ecs.addComponent(hero, 'charId', { charId: 'paladin' });
+  ecs.addComponent(enemy, 'target', { targetId: hero.id });
+  const roll = vi.spyOn(Math, 'random').mockReturnValue(0);
+  try {
+    battle.triggerBasicAttack(enemy.id);
+  } finally {
+    roll.mockRestore();
+  }
+  expect(battle.pendingAnimations).toMatchObject([
+    { entityId: enemy.id, state: 'attack', impacts: [{ targetId: hero.id }] },
+    { entityId: hero.id, state: 'attack', impacts: [{ targetId: enemy.id }] },
+  ]);
+});
+
+it('a mark and a fully absorbed attack animate without inventing damage', () => {
+  const target = unit('enemy', 500);
+  ecs.addComponent(target, 'statusEffects', { effects: [{ type: 'shield', duration: 10, power: 100 }] });
+  const hero = archer(target.id);
+  expect(battle.activateSkill(hero, 2)).toBe(true);
+  expect(battle.triggerBasicAttack(hero)).toBe(true);
+  expect(battle.pendingAnimations).toMatchObject([
+    { state: 'spell' },
+    { state: 'attack', targetId: target.id },
+  ]);
+  expect(battle.pendingAnimations.flatMap((motion) => motion.impacts ?? [])).toEqual([]);
+  expect(battle.pendingEvents).toEqual([]);
+  expect(battle.pendingShieldImpacts).toEqual([target.id]);
+});

@@ -40,6 +40,7 @@ import { replayRecorder } from './replayRecorder';
 import { text, textf } from '../content/texts';
 
 export interface DamageEvent {
+  targetId: string;
   x: number;
   y: number;
   amount: number;
@@ -48,6 +49,8 @@ export interface DamageEvent {
 }
 
 export interface AnimationEvent {
+  impacts?: DamageEvent[];
+  targetIds?: string[];
   targetId?: string;
   entityId: string;
   state: 'attack' | 'spell';
@@ -374,6 +377,7 @@ export class BattleSystem {
           defense: targetStats.def,
         });
         const damage = trace.appliedAmount;
+        const motion = this.beginMotion(caster, 'spell', actualTarget);
         this.recordSkillEvent(caster, skill.id, actualTarget);
 
         if (damage > 0) {
@@ -385,14 +389,13 @@ export class BattleSystem {
             target: targetName,
             amount: damage,
           }));
-          this.emitDamage(actualTarget, damage, 'damage');
+          this.emitDamage(actualTarget, damage, 'damage', motion);
           combatStats.recordDamageDealt(caster.id, damage);
           combatStats.recordDamageReceived(actualTarget.id, damage);
           this.applyOnHitEquipmentEffects(caster, actualTarget, damage);
           this.applyCharacterSkillEffects(caster, skill.id, actualTarget, damage);
         }
 
-        this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
         skill.currentCd = skill.cooldown;
         this.applySkillUseEquipmentEffects(caster);
 
@@ -428,6 +431,7 @@ export class BattleSystem {
         }
       }
 
+      const motion = this.beginMotion(caster, 'spell', healTarget);
       if (healTarget) {
         const targetHealth = ecs.getComponent<HealthComponent>(healTarget, 'health');
         const targetName = ecs.getComponent<NameComponent>(healTarget, 'name')?.name || 'Unknown';
@@ -448,7 +452,7 @@ export class BattleSystem {
             amount: trace.appliedAmount,
           }));
           this.recordSkillEvent(caster, skill.id, healTarget);
-          this.emitDamage(healTarget, trace.appliedAmount, 'heal');
+          this.emitDamage(healTarget, trace.appliedAmount, 'heal', motion);
           combatStats.recordHeal(faction?.side ?? 'enemy');
           combatStats.recordHealingDone(caster.id, trace.appliedAmount);
           if (this.hasSkillUnlock(caster, SKILL_UNLOCK_KEYS.healerRegenerationCondition)) {
@@ -459,7 +463,6 @@ export class BattleSystem {
         console.log(`⚠️ [${casterName}] хотел лечить, но все союзники здоровы`);
       }
 
-      this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.recordSkillEvent(caster, skill.id);
       this.applySkillUseEquipmentEffects(caster);
@@ -915,17 +918,27 @@ export class BattleSystem {
     statusEffects.effects.push({ type: status.type, duration: status.duration, power: status.power });
   }
 
-  private emitDamage(target: Entity, amount: number, type: 'damage' | 'heal') {
+  private beginMotion(source: Entity, state: AnimationEvent['state'], target?: Entity | null) {
+    const animation: AnimationEvent = { entityId: source.id, state, targetId: target?.id };
+    this.pendingAnimations.push(animation);
+    return animation;
+  }
+
+  private emitDamage(target: Entity, amount: number, type: 'damage' | 'heal', animation?: AnimationEvent) {
     const transform = ecs.getComponent<TransformComponent>(target, 'transform');
     const faction = ecs.getComponent<FactionComponent>(target, 'faction')?.side ?? 'enemy';
     if (transform) {
-      this.pendingEvents.push({
+      const event: DamageEvent = {
+        targetId: target.id,
         x: transform.x + transform.width / 2,
         y: transform.y,
         amount,
         faction,
         type,
-      });
+      };
+      this.pendingEvents.push(event);
+      // A volley, damage over time and healing can all land on one unit in one tick.
+      if (animation) (animation.impacts ??= []).push(event);
     }
     if (type === 'damage') {
       ecs.addComponent<HitFlashComponent>(target, 'hitFlash', { timeLeft: 0.15 });
@@ -1018,6 +1031,7 @@ export class BattleSystem {
           defense: targetStats.def,
         });
         const damage = trace.appliedAmount;
+        const motion = this.beginMotion(attacker, 'attack', actualTarget);
 
         if (damage > 0) {
           if (attackerCharId === 'archer' && passiveState) {
@@ -1034,14 +1048,13 @@ export class BattleSystem {
             amount: damage,
           }));
           this.recordAttackEvent(attacker, actualTarget, damage);
-          this.emitDamage(actualTarget, damage, 'damage');
+          this.emitDamage(actualTarget, damage, 'damage', motion);
           combatStats.recordDamageDealt(attacker.id, damage);
           combatStats.recordDamageReceived(actualTarget.id, damage);
           this.applyOnHitEquipmentEffects(attacker, actualTarget, damage);
           this.applyCharacterSkillEffects(attacker, 'basic_attack', actualTarget, damage);
         }
 
-        this.pendingAnimations.push({ entityId: attacker.id, targetId: actualTarget.id, state: 'attack' });
         cd.current = stats.attackCooldown;
 
         if (targetHealth.current <= 0) {
@@ -1075,7 +1088,7 @@ export class BattleSystem {
     const attackerName = ecs.getComponent<NameComponent>(attacker, 'name')?.name ?? 'Враг';
     console.log(`🛡️ [${paladinName}] Контрудар → [${attackerName}]: ${finalCounterDmg} урона`);
     this.recordAttackEvent(paladin, attacker, finalCounterDmg);
-    this.emitDamage(attacker, finalCounterDmg, 'damage');
+    this.emitDamage(attacker, finalCounterDmg, 'damage', this.beginMotion(paladin, 'attack', attacker));
     this.applyOnHitEquipmentEffects(paladin, attacker, finalCounterDmg);
     if (attackerHealth.current <= 0) this.onEntityDefeated(attacker, paladin);
   }
@@ -1207,6 +1220,7 @@ export class BattleSystem {
         defense: targetStats.def,
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1217,12 +1231,11 @@ export class BattleSystem {
           target: targetName,
           amount: damage,
         }));
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
       }
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1246,6 +1259,8 @@ export class BattleSystem {
         skill: text('battle.log.skill.volley'),
       }));
       this.recordSkillEvent(player, skill.id);
+      const motion = this.beginMotion(player, 'spell');
+      motion.targetIds = [];
       const toDefeat = new Map<string, Entity>();
       for (const enemy of enemies) {
         const actualTarget = this.resolveGuardedTarget(enemy);
@@ -1260,18 +1275,18 @@ export class BattleSystem {
           originalAmount: 0.8 * stats.atk,
           defense: actualTargetStats.def,
         });
+        motion.targetIds.push(actualTarget.id);
         const damage = trace.appliedAmount;
         if (damage > 0) {
           actualTargetHealth.current = Math.max(0, actualTargetHealth.current - damage);
           console.log(`💥 [${playerName}] Залп → [${actualTargetName}]: ${damage} урона`);
-          this.emitDamage(actualTarget, damage, 'damage');
+          this.emitDamage(actualTarget, damage, 'damage', motion);
           combatStats.recordDamageDealt(player.id, damage);
           combatStats.recordDamageReceived(actualTarget.id, damage);
           this.applyOnHitEquipmentEffects(player, actualTarget, damage);
         }
         if (actualTargetHealth.current <= 0) toDefeat.set(actualTarget.id, actualTarget);
       }
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1322,6 +1337,7 @@ export class BattleSystem {
         defense: targetStats.def,
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1331,13 +1347,12 @@ export class BattleSystem {
           target: targetName,
           amount: damage,
         }));
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
       }
 
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1363,6 +1378,7 @@ export class BattleSystem {
         defense: Math.max(0, targetStats.def * 0.5),
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1373,13 +1389,12 @@ export class BattleSystem {
           target: targetName,
           amount: damage,
         }));
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
       }
 
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1402,6 +1417,7 @@ export class BattleSystem {
         defense: targetStats.def,
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1412,14 +1428,13 @@ export class BattleSystem {
           target: targetName,
           amount: damage,
         }));
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
       }
       this.applyStatus(actualTarget, { type: 'stun', duration: 1.5 });
 
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1469,6 +1484,8 @@ export class BattleSystem {
       });
       if (enemies.length === 0) return false;
 
+      const motion = this.beginMotion(player, 'spell');
+      motion.targetIds = [];
       const toDefeat = new Map<string, Entity>();
       for (const enemy of enemies) {
         const actualTarget = this.resolveGuardedTarget(enemy);
@@ -1484,10 +1501,11 @@ export class BattleSystem {
           originalAmount: (hasCapstone && burning ? 0.95 : 0.7) * stats.atk,
           defense: targetStats.def,
         });
+        motion.targetIds.push(actualTarget.id);
         const damage = trace.appliedAmount;
         if (damage > 0) {
           targetHealth.current = Math.max(0, targetHealth.current - damage);
-          this.emitDamage(actualTarget, damage, 'damage');
+          this.emitDamage(actualTarget, damage, 'damage', motion);
           combatStats.recordDamageDealt(player.id, damage);
           combatStats.recordDamageReceived(actualTarget.id, damage);
           this.applyOnHitEquipmentEffects(player, actualTarget, damage);
@@ -1500,7 +1518,6 @@ export class BattleSystem {
         skill: text('battle.log.skill.firestorm'),
       }));
       this.recordSkillEvent(player, skill.id);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1522,6 +1539,7 @@ export class BattleSystem {
         defense: targetStats.def,
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1532,13 +1550,12 @@ export class BattleSystem {
           target: targetName,
           amount: damage,
         }));
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
         this.applyStatus(actualTarget, { type: 'poison', duration: 5, power: 6 });
       }
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1560,6 +1577,7 @@ export class BattleSystem {
         defense: targetStats.def,
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1570,13 +1588,12 @@ export class BattleSystem {
           target: targetName,
           amount: damage,
         }));
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
       }
       this.applyStatus(actualTarget, { type: 'stun', duration: 1.2 });
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1598,10 +1615,11 @@ export class BattleSystem {
         defense: targetStats.def,
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
@@ -1611,7 +1629,6 @@ export class BattleSystem {
         actor: playerName,
         skill: text('battle.log.skill.bloodCleave'),
       }));
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1671,6 +1688,7 @@ export class BattleSystem {
         defense: targetStats.def,
       });
       const damage = trace.appliedAmount;
+      const motion = this.beginMotion(player, 'spell', actualTarget);
       this.recordSkillEvent(player, skill.id, actualTarget);
       if (damage > 0) {
         targetHealth.current = Math.max(0, targetHealth.current - damage);
@@ -1681,12 +1699,11 @@ export class BattleSystem {
           target: targetName,
           amount: damage,
         }));
-        this.emitDamage(actualTarget, damage, 'damage');
+        this.emitDamage(actualTarget, damage, 'damage', motion);
         combatStats.recordDamageDealt(player.id, damage);
         combatStats.recordDamageReceived(actualTarget.id, damage);
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
       }
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
