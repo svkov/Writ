@@ -1094,6 +1094,8 @@ const TEXT_FORMATTERS = {
   }) => `Выбери Лекаря первым. ${targetCycle} или ${targetClick} по врагу — сменить цель. ${hint}.`,
   'hotkey.confirmHint': ({ binding }: { binding: string }) =>
     `Нажми ${binding}, чтобы перейти к итогам боя.`,
+  'battle.log.absorbed': ({ actor, target, amount }: { actor: string; target: string; amount: number }) =>
+    `${actor} → ${target} · щит поглотил ${amount.toLocaleString('ru-RU')} урона`,
   'battle.log.damage': ({
     actor,
     target,

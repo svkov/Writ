@@ -583,7 +583,7 @@ export class BattleSystem {
       cap: input.includeCap === false ? undefined : this.getIncomingDamageCap(target),
       shieldCapacity: input.includeShield === false ? undefined : this.getShieldCapacity(target),
     });
-    this.applyShieldTrace(target, trace);
+    this.applyShieldTrace(sourceEntity, target, trace);
     this.damageCalculationTraces.push(trace);
     return trace;
   }
@@ -623,7 +623,7 @@ export class BattleSystem {
     return shield.power ?? null;
   }
 
-  private applyShieldTrace(target: Entity, trace: DamageCalculationTrace) {
+  private applyShieldTrace(source: Entity, target: Entity, trace: DamageCalculationTrace) {
     const shieldTrace = trace.shield;
     if (!shieldTrace || shieldTrace.absorbedAmount <= 0) return;
     const statusEffects = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
@@ -631,6 +631,11 @@ export class BattleSystem {
     if (!statusEffects || !shield) return;
 
     this.pendingShieldImpacts.push(target.id);
+    combatLog.add(trace.source === 'basic_attack' ? 'attack' : 'skill', textf('battle.log.absorbed', {
+      actor: ecs.getComponent<NameComponent>(source, 'name')?.name ?? text('battle.log.fallback.actor'),
+      target: ecs.getComponent<NameComponent>(target, 'name')?.name ?? text('battle.log.fallback.target'),
+      amount: shieldTrace.absorbedAmount,
+    }));
     if (shieldTrace.consumed) {
       shield.power = 0;
       statusEffects.effects = statusEffects.effects.filter(e => e !== shield);

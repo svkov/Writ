@@ -3,10 +3,12 @@ import { BattleSystem, battleSystem as battle } from '../core/battleSystem';
 import type { ActiveSkillsComponent, SkillComponent } from '../core/components';
 import { castSeconds } from '../core/actionTiming';
 import { ecs } from '../core/ecs';
+import { combatLog } from '../core/combatLog';
 
 beforeEach(() => {
   ecs.reset();
   battle.reset();
+  combatLog.clear();
 });
 
 function unit(side: 'player' | 'enemy', x: number, current = 100) {
@@ -119,6 +121,8 @@ it('a mark and a fully absorbed attack animate without inventing damage', () => 
   const target = unit('enemy', 500);
   ecs.addComponent(target, 'statusEffects', { effects: [{ type: 'shield', duration: 10, power: 100 }] });
   const hero = archer(target.id);
+  ecs.addComponent(ecs.getEntity(hero)!, 'name', { name: 'Лира' });
+  ecs.addComponent(target, 'name', { name: 'Вестник' });
   expect(battle.activateSkill(hero, 2)).toBe(true);
   expect(battle.triggerBasicAttack(hero)).toBe(true);
   expect(battle.pendingAnimations).toMatchObject([
@@ -128,6 +132,9 @@ it('a mark and a fully absorbed attack animate without inventing damage', () => 
   expect(battle.pendingAnimations.flatMap((motion) => motion.impacts ?? [])).toEqual([]);
   expect(battle.pendingEvents).toEqual([]);
   expect(battle.pendingShieldImpacts).toEqual([target.id]);
+  expect(combatLog.getRecent(1)).toMatchObject([
+    { type: 'attack', text: 'Лира → Вестник · щит поглотил 23 урона' },
+  ]);
 });
 
 it('3D rejects simultaneous casts without spending another cooldown, independently for each hero', () => {
