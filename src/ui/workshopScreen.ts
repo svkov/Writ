@@ -30,7 +30,9 @@ import {
   type HeroPassiveEffectView,
 } from '../core/heroActionViewModel';
 import { createCharacterPreview } from './characterPreview';
-import { createEquipmentPanel } from './equipmentScreen';
+import { createEquipmentPanel, type InventoryFilter } from './equipmentScreen';
+import { getEquipmentVisual } from '../core/equipment';
+import { itemIcon } from './itemArt';
 import { renderSkillTree } from './skillTreeScreen';
 import { text, textf } from '../content/texts';
 
@@ -167,6 +169,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     body.appendChild(rightPanel);
 
     let selectedCharId = initialCharId ?? roster.getUnlocked()[0]?.id ?? '';
+    let gearFilter: InventoryFilter = 'all';
     let activeSection: VisibleWorkshopSection = toVisibleSection(initialSection);
     let selectedSkillNodeId: string | null = null;
     let recruitPanelOpen = initialSection === 'recruits';
@@ -564,13 +567,11 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       const portraitWrap = document.createElement('div');
       portraitWrap.style.cssText = 'border-radius:16px;padding:14px;background:radial-gradient(circle at top, rgba(90,140,190,0.35), rgba(19,28,42,0.98) 58%);border:1px solid #2c435f;display:flex;align-items:center;justify-content:center;min-height:200px;';
-      const weaponStyle = roster.getEquippedItems(charId).find(item => item.slot === 'weapon')?.weaponVisual;
-      const armorWeight = roster.getEquippedItems(charId).find(item => item.slot === 'armor')?.armorWeight;
       portraitWrap.appendChild(createCharacterPreview({
         charId,
         width: 180,
         height: 180,
-        equipmentVisual: { weaponStyle, armorWeight },
+        equipmentVisual: getEquipmentVisual(state.equipment),
       }));
       headerCard.appendChild(portraitWrap);
 
@@ -604,6 +605,18 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       const gearCard = document.createElement('div');
       gearCard.style.cssText = 'padding:12px;border-radius:12px;background:#121b2b;border:1px solid #26374f;';
       gearCard.innerHTML = `<div data-text-id="workshop.hero.equipmentTitle" style="font-size:10px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${text('workshop.hero.equipmentTitle')}</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${getEquipmentSummary(charId)}</div>`;
+      if (is3D && roster.getEquippedItems(charId).length) {
+        const equipped = gearCard.lastElementChild!;
+        equipped.replaceChildren();
+        for (const item of roster.getEquippedItems(charId)) {
+          const label = document.createElement('div');
+          label.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:4px;';
+          const icon = itemIcon(item.id);
+          icon.style.width = icon.style.height = '26px';
+          label.append(icon, item.name);
+          equipped.appendChild(label);
+        }
+      }
       summaryRow.appendChild(gearCard);
 
       const passiveCard = document.createElement('div');
@@ -1175,8 +1188,10 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
       rightPanel.appendChild(createEquipmentPanel({
         activeCharId: selectedCharId,
+        filter: gearFilter,
         onActiveCharChange: (charId) => selectChar(charId),
-        onEquipmentChanged: () => {
+        onEquipmentChanged: (filter) => {
+          if (is3D) gearFilter = filter;
           renderRoster();
           renderRight();
         },

@@ -1,19 +1,22 @@
 import { CHARACTER_DEFS, roster, type OwnedItemContext } from '../core/roster';
 import {
-  EquipmentItem,
   EquipmentSlot,
   getItemStatSummary,
 } from '../core/equipment';
 import { text, textf } from '../content/texts';
+import { is3D } from '../editionMode';
+import { gearPreview } from './gearPreview';
+import { itemIcon } from './itemArt';
 
 interface EquipmentPanelOptions {
   activeCharId: string;
   onActiveCharChange: (charId: string) => void;
-  onEquipmentChanged: () => void;
+  onEquipmentChanged: (filter: InventoryFilter) => void;
+  filter?: InventoryFilter;
   actionableItemId?: string | null;
 }
 
-type InventoryFilter = 'all' | 'weapon' | 'armor' | 'relic' | 'equippable';
+export type InventoryFilter = 'all' | 'weapon' | 'armor' | 'relic' | 'equippable';
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
   weapon: text('equipment.slot.weapon'),
@@ -51,11 +54,11 @@ const OWNER_LABELS: Record<string, string> = {
   grim: text('equipment.owner.grim'),
 };
 
-function formatDelta(base: number, current: number, suffix = ''): string {
+function formatDelta(base: number, current: number, suffix = '') {
   const roundedBase = Math.round(base * 10) / 10;
   const roundedCurrent = Math.round(current * 10) / 10;
-  if (roundedBase === roundedCurrent) return `${roundedCurrent}${suffix}`;
-  return `${roundedBase}${suffix} → ${roundedCurrent}${suffix}`;
+  const total = `${roundedCurrent}${suffix}`;
+  return { total, comparison: roundedBase === roundedCurrent ? total : `${roundedBase}${suffix} → ${total}` };
 }
 
 function getOwnerBadge(context: OwnedItemContext): string {
@@ -85,18 +88,6 @@ function matchesFilter(context: OwnedItemContext, filter: InventoryFilter): bool
   }
 }
 
-function getItemGlyph(item: EquipmentItem): string {
-  if (item.slot === 'weapon') {
-    if (item.weaponVisual === 'wand' || item.weaponVisual === 'staff') return '✶';
-    if (item.weaponVisual === 'shield_blade') return '⚔';
-    return '➶';
-  }
-  if (item.slot === 'armor') {
-    return item.armorWeight === 'light' ? '⟡' : '⬢';
-  }
-  return '◈';
-}
-
 function sortContexts(left: OwnedItemContext, right: OwnedItemContext): number {
   const statePriority = {
     equipped: 0,
@@ -124,7 +115,7 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
   section.dataset.workshopEquipment = 'true';
   section.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
 
-  let activeFilter: InventoryFilter = 'all';
+  let activeFilter: InventoryFilter = options.filter ?? 'all';
 
   function render() {
     section.innerHTML = '';
@@ -139,6 +130,7 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
 
     const ownedContexts = roster.getOwnedItemsForCharacter(activeCharId).sort(sortContexts);
     const visibleContexts = ownedContexts.filter(context => matchesFilter(context, activeFilter));
+    const fitting = is3D ? gearPreview(activeCharId, activeDef.name, activeState.equipment) : null;
 
     const header = document.createElement('div');
     header.style.cssText = 'display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;';
@@ -151,7 +143,8 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
     const subtitle = document.createElement('div');
     subtitle.style.cssText = 'font-size:12px;color:#8da0ba;margin-top:3px;';
     subtitle.textContent = textf('equipment.subtitle', { name: activeDef.name });
-    titleWrap.append(title, subtitle);
+    titleWrap.appendChild(title);
+    if (!fitting) titleWrap.appendChild(subtitle);
     if (actionableItemId) {
       const hint = document.createElement('div');
       hint.style.cssText = 'font-size:12px;color:#f0c36a;margin-top:6px;';
@@ -206,7 +199,8 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       label.textContent = stat.label;
       const value = document.createElement('div');
       value.style.cssText = 'font-size:13px;color:#f2f5fb;';
-      value.textContent = stat.value;
+      value.textContent = fitting ? stat.value.total : stat.value.comparison;
+      if (fitting) tile.title = stat.value.comparison;
       tile.append(label, value);
       summaryGrid.appendChild(tile);
     });
@@ -241,10 +235,27 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       if (context) {
         button.addEventListener('click', () => {
           roster.setEquipment(activeCharId, slot, null);
-          onEquipmentChanged();
+          onEquipmentChanged(activeFilter);
         });
       } else {
         button.disabled = true;
+      }
+
+      if (fitting) {
+        button.style.cssText = '';
+        if (context) {
+          button.appendChild(itemIcon(context.item.id));
+          button.title = text('equipment.action.unequipHint');
+          button.setAttribute('aria-label', text('equipment.action.unequip') + ' ' + context.item.name);
+        }
+        const label = document.createElement('span');
+        label.className = 'gear-slot-info';
+        const slotTitle = document.createElement('span');
+        slotTitle.textContent = SLOT_LABELS[slot];
+        label.append(slotTitle, context?.item.name ?? text('equipment.emptySlot'));
+        button.appendChild(label);
+        loadoutGrid.appendChild(button);
+        return;
       }
 
       const slotLabel = document.createElement('div');
@@ -318,7 +329,7 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
         state === 'available' ? 'linear-gradient(160deg,#151d2a,#111925)' :
         'linear-gradient(160deg,#121927,#101621)';
 
-      const card = document.createElement('article');
+      const card = fitting ? document.createElement('button') : document.createElement('article');
       card.dataset.itemCard = context.item.id;
       card.dataset.itemState = state;
       if (state === 'equipped') {
@@ -328,7 +339,7 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
         card.dataset.workshopActionableItem = 'true';
       }
       card.title = context.reason ?? '';
-      card.style.cssText = [
+      if (!fitting) card.style.cssText = [
         'border-radius:14px',
         `border:1px solid ${borderColor}`,
         `background:${background}`,
@@ -348,29 +359,23 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
           } else {
             roster.setEquipment(activeCharId, context.item.slot, context.item.id);
           }
-          onEquipmentChanged();
+          onEquipmentChanged(activeFilter);
         });
+      }
+
+      if (fitting && card instanceof HTMLButtonElement) {
+        const item = context.item;
+        const type = RARITY_LABELS[item.rarity] + ' · ' + SLOT_LABELS[item.slot];
+        fitting.card(card, context, type, RARITY_COLORS[item.rarity], getOwnerBadge(context));
+        grid.appendChild(card);
+        return;
       }
 
       const top = document.createElement('div');
       top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;';
 
-      const icon = document.createElement('div');
-      icon.style.cssText = [
-        'width:42px',
-        'height:42px',
-        'border-radius:12px',
-        `background:linear-gradient(160deg,${RARITY_COLORS[context.item.rarity]},#0d1420)`,
-        'display:flex',
-        'align-items:center',
-        'justify-content:center',
-        'font-size:18px',
-        'font-weight:bold',
-        'color:#fff',
-        'box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18)',
-      ].join(';');
-      icon.textContent = getItemGlyph(context.item);
-      icon.setAttribute('aria-hidden', 'true');
+      const icon = itemIcon(context.item.id);
+      icon.style.width = icon.style.height = '42px';
       top.appendChild(icon);
 
       const head = document.createElement('div');
@@ -463,7 +468,16 @@ export function createEquipmentPanel(options: EquipmentPanelOptions): HTMLElemen
       card.appendChild(footer);
       grid.appendChild(card);
     });
-    section.appendChild(grid);
+    if (fitting) {
+      section.className = 'writ-gear';
+      section.style.cssText = '';
+      loadoutGrid.style.cssText = '';
+      loadoutGrid.className = 'gear-slots';
+      summaryGrid.className = 'gear-stats';
+      fitting.hero.append(loadoutGrid, summaryGrid);
+      fitting.items.append(header,filterRow,grid);
+      section.replaceChildren(fitting.body);
+    } else section.appendChild(grid);
   }
 
   render();

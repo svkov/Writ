@@ -67,16 +67,36 @@ function arm(parent: Group, side: number, plate: string) {
   };
 }
 
-function limb(parent: Group, side: number, crossbow: boolean, tint: string) {
+function limb(parent: Group, side: number, crossbow: boolean, tint: string, style?: string | null) {
   const limb = group(parent);
   const scale = crossbow ? 0.8 : 1;
   limb.scale.setScalar(scale);
-  rod(limb, gold, [0, 0, 0], [0, side * 16, 4], 2.4);
-  rod(limb, leather, [0, side * 16, 4], [0, side * 30, -3], 2.2);
+  const ice = style === 'frost_archer';
+  const thorn = style === 'demon_hunter_bow';
+  rod(limb, ice ? '#47b0e8' : thorn ? '#94355d' : gold, [0, 0, 0], [0, side * 16, 4], 2.4);
+  rod(limb, ice ? '#beeaff' : thorn ? '#2b1835' : leather, [0, side * 16, 4], [0, side * 30, -3], 2.2);
   rod(limb, gold, [0, side * 30, -3], [0, side * 36, -10], 1.55);
   rock(limb, gold, 0, side * 15, 4, 3, 9, 4, true);
   for (const s of [-1, 1]) rock(limb, '!' + tint, s * 3, side * 15, 4, 1.5, 4, 1.5, true);
   rock(limb, gold, 0, side * 36, -10, 2, 5, 2, true).rotation.x = side * 0.22;
+  if (style) {
+    for (let i = 0; i < 3; i++) {
+      const shade = thorn || ice ? tint : crossbow ? '#f7973b' : '#72c854';
+      const fin = rock(
+        limb,
+        i === 1 ? '!' + shade : shade,
+        0,
+        side * (15 + 6 * i),
+        7 - i * 2,
+        3,
+        thorn || ice ? 12 - i * 1.6 : 8 - i,
+        3,
+        true,
+      );
+      fin.rotation.x = side * (thorn || ice ? 0.87 : 0.54);
+    }
+    rock(limb, '!' + tint, 0, side * 33, -5, 2, 6, 2, true).rotation.x = -side * 0.81;
+  }
   bake(limb);
   const string = link(parent, 0.66, ivory);
   const tip = new Vector3();
@@ -97,14 +117,21 @@ function limb(parent: Group, side: number, crossbow: boolean, tint: string) {
   };
 }
 
-export function bowRig(parent: Group, muzzle: Group, crossbow: boolean, tint: string, plate: string) {
+export function bowRig(
+  parent: Group,
+  muzzle: Group,
+  crossbow: boolean,
+  tint: string,
+  plate: string,
+  style?: string | null,
+) {
   const rig = group(parent);
   const hold = arm(rig, -1, plate);
   const pull = arm(rig, 1, plate);
   const bow = group(rig);
   const limbs = group(bow);
-  const upper = limb(limbs, 1, crossbow, tint);
-  const lower = limb(limbs, -1, crossbow, tint);
+  const upper = limb(limbs, 1, crossbow, tint, style);
+  const lower = limb(limbs, -1, crossbow, tint, style);
   if (crossbow) {
     limbs.rotation.z = Math.PI / 2;
     box(bow, leather, 0, -4.5, -12, 7, 6, 51);

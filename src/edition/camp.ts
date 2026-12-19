@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { Actor } from './actors';
+import { getEquipmentVisual } from '../core/equipment';
+import { roster } from '../core/roster';
 import { bake, box, dispose, group, lights, rock, rod, taper } from './geometry';
 import { camera, dust, fire, pine, randomSequence, shadow, spire } from './scenery';
 
@@ -135,7 +137,7 @@ export class Camp {
   private motes = dust(this.scene, 1090, 466, 102, '#ffc460');
   private stars = dust(this.scene, 2800, 600, 245, '#fff6d8');
   private actors = ['healer', 'archer', 'paladin'].map((id, i) => {
-    const actor = new Actor(id, false);
+    const actor = new Actor(id, false, getEquipmentVisual(roster.getState(id)?.equipment));
     const base = group(this.scene, (i - 1) * 191, 3, i === 1 ? 52 : -53);
     shadow(base, 82);
     actor.root.scale.setScalar([2.12, 2.52, 2.22][i]);

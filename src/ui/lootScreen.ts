@@ -1,5 +1,7 @@
 import type { EquipmentItem } from '../core/equipment';
 import { getItemStatSummary } from '../core/equipment';
+import { itemIcon, itemCaption } from './itemArt';
+import { is3D } from '../editionMode';
 import type { CharacterClass } from '../core/components';
 import { text, textf } from '../content/texts';
 
@@ -67,7 +69,11 @@ function createLootCard(item: EquipmentItem, options: {
   const name = document.createElement('div');
   name.style.cssText = `font-size:15px;font-weight:bold;color:${selected ? '#9fd0ff' : rarityColor(item.rarity)};`;
   name.textContent = item.name;
-  card.appendChild(name);
+  const heading = document.createElement('div');
+  heading.style.cssText = 'display:flex;align-items:center;gap:10px';
+  heading.append(itemIcon(item.id), name);
+  card.appendChild(heading);
+  card.title = getItemStatSummary(item).join('\n');
 
   const meta = document.createElement('div');
   meta.style.cssText = 'font-size:11px;color:#7f8daa;text-transform:uppercase;letter-spacing:.08em;';
@@ -82,7 +88,7 @@ function createLootCard(item: EquipmentItem, options: {
   fit.textContent = formatClassFit(item);
   card.appendChild(fit);
 
-  for (const line of getItemStatSummary(item)) {
+  for (const line of is3D ? [itemCaption(item)] : getItemStatSummary(item)) {
     const text = document.createElement('div');
     text.style.cssText = 'font-size:12px;color:#d4dced;line-height:1.45;';
     text.textContent = line;

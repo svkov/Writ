@@ -314,12 +314,17 @@ export class Arena {
       if (!transform) continue;
       const enemy = ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'enemy';
       let unit = this.actors.get(e.id);
+      const kit = ecs.getComponent<EquipmentVisualComponent>(e, 'equipmentVisual');
+      if (unit && prep && unit.actor.equipment !== kit) {
+        dispose(unit.base);
+        unit = undefined;
+      }
       if (!unit) {
         unit = fighter(
           this.scene,
           ecs.getComponent<CharIdComponent>(e, 'charId')?.charId ?? 'default',
           enemy,
-          ecs.getComponent<EquipmentVisualComponent>(e, 'equipmentVisual'),
+          kit,
         );
         this.actors.set(e.id, unit);
       }

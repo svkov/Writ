@@ -1,4 +1,6 @@
 import { is3D } from '../editionMode';
+import { getEquipmentVisual } from '../core/equipment';
+import { roster } from '../core/roster';
 import { Application } from 'pixi.js';
 import { CharacterRenderer, resolveProceduralRendererKind } from '../render/characterRenderer';
 import { EntityStatusLayer } from '../render/statusVisuals';
@@ -34,7 +36,8 @@ export function createCharacterPreview(options: CharacterPreviewOptions): HTMLEl
   ].join(';');
 
   if (is3D) {
-    void import('../edition/portraits').then(({ portrait }) => portrait(root, options, width, height));
+    const kit = options.equipmentVisual ?? getEquipmentVisual(roster.getState(options.charId)?.equipment);
+    void import('../edition/portraits').then(({ portrait }) => portrait(root, { ...options, equipmentVisual: kit }, width, height));
     return root;
   }
   const app = new Application();

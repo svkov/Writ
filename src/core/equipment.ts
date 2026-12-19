@@ -1,4 +1,4 @@
-import { CharacterClass, StatusEffect } from './components';
+import type { CharacterClass, EquipmentVisualComponent, StatusEffect } from './components';
 import { text, textList } from '../content/texts';
 
 export type EquipmentSlot = 'weapon' | 'armor' | 'relic';
@@ -237,6 +237,15 @@ export function createEmptyLoadout(): EquipmentLoadout {
 export function getEquipmentItem(itemId: string | null | undefined): EquipmentItem | null {
   if (!itemId) return null;
   return EQUIPMENT_BY_ID.get(itemId) ?? null;
+}
+
+export function getEquipmentVisual(loadout?: EquipmentLoadout): EquipmentVisualComponent | undefined {
+  if (!loadout || !(loadout.armor || loadout.weapon || loadout.relic)) return;
+  return {
+    loadout: { ...loadout },
+    weaponStyle: getEquipmentItem(loadout.weapon)?.weaponVisual,
+    armorWeight: getEquipmentItem(loadout.armor)?.armorWeight,
+  };
 }
 
 export function getEquipmentItems(itemIds: Array<string | null | undefined>): EquipmentItem[] {

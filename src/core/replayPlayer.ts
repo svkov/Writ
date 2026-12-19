@@ -1,4 +1,5 @@
 import type { ReplayData, ReplayEvent } from './replayRecorder';
+import type { EquipmentVisualComponent } from './components';
 import { getSkillDisplayName } from './scriptEngine';
 import { text } from '../content/texts';
 
@@ -11,6 +12,7 @@ interface ReplayParticipantState {
   alive: boolean;
   spawned: boolean;
   charId?: string;
+  equipmentVisual?: EquipmentVisualComponent;
 }
 
 interface ReplayTimelineMark {
@@ -58,6 +60,7 @@ export function buildReplayState(replay: ReplayData, timeMs: number): ReplayStat
     alive: (participant.spawnTimeMs ?? 0) <= clampedTime,
     spawned: (participant.spawnTimeMs ?? 0) <= clampedTime,
     charId: participant.charId,
+    equipmentVisual: participant.equipmentVisual,
   }));
   const byId = new Map(participants.map(participant => [participant.entityId, participant]));
   const activeRuleByCharId: Record<string, string> = {};

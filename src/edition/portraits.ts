@@ -101,7 +101,7 @@ type Frame = ReturnType<typeof buildReplayState>;
 function replayActor(scene: Scene, unit: Frame['participants'][number]) {
   const enemy = unit.side === 'enemy';
   const base = group(scene);
-  const actor = new Actor(unit.charId ?? (enemy ? 'thug' : 'archer'), enemy);
+  const actor = new Actor(unit.charId ?? (enemy ? 'thug' : 'archer'), enemy, unit.equipmentVisual);
   base.add(actor.root);
   actor.root.rotation.y = enemy ? -0.8 : 0.8;
   shadow(base, 32);

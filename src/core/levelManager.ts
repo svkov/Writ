@@ -15,7 +15,7 @@ import { combatStats } from './combatStats';
 import type { EntityBattleStats, LevelObjective } from './combatStats';
 import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
-import { rollLootItems } from './equipment';
+import { getEquipmentVisual, rollLootItems } from './equipment';
 import { worldMap, type WorldNode } from './worldMap';
 import { endlessModeManager, EndlessArchetypeId } from './endlessModeManager';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
@@ -866,6 +866,7 @@ class LevelManager {
         side: faction,
         maxHp: health.max,
         charId: ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId,
+        equipmentVisual: ecs.getComponent<EquipmentVisualComponent>(entity, 'equipmentVisual'),
       }];
     });
   }
@@ -1278,8 +1279,7 @@ class LevelManager {
       attackCooldown: charState.cd,
     };
     const skillCooldownDelta = equippedItems.reduce((total, item) => total + (item.skillCooldownDelta ?? 0), 0);
-    const weaponStyle = equippedItems.find(item => item.slot === 'weapon')?.weaponVisual;
-    const armorWeight = equippedItems.find(item => item.slot === 'armor')?.armorWeight;
+    const equipmentVisual = getEquipmentVisual(charState.equipment);
     const entity = ecs.createEntity();
     ecs.addComponent<TransformComponent>(entity, 'transform', {
       x, y, width: 100, height: 100, color: charDef?.color ?? 0x3498db
@@ -1302,8 +1302,8 @@ class LevelManager {
         attackType: charDef.attackType,
       });
     }
-    if (weaponStyle || armorWeight) {
-      ecs.addComponent<EquipmentVisualComponent>(entity, 'equipmentVisual', { weaponStyle, armorWeight });
+    if (equipmentVisual) {
+      ecs.addComponent<EquipmentVisualComponent>(entity, 'equipmentVisual', equipmentVisual);
     }
 
     if (charState.id === 'archer') {

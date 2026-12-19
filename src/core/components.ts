@@ -1,3 +1,5 @@
+import type { EquipmentLoadout } from './equipment';
+
 // Базовые компоненты для ECS
 
 export interface TransformComponent {
@@ -149,6 +151,7 @@ export interface BossPhaseComponent {
 }
 
 export interface EquipmentVisualComponent {
+  loadout?: Readonly<EquipmentLoadout>;
   weaponStyle?: 'bow' | 'crossbow' | 'wand' | 'staff' | 'blade' | 'shield_blade';
   armorWeight?: 'light' | 'medium' | 'heavy';
 }

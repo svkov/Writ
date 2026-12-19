@@ -1,5 +1,6 @@
 import { Group, MathUtils, Quaternion, Vector3 } from 'three';
 import { arrow, bowRig } from './bow';
+import { armourColours, armourDetail, frostCrown, pauldrons, relicClasp } from './kit';
 import type { EquipmentVisualComponent } from '../core/components';
 import { bake, box, glow, group, rock, rod, taper } from './geometry';
 
@@ -31,6 +32,11 @@ const costumes: Record<string, Costume> = {
   chapter2_boss: ['sword', '#93246e', '#473a63', '#ef87ff'],
   cave_minion: ['axe', '#94546b', '#553959', '#ffb988'],
   bone_guard_minion: ['sword', '#605163', '#d1bc9e', '#eb6149'],
+  frost_archer: ['bow', '#417fc7', '#192d63', '#82eeff'],
+  frost_reaver: ['axe', '#8e396d', '#503067', '#ff4a96'],
+  frost_oracle: ['staff', '#349d94', '#2d4463', '#5effb4'],
+  frost_warden: ['sword', '#2153af', '#89cbea', '#a8ffff'],
+  frost_queen: ['staff', '#783dbb', '#4b4c97', '#ed95ff'],
 };
 
 function hood(head: Group, cloth: string, trim: string) {
@@ -79,10 +85,25 @@ function horns(head: Group) {
   }
 }
 
-function staff(hand: Group, jewel: string, short: boolean) {
+function staff(hand: Group, jewel: string, short: boolean, ice: boolean) {
   const shaft = group(hand, -1, 0, 0);
   shaft.rotation.z = 0.085;
-  if (short) shaft.scale.setScalar(0.72);
+  if (short) {
+    shaft.scale.set(0.92, 0.68, 0.92);
+    for (let i = 0; i < 8; i++) {
+      const ray = group(shaft, 0, 53, 0);
+      ray.rotation.z = (Math.PI * i) / 4;
+      rock(ray, i % 2 ? '#35c4ba' : bright, 0, 13, 0, 3.8, i % 2 ? 7 : 12, 3, true);
+    }
+    rock(shaft, '#2eb29c', 0, 53, 0, 9, 13, 9, true);
+    rock(shaft, '!#edffcf', 0, 53, 6, 6, 10, 5, true);
+  }
+  if (ice) {
+    for (const s of [-1, 1]) {
+      rock(shaft, '#a4edff', s * 12, 49, 0, 4, 19, 4, true).rotation.z = -s * 0.32;
+    }
+    rock(shaft, jewel, 0, 57, 0, 8, 17, 7, true);
+  }
   rod(shaft, leather, [0, -35, 0], [0, 40, 0], 2);
   for (const y of [-33, -9, 9, 30, 36]) taper(shaft, gold, 0, y, 0, 3, 3, 3);
   for (const s of [-1, 1]) {
@@ -118,14 +139,25 @@ function sword(hand: Group, axe: boolean, jewel: string) {
   return axe ? group(grip, 18, 29, 0) : group(grip, 0, 58, 0);
 }
 
-function shield(hand: Group, cloth: string, jewel: string) {
+function shield(hand: Group, cloth: string, jewel: string, sun: boolean, ice: boolean) {
   const face = group(hand, 7, 0, 9);
   face.rotation.y = -0.23;
-  for (const [i, c] of [gold, cloth].entries()) {
+  for (const [i, c] of [ice ? '#acfcff' : gold, sun ? '#7b2819' : cloth].entries()) {
     const radius = 18 - i * 2.7;
     const disk = taper(face, c, 0, 0, i * 2.3, radius, radius, 3, 8);
     disk.rotation.x = Math.PI / 2;
     disk.scale.z *= 1.23;
+  }
+  if (sun || ice) {
+    face.scale.setScalar(1.24);
+    for (let i = 0; i < 8; i++) {
+      const ray = group(face, 0, 0, 6);
+      ray.rotation.z = (i * Math.PI) / 4;
+      rock(ray, ice ? '#6fe9ff' : i % 2 ? gold : bright, 0, 11, 0, 3.8, ice ? 12 : 7, 3, true);
+    }
+    rock(face, ice ? '#3779de' : '#f76616', 0, 0, 9, 9, 10, 4);
+    rock(face, ice ? '!#98faff' : '!#ffda5f', 0, 0, 12, 6, 8, 3, true);
+    return;
   }
   rock(face, gold, 0, 0, 5, 12, 4, 2, true);
   rock(face, bright, 0, 0, 5, 5, 16, 2, true);
@@ -150,14 +182,31 @@ export class Actor {
   readonly tint: string;
   private readonly phase: number;
 
-  constructor(id: string, enemy: boolean, equipment?: EquipmentVisualComponent) {
-    const [weapon, cloth, plate, jewel] = costumes[id] ?? costumes[enemy ? 'thug' : 'archer'];
+  constructor(
+    id: string,
+    enemy: boolean,
+    readonly equipment?: EquipmentVisualComponent,
+  ) {
+    const [weapon, baseCloth, basePlate, eyes] = costumes[id] ?? costumes[enemy ? 'thug' : 'archer'];
+    const kit = equipment?.loadout;
+    const { cloth, plate, trim: edging } = armourColours(kit?.armor, baseCloth, basePlate);
+    const jewel =
+      kit?.weapon === 'demon_hunter_bow'
+        ? '#ff548c'
+        : kit?.weapon === 'hunter_bow'
+          ? '#a4ff64'
+          : kit?.weapon === 'pathfinder_bow'
+            ? '#ffcb5b'
+            : kit?.weapon === 'restoration_wand'
+              ? '#63ffcb'
+              : eyes;
+    const ice = id.startsWith('frost_');
     this.phase = (id.charCodeAt(0) || 0) + id.length;
     this.weapon = weapon;
     this.tint = jewel;
     const knight = weapon === 'sword';
     const robed = weapon === 'staff' || weapon === 'vial';
-    const trim = enemy ? '#b37650' : gold;
+    const trim = edging ?? (ice ? '#b9efff' : enemy ? '#b37650' : gold);
     const heavy = knight || equipment?.armorWeight === 'heavy' || equipment?.armorWeight === 'medium';
     const { head, body, torso, mantle } = this;
 
@@ -185,8 +234,11 @@ export class Actor {
     rock(torso, trim, 0, 51, 20, 6, 8, 3, true);
     rock(torso, '!' + jewel, 0, 51, 23, 3, 4, 1, true);
 
+    if (kit?.armor) armourDetail(torso, mantle, kit.armor);
     if (knight) helmet(head, plate, id === 'paladin');
     else hood(head, cloth, trim);
+    if (kit?.relic) relicClasp(head, torso, kit.relic);
+    if (ice) frostCrown(head, id);
     if (['kaios', 'chapter2_boss', 'swamp_shaman', 'armor_breaker', 'warlock'].includes(id)) horns(head);
     if (id === 'thug') {
       rock(head, cloth, 0, -12, 13, 16, 7, 8).rotation.z = 0.1;
@@ -218,7 +270,7 @@ export class Actor {
       }
     }
     for (const s of [-1, 1]) {
-      const eye = rock(head, '!' + jewel, s * 7, -0.5, 19, 2.1, 3.5, 1.6);
+      const eye = rock(head, '!' + eyes, s * 7, -0.5, 19, 2.1, 3.5, 1.6);
       eye.rotation.z = -s * 0.2;
       if (id === 'zara') taper(head, gold, s * 7, 0, 19, 6, 6, 1, 10).rotation.x = Math.PI / 2;
     }
@@ -231,7 +283,7 @@ export class Actor {
         const feather = group(quiver, 4 * i, 15, 0);
         feather.rotation.z = i * 0.13;
         rod(feather, bright, [0, 0, 0], [0, 23, 0], 0.7);
-        rock(feather, '#ef7636', 0, 20, 0, 2.7, 7, 1, true);
+        rock(feather, ice || kit?.weapon ? jewel : '#ef7636', 0, 20, 0, 2.7, 7, 1, true);
       }
     }
 
@@ -241,11 +293,17 @@ export class Actor {
       if (weapon !== 'bow') rod(arm, plate, [0, 0, 0], [sign * 8, -13, 10], 6);
       rock(arm, trim, sign * 3, -1, 0, heavy ? 13 : 9, 8, 11);
       rock(arm, heavy ? plate : cloth, sign * 3, 2, 0, heavy ? 13 : 9, 8, 11);
+      if (kit?.armor) pauldrons(arm, sign, kit.armor);
+      if (id === 'frost_reaver') {
+        rock(arm, '#fa91bb', sign * 8, 9, 0, 4, 11, 3, true).rotation.z = -sign * 0.6;
+        rock(arm, '!#fe3c7b', sign * 5, 1, 11, 4, 5, 3, true);
+      }
       if (weapon === 'bow') continue;
       rock(hand, ink, 0, 0, 0, 6, 6, 6);
       if (sign === -1) {
-        if (knight) shield(hand, cloth, jewel);
-        if (weapon === 'staff') staff(hand, jewel, equipment?.weaponStyle === 'wand').add(this.muzzle);
+        const sun = equipment?.weaponStyle === 'shield_blade';
+        if (knight || sun) shield(hand, cloth, jewel, sun, ice);
+        if (weapon === 'staff') staff(hand, jewel, equipment?.weaponStyle === 'wand', ice).add(this.muzzle);
       } else {
         if (weapon === 'axe' || knight) sword(hand, !knight, jewel).add(this.muzzle);
         if (weapon === 'vial') {
@@ -259,7 +317,14 @@ export class Actor {
     for (const part of [this.grip, this.offhand, this.left, this.right, head, mantle, torso, body])
       bake(part);
     if (weapon === 'bow') {
-      this.bow = bowRig(body, this.muzzle, equipment?.weaponStyle === 'crossbow', jewel, plate);
+      this.bow = bowRig(
+        body,
+        this.muzzle,
+        equipment?.weaponStyle === 'crossbow',
+        jewel,
+        plate,
+        ice ? id : kit?.weapon,
+      );
       this.animate(0, null, 0, false);
     }
   }

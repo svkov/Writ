@@ -1,5 +1,6 @@
 import { cloneCharacterScript, normalizeCharacterScript } from './scriptEngine';
 import type { CharacterScript, CharacterScriptInput } from './scriptEngine';
+import type { EquipmentVisualComponent } from './components';
 
 export type ReplayEvent =
   | { t: number; type: 'attack'; from: string; to: string; dmg: number }
@@ -21,6 +22,7 @@ export interface ReplayParticipant {
   side: 'player' | 'enemy';
   maxHp: number;
   charId?: string;
+  equipmentVisual?: EquipmentVisualComponent;
   spawnTimeMs?: number;
 }
 
