@@ -40,6 +40,7 @@ type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'script' | 'recru
 type VisibleWorkshopSection = Exclude<WorkshopSection, 'recruits'>;
 
 export interface WorkshopScreenOptions {
+  onArrival?: (charId: string) => Promise<void>;
   quickEditor?: QuickEditorFactory;
   closeLabel?: string;
   initialCharId?: string;
@@ -590,6 +591,14 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
         <div style="font-size:13px;color:#8fa4bf;margin-top:4px;">${textf('workshop.heroSubtitle', { classLabel: CLASS_LABELS[def.characterClass], level: state.level, passiveName: def.passiveName })}</div>
       `;
       info.appendChild(heading);
+      if (options.onArrival && charId !== 'archer') {
+        const memory = document.createElement('button');
+        memory.dataset.heroMemory = charId;
+        memory.textContent = text('workshop.hero.memory');
+        memory.style.cssText = 'align-self:flex-start;border:1px solid #dabb7755;border-radius:20px;padding:6px 12px;color:#ffdd9c;background:#142639;font:inherit;font-weight:700;font-size:12px;';
+        memory.onclick = () => { void options.onArrival?.(charId); };
+        info.appendChild(memory);
+      }
 
       const statsGrid = document.createElement('div');
       statsGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;';
@@ -764,6 +773,7 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
         ].join(';');
         hireBtn.addEventListener('click', () => {
           if (!roster.recruit(recruit.id)) return;
+          void options.onArrival?.(recruit.id);
           selectedCharId = recruit.id;
           activeSection = 'characters';
           recruitPanelOpen = false;

@@ -7,7 +7,7 @@ import { camera, dust, fire, pine, randomSequence, shadow, spire } from './scene
 
 const angle = 0.25;
 
-function valley(parent: T.Scene) {
+export function valley(parent: T.Scene) {
   const rng = randomSequence(4812);
   const range = group(parent);
   // Distant ridges have their own aerial perspective, independent of the camp lights.
@@ -58,7 +58,7 @@ function valley(parent: T.Scene) {
   return range;
 }
 
-function plateau(parent: T.Scene) {
+export function plateau(parent: T.Scene) {
   const floor = group(parent);
   const rand = randomSequence(1227);
   for (let i = 0; i < 38; i++) {

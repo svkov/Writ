@@ -1,0 +1,43 @@
+dialog.writ-arrival {
+  --dawn: #e48658;
+  position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;
+  max-width:none;max-height:none;overflow:hidden;padding:0;border:0;margin:0;
+  color:#fff5da;background:radial-gradient(ellipse at 50% 35%,#ffd487,var(--dawn) 36%,#753f54 55%,#1a2341 80%);
+  font-family:var(--hud-face);
+}
+.writ-arrival[data-arrival=grim] {--dawn:#5a71a1}
+.writ-arrival[data-arrival=paladin] {--dawn:#835575}
+.writ-arrival::backdrop {background:#080e1a}
+.writ-arrival .writ-view {
+  position:absolute;inset:0;width:100%;height:100%;
+  background:none!important;animation:none;
+}
+.writ-arrival::after {
+  content:"";inset:0;position:absolute;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,#040916f5 4%,transparent 24%,transparent 55%,#070d1dba 73%,#040916 94%),
+    radial-gradient(ellipse at center,transparent 46%,#13142699 96%);
+  box-shadow:inset 0 2px #e3b27677,inset 0 -2px #e3b27677;
+}
+.writ-arrival header,.writ-arrival section {position:absolute;z-index:2;left:0;right:0;text-align:center;padding:0 6vw}
+.writ-arrival header {top:5%;color:#fbdb99;font:800 clamp(10px,1vw,15px) var(--hud-face);letter-spacing:.24em;text-transform:uppercase}
+.writ-arrival button,.writ-arrival header span {text-shadow:0 1px 5px #000}
+.writ-arrival button {
+  position:absolute;right:4vw;top:-7px;cursor:pointer;background:#0e1c3080;
+  border:1px solid #edcd8777;border-radius:20px;color:#ffe9bb;
+  font:700 13px var(--hud-face);padding:7px 16px;
+}
+.writ-arrival button:hover {background:#524839;border-color:#ffe7b0}
+.writ-arrival button:focus-visible{outline:2px solid #fee6a7}
+.writ-arrival section {bottom:6%;text-shadow:0 1px 7px #020613}
+.writ-arrival strong {font:700 clamp(20px,2.1vw,34px)/1.3 var(--hud-title);color:#ffdc91}
+.writ-arrival p {max-width:760px;margin:6px auto 0;font:500 clamp(17px,1.8vw,25px)/1.38 var(--hud-title);text-wrap:balance}
+.writ-arrival i{position:absolute;bottom:0;background:#f1c781;height:3px;left:0;right:0;transform-origin:left;z-index:3}
+@media (max-width:660px) {
+  .writ-arrival header{text-align:left;letter-spacing:.1em;top:6%}
+  .writ-arrival button{font-size:11px;padding:7px 10px}
+  .writ-arrival section{bottom:9%}
+}
+@media (max-height:500px){
+  .writ-arrival section{bottom:4%}
+  .writ-arrival p{font-size:15px;line-height:1.2}
+}

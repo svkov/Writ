@@ -766,6 +766,7 @@ interface LevelManagerCallbacks {
   onSetBackground?: (biome: BiomeId, seed: number) => void;
   onShowTooltip?: (id: string, message: string) => void;
   onShowPostBattle?: (args: {
+    arrivals?: string[];
     viewModel: RewardSummaryViewModel;
     onPrimary?: (result: { lootChoice: string | null }) => Promise<void>;
     onReplay?: () => Promise<void>;
@@ -1385,6 +1386,7 @@ class LevelManager {
       } : undefined,
     });
     const pickedItem = (await this.callbacks?.onShowPostBattle?.({
+      arrivals: rewardResult.unlockedChars.map(hero => hero.id),
       viewModel: rewardViewModel,
       onPrimary: hasWorkshopActions
         ? async ({ lootChoice }) => {

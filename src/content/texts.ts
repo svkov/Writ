@@ -665,6 +665,7 @@ export const TEXTS = {
   'result.nextStep.defeat': 'Открой повтор и посмотри, кто первым остался без защиты.',
   'level.summary.manualOverrideUsed': 'Победа засчитана. Для первой победы по скрипту пройди бой без ручных приказов.',
 
+  'workshop.hero.memory': 'Как мы встретились',
   'workshop.section.characters': 'Герой',
   'workshop.section.skills': 'Умения',
   'workshop.section.equipment': 'Экипировка',

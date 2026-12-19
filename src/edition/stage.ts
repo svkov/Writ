@@ -5,6 +5,7 @@ import type { UIScreenId } from '../ui/uiManager';
 import { navigation, confirmBattle, acceptsBattleKeys } from './navigation';
 import { Arena } from './arena';
 import { Camp } from './camp';
+import { playArrival } from './arrival';
 import { feedbackIcon, showMenu } from './title';
 import { showAtlas } from './atlas';
 import { createBattleHud } from './battleHud';
@@ -30,11 +31,12 @@ export function createStage() {
   const hud = createBattleHud();
   let camp: Camp | undefined;
   let frame = 0;
+  let telling = false;
   let current: UIScreenId = 'boot';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   function drawCamp(ms: number) {
     if (!camp) return;
-    camp.draw(renderer, reduced.matches ? 0 : ms * 0.001);
+    if (!telling) camp.draw(renderer, reduced.matches ? 0 : ms * 0.001);
     frame = requestAnimationFrame(drawCamp);
   }
   function setScreen(screen: UIScreenId) {
@@ -64,6 +66,15 @@ export function createStage() {
   return {
     arena,
     hud,
+    async arrival(id: string) {
+      if (telling) return;
+      telling = true;
+      try {
+        await playArrival(renderer, id, reduced.matches);
+      } finally {
+        telling = false;
+      }
+    },
     playResult: (won: boolean) => sound.result(won),
     setScreen,
     planPanel,

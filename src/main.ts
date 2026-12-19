@@ -388,6 +388,7 @@ async function init() {
       openWorkshop: async (workshopOptions) => {
         uiManager.setScreen('workshop', node.levelId);
         await showWorkshopScreen({
+          onArrival: edition?.arrival,
           quickEditor: edition?.quickEditor,
           closeLabel: text('workshop.close.arena'),
           initialSection: workshopOptions?.initialSection,
@@ -441,7 +442,7 @@ async function init() {
     if (edition && selection === 'title') return goToTitle();
     if (selection === 'workshop') {
       uiManager.setScreen('workshop', null);
-      await showWorkshopScreen({ quickEditor: edition?.quickEditor });
+      await showWorkshopScreen({ onArrival: edition?.arrival, quickEditor: edition?.quickEditor });
       await goToWorldMap();
       return;
     }
@@ -469,8 +470,9 @@ async function init() {
   levelManager.init({
     onSetBackground: (biome, seed) => renderSystem.setBackground(biome, seed),
     onShowTooltip: (id, message) => tooltipSystem.show(id, message),
-    onShowPostBattle: (args) => {
+    onShowPostBattle: async (args) => {
       edition?.playResult(args.viewModel.outcome === 'victory');
+      if (edition) for (const id of args.arrivals ?? []) await edition.arrival(id);
       return showPostBattleOverlay(args);
     },
     onShowReplay: (replay) => showReplayScreen(replay),
@@ -626,6 +628,7 @@ async function init() {
     onOpenWorkshop: async (workshopOptions) => {
       uiManager.setScreen('workshop', levelManager.currentLevel);
       await showWorkshopScreen({
+        onArrival: edition?.arrival,
         quickEditor: edition?.quickEditor,
         closeLabel: text('workshop.close.nextBattle'),
         initialSection: workshopOptions?.initialSection,

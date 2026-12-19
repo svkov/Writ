@@ -51,6 +51,9 @@ test('3D · separate profile, campaign and first order', async ({ page }) => {
   await expect(page.locator('[data-confirm-first-order]')).toBeVisible();
   await page.locator('[data-confirm-first-order]').click();
   await page.locator('[data-speed="8"]').first().click();
+  await expect(page.locator('[data-arrival=healer]')).toBeVisible({ timeout: 35000 });
+  await expect(page.locator('[data-arrival=healer] strong')).toHaveText('Фрея', { timeout: 15000 });
+  await capture(page, 'met-healer');
   await expect(page.locator('#result-overlay')).toBeVisible({ timeout: 35000 });
   await capture(page, 'result');
   await page.locator('#result-replay-btn').click();
@@ -508,5 +511,41 @@ test('3D · свободное поле, переключение отряда �
   await expect(page.locator('[data-select-fighter]')).toHaveCount(6);
   await expect(page.locator('.battle-self strong')).toHaveText('Лира');
   await expect(page.locator('#skill-bar')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('3D · знакомство при найме и повтор встречи в мастерской', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.addInitScript(({keys,save})=>{
+    localStorage.setItem('writ3d:' + keys.roster, JSON.stringify({
+      ...save, essence:300, firstOrderConfirmed:true,
+      states: save.states.map(hero => ({...hero,unlocked:['archer','healer','paladin'].includes(hero.id)}))
+    }));
+    localStorage.setItem('writ3d:' + keys.worldMap,JSON.stringify({nodes:{s1:'completed',s2:'available'}}));
+  },{keys:e2eStorageKeys,save:unlockedProfileSave});
+  const errors = await open(page);
+  await page.locator('[data-title-action=continue]').click();
+  await page.locator('[data-world-map-action=workshop]').click();
+  for (const id of ['healer','paladin','zara','kaios','grim']) {
+    if (['healer','paladin'].includes(id)) {
+      await page.locator('[data-workshop-roster="'+id+'"]').click();
+      await page.locator('[data-hero-memory="'+id+'"]').click();
+    } else {
+      await page.locator('[data-workshop-add-recruit]').click();
+      await page.locator('[data-recruit-hire="'+id+'"]').click();
+    }
+    const scene=page.locator('dialog[data-arrival="'+id+'"]');
+    await expect(scene).toBeVisible();
+    await expect(scene.locator('.writ-view')).toHaveCount(1);
+    if(id==='paladin') await capture(page,'bars');
+    await expect(scene).toHaveAttribute('data-spoken','true',{timeout:15000});
+    await capture(page,'arrival-'+id);
+    if(id==='grim') await page.keyboard.press('Escape');
+    else await scene.locator('button').click();
+    await expect(scene).toHaveCount(0);
+    await expect(page.locator('[data-workshop-roster="'+id+'"]')).toBeVisible();
+    await expect(page.locator('body > .writ-view')).toHaveCount(1);
+  }
+  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem('writ3d:'+k)!).essence,e2eStorageKeys.roster)).toBe(30);
   expect(errors).toEqual([]);
 });
