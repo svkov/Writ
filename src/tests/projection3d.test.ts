@@ -15,3 +15,11 @@ it.each([
   expect((screenX - left) / scale).toBeCloseTo(668);
   expect((screenY - top) / scale).toBeCloseTo(floor);
 });
+
+it('clears the party column on tall screens without shifting an already centered field', () => {
+  const portrait = framing(768, 854, 64, 650, 101);
+  expect(portrait.left).toBeGreaterThan(101);
+  expect(portrait.left + portrait.scale * 750).toBeLessThan(768);
+  expect(portrait.top + portrait.scale * 650).toBeLessThan(918);
+  expect(framing(1440, 670, 64, 540, 101)).toEqual(framing(1440, 670, 64, 540));
+});

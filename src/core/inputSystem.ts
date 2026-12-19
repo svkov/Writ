@@ -1,7 +1,7 @@
 import { presentedTransform } from '../core/presentationTransform';
 // Система ввода: обработка клавиатуры и кликов по сущностям
 
-import { ecs } from '../core/ecs';
+import { ecs, type Entity } from '../core/ecs';
 import { TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent, SkillComponent } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 
@@ -49,6 +49,22 @@ export function getCanvasPoint(event: MouseEvent, canvas: HTMLCanvasElement) {
   };
 }
 
+export function nearestAtPoint(entities: Entity[], x: number, y: number) {
+  let nearest: Entity | undefined;
+  let distance = Infinity;
+  for (const entity of entities) {
+    if (!ecs.getComponent<FactionComponent>(entity, 'faction')) continue;
+    const rect = presentedTransform(entity);
+    if (!rect || x < rect.x || y < rect.y || x > rect.x + rect.width || y > rect.y + rect.height) continue;
+    const d = (x - rect.x - rect.width / 2) ** 2 + (y - rect.y - rect.height / 2) ** 2;
+    if (d < distance) {
+      nearest = entity;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
 class InputSystem {
   private playerEntityId: string | null = null;
   private selectedEntityId: string | null = null;
@@ -56,6 +72,7 @@ class InputSystem {
   private listenersAttached: boolean = false;
   private manualActionsEnabled = true;
   private battleMode = false;
+  public onMove: ((entityId: string, x: number, y: number) => boolean) | null = null;
   public onAllySelected: ((entityId: string) => void) | null = null;
   public onSpeedControl: ((action: 'pause' | 'slowdown' | 'speedup') => void) | null = null;
   public onManualActionExecuted: (() => void) | null = null;
@@ -91,7 +108,7 @@ class InputSystem {
 
     window.addEventListener('keydown', (e) => {
       if (acceptsKeys && (e.defaultPrevented || isTextEntryTarget(e.target) || !acceptsKeys())) return;
-      const heroIndex = getHeroSelectHotkeyIndex(e.code);
+      const heroIndex = this.onMove && e.code === 'Digit6' ? 5 : getHeroSelectHotkeyIndex(e.code);
       if (heroIndex !== null) {
         if (!this.battleMode || !this.manualActionsEnabled || e.ctrlKey || e.metaKey || isTextEntryTarget(e.target)) return;
         e.preventDefault();
@@ -109,7 +126,6 @@ class InputSystem {
 
       if (e.code === TARGET_CYCLE_HOTKEY) {
         e.preventDefault();
-        battleSystem.recordManualInput();
         this.cycleTarget();
       } else if (e.code === BASIC_ATTACK_HOTKEY) {
         // Пропускаем если диалог открыт (Space там перелистывает реплики)
@@ -128,6 +144,7 @@ class InputSystem {
     });
 
     canvas.addEventListener('click', (e) => {
+      if (this.battleMode && acceptsKeys && !acceptsKeys()) return;
       const { x, y } = getCanvasPoint(e, canvas);
       this.handleClickAt(x, y);
     });
@@ -163,7 +180,8 @@ class InputSystem {
     }
   }
 
-  private cycleTarget() {
+  cycleTarget() {
+    battleSystem.recordManualInput();
     const entityId = this.selectedEntityId ?? this.playerEntityId;
     if (!entityId) return;
 
@@ -190,56 +208,26 @@ class InputSystem {
   }
 
   private handleClickAt(x: number, y: number) {
-    const entities = ecs.getEntities();
-
-    // Союзники: клик выбирает персонажа (переключает UI), не меняет цель
-    for (const entity of entities) {
-      const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
-      if (faction?.side !== 'player') continue;
-
-      const transform = presentedTransform(entity);
-      if (!transform) continue;
-
-      if (
-        x >= transform.x &&
-        x <= transform.x + transform.width &&
-        y >= transform.y &&
-        y <= transform.y + transform.height
-      ) {
+    const partyId = this.selectedEntityId ?? this.playerEntityId;
+    const hit = nearestAtPoint(ecs.getEntities(), x, y);
+    if (!hit) {
+      if (this.battleMode && this.manualActionsEnabled && partyId && this.onMove?.(partyId, x, y)) {
         battleSystem.recordManualInput();
-        this.onAllySelected?.(entity.id);
-        return;
       }
+      return;
     }
-
-    // Враги: клик устанавливает их как цель выбранного героя
-    const entityId = this.selectedEntityId ?? this.playerEntityId;
-    if (!entityId) return;
-    const player = ecs.getEntity(entityId);
-    if (!player) return;
-
-    const targetComp = ecs.getComponent<TargetComponent>(player, 'target');
-    if (!targetComp) return;
-
-    for (const entity of entities) {
-      const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
-      if (faction?.side !== 'enemy') continue;
-
-      const transform = presentedTransform(entity);
-      if (!transform) continue;
-
-      if (
-        x >= transform.x &&
-        x <= transform.x + transform.width &&
-        y >= transform.y &&
-        y <= transform.y + transform.height
-      ) {
-        battleSystem.recordManualInput();
-        targetComp.targetId = entity.id;
-        const targetName = ecs.getComponent<NameComponent>(entity, 'name')?.name;
-        console.log(`🎯 Цель → [${targetName || entity.id}] (клик)`);
-        return;
-      }
+    const side = ecs.getComponent<FactionComponent>(hit, 'faction')?.side;
+    if (side === 'player') {
+      if (!this.battleMode || !this.onMove) battleSystem.recordManualInput();
+      this.onAllySelected?.(hit.id);
+      return;
+    }
+    const player = partyId && ecs.getEntity(partyId);
+    if (!player || side !== 'enemy') return;
+    const target = ecs.getComponent<TargetComponent>(player, 'target');
+    if (target) {
+      battleSystem.recordManualInput();
+      target.targetId = hit.id;
     }
   }
 

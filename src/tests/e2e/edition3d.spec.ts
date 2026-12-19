@@ -327,7 +327,6 @@ test('3D · Лира выпускает стрелу с тетивы, остал
     page.evaluate(
       async ({ seconds, attack }) => {
         type Unit = {
-          home: import('three').Vector3;
           base: import('three').Group;
           opponent?: Unit;
           enemy: boolean;
@@ -363,7 +362,13 @@ test('3D · Лира выпускает стрелу с тетивы, остал
             const entity = ecs.getEntity(id);
             if (entity?.components.get('faction').side !== 'player') continue;
             entity.components.get('cooldown').current = 0;
-            entity.components.get('target').targetId = enemies[n++ % enemies.length];
+            const unit = arena.actors.get(id)!;
+            const distance = (enemy: string) => unit.base.position.distanceTo(arena.actors.get(enemy)!.base.position);
+            const selected = enemies[n++ % enemies.length];
+            // Enemies may already have reached the formation while the browser opened the HUD.
+            entity.components.get('target').targetId = ['axe', 'sword'].includes(unit.actor.weapon)
+              ? [...enemies].sort((a, b) => distance(b) - distance(a))[0]
+              : selected;
             battleSystem.triggerBasicAttack(id);
           }
         }
@@ -374,7 +379,7 @@ test('3D · Лира выпускает стрелу с тетивы, остал
         const flights = arena.fx.filter((item) => item.finish);
         const tips = units.map(({ actor }) => actor.muzzle.getWorldPosition(actor.muzzle.position.clone()));
         return {
-          moved: melee.map((u) => u.home.distanceTo(u.base.position)),
+          feet: melee.map(({ base }) => ({ x: base.position.x, z: base.position.z })),
           reach: melee.map((u) => u.opponent?.base.position.distanceTo(u.base.position) ?? Infinity),
           visible: archer.actor.muzzle.children[0].visible,
           origins: flights.map((f) => Math.min(...tips.map((tip) => tip.distanceTo(f.root.position)))),
@@ -386,7 +391,10 @@ test('3D · Лира выпускает стрелу с тетивы, остал
     );
   const arrowRelease = castSeconds * releasePhase;
   const swordContact = approachSeconds + swingSeconds * releasePhase;
-  const ready = await step(arrowRelease - 0.04, true);
+  const initial = await step(0, true);
+  const moved = ({ feet }: typeof initial) =>
+    feet.map(({ x, z }, i) => Math.hypot(x - initial.feet[i].x, z - initial.feet[i].z));
+  const ready = await step(arrowRelease - 0.04);
   expect(ready.visible).toBe(true);
   expect(ready.origins).toHaveLength(0);
   expect(ready.waiting).toBe(6);
@@ -395,8 +403,8 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   const release = await step(0.04);
   expect(release.visible).toBe(false);
   expect(release.origins).toHaveLength(4);
-  expect(release.moved).toHaveLength(2);
-  expect(Math.min(...release.moved)).toBeGreaterThan(45);
+  expect(release.feet).toHaveLength(2);
+  expect(Math.min(...moved(release))).toBeGreaterThan(45);
   expect(Math.max(...release.origins)).toBeLessThan(0.01);
   await capture(page, 'motion-release');
   const flight = await step(0.08);
@@ -406,15 +414,16 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   await capture(page, 'motion-flight');
   const strike = await step(swordContact - arrowRelease - 0.08 + 0.001);
   expect(Math.max(...strike.reach)).toBeLessThan(95);
-  expect(Math.min(...strike.moved)).toBeGreaterThan(60);
+  expect(Math.min(...moved(strike))).toBeGreaterThan(60);
   await capture(page, 'motion-strike');
   const landed = await step(0.16);
   expect(landed.waiting).toBe(0);
   expect(landed.origins).toHaveLength(0);
   expect(landed.hits).toBeGreaterThan(0);
   await capture(page, 'motion-impact');
-  const home = await step(0.37);
-  expect(Math.max(...home.moved)).toBeLessThan(0.01);
+  const recovered = await step(0.37);
+  expect(recovered.feet).toEqual(strike.feet);
+  expect((await step(0.5)).feet).toEqual(strike.feet);
   const clicks = await page.evaluate(async (duration) => {
     // @ts-expect-error browser-side Vite source import
     const { battleSystem } = await import('/src/core/battleSystem.ts');

@@ -2,8 +2,8 @@
 export const castSeconds = 0.4;
 export const approachSeconds = 0.34;
 export const swingSeconds = 0.32;
-export const returnSeconds = 0.34;
-export const meleeSeconds = approachSeconds + swingSeconds + returnSeconds;
+const recoverySeconds = 0.34;
+export const meleeSeconds = approachSeconds + swingSeconds + recoverySeconds;
 export const releasePhase = 0.48;
 
 export class ActionTimers {

@@ -153,7 +153,7 @@ it('3D rejects simultaneous casts without spending another cooldown, independent
   expect(b.actionRemaining(hero)).toBe(0);
 });
 
-it('3D blocks a melee skill until the hero returns and holds the result for the final hit', () => {
+it('3D blocks a melee skill until the attacker recovers and holds the result for the final hit', () => {
   const b = new BattleSystem(true);
   b.reset();
   const foe = unit('enemy', 350, 40);

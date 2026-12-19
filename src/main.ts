@@ -226,6 +226,7 @@ async function init() {
 
   // Настраиваем ввод (один раз — слушатели не пересоздаются между уровнями)
   inputSystem.init(app.canvas, '', edition?.acceptsBattleKeys);
+  if (edition) inputSystem.onMove = (id, x, y) => edition.arena.moveTo(id, x, y);
 
   // Подсказка при первой смерти союзника
   battleSystem.onAllyDefeated = () => tooltipSystem.show(
