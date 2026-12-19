@@ -139,23 +139,23 @@ function sword(hand: Group, axe: boolean, jewel: string) {
   return axe ? group(grip, 18, 29, 0) : group(grip, 0, 58, 0);
 }
 
-function shield(hand: Group, cloth: string, jewel: string, sun: boolean, ice: boolean) {
+function shield(hand: Group, cloth: string, jewel: string, sun: boolean, ice: boolean, trial: boolean) {
   const face = group(hand, 7, 0, 9);
   face.rotation.y = -0.23;
-  for (const [i, c] of [ice ? '#acfcff' : gold, sun ? '#7b2819' : cloth].entries()) {
+  for (const [i, c] of [ice ? '#acfcff' : gold, trial ? '#235387' : sun ? '#7b2819' : cloth].entries()) {
     const radius = 18 - i * 2.7;
     const disk = taper(face, c, 0, 0, i * 2.3, radius, radius, 3, 8);
     disk.rotation.x = Math.PI / 2;
     disk.scale.z *= 1.23;
   }
-  if (sun || ice) {
+  if (sun || ice || trial) {
     face.scale.setScalar(1.24);
     for (let i = 0; i < 8; i++) {
       const ray = group(face, 0, 0, 6);
       ray.rotation.z = (i * Math.PI) / 4;
       rock(ray, ice ? '#6fe9ff' : i % 2 ? gold : bright, 0, 11, 0, 3.8, ice ? 12 : 7, 3, true);
     }
-    rock(face, ice ? '#3779de' : '#f76616', 0, 0, 9, 9, 10, 4);
+    rock(face, ice ? '#3779de' : trial ? '#8e6234' : '#f76616', 0, 0, 9, 9, 10, 4);
     rock(face, ice ? '!#98faff' : '!#ffda5f', 0, 0, 12, 6, 8, 3, true);
     return;
   }
@@ -192,15 +192,17 @@ export class Actor {
     const kit = equipment?.loadout;
     const { cloth, plate, trim: edging } = armourColours(kit?.armor, baseCloth, basePlate);
     const jewel =
-      kit?.weapon === 'demon_hunter_bow'
-        ? '#ff548c'
-        : kit?.weapon === 'hunter_bow'
-          ? '#a4ff64'
-          : kit?.weapon === 'pathfinder_bow'
-            ? '#ffcb5b'
-            : kit?.weapon === 'restoration_wand'
-              ? '#63ffcb'
-              : eyes;
+      kit?.weapon === 'trial_bow'
+        ? '#9aebff'
+        : kit?.weapon === 'demon_hunter_bow'
+          ? '#ff548c'
+          : kit?.weapon === 'hunter_bow'
+            ? '#a4ff64'
+            : kit?.weapon === 'pathfinder_bow'
+              ? '#ffcb5b'
+              : kit?.weapon === 'restoration_wand'
+                ? '#63ffcb'
+                : eyes;
     const ice = id.startsWith('frost_');
     this.phase = (id.charCodeAt(0) || 0) + id.length;
     this.weapon = weapon;
@@ -305,7 +307,7 @@ export class Actor {
       rock(hand, ink, 0, 0, 0, 6, 6, 6);
       if (sign === -1) {
         const sun = equipment?.weaponStyle === 'shield_blade';
-        if (knight || sun) shield(hand, cloth, jewel, sun, ice);
+        if (knight || sun) shield(hand, cloth, jewel, sun, ice, kit?.weapon === 'trial_aegis');
         if (weapon === 'staff') staff(hand, jewel, equipment?.weaponStyle === 'wand', ice).add(this.muzzle);
       } else {
         if (weapon === 'axe' || knight) sword(hand, !knight, jewel).add(this.muzzle);
@@ -320,14 +322,7 @@ export class Actor {
     for (const part of [this.grip, this.offhand, this.left, this.right, head, mantle, torso, body])
       bake(part);
     if (weapon === 'bow') {
-      this.bow = bowRig(
-        body,
-        this.muzzle,
-        equipment?.weaponStyle === 'crossbow',
-        jewel,
-        plate,
-        ice ? id : kit?.weapon,
-      );
+      this.bow = bowRig(body, this.muzzle, jewel, plate, ice ? id : kit?.weapon);
       this.animate(0, null, 0, false);
     }
   }

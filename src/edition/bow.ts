@@ -1,5 +1,5 @@
 import { Group, MathUtils, Vector3 } from 'three';
-import { bake, box, group, rock, rod, taper } from './geometry';
+import { bake, group, rock, rod, taper } from './geometry';
 
 const gold = '#e5a645',
   leather = '#572e28',
@@ -67,21 +67,41 @@ function arm(parent: Group, side: number, plate: string) {
   };
 }
 
-function limb(parent: Group, side: number, crossbow: boolean, tint: string, style?: string | null) {
+function limb(parent: Group, side: number, tint: string, style?: string | null) {
   const limb = group(parent);
-  const scale = crossbow ? 0.8 : 1;
+  const moon = style === 'trial_bow';
+  const amber = style === 'pathfinder_bow';
+  const rim = moon ? '#dff7ff' : gold;
+  const scale = moon ? 1.06 : 1;
   limb.scale.setScalar(scale);
   const ice = style === 'frost_archer';
   const thorn = style === 'demon_hunter_bow';
-  rod(limb, ice ? '#47b0e8' : thorn ? '#94355d' : gold, [0, 0, 0], [0, side * 16, 4], 2.4);
-  rod(limb, ice ? '#beeaff' : thorn ? '#2b1835' : leather, [0, side * 16, 4], [0, side * 30, -3], 2.2);
-  rod(limb, gold, [0, side * 30, -3], [0, side * 36, -10], 1.55);
-  rock(limb, gold, 0, side * 15, 4, 3, 9, 4, true);
+  rod(limb, ice ? '#47b0e8' : thorn ? '#94355d' : rim, [0, 0, 0], [0, side * 16, 4], 2.4);
+  rod(
+    limb,
+    ice ? '#beeaff' : thorn ? '#2b1835' : moon ? '#3275be' : amber ? '#562832' : leather,
+    [0, side * 16, 4],
+    [0, side * 30, -3],
+    2.2,
+  );
+  rod(limb, rim, [0, side * 30, -3], [0, side * 36, -10], 1.55);
+  rock(limb, rim, 0, side * 15, 4, 3, 9, 4, true);
   for (const s of [-1, 1]) rock(limb, '!' + tint, s * 3, side * 15, 4, 1.5, 4, 1.5, true);
-  rock(limb, gold, 0, side * 36, -10, 2, 5, 2, true).rotation.x = side * 0.22;
-  if (style) {
+  rock(limb, rim, 0, side * 36, -10, 2, 5, 2, true).rotation.x = side * 0.22;
+  if (amber || moon) {
+    // The pair of outer arcs stays attached to the flexing limb during the draw.
+    const tip = side * 29;
+    rod(limb, rim, [0, side * 7, 2], [0, side * 18, 11], 1.25);
+    rod(limb, rim, [0, side * 18, 11], [0, tip, -2], 1.25);
+    rock(limb, '!' + tint, 0, side * 18, 7, 2.8, 5, 3.2, true);
+    rock(limb, moon ? '#80dcff' : '#da6826', 0, side * 30, -1, 2.3, 8, 2, true).rotation.x = side * 0.45;
+    if (moon) {
+      for (const sign of [-1, 1])
+        rock(limb, rim, sign * 2.5, side * 21, 10, 1.5, 9, 2, true).rotation.x = side * 0.68;
+    }
+  } else if (style) {
     for (let i = 0; i < 3; i++) {
-      const shade = thorn || ice ? tint : crossbow ? '#f7973b' : '#72c854';
+      const shade = thorn || ice ? tint : '#72c854';
       const fin = rock(
         limb,
         i === 1 ? '!' + shade : shade,
@@ -117,30 +137,15 @@ function limb(parent: Group, side: number, crossbow: boolean, tint: string, styl
   };
 }
 
-export function bowRig(
-  parent: Group,
-  muzzle: Group,
-  crossbow: boolean,
-  tint: string,
-  plate: string,
-  style?: string | null,
-) {
+export function bowRig(parent: Group, muzzle: Group, tint: string, plate: string, style?: string | null) {
   const rig = group(parent);
   const hold = arm(rig, -1, plate);
   const pull = arm(rig, 1, plate);
   const bow = group(rig);
   const limbs = group(bow);
-  const upper = limb(limbs, 1, crossbow, tint, style);
-  const lower = limb(limbs, -1, crossbow, tint, style);
-  if (crossbow) {
-    limbs.rotation.z = Math.PI / 2;
-    box(bow, leather, 0, -4.5, -12, 7, 6, 51);
-    box(bow, gold, 0, -4.5, 10, 8, 7, 4);
-    box(bow, gold, 0, -4.5, -34, 8, 7, 3);
-    box(bow, leather, 0, -9, -23, 5, 13, 6).rotation.x = 0.35;
-  } else {
-    rod(bow, leather, [0, -8, 0], [0, 6, 0], 2.5);
-  }
+  const upper = limb(limbs, 1, tint, style);
+  const lower = limb(limbs, -1, tint, style);
+  rod(bow, leather, [0, -8, 0], [0, 6, 0], 2.5);
   bake(bow);
   bow.add(muzzle);
   const projectile = arrow(muzzle, tint);
@@ -157,14 +162,14 @@ export function bowRig(
     const snap = smooth(release - 0.045, release);
     const recoil = snap - smooth(release, 0.67);
     const tension = draw - snap;
-    const cocked = crossbow ? 31 : 37;
-    const rest = crossbow ? 8 : 10;
+    const cocked = 37;
+    const rest = 10;
     const flutter = Math.sin(Math.max(0, p - release) * 90) * recoil * 1.9;
     const distance = rest + tension * (cocked - rest) + flutter;
 
     rig.position.y = y;
     bow.position.set(
-      -26 + (crossbow ? 38 : 41) * raise,
+      -26 + 41 * raise,
       41 + 0.7 * breath + 17 * raise + 2 * recoil,
       11 + 12 * raise + 14 * reach + lift * 7 - recoil * 2,
     );
@@ -180,17 +185,14 @@ export function bowRig(
     muzzle.position.set(0, 0, length - distance);
     projectile.visible = p >= 0.14 && p < release;
 
-    hand
-      .set(0, crossbow ? -7 : -5, 0)
-      .applyQuaternion(bow.quaternion)
-      .add(bow.position);
+    hand.set(0, -5, 0).applyQuaternion(bow.quaternion).add(bow.position);
     hold(twist, reach, hand);
     // Keep the drawing fingers at the cheek as the string springs forward.
-    hand.set(2, crossbow ? -10 : -1, crossbow ? -25 : -rest - draw * (cocked - rest));
+    hand.set(2, -1, -rest - draw * (cocked - rest));
     hand.applyQuaternion(bow.quaternion).add(bow.position);
     wrist.set(25, 37 - 0.7 * breath, 10);
-    wrist.lerp(hand, smooth(0, crossbow ? 0.29 : 0.17) - smooth(0.55, 0.91));
-    wrist.z -= recoil * (crossbow ? 1 : 5);
+    wrist.lerp(hand, smooth(0, 0.17) - smooth(0.55, 0.91));
+    wrist.z -= recoil * 5;
     pull(twist, reach, wrist);
   };
 }

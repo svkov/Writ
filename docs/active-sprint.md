@@ -224,6 +224,7 @@ reactive rule`, плюс spotlight/copy polish на том же пути `→р�
 - [x] [Позиции и замахи](design/reference/field-orders.md) — таймеры ударов, выход из круга, прерывание, защита Эйтана и атаки со спины в WRIT 3D.
 - [x] [Манёвры в редакторе приказов](design/reference/field-orders.md) — шесть готовых правил с настраиваемым союзником и порогом отступления.
 - [x] [Грозовой рубеж](design/reference/storm-front.md) — глава IV на карте WRIT 3D с четырьмя боями и финалом у Чёрного маяка.
+- [x] [Лук следопыта](design/reference/archer-bow.md) — вертикальные плечи, янтарные вставки и проверка момента выстрела в WRIT 3D.
 
 ## Roadmap
 
