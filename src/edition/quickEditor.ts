@@ -1,8 +1,13 @@
-import { getCharacterDisplayName } from '../content/texts';
+import { getCharacterDisplayName, text } from '../content/texts';
 import {
   getActionLabel,
   getCharacterSkillDefs,
   getConditionLabel,
+  getConditionPercentageOptions,
+  getSwitchTargetParamOptions,
+  SUBJECT_OPTIONS,
+  PREDICATES_FOR_SUBJECT,
+  type ConditionBlock,
   getRuleConditions,
   getTargetPrioritySelectorLabel,
   scriptEngine,
@@ -10,7 +15,18 @@ import {
   type Rule,
   type TargetPrioritySelector,
 } from '../core/scriptEngine';
-import { addQuickRule, editQuickRule, setQuickCondition, setQuickTarget } from './quickRules';
+import { chooseCondition, healthThreshold, paramChoices } from './quickConditions';
+import { createCompatMigrationBanner } from '../ui/scriptEditorControls';
+import {
+  addQuickRule,
+  defaultCondition,
+  editQuickCondition,
+  editQuickRule,
+  removeQuickTarget,
+  setQuickAction,
+  setQuickCondition,
+  setQuickTarget,
+} from './quickRules';
 import { OrderHistory } from './orderHistory';
 import './quickEditor.css';
 
@@ -21,7 +37,6 @@ interface EditorParams {
   select?: (id: string) => void;
   read: () => CharacterScript;
   apply: (script: CharacterScript) => void;
-  advanced: () => void;
   flow?: () => void;
 }
 
@@ -35,7 +50,7 @@ const paths = {
   copy: 'M8 8h12v13H8zM15 5V3H3v12h2',
   trash: 'M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7',
   drag: 'M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1',
-  tune: 'M3 7h3m5 0h10M3 17h10m5 0h3M6 4h5v6H6zM13 14h5v6h-5z',
+  close: 'M6 6l12 12M18 6 6 18',
   flow: 'M3 3h7v7H3zM14 14h7v7h-7zM10 6h7v8M6 10v7h8',
   aim: 'M5 12a7 7 0 1 1 14 0 7 7 0 1 1-14 0M2 12h5m10 0h5M12 2v5m0 10v5M12 12h.1',
   next: 'M2 12h19m-6-6 6 6-6 6',
@@ -73,23 +88,22 @@ function button(label: string, click: () => void, icon?: keyof typeof paths, com
 
 function skillKey(rule: Rule) {
   const { action } = rule;
-  if (action.type === 'attack') return 'attack';
-  if (action.type === 'use_skill' && action.param?.type === 'skill_id') return action.param.value;
-}
-
-function lowHealth(rule: Rule) {
-  return getRuleConditions(rule).find(
-    (c) =>
-      c.predicate === 'hp_below' &&
-      (c.subject === 'self' || c.subject === 'ally' || c.subject === 'current_enemy'),
-  );
+  if (action.type !== 'use_skill') return action.type;
+  if (action.param?.type === 'skill_id') return action.param.value;
 }
 
 function conditionLabel(rule: Rule, charId: string) {
   return getRuleConditions(rule)
     .map((c, i) => {
-      if (c.predicate === 'hp_below' && c.param?.type === 'percentage' && c.subject in healthNames) {
-        return healthNames[c.subject as keyof typeof healthNames] + ' < ' + c.param.value + '%';
+      if (
+        (c.predicate === 'hp_below' || c.predicate === 'hp_above') &&
+        c.param?.type === 'percentage' &&
+        c.subject !== 'skill'
+      ) {
+        const name = { self: 'героя', ally: 'союзника', current_enemy: 'цели', any_enemy: 'любого врага' }[
+          c.subject
+        ];
+        return 'Здоровье ' + name + (c.predicate === 'hp_below' ? ' < ' : ' > ') + c.param.value + '%';
       }
       if (c.subject === 'skill' && c.predicate === 'is_ready' && c.param?.value === skillKey(rule))
         return i ? 'приём готов' : 'Приём готов';
@@ -100,42 +114,195 @@ function conditionLabel(rule: Rule, charId: string) {
     .join(' и ');
 }
 
-const healthNames = { self: 'Здоровье героя', ally: 'Здоровье союзника', current_enemy: 'Здоровье цели' };
-const healthOptions = [
-  ['self', 'Герой'],
-  ['ally', 'Союзник'],
-  ['current_enemy', 'Цель'],
-] as const;
+interface Choice {
+  label: string;
+  value: string;
+  disabled?: boolean;
+  title?: string;
+}
+
+function dropdown<T extends Choice>(
+  label: string,
+  choices: T[],
+  selected: string,
+  choose: (option: T) => void,
+) {
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', label);
+  for (const choice of choices) {
+    const option = new Option(
+      choice.label + (choice.disabled && choice.value ? ' · закрыто' : ''),
+      choice.value,
+    );
+    option.disabled = !!choice.disabled;
+    if (choice.title) option.title = choice.title;
+    select.add(option);
+  }
+  if (!choices.some((option) => option.value === selected)) {
+    const saved = new Option(selected || 'Выбрать', selected);
+    saved.disabled = true;
+    select.add(saved);
+  }
+  select.value = selected;
+  select.title = select.selectedOptions[0]?.title || label;
+  select.onchange = () => {
+    const choice = choices.find((item) => item.value === select.value);
+    if (choice && !choice.disabled) choose(choice);
+  };
+  return select;
+}
+
+function healthSlider(charId: string, c: ConditionBlock, replace: (value: ConditionBlock) => void) {
+  const group = el('div', 'qo-health');
+  const hp = c.param?.type === 'percentage' ? c.param.value : 50;
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.min = '1';
+  range.max = c.predicate === 'hp_above' && hp < 100 ? '99' : '100';
+  range.value = String(hp);
+  range.setAttribute('aria-label', 'Порог здоровья в процентах');
+  const locks = getConditionPercentageOptions(charId, c.subject, c.predicate).filter((item) => item.disabled);
+  range.title = locks.map((item) => item.label + ' · ' + item.title).join('\n');
+  const value = el('strong', '', hp + '%');
+  range.oninput = () => {
+    range.value = String(healthThreshold(charId, c.subject, c.predicate, range.valueAsNumber, hp));
+    value.textContent = range.value + '%';
+  };
+  range.onchange = () => replace({ ...c, param: { type: 'percentage', value: range.valueAsNumber } });
+  group.append(range, value);
+  return group;
+}
 
 function conditions(
+  script: CharacterScript,
   rule: Rule,
-  set: (subject: (typeof healthOptions)[number][0] | null, hp: number) => void,
+  charId: string,
+  apply: (script: CharacterScript) => void,
 ) {
   const tray = el('div', 'qo-tray');
-  const hp = lowHealth(rule);
-  const threshold = hp?.param?.type === 'percentage' ? hp.param.value : 50;
-  tray.append(el('span', 'qo-label', 'Здоровье'));
-  const none = button('Без порога', () => set(null, threshold));
-  none.setAttribute('aria-pressed', String(!hp));
-  tray.append(none);
-  for (const [key, name] of healthOptions) {
-    const choice = button(name, () => set(key, threshold));
-    choice.dataset.quickSubject = key;
-    choice.setAttribute('aria-pressed', String(hp?.subject === key));
-    tray.append(choice);
+  const list = getRuleConditions(rule);
+  const edit = (index: number, value: ConditionBlock | null) =>
+    apply(editQuickCondition(script, rule.id, index, value));
+  list.forEach((c, index) => {
+    const row = el('div', 'qo-check');
+    row.dataset.quickCondition = String(index);
+    const replace = (value: ConditionBlock) => edit(index, value);
+    const who = dropdown('Кого проверяем', SUBJECT_OPTIONS, c.subject, (option) =>
+      replace(chooseCondition(charId, c, option.value, c.predicate, skillKey(rule))),
+    );
+    who.dataset.quickWho = '';
+    const what = dropdown('Проверка', PREDICATES_FOR_SUBJECT[c.subject], c.predicate, (option) =>
+      replace(chooseCondition(charId, c, c.subject, option.value, skillKey(rule))),
+    );
+    what.dataset.quickPredicate = '';
+    row.append(el('span', 'qo-join', index ? 'И' : 'Если'), who, what);
+    if (c.predicate === 'hp_below' || c.predicate === 'hp_above') {
+      row.append(healthSlider(charId, c, replace));
+    } else {
+      const choices = paramChoices(charId, c.subject, c.predicate).map((option) => ({
+        ...option,
+        value: String(option.param.value),
+      }));
+      if (choices.length) {
+        const param = dropdown('Значение', choices, String(c.param?.value ?? ''), (option) =>
+          replace({ ...c, param: option.param }),
+        );
+        param.dataset.quickParam = '';
+        row.append(param);
+      }
+    }
+    const remove = button('Убрать условие', () => edit(index, null), 'close', true);
+    remove.dataset.quickRemoveCondition = '';
+    if (list.length === 1) {
+      const base = defaultCondition(rule.action, script.version);
+      remove.disabled =
+        c.subject === base.subject && c.predicate === base.predicate && c.param?.value === base.param?.value;
+      remove.title = remove.disabled ? 'Нужна хотя бы одна проверка' : 'Вернуть исходное условие';
+    }
+    row.append(remove);
+    tray.append(row);
+  });
+
+  const bar = el('div', 'qo-tactics');
+  const health = (subject: 'ally' | 'self' | 'current_enemy', value: number): ConditionBlock => ({
+    subject,
+    predicate: 'hp_below',
+    param: { type: 'percentage', value },
+  });
+  const support: ConditionBlock = {
+    subject: 'current_enemy',
+    predicate: 'has_class',
+    param: { type: 'enemy_class', value: 'support' },
+  };
+  const presets = [
+    { id: 'target', label: 'Цель < 50%', condition: health('current_enemy', 50) },
+    { id: 'support', label: 'Цель — поддержка', condition: support },
+    { id: 'ally', label: 'Союзник < 70%', condition: health('ally', 70) },
+    { id: 'self', label: 'Герой < 30%', condition: health('self', 30) },
+  ];
+  if (rule.action.type === 'use_skill') {
+    presets.unshift({
+      id: 'ready',
+      label: 'Приём готов',
+      condition: defaultCondition(rule.action, script.version),
+    });
   }
-  const who = healthOptions.find(([key]) => hp?.subject === key);
-  if (who) {
-    const range = document.createElement('input');
-    range.type = 'range';
-    range.min = '1';
-    range.max = '100';
-    range.value = String(threshold);
-    range.setAttribute('aria-label', 'Порог здоровья в процентах');
-    const value = el('strong', '', threshold + '%');
-    range.oninput = () => (value.textContent = range.value + '%');
-    range.onchange = () => set(who[0], range.valueAsNumber);
-    tray.append('ниже', range, value);
+  const available = presets.filter(
+    ({ condition: preset }) =>
+      !list.some(
+        (c) =>
+          c.subject === preset.subject &&
+          c.predicate === preset.predicate &&
+          (c.subject !== 'skill' || c.param?.value === preset.param?.value),
+      ),
+  );
+  const add = button(
+    'Условие',
+    () => {
+      const value = available.find((item) => item.id !== 'ready')?.condition ?? {
+        subject: 'self',
+        predicate: 'hp_above',
+        param: { type: 'percentage', value: 30 },
+      };
+      edit(list.length, value);
+    },
+    'add',
+  );
+  add.dataset.quickAddCondition = '';
+  add.title = 'Добавить условие. Приказ сработает, когда выполняются все проверки.';
+  bar.append(add);
+  for (const { id, label, condition } of available) {
+    const chip = button(label, () => {
+      if (
+        condition.subject === 'ally' &&
+        !list.some((item) => item.predicate === 'hp_below' && item.subject !== 'any_enemy')
+      ) {
+        apply(setQuickCondition(script, rule.id, 'ally', 70));
+      } else edit(list.length, condition);
+    });
+    chip.dataset.quickTactic = id;
+    chip.title = 'Добавить проверку «' + label + '»';
+    bar.append(chip);
+  }
+  tray.append(bar);
+  if (rule.action.type === 'wait') {
+    tray.append(
+      el(
+        'small',
+        'qo-tip',
+        script.version === 3
+          ? 'Герой ждёт, только когда не может выполнить другие приказы.'
+          : 'Герой ждёт и пропускает приказы ниже по списку.',
+      ),
+    );
+  } else if (script.version === 3 && list.some((c) => c.subject === 'any_enemy')) {
+    tray.append(
+      el(
+        'small',
+        'qo-tip',
+        'Проверка «Любой враг» выбирает первого подходящего врага. Для выбранной цели используй «Текущий враг».',
+      ),
+    );
   }
   return tray;
 }
@@ -148,8 +315,8 @@ function targets(
 ) {
   const group = el('div', 'qo-targets');
   group.append(sign('aim'), el('span', 'qo-label', 'Цель атаки'));
-  if (script.version === 1 || script.rules.some((rule) => rule.action.type === 'switch_target')) {
-    group.append('Смена цели задаётся в подробных настройках');
+  if (script.version === 1) {
+    group.append('Выбор цели задают приказы смены цели');
     return group;
   }
   const current = script.targetPriorities.find((p) => p.enabled)?.selector;
@@ -187,7 +354,44 @@ function targets(
     if (active) chip.prepend(sign('check'));
     group.append(chip);
   }
+  const choices = getSwitchTargetParamOptions()
+    .filter(({ param }) => param && !keys.has(param.type + '-' + param.value))
+    .map((item) => ({ ...item, value: item.key }));
+  const more = dropdown(
+    'Другие цели атаки',
+    [{ value: '', label: 'Ещё цели', param: null, disabled: true }, ...choices],
+    '',
+    ({ param }) => {
+      if (param && param.type !== 'skill_id') apply(setQuickTarget(script, param));
+    },
+  );
+  more.dataset.quickMoreTargets = '';
+  group.append(more);
   return group;
+}
+
+function fallbackTargets(script: CharacterScript, apply: (next: CharacterScript) => void) {
+  if (script.version === 1) return;
+  const rest = script.targetPriorities.filter((item) => item.enabled).slice(1);
+  if (!rest.length) return;
+  const strip = el('div', 'qo-fallbacks');
+  strip.append(el('span', '', 'Далее'));
+  rest.forEach(({ id, selector }, index) => {
+    const name = getTargetPrioritySelectorLabel(selector);
+    const chip = el('span', 'qo-fallback');
+    const promote = button(index + 2 + ' · ' + name, () => apply(setQuickTarget(script, selector)));
+    promote.title = 'Сделать первой целью';
+    const remove = button(
+      'Убрать приоритет «' + name + '»',
+      () => apply(removeQuickTarget(script, id)),
+      'close',
+      true,
+    );
+    remove.dataset.quickRemoveTarget = id;
+    chip.append(promote, remove);
+    strip.append(chip);
+  });
+  return strip;
 }
 
 export function createQuickEditor() {
@@ -206,11 +410,8 @@ export function createQuickEditor() {
   return { quickEditor, rememberOrder, clearHistory: () => histories.clear() };
 }
 
-function board(params: EditorParams, history: OrderHistory) {
-  const root = el('section', 'orders-board');
-  const { charId } = params;
-  root.dataset.quickHero = charId;
-  const actions = [
+function availableActions(charId: string, version: CharacterScript['version']) {
+  return [
     ...getCharacterSkillDefs(charId),
     {
       id: 'attack',
@@ -219,7 +420,31 @@ function board(params: EditorParams, history: OrderHistory) {
       description: 'Атаковать, если есть враг',
       cooldown: 0,
     },
+    {
+      id: 'wait',
+      name: 'Ждать',
+      icon: '⏸',
+      description: version === 3 ? 'В последнюю очередь' : 'Пропустить ход',
+      cooldown: 0,
+    },
+    ...(version === 1
+      ? [
+          {
+            id: 'switch_target',
+            name: 'Сменить цель',
+            icon: '🎯',
+            description: 'При выполнении условий',
+            cooldown: 0,
+          },
+        ]
+      : []),
   ];
+}
+
+function board(params: EditorParams, history: OrderHistory) {
+  const root = el('section', 'orders-board');
+  const { charId } = params;
+  root.dataset.quickHero = charId;
   let expanded: string | undefined;
   let dragging: { rule?: string; skill?: string } | undefined;
   let focusRule: string | undefined;
@@ -281,9 +506,6 @@ function board(params: EditorParams, history: OrderHistory) {
     redo.disabled = !history.canRedo;
     header.replaceChildren(people, note, undo, redo);
     if (params.flow) header.append(button('Схема', params.flow, 'flow'));
-    const more = button('Подробно', params.advanced, 'tune');
-    more.dataset.quickAdvanced = 'true';
-    header.append(more);
   }
 
   function moveStart(node: HTMLElement, item: typeof dragging) {
@@ -307,28 +529,29 @@ function board(params: EditorParams, history: OrderHistory) {
   function insert(script: CharacterScript, key: string, index?: number) {
     const next = addQuickRule(script, key, index);
     focusRule = next.rules.find((rule) => skillKey(rule) === key)?.id;
-    if (key === 'ally_heal') expanded = focusRule;
+    if (key === 'ally_heal' || key === 'wait' || key === 'switch_target') expanded = focusRule;
     apply(next, 'Приказ добавлен');
   }
 
-  function renderPalette(script: CharacterScript) {
+  function renderPalette(script: CharacterScript, actions: ReturnType<typeof availableActions>) {
     const heading = el('div', 'qo-heading');
+    const batchActions = actions.filter((item) => item.id !== 'wait' && item.id !== 'switch_target');
     const all = button(
       'Добавить все',
       () => {
-        const batch = actions.reduce((s, item) => addQuickRule(s, item.id), script);
+        const batch = batchActions.reduce((s, item) => addQuickRule(s, item.id), script);
         apply(batch, 'Приказы добавлены');
       },
       'magic',
     );
     all.dataset.quickAll = 'true';
-    all.title = 'Добавить все недостающие действия, сохранив текущие правила';
+    all.title = 'Добавить недостающие приёмы и обычную атаку';
     heading.append(el('span', 'qo-label', 'Действия'), all);
     const list = el('div', 'qo-skills');
     let missing = 0;
     for (const action of actions) {
       const match = script.rules.find((r) => skillKey(r) === action.id);
-      if (!match) missing++;
+      if (!match && batchActions.includes(action)) missing++;
       const item = button(
         (match ? 'Настроить ' : 'Добавить ') + action.name,
         () => {
@@ -347,7 +570,9 @@ function board(params: EditorParams, history: OrderHistory) {
           ? 'Пока есть враг'
           : action.id === 'ally_heal'
             ? 'Союзник ниже 70%'
-            : action.cooldown + ' с · по готовности';
+            : action.cooldown
+              ? action.cooldown + ' с · по готовности'
+              : (action.description ?? '');
       item.title = (action.description ?? detail) + (match ? ' · В списке приказов' : '');
       const info = el('span', 'qo-info');
       info.append(
@@ -362,14 +587,22 @@ function board(params: EditorParams, history: OrderHistory) {
     palette.replaceChildren(heading, list);
   }
 
-  function renderRow(script: CharacterScript, rule: Rule, index: number) {
+  function renderRow(
+    script: CharacterScript,
+    rule: Rule,
+    index: number,
+    actions: ReturnType<typeof availableActions>,
+  ) {
     const row = el('div', 'qo-row');
     const key = skillKey(rule);
     row.dataset.quickRule = rule.id;
     row.dataset.quickSkill = key ?? rule.action.type;
     row.dataset.enabled = String(rule.enabled);
     const action = actions.find((a) => a.id === key);
-    const name = action?.name ?? getActionLabel(rule.action, charId);
+    const name =
+      key === 'switch_target'
+        ? getActionLabel(rule.action, charId)
+        : (action?.name ?? getActionLabel(rule.action, charId));
     const grip = el('span', 'qo-grip', String(index + 1).padStart(2, '0'));
     grip.title = 'Перетащи, чтобы изменить порядок';
     grip.prepend(sign('drag'));
@@ -380,14 +613,26 @@ function board(params: EditorParams, history: OrderHistory) {
     });
     condition.className = 'qo-if';
     condition.setAttribute('aria-expanded', String(expanded === rule.id));
-    condition.title = 'Настроить порог здоровья · ' + condition.textContent;
+    condition.title = 'Настроить условия · ' + condition.textContent;
     condition.prepend(el('span', 'qo-label', 'Если'));
     condition.append(sign('down'));
-    const then = el('div', 'qo-then');
+    const then = el('label', 'qo-then');
     const label = el('span', 'qo-info');
     label.append(el('b', '', name));
-    if (rule.label && rule.label !== name) label.append(el('small', '', rule.label));
-    then.append(el('i', 'qo-emblem', action?.icon ?? '⚙'), label);
+    if (rule.label && rule.label !== name && rule.label !== text('ruleTemplate.rule.firstOrderAttack'))
+      label.append(el('small', '', rule.label));
+    const selectAction = dropdown(
+      'Изменить действие',
+      actions.map(({ id, name }) => ({ value: id, label: name })),
+      key ?? name,
+      (option) => {
+        focusRule = rule.id;
+        if (option.value === 'wait' || option.value === 'switch_target') expanded = rule.id;
+        apply(setQuickAction(script, rule.id, option.value));
+      },
+    );
+    selectAction.dataset.quickAction = '';
+    then.append(el('i', 'qo-emblem', action?.icon ?? '⚙'), label, sign('down'), selectAction);
     const tools = el('div', 'qo-tools');
     function edit(command: Parameters<typeof editQuickRule>[2]) {
       const next = editQuickRule(script, rule.id, command);
@@ -418,12 +663,27 @@ function board(params: EditorParams, history: OrderHistory) {
     row.append(grip, condition, sign('next'), then, tools);
     if (expanded === rule.id) {
       moveStart(grip, { rule: rule.id });
-      row.append(
-        conditions(rule, (subject, hp) => {
-          focusRule = rule.id;
-          apply(setQuickCondition(script, rule.id, subject, hp));
-        }),
-      );
+      const tray = conditions(script, rule, charId, (next) => {
+        const added = getRuleConditions(next.rules[index]).length > getRuleConditions(rule).length;
+        apply(next);
+        if (added) rows.querySelector('.qo-tactics')?.scrollIntoView({ block: 'nearest' });
+      });
+      if (rule.action.type === 'switch_target' && script.version === 1) {
+        const choices = getSwitchTargetParamOptions(params.enemyNames).map((item) => ({
+          ...item,
+          value: item.key,
+        }));
+        const selected = choices.find(
+          ({ param }) => param?.type === rule.action.param?.type && param?.value === rule.action.param?.value,
+        );
+        const target = dropdown('Сменить цель на', choices, selected?.value ?? '', (option) => {
+          if (option.param && option.param.type !== 'skill_id')
+            apply(setQuickAction(script, rule.id, 'switch_target', option.param));
+        });
+        target.dataset.quickSwitch = '';
+        tray.prepend(target);
+      }
+      row.append(tray);
     } else moveStart(row, { rule: rule.id });
     row.ondragover = (event) => {
       if (!dragging || dragging.rule === rule.id) return;
@@ -453,21 +713,32 @@ function board(params: EditorParams, history: OrderHistory) {
       active instanceof HTMLElement && root.contains(active)
         ? {
             id: active.closest<HTMLElement>('[data-quick-rule]')?.dataset.quickRule,
+            check: active.closest<HTMLElement>('[data-quick-condition]')?.dataset.quickCondition,
             label: active.getAttribute('aria-label'),
           }
         : null;
     const previous = rows.scrollTop;
-    const priorPalette = palette.querySelector('.qo-skills')?.scrollTop ?? 0;
+    const oldChecks = rows.querySelector('.qo-tactics')?.scrollLeft ?? 0;
+    const priorPalette = palette.querySelector('.qo-skills');
+    const oldTop = priorPalette?.scrollTop ?? 0;
+    const oldPaletteLeft = priorPalette?.scrollLeft ?? 0;
     toolbar(saved);
-    renderPalette(script);
-    palette.querySelector('.qo-skills')!.scrollTop = priorPalette;
-    const items = script.rules.map((rule, i) => renderRow(script, rule, i));
+    const actions = availableActions(charId, script.version);
+    renderPalette(script, actions);
+    const newPalette = palette.querySelector('.qo-skills')!;
+    newPalette.scrollTop = oldTop;
+    newPalette.scrollLeft = oldPaletteLeft;
+    const items = script.rules.map((rule, i) => renderRow(script, rule, i, actions));
     const line = el('div', 'qo-heading');
     const help =
       script.version === 3
         ? 'При равном приоритете сработает верхний приказ.'
         : 'Первым сработает подходящий приказ сверху.';
-    line.append(el('span', 'qo-label', 'Приказы · ' + items.length), el('small', '', help));
+    line.title = help;
+    line.append(
+      el('span', 'qo-label', 'Приказы · ' + items.length),
+      fallbackTargets(script, apply) ?? el('small', '', help),
+    );
     if (!items.length) {
       const empty = el('div', 'qo-empty', 'Нажми на действие или перетащи его сюда.');
       empty.ondragover = (event) => {
@@ -484,12 +755,34 @@ function board(params: EditorParams, history: OrderHistory) {
     rows.replaceChildren(...items);
     preview(script);
     const targetList = targets(script, params.enemyNames, apply, preview);
+    if (script.version !== 3) {
+      const banner = createCompatMigrationBanner({ script, charId, compact: true, onApply: apply })!;
+      if (script.rules.some((rule) => rule.action.type === 'switch_target')) {
+        banner
+          .querySelector('[data-migration-preview]')
+          ?.append(' Смена цели станет приоритетом. Условия смены цели не перенесутся.');
+      }
+      const show = button('Обновить формат', () => {
+        banner.hidden = !banner.hidden;
+        show.setAttribute('aria-expanded', String(!banner.hidden));
+        if (!banner.hidden) rows.scrollTop = 0;
+      });
+      banner.hidden = true;
+      show.setAttribute('aria-expanded', 'false');
+      rows.prepend(banner);
+      targetList.querySelector('.qo-label')?.after(show);
+    }
     const oldLeft = content.querySelector('.qo-targets')?.scrollLeft ?? 0;
     content.replaceChildren(targetList, line, rows);
     targetList.scrollLeft = oldLeft;
     rows.scrollTop = previous;
+    const tactics = rows.querySelector('.qo-tactics');
+    if (tactics) tactics.scrollLeft = oldChecks;
     if (focused?.label) {
-      const area = focused.id ? items.find((row) => row.dataset.quickRule === focused.id) : root;
+      const item = focused.id ? items.find((row) => row.dataset.quickRule === focused.id) : root;
+      const area = focused.check
+        ? item?.querySelector('[data-quick-condition="' + focused.check + '"]')
+        : item;
       const same = [...(area?.querySelectorAll<HTMLElement>('[aria-label]') ?? [])].find(
         (e) => e.getAttribute('aria-label') === focused.label,
       );

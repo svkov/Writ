@@ -168,7 +168,6 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     let selectedCharId = initialCharId ?? roster.getUnlocked()[0]?.id ?? '';
     let activeSection: VisibleWorkshopSection = toVisibleSection(initialSection);
-    let advancedScript = false;
     let selectedSkillNodeId: string | null = null;
     let recruitPanelOpen = initialSection === 'recruits';
     const editorSurface = createEditorSurfaceSession({
@@ -210,10 +209,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     function selectSection(section: VisibleWorkshopSection) {
       activeSection = section;
-      if (quickEditor) {
-        advancedScript = false;
-        rightPanel.scrollTop = 0;
-      }
+      if (quickEditor) rightPanel.scrollTop = 0;
       recruitPanelOpen = false;
       renderRight();
     }
@@ -892,31 +888,15 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       }
 
       if (quickEditor) {
-        const switchEditor = (advanced: boolean) => {
-          advancedScript = advanced;
-          rightPanel.scrollTop = 0;
-          renderRight();
-        };
-        if (!advancedScript) {
-          const board = quickEditor({
-            charId,
-            enemyNames,
-            read: () => ensureWorkshopScript(charId),
-            apply: next => commitWorkshopScript(charId, next),
-            advanced: () => switchEditor(true),
-          });
-          board.dataset.workshopScript = 'true';
-          container.appendChild(board);
-          return;
-        }
-
-        const quickBack = document.createElement('button');
-        quickBack.dataset.quickBack = 'true';
-        quickBack.dataset.textId = 'workshop.script.quickBack';
-        quickBack.textContent = text('workshop.script.quickBack');
-        quickBack.style.cssText = `${SCRIPT_BUTTON_STYLE}background:#173340;color:#8de5cc;border:1px solid #47796f;margin-bottom:12px;`;
-        quickBack.onclick = () => switchEditor(false);
-        container.appendChild(quickBack);
+        const board = quickEditor({
+          charId,
+          enemyNames,
+          read: () => ensureWorkshopScript(charId),
+          apply: next => commitWorkshopScript(charId, next),
+        });
+        board.dataset.workshopScript = 'true';
+        container.appendChild(board);
+        return;
       }
 
       const currentScript = normalizeCharacterScript(ensureWorkshopScript(charId));

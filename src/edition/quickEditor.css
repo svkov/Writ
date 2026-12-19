@@ -1,4 +1,4 @@
-/* The quick view shares the existing resizable bar with the detailed editor. */
+/* Keep the arena's resizable panel and the flow diagram on the same tab. */
 #tab-script:has(#quick-panel:not([hidden])) > :not(#quick-panel) { display:none!important }
 body[data-scene=preparation] #bottom-bar:has(#tab-script.active #quick-panel) { min-height:min(398px,52vh) }
 body[data-scene=preparation]:has(#tab-script.active .orders-board) .writ-plan :is(.order-target,[data-plan-edit],.skill-suggestion) { display:none }
@@ -21,7 +21,7 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 }
 #quick-panel .orders-board {height:100%}
 .writ-workshop .orders-board {padding:18px;border:1px solid var(--line);border-radius:12px;min-height:335px}
-.orders-board :is(button,input),[data-quick-back] {
+.orders-board :is(button,input,select),[data-quick-back] {
   background:#132639; border:1px solid var(--line);color:#d8e7f6;
   border-radius:6px;min-height:30px;font:700 12px/1.35 var(--hud-face);padding:5px 10px;
 }
@@ -48,7 +48,7 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 .qo-notice {font-size:11px;color:var(--hud-mint);margin-right:8px}
 .qo-notice:empty {display:none}
 .qo-header button:is([data-quick-undo],[data-quick-redo]) {padding:5px 8px}
-.qo-header button[data-quick-advanced],[data-quick-back] {color:var(--gold);border-color:var(--hud-brass);background:#292c32}
+.qo-header button:has(.qo-icon):not([data-quick-undo],[data-quick-redo]),[data-quick-back] {color:var(--gold);border-color:var(--hud-brass);background:#292c32}
 .qo-grid {flex:1;display:grid;grid-template-columns:clamp(236px,22%,294px) minmax(0,1fr);gap:18px;min-height:0}
 .qo-palette,.qo-content {min-height:0;display:flex;flex-direction:column;gap:7px}
 .qo-palette {border-right:1px solid var(--line);padding-right:14px}
@@ -81,6 +81,13 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 .qo-targets .qo-label {margin:0 10px 0 2px}
 .qo-targets button {flex:none;border-color:#39536b;border-radius:16px;padding:4px 12px;min-height:28px}
 .qo-targets button .qo-icon {width:14px}
+.qo-targets select[data-quick-more-targets] {flex:none;width:108px;padding:3px 8px;min-height:28px;border-color:#536175;border-radius:16px;background:#1a2e3e;color:var(--gold)}
+.qo-targets select[data-quick-more-targets]:hover {border-color:var(--gold)}
+.qo-fallbacks {display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:thin;color:var(--subtle);font-size:11px}
+.qo-fallback {display:flex;align-items:center}
+.qo-fallback button {background:#142c3d;color:#cedff0;border-color:#34546a;min-height:23px;border-radius:12px 0 0 12px;padding:2px 6px 2px 9px}
+.qo-fallback button+button {border-radius:0 12px 12px 0;padding:2px 6px}
+.qo-fallback .qo-icon {width:13px;height:13px}
 .qo-row {
   display:grid;align-items:center;gap:8px;
   grid-template-columns:44px minmax(135px,1fr) 26px minmax(120px,.93fr) auto;
@@ -103,7 +110,14 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 .qo-if svg:last-child {margin-left:auto;color:#93acbf}
 .qo-if[aria-expanded=true] {border-color:var(--hud-mint)}
 .qo-if[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
-.qo-then {padding-left:2px;gap:10px}
+.qo-then {position:relative;padding:3px 5px;gap:8px;cursor:pointer;border-radius:6px;border:1px solid transparent}
+.qo-then:is(:hover,:focus-within) {border-color:var(--hud-brass);background:#192f41}
+.qo-then>.qo-icon {margin-left:auto;color:var(--subtle);width:13px}
+.orders-board select {color-scheme:dark;cursor:pointer;min-width:0}
+/* Leave the emblem draggable. A native select consumes pointerdown, preventing row reordering. */
+.qo-then select {position:absolute;right:0;top:0;opacity:0;width:calc(100% - 44px);height:100%}
+.qo-row[draggable=true] .qo-then {pointer-events:none}
+.qo-row[draggable=true] .qo-then select {pointer-events:auto}
 .qo-tools {gap:3px}
 .qo-tools button {border-color:transparent;background:none;min-height:28px;width:28px;padding:2px;color:#a8c9de}
 .qo-tools .qo-delete:hover {color:#ff997e;background:#522a2a}
@@ -113,11 +127,29 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 .qo-toggle::before {content:'';border-radius:50%;height:12px;width:12px;background:#a2b7c8;transition:transform .2s}
 .qo-tools button.qo-toggle[aria-pressed=true] {border-color:#479c8a;background:#1f514c}
 .qo-toggle[aria-pressed=true]::before {background:var(--hud-mint);transform:translateX(14px);box-shadow:0 0 7px #70f4cd60}
-.qo-tray {grid-column:2/-1;flex-wrap:wrap;gap:6px;font-size:12px;color:#bbcede;padding:3px 0}
-.qo-tray .qo-label {margin-right:4px}
-.qo-tray button {font-size:11px;min-height:27px}
-.qo-tray input {min-height:20px;padding:0;width:clamp(96px,15cqw,180px);cursor:pointer}
-.qo-tray strong {color:var(--hud-mint);width:35px}
+.qo-row:has(.qo-tray) {background:linear-gradient(110deg,#102531,#123343 67%,#102939);border-color:#44747c;box-shadow:inset 2px 0 var(--hud-mint)}
+.qo-tray {grid-column:2/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-size:12px;color:#bbcede;padding:2px 0 1px}
+.qo-check {display:grid;grid-template-columns:37px minmax(0,1fr) minmax(0,1.12fr) minmax(0,1.4fr) 28px;align-items:center;gap:6px}
+.qo-check select,.qo-tray>select {
+  font-weight:600;min-height:31px;border-color:#416073;background:#0b1c2b;color:#e4edf5;
+  padding:4px 5px;border-radius:6px;text-overflow:ellipsis;width:100%;
+}
+.qo-check select:is(:hover,:focus-visible) {border-color:var(--hud-mint);background:#13293a}
+.qo-check select[data-quick-who] {color:#b4dcfa}
+.qo-check select[data-quick-param] {color:#a7edde}
+.qo-check [data-quick-remove-condition] {grid-column:5;padding:0;min-height:27px;border-color:transparent;background:transparent;color:var(--subtle)}
+.qo-check [data-quick-remove-condition]:hover:enabled {color:#ffb6a1;background:#512c32}
+.qo-join {color:#87c5d5;text-transform:uppercase;letter-spacing:.06em;font-size:10px;font-weight:800;text-align:center}
+.qo-join::before,.qo-join::after {content:'';display:block;width:1px;height:7px;margin:2px auto;background:#396679}
+.qo-check:first-child .qo-join::before,.qo-check:has(+.qo-tactics) .qo-join::after {visibility:hidden}
+.qo-health {display:flex;align-items:center;gap:7px;min-width:0}
+.qo-health input {min-height:22px;padding:0;width:100%;min-width:0;accent-color:var(--hud-mint);cursor:pointer}
+.qo-health strong {color:var(--hud-mint);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+.qo-tactics {display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:2px 0}
+.qo-tactics button {flex:none;font-size:11px;min-height:27px;color:#c7e0ef;font-weight:600;border-color:#385666;border-radius:16px;background:#18364a;padding:3px 9px}
+.qo-tactics [data-quick-add-condition] {border-radius:6px;border-color:#53958d;color:var(--hud-mint);background:#153f42;font-weight:800;margin-right:3px;gap:4px}
+.qo-tactics [data-quick-add-condition] svg {width:13px}
+.qo-tip {padding:2px 0 0}
 .qo-row.qo-drop {background:#164541;box-shadow:inset 0 2px var(--hud-mint)}
 .qo-empty {padding:26px 8px;text-align:center;border:1px dashed #3e6076;border-radius:9px;color:var(--subtle)}
 @media(prefers-reduced-motion:no-preference) {
@@ -131,6 +163,9 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 @container(max-width:965px) {
   .qo-grid {grid-template-columns:214px minmax(0,1fr);gap:10px}
   .qo-palette {padding-right:10px}
+  .qo-targets {gap:4px;padding-inline:6px}
+  .qo-targets .qo-label {margin-right:3px}
+  .qo-targets button {padding-inline:7px}
   .qo-row {grid-template-columns:32px minmax(130px,1fr) 17px minmax(110px,.9fr) auto;gap:5px;padding:6px}
   .qo-grip {gap:1px;font-size:10px}
   .qo-row>.qo-icon {width:16px}
@@ -140,6 +175,10 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
   .qo-then {gap:5px}
   .qo-info b {font-size:12px}
   .qo-heading small {font-size:10px}
+  .qo-tray {grid-column:1/-1}
+  .qo-check {gap:4px;grid-template-columns:31px minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.1fr) 25px}
+  .qo-check select {font-size:11px;padding:3px 2px}
+  .qo-tactics button {padding:3px 7px}
 }
 @container(max-width:765px) {
   .qo-grid {display:flex;flex-direction:column;gap:8px}
@@ -161,9 +200,15 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
   .qo-grip svg,.qo-if .qo-label {display:none}
   .qo-tools {grid-column:2/-1;justify-content:flex-end;gap:7px}
   .qo-then .qo-emblem {display:none}
+  .qo-then select {width:100%}
   .qo-if {overflow-wrap:anywhere}
   .qo-then {overflow-wrap:anywhere}
   .qo-tray {grid-column:1/-1}
+  .qo-check {grid-template-columns:30px minmax(0,1fr) minmax(0,1.18fr) 29px;gap:4px}
+  .qo-check [data-quick-remove-condition] {grid-column:4;grid-row:1}
+  .qo-check :is(.qo-health,[data-quick-param]) {grid-column:2/4;grid-row:2}
+  .qo-check select,.qo-tactics button {min-height:32px}
+  .qo-check+.qo-check {border-top:1px solid #33586c;padding-top:5px}
 }
 @media(max-width:680px) {
   body[data-scene=preparation] #bottom-bar:has(#tab-script.active #quick-panel) {min-height:56vh}

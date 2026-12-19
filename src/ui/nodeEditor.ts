@@ -107,10 +107,8 @@ class NodeEditor {
     this.viewFlowBtn   = container.querySelector('#view-flow-btn');
     this.prioritySummary = container.querySelector('#priority-summary');
 
-    this.addRuleBtn?.addEventListener('click', () => this.addRule());
-    this.viewListBtn?.addEventListener('click', () => this.switchView('list'));
-    this.viewFlowBtn?.addEventListener('click', () => this.switchView('flow'));
     if (this.quickEditor) {
+      this.viewMode = 'quick';
       this.quickPanel = document.createElement('div');
       this.quickPanel.id = 'quick-panel';
       this.quickPanel.hidden = true;
@@ -119,7 +117,15 @@ class NodeEditor {
       this.quickBack.dataset.quickBack = 'true';
       this.quickBack.textContent = text('workshop.script.quickBack');
       this.quickBack.onclick = () => this.switchView('quick');
-      this.viewListBtn?.before(this.quickBack);
+      container.querySelector('#view-toggle')?.replaceChildren(this.quickBack);
+      this.addRuleBtn?.remove();
+      this.rulesList?.remove();
+      this.prioritySummary?.remove();
+      container.querySelector('[data-text-id="editor.node.hint"]')?.remove();
+    } else {
+      this.addRuleBtn?.addEventListener('click', () => this.addRule());
+      this.viewListBtn?.addEventListener('click', () => this.switchView('list'));
+      this.viewFlowBtn?.addEventListener('click', () => this.switchView('flow'));
     }
   }
 
@@ -138,10 +144,6 @@ class NodeEditor {
       this.quickPanel.hidden = mode !== 'quick';
       this.quickPanel.parentElement!.scrollTop = 0;
       if (mode !== 'quick') this.quickPanel.replaceChildren();
-      if (mode !== 'list' && this.prioritySummary) {
-        this.prioritySummary.replaceChildren();
-        this.prioritySummary.style.display = 'none';
-      }
     }
     if (this.quickBack) this.quickBack.hidden = this.readOnly;
     if (this.rulesList)     this.rulesList.style.display     = mode === 'list' ? 'flex' : 'none';
@@ -171,7 +173,6 @@ class NodeEditor {
           this.loadSelectedScript(next);
           this.syncRules();
         },
-        advanced: () => this.switchView('list'),
         flow: () => this.switchView('flow'),
       }));
       return;

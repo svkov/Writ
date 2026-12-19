@@ -37,7 +37,7 @@ export function quickLesson({ kind, selectedCharIds, objectives, read, apply }: 
     script.rules.some((rule) => rule.action.type === 'switch_target') ||
     (kind === 'priority' && script.version === 1)
   ) {
-    body.textContent = 'Для этого скрипта открой полный редактор и проверь порядок выбора цели.';
+    body.textContent = 'В этом скрипте смену цели задают сами приказы. Проверь их условия во вкладке «Скрипт».';
     return card;
   }
 

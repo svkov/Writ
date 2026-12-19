@@ -9,10 +9,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: join(process.env.WRIT_SHOTS, 'writ-' + name + '.png') });
 }
 
-test('3D · добавление, перетаскивание, отмена и общий скрипт мастерской и арены', async ({ page }) => {
-  test.setTimeout(155000);
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function setupOrders(page: Page) {
   await page.addInitScript(
     ({ keys, save }) => {
       localStorage.setItem(keys.analyticsNoTrack, '1');
@@ -37,6 +34,71 @@ test('3D · добавление, перетаскивание, отмена и 
     },
     { keys: e2eStorageKeys, save: unlockedProfileSave },
   );
+}
+
+async function openOrders(page: Page) {
+  await page.goto('/3d/');
+  await page.locator('[data-title-action=continue]').click();
+  await page.locator('[data-world-map-start]').click();
+  await page.locator('[data-plan-edit]').click();
+  return page.locator('#tab-script .orders-board');
+}
+
+test('3D · старые приказы обновляются только по выбору игрока, перенос можно отменить', async ({ page }) => {
+  test.setTimeout(100000);
+  await setupOrders(page);
+  await page.addInitScript((key) => {
+    const priority = { type: 'enemy_class', value: 'support' };
+    const script = {
+      version: 1,
+      rules: [
+        {
+          id: 'legacy-support',
+          enabled: true,
+          condition: { subject: 'any_enemy', predicate: 'has_class', param: priority },
+          action: { type: 'switch_target', param: priority },
+        },
+        {
+          id: 'legacy-attack',
+          enabled: true,
+          condition: { subject: 'current_enemy', predicate: 'exists', param: null },
+          action: { type: 'attack', param: null },
+        },
+      ],
+    };
+    localStorage.setItem(
+      'writ3d:' + key,
+      JSON.stringify({
+        archer: { active: 'legacy', presets: [{ id: 'legacy', name: 'Лира', script }] },
+      }),
+    );
+  }, e2eStorageKeys.scriptLibrary);
+  const board = await openOrders(page);
+  const swap = board.locator('[data-quick-rule=legacy-support]');
+  await expect(swap).toBeVisible();
+  await board.getByRole('button', { name: 'Обновить формат' }).click();
+  await expect(board.locator('[data-migration-preview]')).toBeVisible();
+  await expect(swap).toHaveCount(1);
+  await board.locator('[data-migrate-legacy]').click();
+  await expect(board.locator('[data-quick-add=switch_target]')).toHaveCount(0);
+  await expect(board.locator('[data-quick-target=enemy_class-support]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await board.locator('[data-quick-remove-target]').click();
+  await expect(board.locator('[data-quick-remove-target]')).toHaveCount(0);
+  await board.locator('[data-quick-undo]').click();
+  await expect(board.locator('[data-quick-remove-target]')).toHaveCount(1);
+  await board.locator('[data-quick-undo]').click();
+  await expect(swap).toBeVisible();
+  await expect(board.locator('[data-quick-add=switch_target]')).toHaveCount(1);
+});
+
+test('3D · добавление, перетаскивание, отмена и общий скрипт мастерской и арены', async ({ page }) => {
+  test.setTimeout(185000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await setupOrders(page);
   const read = (id: string) =>
     page.evaluate(
       ({ key, id }) => {
@@ -45,11 +107,7 @@ test('3D · добавление, перетаскивание, отмена и 
       },
       { key: e2eStorageKeys.scriptLibrary, id },
     );
-  await page.goto('/3d/');
-  await page.locator('[data-title-action=continue]').click();
-  await page.locator('[data-world-map-start]').click();
-  await page.locator('[data-plan-edit]').click();
-  const board = page.locator('#tab-script .orders-board');
+  const board = await openOrders(page);
   const orders = board.locator('[data-quick-rule]');
   await expect(board).toHaveAttribute('data-quick-hero', 'archer');
   const originalAim = await board.getAttribute('data-quick-aim');
@@ -111,8 +169,23 @@ test('3D · добавление, перетаскивание, отмена и 
   await shot(page, 'quick-heal');
   await board.locator('[data-quick-select=archer]').click();
   await expect(orders.first()).toHaveAttribute('data-quick-skill', 'volley');
-  await board.locator('[data-quick-advanced]').click();
-  await expect(page.locator('#rules-list .rule-row')).toHaveCount(3);
+  await expect(board.getByRole('button', { name: 'Подробно' })).toHaveCount(0);
+  await orders.nth(1).locator('.qo-if').click();
+  await orders.nth(1).locator('[data-quick-add-condition]').click();
+  const extra = orders.nth(1).locator('[data-quick-condition="1"]');
+  await extra.locator('input[type=range]').fill('42');
+  expect((await read('archer')).rules[1].conditions[1].param.value).toBe(42);
+  await shot(page, 'order-conditions');
+  await orders.nth(1).locator('[data-quick-tactic=support]').click();
+  expect((await read('archer')).rules[1].conditions[2].param.value).toBe('support');
+  await board.locator('[data-quick-undo]').click();
+  await orders.nth(1).locator('[data-quick-action]').selectOption('wait');
+  expect((await read('archer')).rules[1].action.type).toBe('wait');
+  await board.locator('[data-quick-undo]').click();
+  await expect(orders.nth(1).locator('[data-quick-action]')).toHaveValue('precise_shot');
+  await board.getByRole('button', { name: 'Схема' }).click();
+  await expect(page.locator('#flow-view')).toBeVisible();
+  await expect(page.locator('#view-list-btn')).toHaveCount(0);
   await page.locator('#view-toggle [data-quick-back]').click();
   await expect(orders).toHaveCount(3);
   await page.locator('[data-prep-workshop]').click();
@@ -131,9 +204,14 @@ test('3D · добавление, перетаскивание, отмена и 
     'true',
   );
   await shot(page, 'quick-workshop');
-  await shop.locator('[data-quick-advanced]').click();
-  await page.locator('.writ-workshop [data-quick-back]').click();
-  await expect(shop).toBeVisible();
+  await expect(shop.getByRole('button', { name: 'Подробно' })).toHaveCount(0);
+  const precise = shop.locator('[data-quick-rule][data-quick-skill=precise_shot]');
+  await precise.locator('.qo-if').click();
+  await expect(precise.locator('input[type=range]')).toHaveValue('42');
+  await precise.locator('[data-quick-remove-condition]').last().click();
+  await expect(precise.locator('input[type=range]')).toHaveCount(0);
+  await shop.locator('[data-quick-undo]').click();
+  await expect(precise.locator('input[type=range]')).toHaveValue('42');
   await page.locator('.writ-workshop > :first-child > button').click();
   await page.locator('.tab-btn[data-tab=script]').click();
   await expect(board.locator('[data-quick-target=target_priority-lowest_hp]')).toHaveAttribute(

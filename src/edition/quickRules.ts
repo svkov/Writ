@@ -1,3 +1,4 @@
+import { text } from '../content/texts';
 import {
   getRuleConditions,
   type CharacterScript,
@@ -7,8 +8,6 @@ import {
   type TargetPrioritySelector,
 } from '../core/scriptEngine';
 
-type HealthSubject = 'self' | 'ally' | 'current_enemy';
-
 function uniqueId(script: CharacterScript, base: string): string {
   const ids = new Set(script.rules.map(({ id }) => id));
   if (script.version !== 1) script.targetPriorities.forEach(({ id }) => ids.add(id));
@@ -17,7 +16,10 @@ function uniqueId(script: CharacterScript, base: string): string {
   return id;
 }
 
-function defaultCondition(action: Rule['action'], version: CharacterScript['version']): ConditionBlock {
+export function defaultCondition(
+  action: Rule['action'],
+  version: CharacterScript['version'],
+): ConditionBlock {
   if (action.type === 'use_skill' && action.param?.type === 'skill_id') {
     return { subject: 'skill', predicate: 'is_ready', param: { ...action.param } };
   }
@@ -28,8 +30,10 @@ function defaultCondition(action: Rule['action'], version: CharacterScript['vers
   };
 }
 
-function lowHealth(subject: HealthSubject, hp: number): ConditionBlock {
-  return { subject, predicate: 'hp_below', param: { type: 'percentage', value: hp } };
+function quickAction(key: string): Rule['action'] {
+  if (key === 'attack' || key === 'wait') return { type: key, param: null };
+  if (key === 'switch_target') return { type: key, param: { type: 'target_priority', value: 'lowest_hp' } };
+  return { type: 'use_skill', param: { type: 'skill_id', value: key } };
 }
 
 function position(index: number, max: number) {
@@ -37,17 +41,13 @@ function position(index: number, max: number) {
 }
 
 export function addQuickRule(script: CharacterScript, skillId: string, at?: number): CharacterScript {
-  const attack = skillId === 'attack';
-  const exists = script.rules.some(({ action }) =>
-    attack
-      ? action.type === 'attack'
-      : action.type === 'use_skill' && action.param?.type === 'skill_id' && action.param.value === skillId,
+  const action = quickAction(skillId);
+  if (action.type === 'switch_target' && script.version !== 1) return script;
+  const exists = script.rules.some(
+    ({ action: other }) =>
+      other.type === action.type && (other.type !== 'use_skill' || other.param?.value === skillId),
   );
   if (!skillId || exists) return script;
-
-  const action: Rule['action'] = attack
-    ? { type: 'attack', param: null }
-    : { type: 'use_skill', param: { type: 'skill_id', value: skillId } };
   const rule: Rule = {
     id: uniqueId(script, 'order_' + skillId),
     enabled: true,
@@ -55,13 +55,36 @@ export function addQuickRule(script: CharacterScript, skillId: string, at?: numb
     condition: defaultCondition(action, script.version),
   };
   if (skillId === 'ally_heal') {
-    rule.conditions = [lowHealth('ally', 70), rule.condition];
+    rule.conditions = [
+      { subject: 'ally', predicate: 'hp_below', param: { type: 'percentage', value: 70 } },
+      rule.condition,
+    ];
     rule.condition = rule.conditions[0];
   }
   const next = structuredClone(script);
-  const basic = next.rules.findIndex(({ action }) => action.type === 'attack');
+  const basic = next.rules.findIndex(
+    ({ action: other }) =>
+      action.type !== 'wait' &&
+      (other.type === 'wait' || (action.type !== 'attack' && other.type === 'attack')),
+  );
   const index = at ?? (basic < 0 ? next.rules.length : basic);
   next.rules.splice(position(index, next.rules.length), 0, rule);
+  return next;
+}
+
+function renumberPriorities(priorities: TargetPriorityRule[]) {
+  priorities.forEach((p, i) => {
+    if (p.label) p.label = p.label.replace(/^P\d+(?=:)/, `P${i + 1}`);
+  });
+}
+
+export function removeQuickTarget(script: CharacterScript, id: string): CharacterScript {
+  if (script.version === 1) return script;
+  const index = script.targetPriorities.findIndex((priority) => priority.id === id);
+  if (index < 0) return script;
+  const next = structuredClone(script);
+  next.targetPriorities.splice(index, 1);
+  renumberPriorities(next.targetPriorities);
   return next;
 }
 
@@ -89,9 +112,7 @@ export function setQuickTarget(script: CharacterScript, selector: TargetPriority
   };
   first.enabled = true;
   next.targetPriorities = [first, ...priorities.filter((p) => !matches(p))];
-  next.targetPriorities.forEach((p, i) => {
-    if (p.label) p.label = p.label.replace(/^P\d+(?=:)/, `P${i + 1}`);
-  });
+  renumberPriorities(next.targetPriorities);
   return next;
 }
 
@@ -116,47 +137,131 @@ export function editQuickRule(
   return next;
 }
 
-export function setQuickCondition(
+function writeConditions(rule: Rule, conditions: ConditionBlock[], source: CharacterScript) {
+  rule.condition = conditions[0] ?? defaultCondition(rule.action, source.version);
+  if (conditions.length > 1) rule.conditions = conditions;
+  else delete rule.conditions;
+  // The combat log displays a stored label instead of deriving one from the edited order.
+  if (rule.label !== text('ruleTemplate.rule.firstOrderAttack')) return;
+  const original = source.rules.find((item) => item.id === rule.id)!;
+  const before = getRuleConditions(original);
+  const after = getRuleConditions(rule);
+  const changed =
+    before.length !== after.length ||
+    before.some(
+      (c, i) =>
+        c.subject !== after[i].subject ||
+        c.predicate !== after[i].predicate ||
+        c.param?.type !== after[i].param?.type ||
+        c.param?.value !== after[i].param?.value,
+    );
+  if (
+    changed ||
+    original.action.type !== rule.action.type ||
+    original.action.param?.type !== rule.action.param?.type ||
+    original.action.param?.value !== rule.action.param?.value
+  )
+    delete rule.label;
+}
+
+export function editQuickCondition(
   script: CharacterScript,
   id: string,
-  subject: HealthSubject | null,
-  hp: number,
+  index: number,
+  value: ConditionBlock | null,
 ): CharacterScript {
   const next = structuredClone(script);
   const rule = next.rules.find((item) => item.id === id);
   if (!rule) return script;
   const conditions = [...getRuleConditions(rule)];
   if (
-    subject &&
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > conditions.length ||
+    (!value && index === conditions.length)
+  ) {
+    return script;
+  }
+  // An unfiltered any_enemy match would override the selected target in a v3 starter attack.
+  if (
+    index === 1 &&
+    conditions.length === 1 &&
     next.version === 3 &&
     rule.action.type === 'attack' &&
-    conditions.length === 1 &&
     conditions[0].subject === 'any_enemy' &&
     conditions[0].predicate === 'exists'
   ) {
     conditions[0] = defaultCondition(rule.action, next.version);
   }
-  const index = conditions.findIndex(
-    (c) =>
-      c.predicate === 'hp_below' &&
-      (c.subject === 'self' || c.subject === 'ally' || c.subject === 'current_enemy'),
-  );
-  if (!subject) {
-    if (index < 0) return script;
-    conditions.splice(index, 1);
-  } else {
-    if (!Number.isFinite(hp)) return script;
-    const threshold = lowHealth(subject, Math.min(100, Math.max(1, hp)));
-    // The healing tutorial checks the primary condition, even in a compound rule.
-    if (subject === 'ally' && rule.action.type === 'use_skill' && rule.action.param?.value === 'ally_heal') {
-      if (index >= 0) conditions.splice(index, 1);
-      conditions.unshift(threshold);
-    } else {
-      conditions[index < 0 ? conditions.length : index] = threshold;
-    }
-  }
-  rule.condition = conditions[0] ?? defaultCondition(rule.action, script.version);
-  if (conditions.length > 1) rule.conditions = conditions;
-  else delete rule.conditions;
+  if (value) conditions[index] = structuredClone(value);
+  else conditions.splice(index, 1);
+  writeConditions(rule, conditions, script);
   return next;
+}
+
+export function setQuickAction(
+  script: CharacterScript,
+  id: string,
+  key: string,
+  target?: TargetPrioritySelector,
+): CharacterScript {
+  if (!key || (key === 'switch_target' && script.version !== 1)) return script;
+  const next = structuredClone(script);
+  const rule = next.rules.find((item) => item.id === id);
+  if (!rule) return script;
+  const previous = rule.action;
+  rule.action = quickAction(key);
+  if (key === 'switch_target' && target) rule.action.param = { ...target };
+  const conditions = getRuleConditions(rule);
+  // Only rebind readiness for the action itself. Conditions on other cooldowns are deliberate.
+  const updated = conditions.flatMap((condition) => {
+    if (
+      previous.type === 'use_skill' &&
+      condition.subject === 'skill' &&
+      condition.predicate === 'is_ready' &&
+      condition.param?.value === previous.param?.value
+    ) {
+      return rule.action.type === 'use_skill' ? [defaultCondition(rule.action, next.version)] : [];
+    }
+    if (
+      conditions.length === 1 &&
+      previous.type !== 'use_skill' &&
+      condition.predicate === 'exists' &&
+      (condition.subject === defaultCondition(previous, next.version).subject ||
+        (next.version === 3 &&
+          previous.type === 'attack' &&
+          condition.subject === 'any_enemy' &&
+          rule.action.type === 'use_skill'))
+    ) {
+      return [defaultCondition(rule.action, next.version)];
+    }
+    return [condition];
+  });
+  writeConditions(rule, updated, script);
+  return next;
+}
+
+export function setQuickCondition(
+  script: CharacterScript,
+  id: string,
+  subject: 'self' | 'ally' | 'current_enemy' | null,
+  hp: number,
+): CharacterScript {
+  const rule = script.rules.find((item) => item.id === id);
+  if (!rule || !Number.isFinite(hp)) return script;
+  const conditions = getRuleConditions(rule);
+  const index = conditions.findIndex((c) => c.predicate === 'hp_below' && c.subject !== 'any_enemy');
+  if (!subject) return index === -1 ? script : editQuickCondition(script, id, index, null);
+  const condition: ConditionBlock = {
+    subject,
+    predicate: 'hp_below',
+    param: { type: 'percentage', value: Math.min(100, Math.max(1, hp)) },
+  };
+  if (subject === 'ally' && rule.action.type === 'use_skill' && rule.action.param?.value === 'ally_heal') {
+    const next = structuredClone(script);
+    const heal = next.rules.find((item) => item.id === id)!;
+    writeConditions(heal, [condition, ...getRuleConditions(heal).filter((_, i) => i !== index)], script);
+    return next;
+  }
+  return editQuickCondition(script, id, index < 0 ? conditions.length : index, condition);
 }
