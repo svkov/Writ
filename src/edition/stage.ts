@@ -7,6 +7,8 @@ import { feedbackIcon, showMenu } from './title';
 import { showAtlas } from './atlas';
 import { installHud } from './hud';
 import { planPanel } from './planPanel';
+import { createQuickEditor } from './quickEditor';
+import { quickLesson } from './quickLesson';
 import '@fontsource-variable/manrope';
 import '@fontsource/cinzel/600.css';
 import './stage.css';
@@ -50,11 +52,16 @@ export function createStage() {
   }
   installHud();
   navigation();
+  const { quickEditor, clearHistory, rememberOrder } = createQuickEditor();
   document.title = 'WRIT · 3D';
   return {
     arena,
     setScreen,
     planPanel,
+    quickEditor,
+    clearHistory,
+    rememberOrder,
+    quickLesson,
     confirmBattle,
     acceptsBattleKeys,
     title: (saved: boolean) => {

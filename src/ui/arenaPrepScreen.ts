@@ -5,6 +5,7 @@ import { CHARACTER_DEFS, roster } from '../core/roster';
 import type { EnemyViewModel } from '../core/enemyViewModel';
 import type { LevelObjective } from '../core/combatStats';
 import {
+  getRuleConditions,
   isPriorityScript,
   normalizeCharacterScript,
 } from '../core/scriptEngine';
@@ -51,8 +52,17 @@ export interface PlanPanelParams {
   edit: () => void;
 }
 
+export interface QuickLessonParams {
+  kind: 'skill' | 'priority' | 'heal';
+  selectedCharIds: string[];
+  objectives: LevelObjective[];
+  read: (charId: string) => CharacterScript;
+  apply: (charId: string, script: CharacterScript) => void;
+}
+
 interface ArenaPrepScreenOptions {
   planPanel?: (params: PlanPanelParams) => HTMLElement;
+  quickLesson?: (params: QuickLessonParams) => HTMLElement;
   levelId: number;
   missionName?: string;
   missionEnemies?: string;
@@ -103,11 +113,12 @@ function scriptHasSupportPriority(script: CharacterScript): boolean {
   );
 }
 
-function scriptHasReactiveHealRule(script: CharacterScript): boolean {
+function scriptHasReactiveHealRule(script: CharacterScript, checkAllConditions: boolean): boolean {
   return script.rules.some(rule =>
     rule.enabled &&
-    rule.condition.subject === 'ally' &&
-    rule.condition.predicate === 'hp_below' &&
+    (checkAllConditions ? getRuleConditions(rule) : [rule.condition]).some(condition =>
+      condition.subject === 'ally' && condition.predicate === 'hp_below',
+    ) &&
     rule.action.type === 'use_skill' &&
     rule.action.param?.type === 'skill_id' &&
     rule.action.param.value === 'ally_heal',
@@ -126,6 +137,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       onSelectionChanged,
       onFocusCharacter,
       getScriptForChar,
+      quickLesson,
+      updateScriptForChar,
       openWorkshop,
     } = options;
 
@@ -166,7 +179,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     let pinnedEnemyId: string | null = null;
     let skillLessonOverlay: TutorialSpotlight | null = null;
     let skillLessonTimer: number | null = null;
-    type GuidedLessonKind = 'skill' | 'priority' | 'heal';
+    type GuidedLessonKind = QuickLessonParams['kind'];
+    let quickLessonBlock: HTMLElement | null = null;
     type GuidedLessonStep = 'tab' | 'add-rule' | 'rule' | 'priority' | 'heal-rule';
     let skillLessonRenderedStep: GuidedLessonStep | null = null;
     let skillLessonRenderedKind: GuidedLessonKind | null = null;
@@ -217,6 +231,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         skillLessonTimer = null;
       }
       skillLessonOverlay?.dispose();
+      quickLessonBlock?.remove();
       completionHint?.remove();
       const flow = document.getElementById('battle-script-flow');
       if (flow) delete flow.dataset.prepThreats;
@@ -267,7 +282,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     const hasCompletedLesson = (kind: GuidedLessonKind) => {
       const scripts = getSelectedScripts();
       if (kind === 'priority') return scripts.some(scriptHasSupportPriority);
-      if (kind === 'heal') return scripts.some(scriptHasReactiveHealRule);
+      if (kind === 'heal') return scripts.some(script => scriptHasReactiveHealRule(script, !!quickLesson));
+      if (quickLesson) return scripts.some(script => script.rules.some(rule => rule.enabled && isSkillReadyUseSkillRule(rule)));
       return scripts.some(scriptHasSkillAutomationRule);
     };
 
@@ -275,6 +291,37 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       if (kind === 'priority') roster.markTargetPriorityLessonSeen();
       else if (kind === 'heal') roster.markReactiveHealLessonSeen();
       else roster.markSkillAutomationLessonSeen();
+    };
+
+    const syncQuickLesson = () => {
+      if (!quickLesson || !getScriptForChar || !updateScriptForChar || !automationUnlocked) return;
+      const kind = getLessonKind();
+      if (kind && kind !== 'skill' && hasCompletedLesson(kind)) markLessonSeen(kind);
+      if (!roster.hasSeenSkillAutomationLesson() && hasCompletedLesson('skill')) markLessonSeen('skill');
+      const pending = getLessonKind();
+      if (!pending) {
+        quickLessonBlock?.remove();
+        quickLessonBlock = null;
+        return;
+      }
+      const block = quickLesson({
+        kind: pending,
+        selectedCharIds: prepState.selectedCharIds,
+        objectives,
+        read: charId => {
+          const value = getScriptForChar(charId);
+          return Array.isArray(value) ? normalizeCharacterScript(value) : value;
+        },
+        apply: (charId, script) => {
+          updateScriptForChar(charId, script);
+          uiManager.switchTab('script');
+          syncQuickLesson();
+        },
+      });
+      if (quickLessonBlock?.isConnected && quickLessonBlock.isEqualNode(block)) return;
+      quickLessonBlock?.remove();
+      quickLessonBlock = block;
+      getRightFlow()?.querySelector('[data-prep-actions-panel]')?.after(block);
     };
 
     const showCompletionHint = () => {
@@ -524,7 +571,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       startBtn.style.cssText = BTN('flex:1;background:#27ae60;color:#fff;font-size:14px;padding:11px 13px;');
       startBtn.disabled = !viewModel.startEligibility.canStart;
       startBtn.addEventListener('click', () => {
-        if (prepState.autoMode && prepState.automationUnlocked && !roster.hasSeenSkillAutomationLesson()) {
+        if (quickLesson) syncQuickLesson();
+        else if (prepState.autoMode && prepState.automationUnlocked && !roster.hasSeenSkillAutomationLesson()) {
           const hasCompletedSkillRule = prepState.selectedCharIds
             .map(charId => normalizeCharacterScript(getScriptForChar?.(charId) ?? []))
             .some(scriptHasSkillAutomationRule);
@@ -536,6 +584,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       actions.appendChild(topRow);
 
       flow.appendChild(actions);
+      syncQuickLesson();
       const hero = prepState.focusedCharId;
       if (options.planPanel && hero && getScriptForChar && options.updateScriptForChar) {
         flow.appendChild(options.planPanel({
@@ -587,7 +636,15 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     document.body.appendChild(overlay);
     render();
-    if (automationUnlocked && getLessonKind()) {
+    if (automationUnlocked && quickLesson) {
+      const editor = document.getElementById('tab-script');
+      const syncAfterEdit = () => {
+        syncQuickLesson();
+        getRightFlow()?.querySelector('.writ-plan')?.dispatchEvent(new Event('quick-script-changed'));
+      };
+      editor?.addEventListener('quick-script-changed', syncAfterEdit);
+      cleanupSceneListeners.push(() => editor?.removeEventListener('quick-script-changed', syncAfterEdit));
+    } else if (automationUnlocked && getLessonKind()) {
       skillLessonTimer = window.setInterval(syncSkillAutomationLesson, 250);
       const frame = window.requestAnimationFrame(syncSkillAutomationLesson);
       cleanupSceneListeners.push(() => window.cancelAnimationFrame(frame));
@@ -627,6 +684,15 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
             if (selector && name && Array.from(selector.options).some(option => option.value === name)) {
               selector.value = name;
               selector.dispatchEvent(new Event('change'));
+            }
+            if (name && quickLesson) {
+              const choices = document.querySelectorAll<HTMLButtonElement>('#tab-script.active [data-quick-target]');
+              const choice = Array.from(choices).find(button => button.dataset.quickTarget === 'enemy_name-' + name);
+              if (choice) {
+                // In the editor a click assigns the target. Leave the party visible once the pointer moves away.
+                pinnedEnemyId = null;
+                if (choice.getAttribute('aria-pressed') !== 'true') choice.click();
+              }
             }
             updateInspectedEnemy(enemyId);
             return;

@@ -1,0 +1,155 @@
+/// <reference types="node" />
+import { join } from 'node:path';
+import { expect, test, type Page } from 'playwright/test';
+import { e2eStorageKeys, unlockedProfileSave } from './helpers';
+
+async function shot(page: Page, name: string) {
+  if (!process.env.WRIT_SHOTS) return;
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: join(process.env.WRIT_SHOTS, 'writ-' + name + '.png') });
+}
+
+test('3D · добавление, перетаскивание, отмена и общий скрипт мастерской и арены', async ({ page }) => {
+  test.setTimeout(155000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(
+    ({ keys, save }) => {
+      localStorage.setItem(keys.analyticsNoTrack, '1');
+      localStorage.setItem(
+        'writ3d:' + keys.roster,
+        JSON.stringify({
+          ...save,
+          states: save.states.map((hero) => ({
+            ...hero,
+            unlocked: ['archer', 'healer', 'paladin'].includes(hero.id),
+          })),
+          firstOrderConfirmed: true,
+          skillAutomationLessonSeen: true,
+          targetPriorityLessonSeen: true,
+          reactiveHealLessonSeen: true,
+        }),
+      );
+      localStorage.setItem(
+        'writ3d:' + keys.worldMap,
+        JSON.stringify({ nodes: { s1: 'completed', s2: 'available' } }),
+      );
+    },
+    { keys: e2eStorageKeys, save: unlockedProfileSave },
+  );
+  const read = (id: string) =>
+    page.evaluate(
+      ({ key, id }) => {
+        const hero = JSON.parse(localStorage.getItem('writ3d:' + key)!)[id];
+        return hero.presets.find((p: { id: string }) => p.id === hero.active).script;
+      },
+      { key: e2eStorageKeys.scriptLibrary, id },
+    );
+  await page.goto('/3d/');
+  await page.locator('[data-title-action=continue]').click();
+  await page.locator('[data-world-map-start]').click();
+  await page.locator('[data-plan-edit]').click();
+  const board = page.locator('#tab-script .orders-board');
+  const orders = board.locator('[data-quick-rule]');
+  await expect(board).toHaveAttribute('data-quick-hero', 'archer');
+  const originalAim = await board.getAttribute('data-quick-aim');
+  const support = board.locator('[data-quick-target=enemy_class-support]');
+  await support.hover();
+  await expect(board).toHaveAttribute('data-quick-aim', /.+/);
+  const supportAim = await board.getAttribute('data-quick-aim');
+  expect(supportAim).not.toEqual(originalAim);
+  await expect(support).toHaveAttribute('aria-pressed', 'false');
+  await support.click();
+  const healerPoint = await page.locator('#game-container canvas').evaluate((canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    const plane = canvas as HTMLCanvasElement;
+    return {
+      x: rect.left + (610 * rect.width) / plane.width,
+      y: rect.top + (350 * rect.height) / plane.height,
+    };
+  });
+  await page.mouse.click(healerPoint.x, healerPoint.y);
+  await expect(board.locator('[data-quick-target="enemy_name-Лекарь"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await board.locator('[data-quick-undo]').click({ timeout: 5000 });
+  await expect(page.locator('[data-enemy-scene-card]')).toBeHidden();
+  await expect(support).toHaveAttribute('aria-pressed', 'true');
+  await board.locator('[data-quick-add=precise_shot]').click();
+  await expect(orders.first()).toHaveAttribute('data-quick-skill', 'precise_shot');
+  const saved = await read('archer');
+  expect(saved.rules[0]).toMatchObject({
+    condition: { predicate: 'is_ready', param: { value: 'precise_shot' } },
+    action: { type: 'use_skill', param: { value: 'precise_shot' } },
+  });
+  expect(saved.targetPriorities[0].selector.value).toBe('support');
+  await shot(page, 'quick-first');
+  await board.locator('[data-quick-all]').click();
+  await expect(orders).toHaveCount(3);
+  await page.keyboard.press('Control+z');
+  await expect(orders).toHaveCount(2);
+  await board.locator('[data-quick-redo]').click();
+  await expect(orders).toHaveCount(3);
+  await orders.nth(1).dragTo(orders.first());
+  await expect(orders.first()).toHaveAttribute('data-quick-skill', 'volley');
+  await orders.first().getByRole('button', { name: 'Выключить' }).click();
+  await expect(orders.first()).toHaveAttribute('data-enabled', 'false');
+  await board.locator('[data-quick-undo]').click();
+  await expect(orders.first()).toHaveAttribute('data-enabled', 'true');
+  await shot(page, 'quick-volley');
+  await orders.first().getByRole('button', { name: 'Дублировать' }).click();
+  await expect(orders).toHaveCount(4);
+  await orders.nth(1).getByRole('button', { name: 'Удалить' }).click();
+  await expect(orders).toHaveCount(3);
+  await board.locator('[data-quick-select=healer]').click();
+  await board.locator('[data-quick-add=ally_heal]').click();
+  await expect(board.locator('input[type=range]')).toHaveValue('70');
+  await board.locator('input[type=range]').fill('55');
+  await expect(orders.first()).toContainText('55%');
+  expect((await read('healer')).rules[0].condition.param.value).toBe(55);
+  await shot(page, 'quick-heal');
+  await board.locator('[data-quick-select=archer]').click();
+  await expect(orders.first()).toHaveAttribute('data-quick-skill', 'volley');
+  await board.locator('[data-quick-advanced]').click();
+  await expect(page.locator('#rules-list .rule-row')).toHaveCount(3);
+  await page.locator('#view-toggle [data-quick-back]').click();
+  await expect(orders).toHaveCount(3);
+  await page.locator('[data-prep-workshop]').click();
+  await page.locator('[data-workshop-tab=script]').click();
+  const shop = page.locator('.writ-workshop .orders-board');
+  await expect(shop.locator('[data-quick-rule]')).toHaveCount(3);
+  await shop.locator('[data-quick-target=target_priority-lowest_hp]').click();
+  await page.keyboard.press('Meta+z');
+  await expect(shop.locator('[data-quick-target=enemy_class-support]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Meta+Shift+z');
+  await expect(shop.locator('[data-quick-target=target_priority-lowest_hp]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await shot(page, 'quick-workshop');
+  await shop.locator('[data-quick-advanced]').click();
+  await page.locator('.writ-workshop [data-quick-back]').click();
+  await expect(shop).toBeVisible();
+  await page.locator('.writ-workshop > :first-child > button').click();
+  await page.locator('.tab-btn[data-tab=script]').click();
+  await expect(board.locator('[data-quick-target=target_priority-lowest_hp]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.setViewportSize({ width: 430, height: 860 });
+  await shot(page, 'quick-mobile');
+  await page.reload();
+  await page.locator('[data-title-action=continue]').click();
+  await page.locator('[data-world-map-start]').click();
+  await page.locator('.tab-btn[data-tab=script]').click();
+  await expect(orders.first()).toHaveAttribute('data-quick-skill', 'volley');
+  await expect(board.locator('[data-quick-target=target_priority-lowest_hp]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(errors).toEqual([]);
+});

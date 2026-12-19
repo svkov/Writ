@@ -307,7 +307,7 @@ async function init() {
   uiManager.onPartyMemberSelected = (entityId) => inputSystem.onAllySelected?.(entityId);
 
   // Инициализируем нодовый редактор
-  nodeEditor.init();
+  nodeEditor.init(edition?.quickEditor);
   nodeEditor.onCharacterSelected = (entityId) => {
     const charId = levelManager.getCharIdForEntity(entityId);
     if (charId) focusPartyMember(charId);
@@ -319,18 +319,35 @@ async function init() {
 
   let currentNodeId: string | null = null;
 
-  async function startNodeWithPrep(nodeId: string) {
-    levelManager.configureSandbox(false);
-    currentNodeId = nodeId;
-    const node = worldMap.getNodeById(nodeId)!;
-    uiManager.setScreen('preparation', node.levelId);
+  function readActiveScripts() {
     const currentScripts = nodeEditor.getCharScripts();
     for (const [charId, rules] of currentScripts) scriptLibrary.ensureCharacter(charId, rules);
     const scriptCharIds = new Set<string>(currentScripts.keys());
     for (const state of roster.getUnlocked()) {
       if (scriptLibrary.getCharacter(state.id)) scriptCharIds.add(state.id);
     }
-    const scripts = new Map([...scriptCharIds].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
+    return new Map([...scriptCharIds].map(charId => [charId, scriptLibrary.getActiveRules(charId)]));
+  }
+
+  function syncPlanningScript(charId: string, script: CharacterScript) {
+    planningScripts = nodeEditor.getCharScripts();
+    planningScripts.set(charId, script);
+    scriptLibrary.updateActiveRules(charId, script);
+    nodeEditor.setCharScripts(planningScripts);
+    focusPartyMember(charId);
+  }
+
+  function applyQuickOrder(charId: string, script: CharacterScript) {
+    edition?.rememberOrder(charId, nodeEditor.getScriptForChar(charId), script);
+    syncPlanningScript(charId, script);
+  }
+
+  async function startNodeWithPrep(nodeId: string) {
+    levelManager.configureSandbox(false);
+    currentNodeId = nodeId;
+    const node = worldMap.getNodeById(nodeId)!;
+    uiManager.setScreen('preparation', node.levelId);
+    const scripts = readActiveScripts();
 
     if (node.levelId === 999) {
       // Sprint 42 G: Натиск (endless) использует аренa-prep flow (showArenaPrepScreen),
@@ -351,6 +368,7 @@ async function init() {
       levelManager.loadEndlessRun(endlessInitialCharIds, node.name, nodeId);
 
       const endlessResult = await showArenaPrepScreen({
+        quickLesson: edition?.quickLesson,
         planPanel: edition?.planPanel,
         levelId: node.levelId,
         missionName: node.name,
@@ -372,16 +390,11 @@ async function init() {
           focusPartyMember(charId);
         },
         getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
-        updateScriptForChar: (charId, script) => {
-          planningScripts = nodeEditor.getCharScripts();
-          planningScripts.set(charId, script);
-          scriptLibrary.updateActiveRules(charId, script);
-          nodeEditor.setCharScripts(planningScripts);
-          focusPartyMember(charId);
-        },
+        updateScriptForChar: applyQuickOrder,
         openWorkshop: async (workshopOptions) => {
           uiManager.setScreen('workshop', node.levelId);
           await showWorkshopScreen({
+            quickEditor: edition?.quickEditor,
             closeLabel: text('workshop.close.arena'),
             initialSection: workshopOptions?.initialSection,
             initialCharId: workshopOptions?.initialCharId,
@@ -389,13 +402,7 @@ async function init() {
             automationUnlocked: planningAutomationUnlocked,
             automationLockReason: planningAutomationLockReason,
             getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
-            onScriptChanged: (charId, script) => {
-              planningScripts = nodeEditor.getCharScripts();
-              planningScripts.set(charId, script);
-              scriptLibrary.updateActiveRules(charId, script);
-              nodeEditor.setCharScripts(planningScripts);
-              focusPartyMember(charId);
-            },
+            onScriptChanged: syncPlanningScript,
           });
           uiManager.setScreen('preparation', node.levelId);
         },
@@ -440,6 +447,7 @@ async function init() {
     const encounter = getLevelEncounterViewModel(node.levelId);
 
     const result = await showArenaPrepScreen({
+      quickLesson: edition?.quickLesson,
       planPanel: edition?.planPanel,
       levelId: node.levelId,
       missionName: node.name,
@@ -461,16 +469,11 @@ async function init() {
         focusPartyMember(charId);
       },
       getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
-      updateScriptForChar: (charId, script) => {
-        planningScripts = nodeEditor.getCharScripts();
-        planningScripts.set(charId, script);
-        scriptLibrary.updateActiveRules(charId, script);
-        nodeEditor.setCharScripts(planningScripts);
-        focusPartyMember(charId);
-      },
+      updateScriptForChar: applyQuickOrder,
       openWorkshop: async (workshopOptions) => {
         uiManager.setScreen('workshop', node.levelId);
         await showWorkshopScreen({
+          quickEditor: edition?.quickEditor,
           closeLabel: text('workshop.close.arena'),
           initialSection: workshopOptions?.initialSection,
           initialCharId: workshopOptions?.initialCharId,
@@ -478,13 +481,7 @@ async function init() {
           automationUnlocked: planningAutomationUnlocked,
           automationLockReason: planningAutomationLockReason,
           getScriptForChar: (charId) => nodeEditor.getScriptForChar(charId),
-          onScriptChanged: (charId, script) => {
-            planningScripts = nodeEditor.getCharScripts();
-            planningScripts.set(charId, script);
-            scriptLibrary.updateActiveRules(charId, script);
-            nodeEditor.setCharScripts(planningScripts);
-            focusPartyMember(charId);
-          },
+          onScriptChanged: syncPlanningScript,
         });
         uiManager.setScreen('preparation', node.levelId);
       },
@@ -529,7 +526,7 @@ async function init() {
     if (edition && selection === 'title') return goToTitle();
     if (selection === 'workshop') {
       uiManager.setScreen('workshop', null);
-      await showWorkshopScreen();
+      await showWorkshopScreen({ quickEditor: edition?.quickEditor });
       await goToWorldMap();
       return;
     }
@@ -541,6 +538,7 @@ async function init() {
       pendingAutoMode = true;
       uiManager.setTimeScale(config.speed);
       levelManager.configureSandbox(true, config.autoRestart);
+      if (edition) planningScripts = readActiveScripts();
       levelManager.loadLevel(config.enemySetup, config.selectedCharIds, text('sandbox.title'), '');
       return;
     }
@@ -714,6 +712,7 @@ async function init() {
     onOpenWorkshop: async (workshopOptions) => {
       uiManager.setScreen('workshop', levelManager.currentLevel);
       await showWorkshopScreen({
+        quickEditor: edition?.quickEditor,
         closeLabel: text('workshop.close.nextBattle'),
         initialSection: workshopOptions?.initialSection,
         initialCharId: workshopOptions?.initialCharId,
@@ -769,6 +768,7 @@ async function init() {
 
     if (isProfileResetAction(titleAction)) {
       if (edition) {
+        edition.clearHistory();
         nodeEditor.resetParty();
         planningScripts.clear();
         currentParty = [];

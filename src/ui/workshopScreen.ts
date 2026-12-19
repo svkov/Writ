@@ -1,4 +1,5 @@
 import { is3D } from '../editionMode';
+import type { QuickEditorFactory } from '../edition/quickEditor';
 import { roster } from '../core/roster';
 import type { WorkshopAttentionState } from '../core/workshopAttention';
 import {
@@ -37,6 +38,7 @@ type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'script' | 'recru
 type VisibleWorkshopSection = Exclude<WorkshopSection, 'recruits'>;
 
 export interface WorkshopScreenOptions {
+  quickEditor?: QuickEditorFactory;
   closeLabel?: string;
   initialCharId?: string;
   initialSection?: WorkshopSection;
@@ -89,6 +91,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       closeLabel = text('workshop.close.map'),
       initialCharId,
       initialSection = 'characters',
+      quickEditor,
       enemyNames = [],
       automationUnlocked,
       automationLockReason,
@@ -165,6 +168,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     let selectedCharId = initialCharId ?? roster.getUnlocked()[0]?.id ?? '';
     let activeSection: VisibleWorkshopSection = toVisibleSection(initialSection);
+    let advancedScript = false;
     let selectedSkillNodeId: string | null = null;
     let recruitPanelOpen = initialSection === 'recruits';
     const editorSurface = createEditorSurfaceSession({
@@ -206,6 +210,10 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
 
     function selectSection(section: VisibleWorkshopSection) {
       activeSection = section;
+      if (quickEditor) {
+        advancedScript = false;
+        rightPanel.scrollTop = 0;
+      }
       recruitPanelOpen = false;
       renderRight();
     }
@@ -883,6 +891,34 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         return;
       }
 
+      if (quickEditor) {
+        const switchEditor = (advanced: boolean) => {
+          advancedScript = advanced;
+          rightPanel.scrollTop = 0;
+          renderRight();
+        };
+        if (!advancedScript) {
+          const board = quickEditor({
+            charId,
+            enemyNames,
+            read: () => ensureWorkshopScript(charId),
+            apply: next => commitWorkshopScript(charId, next),
+            advanced: () => switchEditor(true),
+          });
+          board.dataset.workshopScript = 'true';
+          container.appendChild(board);
+          return;
+        }
+
+        const quickBack = document.createElement('button');
+        quickBack.dataset.quickBack = 'true';
+        quickBack.dataset.textId = 'workshop.script.quickBack';
+        quickBack.textContent = text('workshop.script.quickBack');
+        quickBack.style.cssText = `${SCRIPT_BUTTON_STYLE}background:#173340;color:#8de5cc;border:1px solid #47796f;margin-bottom:12px;`;
+        quickBack.onclick = () => switchEditor(false);
+        container.appendChild(quickBack);
+      }
+
       const currentScript = normalizeCharacterScript(ensureWorkshopScript(charId));
       const priorityMode = isPriorityScript(currentScript);
       const targetPriorities: TargetPriorityRule[] = priorityMode
@@ -900,6 +936,14 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           param: rule.action.param ? { ...rule.action.param } : null,
         },
       }));
+
+      const usedIds = new Set([...targetPriorities, ...rules].map(item => item.id));
+      function nextWorkshopId() {
+        let id = makeWorkshopRuleId();
+        while (usedIds.has(id)) id = makeWorkshopRuleId();
+        usedIds.add(id);
+        return id;
+      }
 
       const buildScript = (): CharacterScript => {
         if (priorityMode) {
@@ -952,7 +996,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
           priorities: targetPriorities,
           enemyNames,
           mode: 'compact',
-          makePriorityId: makeWorkshopRuleId,
+          makePriorityId: nextWorkshopId,
           onChange: () => persist(true),
         }));
       } else {
@@ -1098,7 +1142,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       addRule.style.cssText = `${SCRIPT_BUTTON_STYLE}background:#213752;color:#cfe7ff;border:1px dashed #43617f;width:100%;`;
       addRule.addEventListener('click', () => {
         rules.push({
-          id: makeWorkshopRuleId(),
+          id: nextWorkshopId(),
           enabled: true,
           condition: { subject: 'current_enemy', predicate: 'exists', param: null },
           action: { type: 'attack', param: null },
@@ -1129,7 +1173,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         return;
       }
 
-      renderHeroHeader(rightPanel, selectedCharId);
+      if (!quickEditor || activeSection !== 'script' || editorSurface.getLockState().readOnly) {
+        renderHeroHeader(rightPanel, selectedCharId);
+      }
       renderSectionTabs(rightPanel, attention);
 
       if (activeSection === 'characters') {

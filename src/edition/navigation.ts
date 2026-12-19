@@ -17,15 +17,44 @@ export function acceptsBattleKeys() {
 }
 
 export function navigation() {
+  const bar = document.getElementById('bottom-bar')!;
+  new ResizeObserver(() => {
+    window.dispatchEvent(
+      new CustomEvent('auto-rpg:panel-layout-changed', {
+        detail: { bottomBarHeight: bar.offsetHeight },
+      }),
+    );
+  }).observe(bar);
   const prep = document.createElement('span');
   prep.className = 'prep-guide';
   prep.textContent = 'Выбери героя на поле или нажми на врага, чтобы изучить его тактику.';
-  document.querySelector('#top-bar')!.append(prep);
+  const guide = document.createElement('span');
+  guide.className = 'prep-guide quick-guide';
+  guide.textContent = 'Нажми на врага, чтобы выбрать первую цель. Перетащи приказ, чтобы изменить порядок.';
+  document.querySelector('#top-bar')!.append(prep, guide);
   window.addEventListener('keydown', (event) => {
     const scene = document.body.dataset.scene;
+    const editor = scene === 'workshop' ? '.writ-workshop ' : '#tab-script.active ';
+    if ((event.ctrlKey || event.metaKey) && (event.code === 'KeyZ' || event.code === 'KeyY')) {
+      if (
+        shown('dialog[open],[data-feedback-panel]') ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest('textarea,input:not([type=range]),[contenteditable]'))
+      )
+        return;
+      const board = shown(editor + '.orders-board');
+      if (!board) return;
+      event.preventDefault();
+      const redo = event.code === 'KeyY' || event.shiftKey;
+      board.querySelector<HTMLButtonElement>(redo ? '[data-quick-redo]' : '[data-quick-undo]')?.click();
+      return;
+    }
     if (event.code !== 'Escape' || event.repeat || shown('dialog[open]')) return;
     if (shown('[data-feedback-panel]')) shown('[data-feedback-button]')?.click();
     else if (shown('.writ-replay')) shown('.writ-replay button')?.click();
+    else if (shown(editor + '.orders-board [aria-expanded=true]'))
+      shown(editor + '.orders-board [aria-expanded=true]')?.click();
+    else if (shown(editor + '[data-quick-back]')) shown(editor + '[data-quick-back]')?.click();
     else if (shown('.writ-sandbox')) shown('[data-text-id="sandbox.action.back"]')?.click();
     else if (shown('.writ-workshop')) shown('.writ-workshop > :first-child > button')?.click();
     else if (scene === 'world_map') shown('[data-world-map-action="title"]')?.click();

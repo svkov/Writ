@@ -1,0 +1,179 @@
+/* The quick view shares the existing resizable bar with the detailed editor. */
+#tab-script:has(#quick-panel:not([hidden])) > :not(#quick-panel) { display:none!important }
+body[data-scene=preparation] #bottom-bar:has(#tab-script.active #quick-panel) { min-height:min(398px,52vh) }
+body[data-scene=preparation]:has(#tab-script.active .orders-board) .writ-plan :is(.order-target,[data-plan-edit],.skill-suggestion) { display:none }
+body[data-scene=preparation]:has(#tab-script.active .orders-board) .writ-plan { padding:10px 12px;gap:8px }
+body[data-scene=preparation]:has(#tab-script.active .orders-board) .writ-plan h2 {display:none}
+body[data-scene=preparation]:has(#tab-script.active .orders-board) [data-enemy-scene-card] {padding:8px 12px!important;width:min(220px,55vw)!important}
+body[data-scene=preparation]:has(#tab-script.active .orders-board) [data-prep-threat-mode=scene]>:not(:first-child) {display:none!important}
+body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
+#tab-script:has(#quick-panel:not([hidden])) {padding:0;gap:0;min-height:0}
+#quick-panel {min-height:0;flex:1}
+.orders-board {
+  --tile:#112639;
+  --line:#2c455d;
+  --subtle:#a3bdd3;
+  --gold:var(--hud-gold);
+  color:#e4f0ff; font:13px/1.35 var(--hud-face);
+  background:radial-gradient(ellipse at 2% 20%,#19364980,transparent 58%), #0a1626;
+  display:flex;flex-direction:column;gap:10px;padding:10px 18px 14px;box-sizing:border-box;
+  container-type:inline-size;
+}
+#quick-panel .orders-board {height:100%}
+.writ-workshop .orders-board {padding:18px;border:1px solid var(--line);border-radius:12px;min-height:335px}
+.orders-board :is(button,input),[data-quick-back] {
+  background:#132639; border:1px solid var(--line);color:#d8e7f6;
+  border-radius:6px;min-height:30px;font:700 12px/1.35 var(--hud-face);padding:5px 10px;
+}
+.orders-board button {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;
+}
+.orders-board button[aria-pressed=true] {
+  color:var(--hud-mint);background:linear-gradient(115deg,#1d4849,#13313c);border-color:#67c9b188
+}
+.orders-board button:disabled {opacity:.38;cursor:default}
+.orders-board button:not(:disabled):hover {border-color:#dbb57c}
+.orders-board small {font-size:11px;color:var(--subtle);font-weight:500;line-height:1.35}
+.qo-icon {
+  width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;pointer-events:none
+}
+.qo-header,.qo-heroes,.qo-notice,.qo-targets,.qo-heading,.qo-then,.qo-tools,.qo-grip,.qo-tray {
+  display:flex;align-items:center;gap:6px;min-width:0;
+}
+.qo-header {flex:none;gap:6px}
+.qo-heroes {margin-right:auto;overflow:auto;scrollbar-width:thin}
+.qo-heroes button,.qo-header>button {flex:none}
+.qo-name {font:22px Georgia,serif;color:#ffdf9a}
+.qo-notice {font-size:11px;color:var(--hud-mint);margin-right:8px}
+.qo-notice:empty {display:none}
+.qo-header button:is([data-quick-undo],[data-quick-redo]) {padding:5px 8px}
+.qo-header button[data-quick-advanced],[data-quick-back] {color:var(--gold);border-color:var(--hud-brass);background:#292c32}
+.qo-grid {flex:1;display:grid;grid-template-columns:clamp(236px,22%,294px) minmax(0,1fr);gap:18px;min-height:0}
+.qo-palette,.qo-content {min-height:0;display:flex;flex-direction:column;gap:7px}
+.qo-palette {border-right:1px solid var(--line);padding-right:14px}
+.qo-heading {justify-content:space-between;flex:none;min-height:20px;gap:12px}
+.qo-heading .qo-label,.qo-targets .qo-label {color:var(--gold);white-space:nowrap}
+.qo-label {font:800 11px/1.4 var(--hud-face);text-transform:uppercase;letter-spacing:.09em}
+.qo-heading button {color:var(--gold);font-size:11px;padding:3px 7px;min-height:25px;border-color:var(--hud-brass);background:#282a30}
+.qo-skills,.qo-rows {overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#45637c transparent;display:grid;align-content:start;gap:6px}
+.qo-skills button {
+  width:100%;text-align:left;justify-content:start;padding:7px 10px;gap:10px;min-height:52px;
+  background:linear-gradient(105deg,#24435c,#142637 74%);border:1px solid #46677a;
+}
+.qo-skills button[data-present=true] {background:linear-gradient(105deg,#193244,#0c1929);border-color:#294254}
+.qo-skills button>.qo-icon {margin-left:auto;color:var(--gold)}
+.qo-skills button[data-present=true]>.qo-icon {color:var(--hud-mint);width:14px}
+.qo-info {min-width:0;display:grid;gap:2px;justify-items:start}
+.qo-info b {font-weight:700;font-size:13px;color:#ebf4ff}
+.qo-info small {text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:100%}
+.qo-emblem {
+  width:34px;height:34px;flex:none;display:grid;place-items:center;
+  border:1px solid var(--hud-brass);border-radius:8px;color:#f6cb83;
+  background:radial-gradient(circle,#304356,#132438 67%);box-shadow:inset 0 0 0 2px #0f1d2b;
+}
+.qo-emblem .writ-mark {width:23px;height:23px;filter:drop-shadow(0 1px 5px currentColor)}
+.qo-targets {
+  flex:none;overflow-x:auto;background:linear-gradient(90deg,#1d2a35,#112134);
+  border:1px solid #374653;border-radius:8px;padding:7px 10px;scrollbar-width:thin
+}
+.qo-targets>svg {color:var(--gold);width:20px;height:20px}
+.qo-targets .qo-label {margin:0 10px 0 2px}
+.qo-targets button {flex:none;border-color:#39536b;border-radius:16px;padding:4px 12px;min-height:28px}
+.qo-targets button .qo-icon {width:14px}
+.qo-row {
+  display:grid;align-items:center;gap:8px;
+  grid-template-columns:44px minmax(135px,1fr) 26px minmax(120px,.93fr) auto;
+  border-radius:8px;border:1px solid #2e4a5e;padding:7px 10px 7px 6px;
+  background:linear-gradient(100deg,#112234,#132d3d 58%,#112236);
+  box-shadow:inset 2px 0 #518eaa;
+}
+.qo-row[data-quick-skill=ally_heal] {box-shadow:inset 2px 0 var(--hud-mint)}
+.qo-row[data-quick-skill=attack] {box-shadow:inset 2px 0 #c9a771}
+.qo-row[draggable=true] {cursor:grab}
+.qo-row[data-enabled=false] > :is(.qo-grip,.qo-then,.qo-if,svg) {opacity:.48;filter:grayscale(.8)}
+.qo-grip {font-weight:800;font-size:12px;color:#88abc5;gap:4px}
+.qo-grip .qo-icon {stroke-width:3.5;opacity:.7}
+.qo-row>.qo-icon {color:#81d6c6;width:24px}
+.qo-row .qo-if {
+  background:#0b1c2b;border-color:#29475a;text-align:left;justify-content:flex-start;
+  padding:7px 9px;color:#e0eafa;min-height:36px;font-weight:600;
+}
+.qo-if .qo-label {color:#8ac2e7;font-size:10px}
+.qo-if svg:last-child {margin-left:auto;color:#93acbf}
+.qo-if[aria-expanded=true] {border-color:var(--hud-mint)}
+.qo-if[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.qo-then {padding-left:2px;gap:10px}
+.qo-tools {gap:3px}
+.qo-tools button {border-color:transparent;background:none;min-height:28px;width:28px;padding:2px;color:#a8c9de}
+.qo-tools .qo-delete:hover {color:#ff997e;background:#522a2a}
+.qo-tools button.qo-toggle {
+  background:#29384b;border:1px solid #45586e;border-radius:16px;width:32px;min-height:18px;margin-right:8px;justify-content:flex-start
+}
+.qo-toggle::before {content:'';border-radius:50%;height:12px;width:12px;background:#a2b7c8;transition:transform .2s}
+.qo-tools button.qo-toggle[aria-pressed=true] {border-color:#479c8a;background:#1f514c}
+.qo-toggle[aria-pressed=true]::before {background:var(--hud-mint);transform:translateX(14px);box-shadow:0 0 7px #70f4cd60}
+.qo-tray {grid-column:2/-1;flex-wrap:wrap;gap:6px;font-size:12px;color:#bbcede;padding:3px 0}
+.qo-tray .qo-label {margin-right:4px}
+.qo-tray button {font-size:11px;min-height:27px}
+.qo-tray input {min-height:20px;padding:0;width:clamp(96px,15cqw,180px);cursor:pointer}
+.qo-tray strong {color:var(--hud-mint);width:35px}
+.qo-row.qo-drop {background:#164541;box-shadow:inset 0 2px var(--hud-mint)}
+.qo-empty {padding:26px 8px;text-align:center;border:1px dashed #3e6076;border-radius:9px;color:var(--subtle)}
+@media(prefers-reduced-motion:no-preference) {
+ .qo-flash {animation:qo-light .47s ease-out}
+ .qo-notice {animation:qo-in .15s ease-out,qo-out .3s ease-in 1.8s forwards}
+ @keyframes qo-out {to{opacity:0}}
+ .qo-tray {animation:qo-in .15s ease-out}
+ @keyframes qo-light {from{box-shadow:inset 0 0 0 1px var(--hud-mint),inset 0 0 34px #5effc332;transform:translateY(3px)}}
+ @keyframes qo-in {from{opacity:0;transform:translateY(-3px)}}
+}
+@container(max-width:965px) {
+  .qo-grid {grid-template-columns:214px minmax(0,1fr);gap:10px}
+  .qo-palette {padding-right:10px}
+  .qo-row {grid-template-columns:32px minmax(130px,1fr) 17px minmax(110px,.9fr) auto;gap:5px;padding:6px}
+  .qo-grip {gap:1px;font-size:10px}
+  .qo-row>.qo-icon {width:16px}
+  .qo-tools {gap:0}
+  .qo-tools button {width:24px}
+  .qo-tools .qo-toggle {margin-right:3px}
+  .qo-then {gap:5px}
+  .qo-info b {font-size:12px}
+  .qo-heading small {font-size:10px}
+}
+@container(max-width:765px) {
+  .qo-grid {display:flex;flex-direction:column;gap:8px}
+  .qo-palette {border-right:0;padding:0;flex:none;gap:4px}
+  .qo-skills {display:flex;flex-wrap:nowrap;overflow-x:auto}
+  .qo-skills button {width:auto;min-height:39px;flex:none;padding:4px 8px;gap:6px}
+  .qo-info small,.qo-heading small,.qo-notice,.qo-icon+.qo-label {display:none}
+  .qo-emblem {width:27px;height:27px}
+  .qo-emblem .writ-mark {width:19px;height:19px}
+  .qo-content {gap:5px;flex:1}
+  .qo-header {flex-wrap:wrap;gap:4px}
+  .qo-heroes {flex-basis:100%}
+  .qo-header button {font-size:11px;padding:4px 7px}
+  .qo-targets {padding:4px}
+  .qo-targets button {font-size:11px;min-height:24px;padding:3px 8px}
+}
+@container(max-width:535px) {
+  .qo-row {grid-template-columns:24px 1fr auto 1fr;padding:5px}
+  .qo-grip svg,.qo-if .qo-label {display:none}
+  .qo-tools {grid-column:2/-1;justify-content:flex-end;gap:7px}
+  .qo-then .qo-emblem {display:none}
+  .qo-if {overflow-wrap:anywhere}
+  .qo-then {overflow-wrap:anywhere}
+  .qo-tray {grid-column:1/-1}
+}
+@media(max-width:680px) {
+  body[data-scene=preparation] #bottom-bar:has(#tab-script.active #quick-panel) {min-height:56vh}
+  body[data-scene=preparation]:has(#tab-script.active #quick-panel) #app #battle-script-panel.visible {height:14vh}
+  #quick-panel .orders-board {padding:6px 10px}
+}
+@media(max-height:570px) {
+  #quick-panel .orders-board {overflow-y:auto}
+  .qo-grid {min-height:205px}
+}
+[data-scene=preparation] .prep-guide.quick-guide {display:none}
+[data-scene=preparation]:has(#tab-script.active .orders-board [data-quick-target^="enemy_name-"]) .prep-guide:not(.quick-guide) {display:none}
+[data-scene=preparation]:has(#tab-script.active .orders-board [data-quick-target^="enemy_name-"]) .prep-guide.quick-guide {display:block}

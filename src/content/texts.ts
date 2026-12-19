@@ -663,6 +663,7 @@ export const TEXTS = {
   'workshop.title': 'МАСТЕРСКАЯ',
   'workshop.subtitle': 'После боя здесь должен быть один понятный шаг: усилить героя и вернуться в цикл.',
   'workshop.subtitle3d': 'Выбери героя, чтобы изучить умения, сменить экипировку или настроить приказы.',
+  'workshop.script.quickBack': 'К быстрым приказам',
   'workshop.emptyEquipment': 'Без экипировки',
   'workshop.requirement.heroUnavailable': 'Герой недоступен',
   'workshop.requirement.learned': 'Уже изучено',

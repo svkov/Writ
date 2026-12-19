@@ -1285,17 +1285,31 @@ class ScriptEngine {
     });
   }
 
-  private resolvePriorityTarget(entityId: string, priorities: TargetPriorityRule[]): {
+  previewPriorityTarget(entityId: string, priorities: TargetPriorityRule[]): string | null {
+    const entity = ecs.getEntity(entityId);
+    if (!entity) return null;
+    const target = ecs.getComponent<TargetComponent>(entity, 'target');
+    return this.choosePriorityTarget(priorities, target?.targetId ?? null).selectedTargetId;
+  }
+
+  private resolvePriorityTarget(entityId: string, priorities: TargetPriorityRule[]) {
+    const entity = ecs.getEntity(entityId);
+    const target = entity ? ecs.getComponent<TargetComponent>(entity, 'target') : null;
+    const result = this.choosePriorityTarget(priorities, target?.targetId ?? null);
+    if (target) target.targetId = result.selectedTargetId;
+    this.entitySelectedPriorityId.set(entityId, result.selectedPriorityId);
+    this.entityPriorityPath.set(entityId, result.path);
+    return result;
+  }
+
+  private choosePriorityTarget(priorities: TargetPriorityRule[], currentTargetId: string | null): {
     path: EvalStep[];
     selectedPriorityId: string | null;
     selectedTargetId: string | null;
     selectedTargetName: string | null;
   } {
     const path: EvalStep[] = [];
-    const entity = ecs.getEntity(entityId);
-    const target = entity ? ecs.getComponent<TargetComponent>(entity, 'target') : null;
     const livingEnemies = this.getLivingEnemies();
-    const currentTargetId = target?.targetId ?? null;
     let matchedPriorityId: string | null = null;
     let matchedTarget: Entity | null = null;
 
@@ -1318,12 +1332,9 @@ class ScriptEngine {
       matchedTarget = this.resolveTargetSelector({ type: 'target_priority', value: 'any' }, livingEnemies, currentTargetId);
     }
 
-    if (target) target.targetId = matchedTarget?.id ?? null;
     const selectedTargetName = matchedTarget
       ? ecs.getComponent<NameComponent>(matchedTarget, 'name')?.name ?? null
       : null;
-    this.entitySelectedPriorityId.set(entityId, matchedPriorityId);
-    this.entityPriorityPath.set(entityId, path);
     return {
       path,
       selectedPriorityId: matchedPriorityId,

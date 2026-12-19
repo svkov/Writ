@@ -83,4 +83,23 @@ describe('scriptEditorSurface', () => {
     expect(persisted.rules).toEqual(script.rules);
     expect(committed).toEqual([{ charId: 'archer', script }]);
   });
+
+  it('keeps a deliberately emptied legacy preset after deleting its last rule and reopening the workshop', () => {
+    const storage = new MemoryStorage();
+    const library = new ScriptLibrary(storage);
+    library.ensureCharacter('archer', [attackRule]);
+    const defaultScriptForChar = () => createParallelScript([], [attackRule]);
+    const surface = createEditorSurfaceSession({ automationUnlocked: true, library, defaultScriptForChar });
+    const empty: CharacterScript = { version: 1, rules: [] };
+    surface.commitScript('archer', empty);
+    expect(surface.readScript('archer')).toEqual(empty);
+    const reopened = createEditorSurfaceSession({
+      automationUnlocked: true,
+      library: new ScriptLibrary(storage),
+      getScriptForChar: () => [],
+      defaultScriptForChar,
+    });
+    expect(reopened.readScript('archer')).toEqual(empty);
+    expect(readPersisted(storage).archer.presets[0].script).toEqual(empty);
+  });
 });

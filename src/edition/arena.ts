@@ -72,9 +72,19 @@ export class Arena {
   private bounds = document.getElementById('game-container')!;
   private rightPanel = document.getElementById('battle-script-panel')!;
   private bottom = document.getElementById('bottom-bar')!;
+  private scriptTab = document.getElementById('tab-script')!;
+  private guide = new T.InstancedMesh(
+    new T.OctahedronGeometry(1),
+    new T.MeshBasicMaterial({ color: 0xffe399 }),
+    18,
+  );
+  private guideMatrix = new T.Matrix4();
 
   constructor(private renderer: T.WebGLRenderer) {
     lights(this.scene);
+    this.guide.visible = false;
+    this.guide.frustumCulled = false;
+    this.scene.add(this.guide);
     this.observer = new ResizeObserver(() => {
       this.dirty = true;
     });
@@ -197,9 +207,35 @@ export class Arena {
     });
   }
 
+  private previewPath(ally: string | null, aim: string | undefined, time: number) {
+    const from = ally && this.actors.get(ally)?.base.position;
+    const to = aim && this.actors.get(aim)?.base.position;
+    this.guide.visible = !!(from && to);
+    if (!from || !to) return;
+    const phase = (time * 1.25) % 1;
+    for (let i = 0; i < this.guide.count; i++) {
+      const t = 0.12 + 0.76 * ((i + phase) / this.guide.count);
+      const size = 2.5 + t * 2;
+      this.guideMatrix
+        .makeScale(size, size, size)
+        .setPosition(
+          from.x + (to.x - from.x) * t,
+          25 + Math.sin(Math.PI * t) * 50,
+          from.z + (to.z - from.z) * t,
+        );
+      this.guide.setMatrixAt(i, this.guideMatrix);
+    }
+    this.guide.instanceMatrix.needsUpdate = true;
+  }
+
   update(delta: number, ally: string | null, target: string | null) {
     if (!this.ground || !document.body.matches('[data-scene=preparation],[data-scene=battle]')) return;
     const prep = document.body.dataset.scene === 'preparation';
+    const aim =
+      prep && this.scriptTab.classList.contains('active')
+        ? this.scriptTab.querySelector<HTMLElement>('.orders-board')?.dataset.quickAim
+        : undefined;
+    if (aim) target = aim;
     const dt = prep ? 0 : delta;
     const ambient = prep && !this.reduced.matches ? performance.now() / 1000 : this.time;
     this.time += dt;
@@ -228,6 +264,7 @@ export class Arena {
       unit.actor.root.rotation.y = enemy ? -0.77 : 0.77;
       unit.mark.visible = e.id === ally || e.id === target;
     }
+    this.previewPath(ally, aim, ambient);
     for (const a of battleSystem.pendingAnimations) {
       const unit = this.actors.get(a.entityId);
       const e = ecs.getEntity(a.entityId);

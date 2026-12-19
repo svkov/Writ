@@ -42,6 +42,8 @@ export function createEditorSurfaceSession(options: EditorSurfaceSessionOptions)
   const normalizeWithDefault = (charId: string, script: CharacterScriptInput): CharacterScript => {
     const normalized = normalizeCharacterScript(script);
     if (hasEditableScriptContent(normalized)) return normalized;
+    // Missing profiles and intentionally cleared v1 presets both read as empty rules.
+    if (library.getCharacter(charId)) return library.getActiveRules(charId);
     return options.defaultScriptForChar?.(charId) ?? normalized;
   };
 

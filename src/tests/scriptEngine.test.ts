@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ecs } from '../core/ecs';
+import { createBasicAttackScript } from '../core/ruleTemplates';
+import { setQuickTarget } from '../edition/quickRules';
 import {
   scriptEngine,
   Rule,
@@ -584,6 +586,69 @@ describe('ScriptEngine — evaluateScript', () => {
     scriptEngine.start();
     const action = scriptEngine.evaluateScript(p.id);
     expect(action?.ruleId).toBe('r1');
+  });
+
+  it('предпросмотр совпадает с выбором в бою и не меняет текущую цель, скрипт или диагностику', () => {
+    const hero = makePlayer();
+    const brute = makeEnemy('Громила', 140, 'warrior');
+    const healer = makeEnemy('Лекарь', 70, 'support');
+    const active = createParallelScript([
+      { id: 'front', enabled: true, selector: { type: 'enemy_class', value: 'warrior' } },
+    ], [rule('r1', cond('current_enemy', 'exists'), act('attack'))]);
+    scriptEngine.setEntityRules(hero.id, active);
+    scriptEngine.start();
+    scriptEngine.evaluateScript(hero.id);
+    const path = scriptEngine.getLastPriorityPath(hero.id);
+    const debug = scriptEngine.getLastEvaluationDebug(hero.id);
+
+    const draft = createParallelScript([
+      { id: 'support', enabled: true, selector: { type: 'enemy_class', value: 'support' } },
+    ], active.rules);
+    const preview = scriptEngine.previewPriorityTarget(hero.id, draft.targetPriorities);
+    expect(preview).toBe(healer.id);
+    expect(ecs.getComponent<TargetComponent>(hero, 'target')?.targetId).toBe(brute.id);
+    expect(scriptEngine.getEntityRules(hero.id)).toEqual(active);
+    expect(scriptEngine.getSelectedPriorityId(hero.id)).toBe('front');
+    expect(scriptEngine.getLastPriorityPath(hero.id)).toBe(path);
+    expect(scriptEngine.getLastEvaluationDebug(hero.id)).toBe(debug);
+
+    scriptEngine.setEntityRules(hero.id, draft);
+    expect(scriptEngine.evaluateScript(hero.id)?.targetId).toBe(preview);
+  });
+
+  it('обычная атака после быстрого выбора цели бьёт подсвеченного лекаря за громилой', () => {
+    const hero = makePlayer();
+    const brute = makeEnemy('Громила', 140, 'warrior');
+    const healer = makeEnemy('Лекарь', 70, 'support');
+    ecs.getComponent<TargetComponent>(hero, 'target')!.targetId = brute.id;
+    const script = setQuickTarget(createBasicAttackScript(), { type: 'enemy_name', value: 'Лекарь' });
+    if (script.version !== 3) throw Error('Expected a parallel script');
+    const preview = scriptEngine.previewPriorityTarget(hero.id, script.targetPriorities);
+    expect(preview).toBe(healer.id);
+    scriptEngine.setEntityRules(hero.id, script);
+    scriptEngine.start();
+    expect(scriptEngine.evaluateScript(hero.id)?.targetId).toBe(preview);
+  });
+
+  it('до запуска предпросмотр пропускает выключенные приоритеты, сохраняет живую цель и находит замену павшей', () => {
+    const hero = makePlayer();
+    const first = makeEnemy('Громила');
+    const second = makeEnemy('Лекарь');
+    const target = ecs.getComponent<TargetComponent>(hero, 'target')!;
+    target.targetId = second.id;
+    expect(scriptEngine.previewPriorityTarget(hero.id, [
+      { id: 'disabled', enabled: false, selector: { type: 'enemy_name', value: 'Громила' } },
+      { id: 'missing', enabled: true, selector: { type: 'enemy_name', value: 'Страж' } },
+    ])).toBe(second.id);
+    ecs.getComponent<HealthComponent>(second, 'health')!.current = 0;
+    expect(scriptEngine.previewPriorityTarget(hero.id, [])).toBe(first.id);
+    expect(scriptEngine.previewPriorityTarget('missing', [])).toBeNull();
+    ecs.getComponent<HealthComponent>(first, 'health')!.current = 0;
+    expect(scriptEngine.previewPriorityTarget(hero.id, [])).toBeNull();
+    expect(target.targetId).toBe(second.id);
+    expect(scriptEngine.isRunning()).toBe(false);
+    expect(scriptEngine.getLastPriorityPath(hero.id)).toEqual([]);
+    expect(scriptEngine.getLastEvaluationDebug(hero.id)).toBeNull();
   });
 
   it('priority script выбирает P1 и атакует Лекаря, пока он жив', () => {

@@ -17,6 +17,7 @@ import {
   createRuleArbitrationNote,
 } from './scriptEditorControls';
 import { text, textf } from '../content/texts';
+import type { QuickEditorFactory } from '../edition/quickEditor';
 
 let ruleCounter = 0;
 function makeRuleId(): string { return `rule_${++ruleCounter}`; }
@@ -53,7 +54,10 @@ class NodeEditor {
   private targetPriorities: TargetPriorityRule[] = [];
   private dragSourceId: string | null = null;
   private readOnly = false;
-  private viewMode: 'list' | 'flow' = 'list';
+  private viewMode: 'list' | 'flow' | 'quick' = 'list';
+  private quickEditor?: QuickEditorFactory;
+  private quickPanel?: HTMLElement;
+  private quickBack?: HTMLButtonElement;
   private priorityMode = false;
   private selectedScriptVersion: CharacterScript['version'] = 3;
 
@@ -64,7 +68,10 @@ class NodeEditor {
   public onCharacterSelected: ((entityId: string) => void) | null = null;
   public onScriptChanged: ((charId: string, script: CharacterScript) => void) | null = null;
 
-  init() { this.createPanel(); }
+  init(quickEditor?: QuickEditorFactory) {
+    this.quickEditor = quickEditor;
+    this.createPanel();
+  }
 
   private createPanel() {
     const container = document.getElementById('tab-script');
@@ -103,18 +110,40 @@ class NodeEditor {
     this.addRuleBtn?.addEventListener('click', () => this.addRule());
     this.viewListBtn?.addEventListener('click', () => this.switchView('list'));
     this.viewFlowBtn?.addEventListener('click', () => this.switchView('flow'));
+    if (this.quickEditor) {
+      this.quickPanel = document.createElement('div');
+      this.quickPanel.id = 'quick-panel';
+      this.quickPanel.hidden = true;
+      container.prepend(this.quickPanel);
+      this.quickBack = document.createElement('button');
+      this.quickBack.dataset.quickBack = 'true';
+      this.quickBack.textContent = text('workshop.script.quickBack');
+      this.quickBack.onclick = () => this.switchView('quick');
+      this.viewListBtn?.before(this.quickBack);
+    }
   }
 
   setReadOnly(value: boolean) {
     this.readOnly = value;
     if (this.readonlyBadge) this.readonlyBadge.style.display = value ? '' : 'none';
-    this.switchView(value ? 'flow' : 'list');
+    this.switchView(value ? 'flow' : this.quickEditor ? 'quick' : 'list');
   }
 
   // ── Переключение видов ────────────────────────────────────────────────
 
-  private switchView(mode: 'list' | 'flow') {
+  private switchView(mode: 'list' | 'flow' | 'quick') {
+    if (mode === 'quick' && this.readOnly) return;
     this.viewMode = mode;
+    if (this.quickPanel) {
+      this.quickPanel.hidden = mode !== 'quick';
+      this.quickPanel.parentElement!.scrollTop = 0;
+      if (mode !== 'quick') this.quickPanel.replaceChildren();
+      if (mode !== 'list' && this.prioritySummary) {
+        this.prioritySummary.replaceChildren();
+        this.prioritySummary.style.display = 'none';
+      }
+    }
+    if (this.quickBack) this.quickBack.hidden = this.readOnly;
     if (this.rulesList)     this.rulesList.style.display     = mode === 'list' ? 'flex' : 'none';
     if (this.flowContainer) this.flowContainer.style.display = mode === 'flow' ? 'flex' : 'none';
     if (this.addRuleBtn)    this.addRuleBtn.style.display    = (mode === 'list' && !this.readOnly) ? '' : 'none';
@@ -124,11 +153,29 @@ class NodeEditor {
     if (this.viewListBtn) this.viewListBtn.style.cssText = mode === 'list' ? activeStyle : inactiveStyle;
     if (this.viewFlowBtn) this.viewFlowBtn.style.cssText = mode === 'flow' ? activeStyle : inactiveStyle;
 
-    if (mode === 'flow') this.renderFlow();
-    else this.renderRules();
+    this.renderCurrentView();
   }
 
   private renderCurrentView() {
+    if (this.viewMode === 'quick') {
+      if (!this.quickEditor || !this.quickPanel || !this.selectedCharId || this.readOnly) return;
+      const charId = this.selectedCharId;
+      this.quickPanel.replaceChildren(this.quickEditor({
+        charId,
+        enemyNames: this.enemyNames,
+        party: this.party,
+        select: id => this.selectCharacter(id, true),
+        read: () => this.buildCurrentScript(),
+        apply: next => {
+          if (this.readOnly || charId !== this.selectedCharId) return;
+          this.loadSelectedScript(next);
+          this.syncRules();
+        },
+        advanced: () => this.switchView('list'),
+        flow: () => this.switchView('flow'),
+      }));
+      return;
+    }
     if (this.viewMode === 'flow') this.renderFlow();
     else this.renderRules();
   }
@@ -180,7 +227,15 @@ class NodeEditor {
   }
 
   setCharScripts(scripts: Map<string, CharacterScriptInput>) {
-    this.charScripts = new Map(Array.from(scripts.entries()).map(([charId, script]) => [charId, normalizeCharacterScript(script)]));
+    const next = new Map(Array.from(scripts.entries()).map(([charId, script]) => [charId, normalizeCharacterScript(script)]));
+    if (this.quickEditor) {
+      // A partial save has no entry yet for newly recruited heroes. Keep the defaults set by setParty.
+      for (const {charId} of this.party) {
+        const existing = this.charScripts.get(charId);
+        if (existing && !next.has(charId)) next.set(charId, existing);
+      }
+    }
+    this.charScripts = next;
     if (this.selectedCharId && this.charScripts.has(this.selectedCharId)) {
       this.loadSelectedScript(this.charScripts.get(this.selectedCharId) ?? normalizeCharacterScript([]));
       this.syncAllToEngine();
@@ -223,6 +278,11 @@ class NodeEditor {
       this.targetPriorities = [];
     }
     this.rules = [...normalized.rules];
+    // Imported rules may already use numbers from the current session's counter.
+    for (const {id} of [...this.rules, ...this.targetPriorities]) {
+      const suffix = /^rule_(\d+)$/.exec(id)?.[1];
+      if (suffix && Number.isSafeInteger(Number(suffix))) ruleCounter = Math.max(ruleCounter, Number(suffix));
+    }
   }
 
   private buildCurrentScript(): CharacterScript {
@@ -299,6 +359,7 @@ class NodeEditor {
       this.onScriptChanged?.(this.selectedCharId, script);
     }
     this.syncAllToEngine();
+    this.quickPanel?.dispatchEvent(new Event('quick-script-changed', { bubbles: true }));
   }
 
   private syncAllToEngine() {
@@ -681,6 +742,7 @@ class NodeEditor {
   // ── Game-loop update ───────────────────────────────────────────────────
 
   update() {
+    if (this.viewMode === 'quick') return;
     if (this.viewMode === 'flow') {
       this.updateFlowHighlights();
       return;

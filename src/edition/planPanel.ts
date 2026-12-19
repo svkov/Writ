@@ -1,13 +1,12 @@
+import { setQuickTarget } from './quickRules';
 import { suggestOrder } from './skillAdvice';
 import { getCharacterDisplayName, text } from '../content/texts';
 import { getBasicAttackHotkeyLabel } from '../core/hotkeys';
 import { getLevelEncounterViewModel, getLevelEnemyNames, getLevelObjectives } from '../core/levelManager';
 import {
-  cloneRules,
-  cloneTargetPriorities,
   getTargetPrioritySelectorLabel,
   type CharacterScriptInput,
-  type TargetPriorityRule,
+  type CharacterScript,
 } from '../core/scriptEngine';
 import type { PlanPanelParams } from '../ui/arenaPrepScreen';
 import { planOpening } from './tactics';
@@ -20,27 +19,13 @@ function hasTargetSwitch(input: CharacterScriptInput) {
 export function promoteTarget(input: CharacterScriptInput, name: string) {
   // A conditional target change cannot safely become an unconditional priority.
   if (!name || hasTargetSwitch(input)) return null;
-  const priorities = 'targetPriorities' in input ? cloneTargetPriorities(input.targetPriorities) : [];
-  const rules = cloneRules(Array.isArray(input) ? input : input.rules);
-  const matches = ({ selector }: TargetPriorityRule) =>
-    selector.type === 'enemy_name' && selector.value === name;
-  const existing = priorities.find(matches);
-  const used = new Set([...priorities, ...rules].map((item) => item.id));
-  let index = 1;
-  while (used.has(`plan_${index}`)) index++;
-  const first: TargetPriorityRule = existing ?? {
-    id: `plan_${index}`,
-    enabled: true,
-    selector: { type: 'enemy_name', value: name },
-  };
-  first.enabled = true;
-  const targetPriorities = [first, ...priorities.filter((priority) => !matches(priority))];
-  targetPriorities.forEach((priority, i) => {
-    if (priority.label) priority.label = priority.label.replace(/^P\d+(?=:)/, `P${i + 1}`);
-  });
-  // Version 2 uses the same sequential action evaluator as a legacy script.
-  const version: 2 | 3 = !Array.isArray(input) && input.version === 3 ? 3 : 2;
-  return { version, targetPriorities, rules };
+  // Earlier scripts without target switching can use v2's sequential evaluator.
+  const source: CharacterScript =
+    'targetPriorities' in input
+      ? input
+      : { version: 2, targetPriorities: [], rules: Array.isArray(input) ? input : input.rules };
+  const next = setQuickTarget(source, { type: 'enemy_name', value: name });
+  return next.version === 1 ? null : next;
 }
 
 export function planPanel(params: PlanPanelParams): HTMLElement {
@@ -140,7 +125,11 @@ export function planPanel(params: PlanPanelParams): HTMLElement {
     const assigned = !!first && first.selector.type === 'enemy_name' && first.selector.value === target.value;
     apply.disabled = legacy || !names.includes(target.value) || assigned;
     apply.textContent = assigned ? 'Назначено' : 'Назначить';
-    const current = first ? getTargetPrioritySelectorLabel(first.selector) : 'любой враг';
+    const current = first
+      ? first.selector.type === 'enemy_class' && first.selector.value === 'support'
+        ? 'поддержка'
+        : getTargetPrioritySelectorLabel(first.selector)
+      : 'любой враг';
     status.textContent = legacy
       ? 'Цель меняется по условию. Настрой её в редакторе.'
       : `Первый приоритет — ${current}. ` +
@@ -159,6 +148,14 @@ export function planPanel(params: PlanPanelParams): HTMLElement {
     if (panel.isConnected) refresh();
   };
   panel.onpointerenter = refresh;
+  panel.addEventListener('quick-script-changed', () => {
+    const input = params.read();
+    const first = 'targetPriorities' in input && input.targetPriorities.find((p) => p.enabled);
+    if (first && first.selector.type === 'enemy_name' && names.includes(first.selector.value)) {
+      target.value = first.selector.value;
+    }
+    refresh();
+  });
   panel.addEventListener('focusin', refresh);
   refresh();
   return panel;

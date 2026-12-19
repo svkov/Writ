@@ -1,13 +1,6 @@
 import type { LevelObjective } from '../core/combatStats';
-import {
-  BASE_CHAR_SKILL_DEFS,
-  cloneRules,
-  cloneTargetPriorities,
-  type CharacterScript,
-  type CharacterScriptInput,
-  type ConditionBlock,
-  type Rule,
-} from '../core/scriptEngine';
+import { BASE_CHAR_SKILL_DEFS, type CharacterScriptInput } from '../core/scriptEngine';
+import { addQuickRule } from './quickRules';
 
 export function suggestOrder(
   input: CharacterScriptInput,
@@ -26,41 +19,9 @@ export function suggestOrder(
     skills[0];
   const heal = skill.id === 'ally_heal';
   if (heal && objectives.some((o) => o.criterion.type === 'no_healing')) return null;
-  // Respect disabled rules too. A deliberate exclusion must not be reintroduced.
-  if (
-    rules.some(
-      ({ action }) =>
-        action.type === 'use_skill' && action.param?.type === 'skill_id' && action.param.value === skill.id,
-    )
-  )
-    return null;
-
-  const ready: ConditionBlock = {
-    subject: 'skill',
-    predicate: 'is_ready',
-    param: { type: 'skill_id', value: skill.id },
-  };
-  const lowHealth: ConditionBlock = {
-    subject: 'ally',
-    predicate: 'hp_below',
-    param: { type: 'percentage', value: 70 },
-  };
-  const priorities = 'targetPriorities' in input ? cloneTargetPriorities(input.targetPriorities) : [];
-  const ids = new Set([...priorities, ...rules].map((item) => item.id));
-  let id = 'order_' + skill.id;
-  while (ids.has(id)) id += '_1';
-  const order: Rule = {
-    id,
-    enabled: true,
-    condition: heal ? lowHealth : ready,
-    ...(heal ? { conditions: [lowHealth, ready] } : {}),
-    action: { type: 'use_skill', param: { type: 'skill_id', value: skill.id } },
-  };
-  const next = [order, ...cloneRules(rules)];
-  const script: CharacterScript =
-    'targetPriorities' in input
-      ? { version: input.version, targetPriorities: priorities, rules: next }
-      : { version: 1, rules: next };
+  const source = Array.isArray(input) ? { version: 1 as const, rules: input } : input;
+  const script = addQuickRule(source, skill.id, 0);
+  if (script === source) return null;
   return {
     script,
     title: skill.name,
