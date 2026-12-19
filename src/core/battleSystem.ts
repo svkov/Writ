@@ -1119,6 +1119,11 @@ export class BattleSystem {
     attackerHealth.current = Math.max(0, attackerHealth.current - finalCounterDmg);
     const paladinName = ecs.getComponent<NameComponent>(paladin, 'name')?.name ?? 'Эйтан';
     const attackerName = ecs.getComponent<NameComponent>(attacker, 'name')?.name ?? 'Враг';
+    if (finalCounterDmg > 0) {
+      combatLog.add('skill', textf('battle.log.skillDamage', {
+        actor: paladinName, skill: text('hero.paladin.passive.name'), target: attackerName, amount: finalCounterDmg,
+      }));
+    }
     console.log(`🛡️ [${paladinName}] Контрудар → [${attackerName}]: ${finalCounterDmg} урона`);
     this.recordAttackEvent(paladin, attacker, finalCounterDmg);
     // A passive riposte must not interrupt a skill or an ongoing charge.
@@ -1126,6 +1131,18 @@ export class BattleSystem {
     this.emitDamage(attacker, finalCounterDmg, 'damage', counter);
     this.applyOnHitEquipmentEffects(paladin, attacker, finalCounterDmg);
     if (attackerHealth.current <= 0) this.onEntityDefeated(attacker, paladin);
+  }
+
+  private logAreaDamage(actor: string, skill: string, damage: Map<Entity, number>) {
+    if (!damage.size) {
+      combatLog.add('skill', textf('battle.log.skillNamed', { actor, skill }));
+      return;
+    }
+    const target = Array.from(damage, ([entity, amount]) => {
+      const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? text('battle.log.fallback.target');
+      return `${name} −${amount.toLocaleString('ru-RU')}`;
+    }).join(', ');
+    combatLog.add('skill', textf('battle.log.skillTarget', { actor, skill, target }));
   }
 
   private onEntityDefeated(entity: Entity, killer?: Entity) {
@@ -1290,10 +1307,7 @@ export class BattleSystem {
         return false;
       }
 
-      combatLog.add('skill', textf('battle.log.skillNamed', {
-        actor: playerName,
-        skill: text('battle.log.skill.volley'),
-      }));
+      const hits = new Map<Entity, number>();
       this.recordSkillEvent(player, skill.id);
       const motion = this.beginMotion(player, 'spell');
       motion.targetIds = [];
@@ -1315,6 +1329,7 @@ export class BattleSystem {
         const damage = trace.appliedAmount;
         if (damage > 0) {
           actualTargetHealth.current = Math.max(0, actualTargetHealth.current - damage);
+          hits.set(actualTarget, (hits.get(actualTarget) ?? 0) + damage);
           console.log(`💥 [${playerName}] Залп → [${actualTargetName}]: ${damage} урона`);
           this.emitDamage(actualTarget, damage, 'damage', motion);
           combatStats.recordDamageDealt(player.id, damage);
@@ -1323,6 +1338,7 @@ export class BattleSystem {
         }
         if (actualTargetHealth.current <= 0) toDefeat.set(actualTarget.id, actualTarget);
       }
+      this.logAreaDamage(playerName, text('battle.log.skill.volley'), hits);
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1336,7 +1352,10 @@ export class BattleSystem {
       if (!target || !targetHealth || targetHealth.current <= 0) return false;
 
       this.applyStatus(target, { type: 'marked', duration: 6 });
-      combatLog.add('skill', textf('battle.log.mark', { actor: playerName }));
+      combatLog.add('skill', textf('battle.log.skillTarget', {
+        actor: playerName, skill: text('status.marked.label'),
+        target: ecs.getComponent<NameComponent>(target, 'name')?.name ?? text('battle.log.fallback.target'),
+      }));
       this.recordSkillEvent(player, skill.id, target);
       this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
@@ -1520,6 +1539,7 @@ export class BattleSystem {
       });
       if (enemies.length === 0) return false;
 
+      const hits = new Map<Entity, number>();
       const motion = this.beginMotion(player, 'spell');
       motion.targetIds = [];
       const toDefeat = new Map<string, Entity>();
@@ -1541,6 +1561,7 @@ export class BattleSystem {
         const damage = trace.appliedAmount;
         if (damage > 0) {
           targetHealth.current = Math.max(0, targetHealth.current - damage);
+          hits.set(actualTarget, (hits.get(actualTarget) ?? 0) + damage);
           this.emitDamage(actualTarget, damage, 'damage', motion);
           combatStats.recordDamageDealt(player.id, damage);
           combatStats.recordDamageReceived(actualTarget.id, damage);
@@ -1549,10 +1570,7 @@ export class BattleSystem {
         }
         if (targetHealth.current <= 0) toDefeat.set(actualTarget.id, actualTarget);
       }
-      combatLog.add('skill', textf('battle.log.skillNamed', {
-        actor: playerName,
-        skill: text('battle.log.skill.firestorm'),
-      }));
+      this.logAreaDamage(playerName, text('battle.log.skill.firestorm'), hits);
       this.recordSkillEvent(player, skill.id);
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
@@ -1661,10 +1679,12 @@ export class BattleSystem {
         this.applyOnHitEquipmentEffects(player, actualTarget, damage);
         this.applyCharacterSkillEffects(player, skill.id, actualTarget, damage);
       }
-      combatLog.add('skill', textf('battle.log.skillNamed', {
-        actor: playerName,
-        skill: text('battle.log.skill.bloodCleave'),
-      }));
+      if (damage > 0) {
+        combatLog.add('skill', textf('battle.log.skillDamage', {
+          actor: playerName, skill: text('battle.log.skill.bloodCleave'), amount: damage,
+          target: ecs.getComponent<NameComponent>(actualTarget, 'name')?.name ?? text('battle.log.fallback.target'),
+        }));
+      }
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1701,7 +1721,10 @@ export class BattleSystem {
       const targetHealth = target ? ecs.getComponent<HealthComponent>(target, 'health') : null;
       if (!target || !targetHealth || targetHealth.current <= 0) return false;
       this.applyStatus(target, { type: 'weakened', duration: 5, power: 1 });
-      combatLog.add('skill', textf('battle.log.weaken', { actor: playerName }));
+      combatLog.add('skill', textf('battle.log.skillTarget', {
+        actor: playerName, skill: text('skill.weakening_hex.name'),
+        target: ecs.getComponent<NameComponent>(target, 'name')?.name ?? text('battle.log.fallback.target'),
+      }));
       this.recordSkillEvent(player, skill.id, target);
       this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;

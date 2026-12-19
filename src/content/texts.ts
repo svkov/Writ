@@ -1133,12 +1133,10 @@ const TEXT_FORMATTERS = {
     `${actor} меняет фазу: ${phase}`,
   'battle.log.cover': ({ actor, target }: { actor: string; target: string }) => `${actor} перехватывает удар → ${target}`,
   'battle.log.death': ({ target }: { target: string }) => `Потеря бойца · ${target}`,
-  'battle.log.mark': ({ actor }: { actor: string }) => `${actor} отмечает цель`,
   'battle.log.shield': ({ actor, target }: { actor: string; target: string }) =>
     `${actor} · Щит → ${target}`,
   'battle.log.coverReady': ({ actor, target }: { actor: string; target: string }) =>
     `${actor} · Прикрытие → ${target}`,
-  'battle.log.weaken': ({ actor }: { actor: string }) => `${actor} ослабляет цель`,
   'prep.locked.recruitWorkshop': ({ cost }: { cost: number }) => `Наём в Мастерской · ${cost} эсс.`,
   'prep.locked.level': ({ level }: { level: number }) => `Пройди уровень ${level}.`,
   'prep.objectiveRow': ({ description }: { description: string }) => `○ ${description}`,

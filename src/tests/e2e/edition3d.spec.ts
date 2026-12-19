@@ -506,6 +506,8 @@ test('3D · свободное поле, переключение отряда �
       return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
     }));
     expect(inside).toBe(true);
+    const nameFits = await hud.locator('.battle-foe strong').evaluate(node => node.scrollWidth <= node.clientWidth);
+    expect(nameFits).toBe(true);
   }
   await page.locator('#battle-restart-btn').click();
   await page.locator('.writ-confirm [value=ok]').click();

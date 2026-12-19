@@ -63,7 +63,11 @@ it('volley keeps blocked shots in the flight list and two distinct impacts on th
   const guard = unit('enemy', 500);
   ecs.addComponent(blocked, 'statusEffects', { effects: [{ type: 'shield', duration: 10, power: 50 }] });
   ecs.addComponent(enemy, 'coverGuard', { guardedById: guard.id });
-  expect(battle.activateSkill(archer(blocked.id), 1)).toBe(true);
+  ecs.addComponent(guard, 'name', { name: 'Страж' });
+  const hero = archer(blocked.id);
+  ecs.addComponent(ecs.getEntity(hero)!, 'name', { name: 'Лира' });
+  expect(battle.activateSkill(hero, 1)).toBe(true);
+  expect(combatLog.getRecent(1)[0].text).toBe('Лира: Залп → Страж −32');
   expect(battle.pendingShieldImpacts).toEqual([blocked.id]);
   expect(battle.pendingAnimations).toHaveLength(1);
   const [volley] = battle.pendingAnimations;
@@ -104,6 +108,7 @@ it('keeps the paladin counterattack separate from the incoming blow', () => {
   const hero = unit('player', 70);
   const enemy = unit('enemy', 450);
   ecs.addComponent(hero, 'charId', { charId: 'paladin' });
+  ecs.addComponent(enemy, 'name', { name: 'Вестник' });
   ecs.addComponent(enemy, 'target', { targetId: hero.id });
   const roll = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
@@ -111,6 +116,7 @@ it('keeps the paladin counterattack separate from the incoming blow', () => {
   } finally {
     roll.mockRestore();
   }
+  expect(combatLog.getRecent(1)[0].text).toBe('Эйтан: Контрудар → Вестник: 20 урона');
   expect(battle.pendingAnimations).toMatchObject([
     { entityId: enemy.id, state: 'attack', impacts: [{ targetId: hero.id }] },
     { entityId: hero.id, state: 'attack', impacts: [{ targetId: enemy.id }] },

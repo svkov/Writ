@@ -88,13 +88,14 @@ body[data-scene=battle] #top-bar .speed-controls svg {stroke-width:3}
 }
 .battle-unit {
   text-align:right;position:relative;font-size:13px;padding:6px 0;border:none;
-  display:grid;gap:3px;line-height:1.1;min-width:126px;text-shadow:0 2px 4px #000;
+  display:grid;gap:3px;line-height:1.1;width:clamp(150px,17vw,208px);min-width:126px;text-shadow:0 2px 4px #000;
   background:linear-gradient(90deg,transparent,#08152088);
 }
 .battle-unit em {color:var(--field-hp);font:800 10px var(--hud-face);text-transform:uppercase;letter-spacing:1.3px}
 .battle-unit strong {
-  font:700 18px/1.16 var(--hud-title);max-width:165px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font:700 17px/1.16 var(--hud-title);text-wrap:balance;overflow-wrap:anywhere;white-space:normal;
 }
+.battle-unit:focus-visible {border-radius:8px;outline-offset:3px!important}
 .battle-unit small {font-size:11px;color:#dee7ef}
 .battle-unit i {
   height:5px;border-radius:3px;
@@ -164,7 +165,7 @@ body[data-scene=battle] .writ-mixer {bottom:76px}
   .battle-clock{display:none}
   .battle-cast{gap:12px}
   .battle-unit{min-width:105px}
-  .battle-unit strong{max-width:125px;font-size:16px}
+  .battle-unit strong{font-size:15px}
   .battle-foe svg{display:none}
   [data-battle-hud] #skill-bar {gap:6px}
   #app [data-battle-hud] .skill-slot {width:50px;height:50px}
@@ -184,7 +185,7 @@ body[data-scene=battle] .writ-mixer {bottom:76px}
   #app .battle-party button {width:min(13.5vw,47px);padding:2px}
   #app .battle-party button[aria-pressed=true] {transform:translateY(-3px)}
   .battle-party kbd {display:none}
-  .battle-cast {display:grid;grid-template-columns:1fr 1fr;width:max-content;gap:4px 20px;bottom:9px}
+  .battle-cast {display:grid;grid-template-columns:1fr 1fr;align-items:end;width:max-content;gap:4px 20px;bottom:9px}
   [data-battle-hud] #skill-bar {grid-column:span 2;grid-row:2;gap:5px}
   #app [data-battle-hud] #skill-bar .skill-slot {width:min(13.5vw,53px);height:min(13.5vw,53px)}
   .battle-unit {min-width:0;width:125px;padding:0 0 6px}
@@ -195,9 +196,9 @@ body[data-scene=battle] .writ-mixer {bottom:76px}
   body[data-scene=battle] .writ-mixer{bottom:90px}
 }
 @media (max-width:510px) and (orientation:portrait){
-  html body[data-scene=battle] :is(.writ-audio,[data-feedback-button]){bottom:134px!important}
+  html body[data-scene=battle] :is(.writ-audio,[data-feedback-button]){bottom:154px!important}
   html body[data-scene=battle] .writ-audio{right:45px!important}
-  body[data-scene=battle] .writ-mixer{bottom:174px}
+  body[data-scene=battle] .writ-mixer{bottom:194px}
 }
 @media(max-height:539px) and (orientation:landscape) {
   body[data-scene=battle]{--battle-safe-top:52px;--battle-safe-bottom:72px}
@@ -209,8 +210,8 @@ body[data-scene=battle] .writ-mixer {bottom:76px}
   #app .battle-party{flex-direction:column;left:10px;top:48%;transform:translateY(-50%);gap:6px}
   #app .battle-party button {width:clamp(28px,9vh,43px);padding:2px}
   .battle-cast {display:flex;bottom:4px;gap:10px}
-  .battle-unit {width:105px;padding:3px}
-  .battle-unit strong{font-size:14px;max-width:100px}
+  .battle-unit {width:clamp(105px,19vw,154px);padding:3px;gap:1px}
+  .battle-unit strong{font-size:14px;line-height:1.05}
   #app [data-battle-hud] #skill-bar .skill-slot {width:43px;height:43px}
   #app [data-battle-hud] .skill-slot .writ-mark{width:24px;height:24px}
   html body[data-scene=battle] :is(.writ-audio,[data-feedback-button]) {width:29px;height:29px;bottom:6px!important}
