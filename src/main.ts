@@ -554,7 +554,10 @@ async function init() {
   levelManager.init({
     onSetBackground: (biome, seed) => renderSystem.setBackground(biome, seed),
     onShowTooltip: (id, message) => tooltipSystem.show(id, message),
-    onShowPostBattle: (args) => showPostBattleOverlay(args),
+    onShowPostBattle: (args) => {
+      edition?.playResult(args.viewModel.outcome === 'victory');
+      return showPostBattleOverlay(args);
+    },
     onShowReplay: (replay) => showReplayScreen(replay),
     onShowBattleStats: (args) => showBattleStatsScreen(args),
     onShowEndlessResult: (data, replayAvailable) => showEndlessResultScreen(data, replayAvailable),

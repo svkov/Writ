@@ -1,0 +1,48 @@
+.writ-audio,.writ-mixer {
+  position:fixed; z-index:9999; inset:auto 76px 24px auto; margin:0;
+  color:#ffe0a6; font:600 14px 'Manrope Variable',sans-serif;
+  border:1px solid #dbb57385; background:#0c1929f5;
+}
+.writ-audio {
+  display:grid;place-items:center; width:42px;height:42px;
+  padding:0;border-radius:50%; cursor:pointer;
+}
+.writ-audio[hidden],.writ-audio[data-muted=true] .waves,.writ-audio[data-muted=false] .silent {display:none}
+.writ-audio svg {width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.writ-audio:focus-visible,.writ-audio:hover {border-color:#ffe0a6;background:#254159}
+.writ-mixer {inset:auto 18px 78px auto; width:min(268px,85vw);padding:16px 18px;border-radius:14px;box-shadow:0 12px 40px #01081799}
+.writ-mixer header,.writ-mixer label {display:flex;align-items:center;justify-content:space-between}
+.writ-mixer header {font:bold 20px Georgia,serif}
+.writ-mixer label {flex-wrap:wrap;gap:4px;color:#dfebf7;padding-top:14px}
+.writ-mixer output {color:#81e7cd}
+.writ-mixer input {width:100%;margin:0;accent-color:#7ae3c6;cursor:pointer;height:24px}
+.writ-mixer button {background:#162e42;color:#ffdfa3;border:1px solid #46677a;cursor:pointer;border-radius:7px;padding:7px 10px;font:inherit}
+.writ-mixer header button {font:21px/1 system-ui;padding:3px 7px}
+.writ-mixer button:hover {border-color:currentColor}
+.writ-mixer .mute {margin-top:14px;width:100%;font-size:13px}
+body[data-scene=title] .writ-audio {inset:24px 76px auto auto}
+body[data-scene=title] .writ-mixer {inset:78px 24px auto auto}
+body:is([data-scene=preparation],[data-scene=battle],[data-scene=world_map]) .writ-audio {
+  inset:auto 42px 4px auto; width:27px;height:27px
+}
+body:is([data-scene=preparation],[data-scene=battle],[data-scene=world_map]) .writ-mixer {bottom:42px}
+
+/* The bottom-right of the workshop is reserved for the selected skill or item. */
+body[data-scene=workshop] .writ-workshop > :first-child {padding-right:119px!important}
+body[data-scene=workshop] :is(.writ-audio,[data-feedback-button]) {
+  top:20px!important;right:68px!important;bottom:auto!important;width:39px;height:39px;
+}
+body[data-scene=workshop] [data-feedback-button] {right:19px!important}
+body[data-scene=workshop] .writ-mixer {inset:70px 16px auto auto}
+@media (max-width:760px) {
+  body[data-scene=workshop] .writ-workshop > :first-child {
+    padding:10px 83px 10px 10px!important;gap:7px!important;min-height:60px;
+  }
+  body[data-scene=workshop] [data-text-id="workshop.title"] {font-size:clamp(12px,3.8vw,18px)!important}
+  body[data-scene=workshop] :is(.writ-audio,[data-feedback-button]) {
+    top:16px!important;right:45px!important;width:30px;height:30px;font-size:11px!important;
+  }
+  body[data-scene=workshop] [data-feedback-button] {right:8px!important}
+  body[data-scene=workshop] [data-workshop-essence],
+  body[data-scene=workshop] .writ-workshop > :first-child > button {padding:5px 7px!important;font-size:11px!important}
+}

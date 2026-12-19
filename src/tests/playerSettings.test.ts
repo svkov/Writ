@@ -81,3 +81,11 @@ describe('PlayerSettings', () => {
     expect(new PlayerSettings(storage).getPrepRightPanelWidth()).toBe(PREP_RIGHT_PANEL_WIDTH_DEFAULT);
   });
 });
+
+it('keeps sound preferences when restarting a campaign and bounds imported volumes', () => {
+  const storage = new MemoryStorage();
+  const settings = new PlayerSettings(storage);
+  settings.setAudio({ music: -5, effects: 144, muted: true });
+  settings.reset();
+  expect(new PlayerSettings(storage).getAudio()).toEqual({ music: 0, effects: 100, muted: true });
+});

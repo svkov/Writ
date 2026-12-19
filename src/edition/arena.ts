@@ -1,3 +1,4 @@
+import { sound } from './sound';
 import * as T from 'three';
 import { battleSystem, type AnimationEvent, type DamageEvent } from '../core/battleSystem';
 import { ecs } from '../core/ecs';
@@ -169,6 +170,19 @@ export class Arena {
     const bow = actor.weapon === 'bow';
     const heal = shot.events.some((e) => e.type === 'heal');
     const hue = heal ? '#62ffbd' : actor.tint;
+    const pan = (start.x - 375) / 610;
+    const cue = heal
+      ? 'heal'
+      : bow
+        ? 'arrow'
+        : actor.weapon === 'axe'
+          ? 'axe'
+          : melee
+            ? 'blade'
+            : actor.weapon === 'vial'
+              ? 'vial'
+              : 'magic';
+    sound.cue(cue, 0.56, pan, unit.enemy ? -3 : 1);
     const root = group(this.scene);
     const velocity = new T.Vector3();
     const path = flightPath(start, end, melee ? 4 : shotRise(distance));
@@ -223,6 +237,9 @@ export class Arena {
       },
       finish: () => {
         shot.victim.incoming--;
+        const at = (shot.victim.base.position.x - 375) / 610;
+        if (!heal)
+          sound.cue(!shot.events.length || melee ? 'clang' : 'impact', 0.46, at, unit.enemy ? -4 : 0);
         for (const event of shot.events) this.impact(event, shot.victim);
       },
     };
@@ -252,6 +269,9 @@ export class Arena {
     unit.elapsed = 0;
     unit.progress = 0;
     unit.aim = first ? new T.Vector3() : undefined;
+    const pan = (unit.base.position.x - 375) / 610;
+    if (first && weapon === 'bow') sound.cue('draw', 0.32, pan);
+    if (!first) sound.cue(weapon === 'sword' ? 'shield' : 'magic', 0.46, pan, unit.enemy ? -5 : 3);
   }
 
   private advanceFormation(dt: number) {
@@ -264,6 +284,8 @@ export class Arena {
         continue;
       }
       const pose = meleePose(unit.elapsed);
+      if (pose.running > 0.28 && Math.floor(unit.elapsed * 9) !== Math.floor((unit.elapsed - dt) * 9))
+        sound.cue('step', 0.18, (unit.base.position.x - 375) / 610, 3);
       unit.progress = pose.swing;
       if (unit.shots.length) {
         const duel = victim.opponent === unit && Math.abs(unit.elapsed - victim.elapsed) < 0.2;
@@ -380,6 +402,7 @@ export class Arena {
         : undefined;
     if (aim) target = aim;
     const dt = prep ? 0 : delta;
+    sound.pause(!prep && dt === 0);
     const ambient = prep && !this.reduced.matches ? performance.now() / 1000 : this.time;
     this.time += dt;
     for (const e of ecs.getEntities()) {

@@ -1,3 +1,5 @@
+import { sound } from './sound';
+import { installSoundControls } from './soundControls';
 import { WebGLRenderer } from 'three';
 import type { UIScreenId } from '../ui/uiManager';
 import { navigation, confirmBattle, acceptsBattleKeys } from './navigation';
@@ -36,6 +38,7 @@ export function createStage() {
   function setScreen(screen: UIScreenId) {
     if (screen === current) return;
     document.body.dataset.scene = screen;
+    sound.scene(screen === 'battle' ? 'battle' : 'camp');
     const atCamp = ['title', 'workshop', 'sandbox'].includes(screen);
     if (atCamp && !camp) {
       camp = new Camp();
@@ -51,11 +54,13 @@ export function createStage() {
     current = screen;
   }
   installHud();
+  installSoundControls();
   navigation();
   const { quickEditor, clearHistory, rememberOrder } = createQuickEditor();
   document.title = 'WRIT · 3D';
   return {
     arena,
+    playResult: (won: boolean) => sound.result(won),
     setScreen,
     planPanel,
     quickEditor,
