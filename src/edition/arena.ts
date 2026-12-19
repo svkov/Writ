@@ -2,10 +2,12 @@ import { sound } from './sound';
 import * as T from 'three';
 import { battleSystem, type AnimationEvent, type DamageEvent } from '../core/battleSystem';
 import { ecs } from '../core/ecs';
+import { facing, fieldUnit } from '../core/tacticalField';
 import type {
   CharIdComponent,
   EquipmentVisualComponent,
   FactionComponent,
+  SkillComponent,
   StatusEffectsComponent,
   TransformComponent,
 } from '../core/components';
@@ -18,6 +20,7 @@ import { bake, box, dispose, glow, group, lights, rock, rod } from './geometry';
 import { camera, shadow } from './scenery';
 import { landscape } from './terrain';
 import { tilt, placement, framing } from './projection';
+import { FieldVisuals, skillForecast } from './fieldVisuals';
 
 function floorMarker(parent: T.Group | T.Scene, radius: number, color: string) {
   const marker = group(parent, 0, 3, 0);
@@ -62,6 +65,8 @@ function fighter(parent: T.Scene, id: string, enemy: boolean, kit?: EquipmentVis
     home: new T.Vector3(),
     path: undefined as ReturnType<typeof route> | undefined,
     marker: undefined as T.Group | undefined,
+    forecast: undefined as ReturnType<typeof skillForecast> | undefined,
+    badgeY: 0,
     walkTime: 0,
     stride: 0,
     running: 0,
@@ -69,6 +74,7 @@ function fighter(parent: T.Scene, id: string, enemy: boolean, kit?: EquipmentVis
     facing: enemy ? -0.77 : 0.77,
     elapsed: 0,
     progress: 0,
+    charging: 0,
     shots: [] as Shot[],
     aim: undefined as T.Vector3 | undefined,
     hitTime: 0,
@@ -104,6 +110,7 @@ export class Arena {
   private view = camera(1, 1, tilt);
   private ground?: ReturnType<typeof landscape>;
   private actors = new Map<string, Fighter>();
+  private field?: FieldVisuals;
   private preparing = true;
   private fx: Flight[] = [];
   private numbers: DamageEvent[] = [];
@@ -140,6 +147,8 @@ export class Arena {
     this.dirty = true;
   }
   reset() {
+    this.field?.reset();
+    this.field = undefined;
     this.actors.forEach((a, id) => {
       if (a.marker) dispose(a.marker);
       const entity = ecs.getEntity(id);
@@ -169,6 +178,7 @@ export class Arena {
     if (!this.preparing) {
       const css = getComputedStyle(document.body);
       start = Math.max(start, parseFloat(css.getPropertyValue('--battle-safe-top')) || 64);
+      if (this.field) start += parseFloat(css.getPropertyValue('--warning-space')) || 60;
       end = innerHeight - (parseFloat(css.getPropertyValue('--battle-safe-bottom')) || 106);
       const party = document.querySelector('.battle-party');
       if (party && getComputedStyle(party).flexDirection === 'column') {
@@ -304,7 +314,8 @@ export class Arena {
     }
     unit.path = undefined;
     unit.elapsed = 0;
-    unit.progress = 0;
+    if (first || unit.action !== 'spell') unit.charging = 0;
+    unit.progress = unit.charging * .28;
     unit.aim = first ? new T.Vector3() : undefined;
     const pan = (unit.base.position.x - 375) / 610;
     if (first && weapon === 'bow') sound.cue('draw', 0.32, pan);
@@ -324,6 +335,7 @@ export class Arena {
     const unit = this.actors.get(entityId);
     if (!unit || unit.enemy || !ecs.getEntity(entityId) || document.body.dataset.scene !== 'battle') return false;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (fieldUnit(entityId)) return battleSystem.moveFighter(entityId, x, y);
     const point = freePoint(x, y, this.occupied(unit), Math.min(510, this.floor));
     unit.marker ??= floorMarker(this.scene, 23, '#69ffe3');
     unit.marker.position.set(point.x, 3, point.z);
@@ -372,10 +384,20 @@ export class Arena {
   }
 
   private advanceFormation(dt: number) {
+    let guard: T.Vector3 | undefined;
     for (const [id, unit] of this.actors) {
       const entity = ecs.getEntity(id);
-      unit.stunned = !!entity && !!ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects')
-        ?.effects.some((effect) => effect.type === 'stun');
+      if (this.field) {
+        const goal = fieldUnit(id)?.goal;
+        if (goal && !unit.enemy) {
+          unit.marker ??= floorMarker(this.scene, 23, '#69ffe3');
+          unit.marker.position.set(goal.x, 3, goal.z);
+        } else if (unit.marker) {
+          dispose(unit.marker);
+          unit.marker = undefined;
+        }
+        continue;
+      }
       if (!entity && unit.marker) {
         dispose(unit.marker);
         unit.marker = undefined;
@@ -390,27 +412,57 @@ export class Arena {
         unit.walkTime = 0;
       }
     }
-    const planning = new Set<Fighter>();
-    for (const unit of this.actors.values()) this.planApproach(unit, planning);
-    for (const unit of this.actors.values()) {
-      if (!unit.opponent || !unit.path || !unit.shots.length) continue;
-      followThrough(
-        unit.path.to,
-        predictedPosition(unit.opponent, contactTime - unit.elapsed),
-        unit.elapsed,
-        dt,
-        this.occupied(unit, unit.opponent),
-        this.floor,
-      );
+    if (!this.field) {
+      const planning = new Set<Fighter>();
+      for (const unit of this.actors.values()) this.planApproach(unit, planning);
+      for (const unit of this.actors.values()) {
+        if (!unit.opponent || !unit.path || !unit.shots.length) continue;
+        followThrough(
+          unit.path.to,
+          predictedPosition(unit.opponent, contactTime - unit.elapsed),
+          unit.elapsed,
+          dt,
+          this.occupied(unit, unit.opponent),
+          this.floor,
+        );
+      }
     }
     for (const [id, unit] of this.actors) {
       const entity = ecs.getEntity(id);
       const pos = unit.base.position;
       const x = pos.x, z = pos.z;
       const victim = unit.opponent;
+      let pushed = false;
       if (unit.action) unit.elapsed += dt;
-      if (unit.action && !victim) unit.progress = unit.elapsed / castSeconds;
-      if (victim && unit.path) {
+      if (unit.action && !victim) unit.progress = T.MathUtils.lerp(unit.charging * .28, 1, unit.elapsed / castSeconds);
+      if (this.field) {
+        // The simulation owns movement here, including melee lunges and forced displacement.
+        const position = fieldUnit(id);
+        if (position) {
+          pos.set(position.x, 0, position.z);
+          if (position.guard && !unit.stunned) guard = pos;
+          const root = unit.actor.root;
+          const motion = position.motion;
+          if (motion?.kind === 'push') {
+            pushed = true;
+            unit.running = 0;
+            const dx = motion.to.x - motion.from.x;
+            const dz = motion.to.z - motion.from.z;
+            const length = Math.max(1, Math.hypot(dx, dz));
+            const lift = Math.sin(Math.PI * motion.left / motion.seconds) * Math.min(1, length / 96);
+            root.position.y = 14 * lift;
+            root.rotation.x = -.21 * lift * dz / length;
+            root.rotation.z = .21 * lift * dx / length;
+          } else if (root.position.y) {
+            root.position.y = root.rotation.x = root.rotation.z = 0;
+          }
+          if (!position.motion && !unit.stunned && !unit.shots.length) {
+            const aim = facing(position);
+            unit.facing = Math.atan2(aim.x, aim.z);
+          }
+        }
+        if (victim) unit.progress = meleePose(unit.elapsed).swing;
+      } else if (victim && unit.path) {
         const pose = meleePose(unit.elapsed);
         unit.progress = pose.swing;
         sampleRoute(unit.path, pose.distance, pos);
@@ -424,7 +476,7 @@ export class Arena {
           unit.path = undefined;
         }
       }
-      if (dt > 0) this.footwork(unit, x, z, dt);
+      if (dt > 0 && !pushed) this.footwork(unit, x, z, dt);
       if (entity && !this.preparing) {
         const transform = ecs.getComponent<TransformComponent>(entity, 'transform');
         if (transform) ecs.addComponent(entity, 'presentedTransform', {
@@ -434,6 +486,7 @@ export class Arena {
         });
       }
     }
+    this.field?.protect(guard);
     for (const unit of this.actors.values()) {
       for (const shot of unit.shots) {
         shot.destination.x = shot.victim.base.position.x;
@@ -535,6 +588,10 @@ export class Arena {
       const transform = ecs.getComponent<TransformComponent>(e, 'transform');
       if (!transform) continue;
       const enemy = ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'enemy';
+      if (!prep && !this.field && fieldUnit(e.id)) {
+        this.field = new FieldVisuals(this.scene);
+        this.dirty = true;
+      }
       let unit = this.actors.get(e.id);
       const kit = ecs.getComponent<EquipmentVisualComponent>(e, 'equipmentVisual');
       if (unit && prep && unit.actor.equipment !== kit) {
@@ -552,6 +609,10 @@ export class Arena {
         this.actors.set(e.id, unit);
       }
       const foot = transform.y + transform.height * 0.96;
+      const effects = ecs.getComponent<StatusEffectsComponent>(e, 'statusEffects')?.effects;
+      unit.stunned = !!effects?.some((effect) => effect.type === 'stun');
+      // Pixi uses the strip above each name for status icons only while effects are active.
+      if (enemy) unit.badgeY = (foot - transform.y + (effects?.length ? 73 : 52)) / Math.cos(tilt);
       if (foot > this.floor) {
         this.floor = foot;
         this.dirty = true;
@@ -585,11 +646,21 @@ export class Arena {
         this.fx.push(f);
       }
     }
+    const threats = this.field?.update(this.actors, this.fx);
     for (const event of battleSystem.pendingEvents) {
       if (!claimed.has(event)) this.impact(event, this.actors.get(event.targetId));
     }
     for (const [id, unit] of this.actors) {
       const e = ecs.getEntity(id);
+      if (unit.enemy && !this.field) {
+        const skill = e && !prep && ecs.getComponent<SkillComponent>(e, 'skill');
+        if (e && skill && skill.currentCd > 0 && skill.currentCd <= 1.2 && !unit.stunned) {
+          unit.forecast ??= skillForecast(unit.base);
+          unit.forecast.badge.position.y = unit.badgeY;
+          unit.forecast.badge.visible = true;
+          unit.forecast.set(1 - skill.currentCd / 1.2);
+        } else if (unit.forecast) unit.forecast.badge.visible = false;
+      }
       if (!e && !unit.incoming && !unit.shots.length) {
         unit.mark.visible = unit.cast.visible = unit.aura.visible = false;
         unit.death += dt * 3;
@@ -614,7 +685,10 @@ export class Arena {
         unit.opponent = undefined;
         unit.path = undefined;
       }
-      const cast = unit.action === 'spell' ? Math.sin(unit.progress * Math.PI) : 0;
+      const intent = threats?.find(t => t.casterId === id);
+      if (!unit.action) unit.charging = intent ? Math.min(1, (intent.duration - intent.remaining) / .32) : 0;
+      const charging = !unit.action && unit.charging > 0;
+      const cast = unit.action === 'spell' ? Math.sin(unit.progress * Math.PI) : unit.charging * .7;
       unit.cast.visible = cast > 0;
       unit.cast.position.y = cast * 78;
       unit.cast.rotation.y = this.time * 3;
@@ -623,8 +697,8 @@ export class Arena {
       unit.mark.rotation.y = ambient;
       unit.actor.animate(
         prep ? ambient : unit.seconds,
-        unit.action,
-        unit.progress,
+        charging ? 'spell' : unit.action,
+        charging ? unit.charging * .28 : unit.progress,
         hit,
         unit.aim,
         unit.stride,

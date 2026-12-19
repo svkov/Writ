@@ -40,6 +40,8 @@ import { roster } from './roster';
 import type { EquipmentItem } from './equipment';
 import { replayRecorder } from './replayRecorder';
 import { text, textf } from '../content/texts';
+import { fieldOrderLabel } from '../content/fieldOrders';
+import { TacticalField, backstab, fieldCountdown, fieldUnit, fieldThreats, isGuarded, type Threat } from './tacticalField';
 
 export interface DamageEvent {
   targetId: string;
@@ -91,10 +93,14 @@ export class BattleSystem {
   public onAllyDefeated?: () => void;
   private actions = new ActionTimers();
   private resultDelay = 0;
+  private field?: TacticalField;
+  private fieldElapsed = 0;
 
   constructor(private readonly animatedActions = is3D) {}
 
   actionRemaining(id: string) {
+    const motion = this.field && fieldUnit(id)?.motion;
+    if (motion && motion.kind !== 'strike') return Math.max(this.actions.fraction(id), motion.left / motion.seconds);
     return this.actions.fraction(id);
   }
   private resolvedOutcome: 'victory' | 'defeat' | null = null;
@@ -103,6 +109,10 @@ export class BattleSystem {
   private battleActive = false;
 
   reset() {
+    if (this.field) {
+      for (const entity of ecs.getEntities()) ecs.removeComponent(entity, 'fieldUnit');
+      this.field = undefined;
+    }
     this.lastTick = performance.now() / 1000;
     this.pendingEvents = [];
     this.pendingAnimations = [];
@@ -121,6 +131,8 @@ export class BattleSystem {
   }
 
   beginBattle() {
+    this.field = TacticalField.start();
+    this.fieldElapsed = 0;
     this.resolvedOutcome = null;
     this.battleActive = true;
     this.manualInputUsed = false;
@@ -130,6 +142,32 @@ export class BattleSystem {
   recordManualInput() {
     if (!this.battleActive || this.resolvedOutcome) return;
     this.manualInputUsed = true;
+  }
+
+  get interruptCooldown() {
+    return this.field?.interruptCooldown ?? 0;
+  }
+
+  moveFighter(id: string, x: number, y: number) {
+    return this.battleActive && !!this.field?.move(id, x, y);
+  }
+
+  interruptCast(casterId: string, hero?: string) {
+    const caster = ecs.getEntity(casterId);
+    if (!this.field || !this.battleActive || this.interruptCooldown || !caster || !fieldUnit(casterId)?.threat) return false;
+    if (!hero) this.recordManualInput();
+    this.field.interruptCooldown = 9;
+    this.stopCast(caster, hero ?? 'Отряд');
+    return true;
+  }
+
+  private stopCast(caster: Entity, source: string) {
+    const unit = fieldUnit(caster.id);
+    if (!unit?.threat) return;
+    const skill = ecs.getComponent<SkillComponent>(caster, 'skill');
+    if (skill) skill.currentCd = skill.cooldown;
+    combatLog.add('skill', `${source} · прервано заклинание «${unit.threat.name}»`);
+    unit.threat = undefined;
   }
 
   getBattleResultFlags(): BattleResultFlags {
@@ -160,6 +198,20 @@ export class BattleSystem {
       this.advanceResult(deltaTime);
       return;
     }
+    // Field orders and warning deadlines use game time, including at 8× and in a skipped fight.
+    if (this.field) {
+      while (deltaTime > 1e-8 && !this.resolvedOutcome) {
+        const step = Math.min(deltaTime, this.tickRate - this.fieldElapsed);
+        this.advanceTimers(step);
+        deltaTime -= step;
+        this.fieldElapsed += step;
+        if (this.fieldElapsed >= this.tickRate - 1e-8) {
+          this.fieldElapsed = 0;
+          if (!this.resolvedOutcome) this.processActions();
+        }
+      }
+      return;
+    }
     this.advanceTimers(deltaTime);
 
     // Логика боя (срабатывает раз в тик)
@@ -178,8 +230,11 @@ export class BattleSystem {
     let ticks = 0;
 
     while (!this.resolvedOutcome && ticks < maxTicks && elapsedSec < maxSeconds) {
-      this.advanceTimers(this.tickRate);
-      this.processActions();
+      if (this.field) this.update(this.tickRate, 0);
+      else {
+        this.advanceTimers(this.tickRate);
+        this.processActions();
+      }
       elapsedSec += this.tickRate;
       ticks += 1;
     }
@@ -202,25 +257,28 @@ export class BattleSystem {
   }
 
   private advanceTimers(deltaTime: number) {
+    const remaining = (value: number) => this.field
+      ? fieldCountdown(value, deltaTime) : Math.max(0, value - deltaTime);
     this.actions.advance(deltaTime);
+    this.field?.advance(deltaTime, id => this.actions.fraction(id) > 0);
     combatStats.tick(deltaTime);
     const entities = ecs.getEntities();
     for (const entity of entities) {
       const cd = ecs.getComponent<CooldownComponent>(entity, 'cooldown');
       if (cd && cd.current > 0) {
-        cd.current = Math.max(0, cd.current - deltaTime);
+        cd.current = remaining(cd.current);
       }
 
       const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
       if (skill && skill.currentCd > 0) {
-        skill.currentCd = Math.max(0, skill.currentCd - deltaTime);
+        skill.currentCd = remaining(skill.currentCd);
       }
 
       const activeSkills = ecs.getComponent<ActiveSkillsComponent>(entity, 'activeSkills');
       if (activeSkills) {
         for (const s of activeSkills.skills) {
           if (s.currentCd > 0) {
-            s.currentCd = Math.max(0, s.currentCd - deltaTime);
+            s.currentCd = remaining(s.currentCd);
           }
         }
       }
@@ -228,11 +286,64 @@ export class BattleSystem {
       const statusEffects = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
       if (statusEffects) {
         for (const eff of statusEffects.effects) {
-          eff.duration -= deltaTime;
+          eff.duration = remaining(eff.duration);
         }
         statusEffects.effects = statusEffects.effects.filter(e => e.duration > 0);
       }
     }
+    if (this.field) {
+      for (const threat of fieldThreats()) {
+        const caster = ecs.getEntity(threat.casterId);
+        if (!caster || this.resolvedOutcome) break;
+        if (this.hasStatus(caster, 'stun')) {
+          this.stopCast(caster, 'Оглушение');
+          continue;
+        }
+        threat.remaining = remaining(threat.remaining);
+        if (!threat.remaining) this.resolveCast(caster, threat);
+      }
+    }
+  }
+
+  private resolveCast(caster: Entity, threat: Threat) {
+    const unit = fieldUnit(caster.id);
+    const skill = ecs.getComponent<SkillComponent>(caster, 'skill');
+    if (!unit || !skill || !this.field) return;
+    unit.threat = undefined;
+    threat.remaining = 0;
+    skill.currentCd = skill.cooldown;
+    this.beginMotion(caster, 'spell');
+    this.recordSkillEvent(caster, skill.id);
+    combatStats.recordSkillUse(skill.id, 'enemy');
+    const actor = ecs.getComponent<NameComponent>(caster, 'name')?.name ?? text('battle.log.fallback.actor');
+    const hits = new Map<Entity, number>();
+    const defeated: Entity[] = [];
+    let caught = false;
+    for (const hero of ecs.getEntities()) {
+      const pos = fieldUnit(hero.id);
+      const hp = ecs.getComponent<HealthComponent>(hero, 'health');
+      if (!pos?.player || !hp || hp.current <= 0 || Math.hypot(pos.x - threat.x, pos.z - threat.z) > threat.radius) continue;
+      caught = true;
+      const trace = this.createDamageTrace(caster, hero, {
+        source: 'skill', skillId: skill.id, originalAmount: skill.value,
+        defense: ecs.getComponent<StatsComponent>(hero, 'stats')?.def,
+      });
+      const damage = trace.appliedAmount;
+      if (!damage) continue;
+      hp.current = Math.max(0, hp.current - damage);
+      hits.set(hero, damage);
+      this.emitDamage(hero, damage, 'damage');
+      combatStats.recordDamageDealt(caster.id, damage);
+      combatStats.recordDamageReceived(hero.id, damage);
+      if (!hp.current) defeated.push(hero);
+      else {
+        if (skill.appliesStatus) this.applyStatus(hero, skill.appliesStatus);
+        this.field.displace(hero.id, unit, threat.displacement);
+      }
+    }
+    if (caught) this.logAreaDamage(actor, threat.name, hits);
+    else combatLog.add('skill', `${actor} · «${threat.name}» · отряд уклонился`);
+    for (const dead of defeated) this.onEntityDefeated(dead, caster);
   }
 
   private processActions() {
@@ -280,6 +391,7 @@ export class BattleSystem {
     for (const entity of entities) {
       const health = ecs.getComponent<HealthComponent>(entity, 'health');
       if (!health || health.current <= 0) continue;
+      if (this.field && fieldUnit(entity.id)?.threat) continue;
       this.updateBossPhase(entity);
       if (this.actionRemaining(entity.id)) continue;
 
@@ -297,6 +409,9 @@ export class BattleSystem {
         const action = scriptEngine.evaluateScript(entity.id);
         if (action) {
           this.executeScriptAction(entity, action, name, faction);
+        } else if (!this.field?.hold(entity.id) && entityScript.rules.some(r => r.enabled && r.action.type === 'maneuver') &&
+          !entityScript.rules.some(r => r.enabled && r.action.type !== 'maneuver' && r.action.type !== 'switch_target')) {
+          this.processBasicAttack(entity, name, faction);
         }
         continue;
       }
@@ -338,6 +453,17 @@ export class BattleSystem {
     if (targetComp && overrideTarget) targetComp.targetId = overrideTarget;
     try {
       switch (action.type) {
+        case 'maneuver': {
+          if (action.param?.type !== 'maneuver' || !this.field) break;
+          const { value, allyCharId } = action.param;
+          if (value === 'interrupt') {
+            const casterId = action.targetId ?? fieldThreats()[0]?.casterId;
+            if (casterId) this.interruptCast(casterId, entityName);
+          } else if (this.field.maneuver(entity.id, value, allyCharId)) {
+            combatLog.add('script', `${entityName} · ${fieldOrderLabel(value, allyCharId)}`);
+          }
+          break;
+        }
         case 'attack':
           this.processBasicAttack(entity, entityName, faction);
           break;
@@ -381,6 +507,20 @@ export class BattleSystem {
       const target = targetComp && targetSide ? this.acquireTarget(caster, targetComp, targetSide) : null;
       if (!targetComp || !target) {
         skill.currentCd = skill.cooldown;
+        return;
+      }
+
+      if (this.field && skill.windup && faction?.side === 'enemy') {
+        const unit = fieldUnit(caster.id);
+        const pos = fieldUnit(target.id);
+        if (!unit || !pos || unit.threat) return;
+        const { seconds, radius, displacement = 0 } = skill.windup;
+        const name = this.getEntitySkillDisplayName(caster, skill.id);
+        unit.threat = {
+          casterId: caster.id, name, x: pos.x, z: pos.z, radius,
+          remaining: seconds, duration: seconds, displacement,
+        };
+        combatLog.add('skill', `${casterName} готовит «${name}» · ${seconds.toLocaleString('ru-RU')} с`);
         return;
       }
 
@@ -584,6 +724,18 @@ export class BattleSystem {
       shieldCapacity: input.includeShield === false ? undefined : this.getShieldCapacity(target),
     });
     this.applyShieldTrace(sourceEntity, target, trace);
+    if (this.field && trace.appliedAmount > 0) {
+      for (const modifier of trace.modifiers) {
+        if (modifier.reason !== 'guard_aura' && modifier.reason !== 'backstab') continue;
+        const name = ecs.getComponent<NameComponent>(target, 'name')?.name ?? text('battle.log.fallback.target');
+        if (modifier.reason === 'guard_aura') {
+          combatLog.add('skill', `${name} · защита Эйтана · −35% урона`);
+        } else {
+          const actor = ecs.getComponent<NameComponent>(sourceEntity, 'name')?.name ?? text('battle.log.fallback.actor');
+          combatLog.add('attack', `${actor} → ${name} · удар в спину · +30% урона`);
+        }
+      }
+    }
     this.damageCalculationTraces.push(trace);
     return trace;
   }
@@ -671,6 +823,7 @@ export class BattleSystem {
       skill.targetType = nextPhase.skill.targetType;
       skill.tags = nextPhase.skill.tags ? [...nextPhase.skill.tags] : undefined;
       skill.appliesStatus = nextPhase.skill.appliesStatus ? { ...nextPhase.skill.appliesStatus } : undefined;
+      skill.windup = nextPhase.skill.windup;
       skill.summon = nextPhase.skill.summon ? {
         ...nextPhase.skill.summon,
         template: { ...nextPhase.skill.summon.template },
@@ -765,6 +918,7 @@ export class BattleSystem {
         attackType: template.attackType,
       });
     }
+    this.field?.spawn(summoned);
     this.assignPreferredTarget(summoned.id);
     replayRecorder.registerParticipants([{
       entityId: summoned.id,
@@ -870,6 +1024,12 @@ export class BattleSystem {
     const attackerEffects = ecs.getComponent<StatusEffectsComponent>(attacker, 'statusEffects');
     const targetEffects = ecs.getComponent<StatusEffectsComponent>(target, 'statusEffects');
     const affinity = ecs.getComponent<DamageAffinityComponent>(target, 'damageAffinity');
+    if (this.field && attackerFaction === 'enemy' && isGuarded(target.id)) {
+      modifiers.push({ reason: 'guard_aura', multiplier: 0.65 });
+    }
+    if (this.field && backstab(attacker.id, target.id)) {
+      modifiers.push({ reason: 'backstab', multiplier: 1.3 });
+    }
 
     if (
       attackerFaction === 'player' &&
@@ -942,15 +1102,17 @@ export class BattleSystem {
     }
     statusEffects.effects = statusEffects.effects.filter(e => e.type !== status.type);
     statusEffects.effects.push({ type: status.type, duration: status.duration, power: status.power });
+    if (status.type === 'stun' && this.field) this.stopCast(target, 'Оглушение');
   }
 
   private beginMotion(source: Entity, state: AnimationEvent['state'], target?: Entity | null) {
     const animation: AnimationEvent = { entityId: source.id, state, targetId: target?.id };
-    if (this.animatedActions) {
+    if (this.animatedActions || this.field) {
       const kind = ecs.getComponent<CharacterClassComponent>(source, 'characterClass');
       const actor = ecs.getComponent<CharIdComponent>(source, 'charId')?.charId;
       // The boss may change damage affinity between phases while still carrying a sword.
       animation.closeIn = !!target && (kind?.attackType === 'melee' || actor === 'chapter2_boss');
+      if (animation.closeIn && target) this.field?.approach(source.id, target.id);
       this.actions.start(source.id, animation.closeIn ? meleeSeconds : castSeconds);
     }
     this.pendingAnimations.push(animation);
@@ -1103,6 +1265,7 @@ export class BattleSystem {
     const charId = ecs.getComponent<CharIdComponent>(paladin, 'charId')?.charId;
     const paladinFaction = ecs.getComponent<FactionComponent>(paladin, 'faction');
     if (charId !== 'paladin' || paladinFaction?.side !== 'player') return;
+    if (this.field?.hold(paladin.id, attacker.id)) return;
     if (Math.random() >= 0.15) return;
 
     const paladinStats = ecs.getComponent<StatsComponent>(paladin, 'stats');

@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import { approachSeconds, releasePhase, swingSeconds } from '../core/actionTiming';
-import { tilt } from './projection';
+import { tilt, routeBend } from '../core/fieldGeometry';
 
 const depth = Math.sin(tilt);
 const reach = 88;
@@ -80,27 +80,9 @@ export function freePoint(x: number, y: number, occupied: Vector3[], floor: numb
 }
 
 export function route(from: Vector3, to: Vector3, occupied: Vector3[], floor: number) {
-  const delta = to.clone().sub(from);
-  const length = delta.length();
-  const bend = new Vector3();
-  if (length > 120) {
-    const side = new Vector3(-delta.z, 0, delta.x).divideScalar(length);
-    let largest = 0;
-    for (const p of occupied) {
-      const along = p.clone().sub(from);
-      const t = along.dot(delta) / (length * length);
-      if (t <= 0.12 || t >= 0.88) continue;
-      const gap = along.dot(side);
-      const needed = (64 - Math.abs(gap)) / (4 * t * (1 - t));
-      if (needed <= largest) continue;
-      const turn = Math.min(needed, 95, length * 0.34) * (gap > 0 ? -1 : 1);
-      const mid = from.clone().lerp(to, 0.5);
-      const direction = inside(mid.clone().addScaledVector(side, turn), floor) ? turn : -turn;
-      if (!inside(mid.addScaledVector(side, direction), floor)) continue;
-      bend.copy(side).multiplyScalar(direction);
-      largest = needed;
-    }
-  }
+  const length = to.distanceTo(from);
+  const offset = routeBend(from, to, occupied, floor);
+  const bend = new Vector3(offset.x, 0, offset.z);
   return { from: from.clone(), to, bend, duration: Math.max(0.18, length / 600) };
 }
 

@@ -4,6 +4,7 @@ import { presentedTransform } from '../core/presentationTransform';
 import { ecs, type Entity } from '../core/ecs';
 import { TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent, SkillComponent } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
+import { fieldThreats } from './tacticalField';
 
 export const HERO_SELECT_HOTKEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] as const;
 export const SKILL_SLOT_HOTKEYS = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT'] as const;
@@ -12,6 +13,7 @@ export const TARGET_CYCLE_HOTKEY = 'Tab' as const;
 export const PAUSE_HOTKEY = 'KeyZ' as const;
 export const SLOWDOWN_HOTKEY = 'KeyX' as const;
 export const SPEEDUP_HOTKEY = 'KeyC' as const;
+const INTERRUPT_HOTKEY = 'KeyF';
 
 export function getHeroSelectHotkeyIndex(code: string): number | null {
   const index = HERO_SELECT_HOTKEYS.findIndex(key => key === code);
@@ -124,7 +126,11 @@ class InputSystem {
         return;
       }
 
-      if (e.code === TARGET_CYCLE_HOTKEY) {
+      if (e.code === INTERRUPT_HOTKEY && this.battleMode && this.manualActionsEnabled) {
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTextEntryTarget(e.target)) return;
+        const next = fieldThreats()[0];
+        if (next && battleSystem.interruptCast(next.casterId)) e.preventDefault();
+      } else if (e.code === TARGET_CYCLE_HOTKEY) {
         e.preventDefault();
         this.cycleTarget();
       } else if (e.code === BASIC_ATTACK_HOTKEY) {

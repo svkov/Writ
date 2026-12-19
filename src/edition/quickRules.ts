@@ -1,4 +1,5 @@
 import { text } from '../content/texts';
+import { isFieldOrder } from '../content/fieldOrders';
 import {
   getRuleConditions,
   type CharacterScript,
@@ -20,6 +21,16 @@ export function defaultCondition(
   action: Rule['action'],
   version: CharacterScript['version'],
 ): ConditionBlock {
+  if (action.type === 'maneuver' && action.param?.type === 'maneuver') {
+    switch (action.param.value) {
+      case 'evade': return { subject: 'self', predicate: 'in_danger', param: null };
+      case 'interrupt': return { subject: 'any_enemy', predicate: 'winding_up', param: null };
+      case 'distance': return { subject: 'self', predicate: 'enemy_near', param: null };
+      case 'retreat': return { subject: 'self', predicate: 'hp_below', param: { type: 'percentage', value: 35 } };
+      case 'guard': return { subject: 'ally', predicate: 'exists', param: null };
+      case 'flank': return { subject: 'current_enemy', predicate: 'exists', param: null };
+    }
+  }
   if (action.type === 'use_skill' && action.param?.type === 'skill_id') {
     return { subject: 'skill', predicate: 'is_ready', param: { ...action.param } };
   }
@@ -30,7 +41,15 @@ export function defaultCondition(
   };
 }
 
-function quickAction(key: string): Rule['action'] {
+function quickAction(key: string, allyCharId?: string): Rule['action'] {
+  if (isFieldOrder(key)) {
+    return {
+      type: 'maneuver',
+      param: key === 'guard'
+        ? { type: 'maneuver', value: key, allyCharId: allyCharId ?? 'healer' }
+        : { type: 'maneuver', value: key },
+    };
+  }
   if (key === 'attack' || key === 'wait') return { type: key, param: null };
   if (key === 'switch_target') return { type: key, param: { type: 'target_priority', value: 'lowest_hp' } };
   return { type: 'use_skill', param: { type: 'skill_id', value: key } };
@@ -40,12 +59,14 @@ function position(index: number, max: number) {
   return Math.min(max, Math.max(0, Math.trunc(index)));
 }
 
-export function addQuickRule(script: CharacterScript, skillId: string, at?: number): CharacterScript {
-  const action = quickAction(skillId);
+export function addQuickRule(script: CharacterScript, skillId: string, at?: number, allyCharId?: string): CharacterScript {
+  const action = quickAction(skillId, allyCharId);
   if (action.type === 'switch_target' && script.version !== 1) return script;
   const exists = script.rules.some(
     ({ action: other }) =>
-      other.type === action.type && (other.type !== 'use_skill' || other.param?.value === skillId),
+      other.type === action.type && (
+        (other.type !== 'use_skill' && other.type !== 'maneuver') || other.param?.value === skillId
+      ),
   );
   if (!skillId || exists) return script;
   const rule: Rule = {
@@ -64,6 +85,7 @@ export function addQuickRule(script: CharacterScript, skillId: string, at?: numb
   const next = structuredClone(script);
   const basic = next.rules.findIndex(
     ({ action: other }) =>
+      action.type === 'maneuver' ? other.type !== 'maneuver' :
       action.type !== 'wait' &&
       (other.type === 'wait' || (action.type !== 'attack' && other.type === 'attack')),
   );
@@ -204,24 +226,35 @@ export function setQuickAction(
   id: string,
   key: string,
   target?: TargetPrioritySelector,
+  allyCharId?: string,
 ): CharacterScript {
   if (!key || (key === 'switch_target' && script.version !== 1)) return script;
   const next = structuredClone(script);
   const rule = next.rules.find((item) => item.id === id);
   if (!rule) return script;
   const previous = rule.action;
-  rule.action = quickAction(key);
+  rule.action = quickAction(key, allyCharId);
   if (key === 'switch_target' && target) rule.action.param = { ...target };
   const conditions = getRuleConditions(rule);
+  const base = defaultCondition(previous, next.version);
   // Only rebind readiness for the action itself. Conditions on other cooldowns are deliberate.
   const updated = conditions.flatMap((condition) => {
+    if (
+      previous.type === 'maneuver' &&
+      condition.subject === base.subject &&
+      condition.predicate === base.predicate &&
+      condition.param?.value === base.param?.value
+    ) {
+      return [defaultCondition(rule.action, next.version)];
+    }
     if (
       previous.type === 'use_skill' &&
       condition.subject === 'skill' &&
       condition.predicate === 'is_ready' &&
       condition.param?.value === previous.param?.value
     ) {
-      return rule.action.type === 'use_skill' ? [defaultCondition(rule.action, next.version)] : [];
+      return rule.action.type === 'use_skill' || rule.action.type === 'maneuver'
+        ? [defaultCondition(rule.action, next.version)] : [];
     }
     if (
       conditions.length === 1 &&

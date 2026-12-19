@@ -362,7 +362,7 @@ function targets(
     [{ value: '', label: 'Ещё цели', param: null, disabled: true }, ...choices],
     '',
     ({ param }) => {
-      if (param && param.type !== 'skill_id') apply(setQuickTarget(script, param));
+      if (param && param.type !== 'skill_id' && param.type !== 'maneuver') apply(setQuickTarget(script, param));
     },
   );
   more.dataset.quickMoreTargets = '';
@@ -677,7 +677,7 @@ function board(params: EditorParams, history: OrderHistory) {
           ({ param }) => param?.type === rule.action.param?.type && param?.value === rule.action.param?.value,
         );
         const target = dropdown('Сменить цель на', choices, selected?.value ?? '', (option) => {
-          if (option.param && option.param.type !== 'skill_id')
+          if (option.param && option.param.type !== 'skill_id' && option.param.type !== 'maneuver')
             apply(setQuickAction(script, rule.id, 'switch_target', option.param));
         });
         target.dataset.quickSwitch = '';

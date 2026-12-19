@@ -12,12 +12,15 @@ import { combatStats } from './combatStats';
 import { getUnlockHint, getUnlockedSkills, isUnlocked, SKILL_UNLOCK_KEYS } from './skillTree';
 import { roster } from './roster';
 import { text, textf } from '../content/texts';
+import { fieldOrderLabel, fieldPredicates } from '../content/fieldOrders';
+import { canFieldOrder, enemyNear, fieldThreats, fieldUnit, inDanger, type FieldOrder } from './tacticalField';
 
 // ── Блочная грамматика: типы ─────────────────────────────────────────────────
 
 export type ConditionSubject = 'skill' | 'current_enemy' | 'any_enemy' | 'ally' | 'self';
 
 export type ConditionPredicate =
+  | keyof typeof fieldPredicates
   | 'is_ready'      // subject=skill
   | 'is_recharging' // subject=skill
   | 'exists'        // subject=current_enemy, any_enemy
@@ -38,9 +41,10 @@ export type ConditionParam =
   | { type: 'attack_type'; value: AttackType }
   | null;
 
-export type ActionType = 'attack' | 'use_skill' | 'switch_target' | 'wait';
+export type ActionType = 'attack' | 'use_skill' | 'switch_target' | 'wait' | 'maneuver';
 
 export type ActionParam =
+  | { type: 'maneuver'; value: FieldOrder; allyCharId?: string }
   | { type: 'skill_id'; value: string }
   | { type: 'enemy_class'; value: CharacterClass }
   | { type: 'target_priority'; value: 'lowest_hp' | 'highest_hp' | 'any' }
@@ -122,7 +126,7 @@ export interface EvalStep {
   failReason: string | null;
 }
 
-export type ActionRank = 'urgent_support' | 'defense_control' | 'offense_skill' | 'basic_attack' | 'wait';
+export type ActionRank = 'reaction' | 'urgent_support' | 'defense_control' | 'offense_skill' | 'basic_attack' | 'wait';
 
 export type ActionArbitrationReason =
   | 'selected'
@@ -326,6 +330,10 @@ export const SKILL_DISPLAY_NAMES: Record<string, string> = {
   queen_rime: text('skill.queen_rime.name'),
   queen_hail: text('skill.queen_hail.name'),
   queen_blizzard: text('skill.queen_blizzard.name'),
+  storm_bolt: text('skill.storm_bolt.name'),
+  storm_gust: text('skill.storm_gust.name'),
+  storm_pull: text('skill.storm_pull.name'),
+  storm_eye: text('skill.storm_eye.name'),
   boss_burn: text('skill.boss_burn.name'),
   boss_summon: text('skill.boss_summon.name'),
   boss_poison: text('skill.boss_poison.name'),
@@ -718,6 +726,10 @@ export function getConditionPercentageOptions(
 // ── Лейблы для flow view ─────────────────────────────────────────────────────
 
 export function getConditionLabel(cond: ConditionBlock, charId?: string): string {
+  if (cond.predicate === 'in_danger' || cond.predicate === 'enemy_near') return fieldPredicates[cond.predicate];
+  if (cond.predicate === 'winding_up')
+    return cond.subject === 'current_enemy' ? 'Цель готовит удар' : fieldPredicates.winding_up;
+  if (cond.subject === 'ally' && cond.predicate === 'exists') return 'В строю есть союзник';
   if (cond.subject === 'skill') {
     const skillId = cond.param?.type === 'skill_id' ? cond.param.value : '';
     const skills = getCharacterSkillDefs(charId ?? '');
@@ -748,6 +760,7 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
   else if (cond.param?.type === 'attack_type') paramLabel = ATTACK_TYPE_LABELS[cond.param.value] ?? cond.param.value;
 
   const predLabels: Record<ConditionPredicate, string> = {
+    ...fieldPredicates,
     is_ready: text('editor.predicate.ready'),
     is_recharging: text('editor.predicate.recharging'),
     exists: text('editor.predicate.exists'),
@@ -766,6 +779,8 @@ export function getConditionLabel(cond: ConditionBlock, charId?: string): string
 
 export function getActionLabel(action: ActionBlock, charId?: string): string {
   switch (action.type) {
+    case 'maneuver': return action.param?.type === 'maneuver'
+      ? fieldOrderLabel(action.param.value, action.param.allyCharId) : 'Манёвр';
     case 'attack': return text('editor.action.attackPriority');
     case 'wait':   return text('editor.action.wait');
     case 'use_skill': {
@@ -857,7 +872,7 @@ export function getDefaultTargetPrioritySelector(type: TargetPrioritySelectorTyp
 }
 
 function targetPriorityFromActionParam(param: ActionParam): TargetPrioritySelector | null {
-  if (!param || param.type === 'skill_id') return null;
+  if (!param || param.type === 'skill_id' || param.type === 'maneuver') return null;
   return { ...param } as TargetPrioritySelector;
 }
 
@@ -971,7 +986,21 @@ function getRuleActionSkillId(action: ActionBlock): string | null {
     : null;
 }
 
+function interruptTarget(entityId: string, rule: Rule): string | null {
+  if (rule.action.type !== 'maneuver' || rule.action.param?.value !== 'interrupt') return null;
+  const focused = getRuleConditions(rule).some(
+    condition => condition.subject === 'current_enemy' && condition.predicate === 'winding_up',
+  );
+  const hero = ecs.getEntity(entityId);
+  const selected = focused && hero && ecs.getComponent<TargetComponent>(hero, 'target')?.targetId;
+  const threats = fieldThreats();
+  return selected && threats.some(t => t.casterId === selected) ? selected : threats[0]?.casterId ?? null;
+}
+
 function getActionRank(entity: Entity, action: ActionBlock): ActionRank {
+  if (action.type === 'maneuver') {
+    return action.param?.value === 'evade' || action.param?.value === 'interrupt' ? 'reaction' : 'defense_control';
+  }
   if (action.type === 'wait') return 'wait';
   if (action.type === 'attack') return 'basic_attack';
 
@@ -996,6 +1025,7 @@ function getActionRank(entity: Entity, action: ActionBlock): ActionRank {
 }
 
 const ACTION_RANK_SCORE: Record<ActionRank, number> = {
+  reaction: 6,
   urgent_support: 5,
   defense_control: 4,
   offense_skill: 3,
@@ -1177,8 +1207,8 @@ class ScriptEngine {
     };
 
     if (rule.action.type === 'switch_target') return fallback('switch_target_unsupported_v3', rank);
-    if (rule.action.type === 'wait') {
-      return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId: null };
+    if (rule.action.type === 'wait' || rule.action.type === 'maneuver') {
+      return { ruleId: rule.id, action: rule.action, actionRank: rank, executable: true, targetId: interruptTarget(entityId, rule) };
     }
     if (rule.action.type === 'attack') {
       const targetId = resolveConditionTarget() ?? canonicalTargetId;
@@ -1278,7 +1308,9 @@ class ScriptEngine {
         if (rule.action.type !== 'wait' && rule.action.type !== 'switch_target') {
           combatStats.recordScriptFiring(entityId);
         }
-        return { type: rule.action.type, param: rule.action.param, ruleId: rule.id };
+        const action: ScriptAction = { type: rule.action.type, param: rule.action.param, ruleId: rule.id };
+        if (rule.action.type === 'maneuver') action.targetId = interruptTarget(entityId, rule);
+        return action;
       }
     }
 
@@ -1409,7 +1441,24 @@ class ScriptEngine {
       const result = this.checkConditionDetailed(entityId, condition);
       if (!result.met) return result;
     }
-    return { met: true, reason: null };
+    return this.checkManeuver(entityId, rule.action);
+  }
+
+  private checkManeuver(entityId: string, action: ActionBlock, targetId?: string | null) {
+    if (action.type !== 'maneuver') {
+      const unit = fieldUnit(entityId);
+      if (unit) {
+        const skill = getRuleActionSkillId(action);
+        const approaches = action.type === 'attack' || skill === 'frenzy_strike' || skill === 'blood_cleave';
+        if (approaches && unit.field.hold(entityId, targetId ?? undefined)) {
+          return { met: false, reason: 'Герой удерживает позицию' };
+        }
+      }
+      return { met: true, reason: null };
+    }
+    const param = action.param;
+    const met = param?.type === 'maneuver' && canFieldOrder(entityId, param.value, param.allyCharId);
+    return { met, reason: met ? null : 'Сейчас манёвр недоступен' };
   }
 
   private checkRuleConditionsWithMatch(entityId: string, rule: Rule): { met: boolean; reason: string | null; matchedEnemyId: string | null } {
@@ -1419,7 +1468,7 @@ class ScriptEngine {
       if (!result.met) return { met: false, reason: result.reason, matchedEnemyId: null };
       if (result.matchedEntityId && !matchedEnemyId) matchedEnemyId = result.matchedEntityId;
     }
-    return { met: true, reason: null, matchedEnemyId };
+    return { ...this.checkManeuver(entityId, rule.action, matchedEnemyId), matchedEnemyId };
   }
 
   private applyTargetSwitch(entityId: string, action: ActionBlock) {
@@ -1451,6 +1500,7 @@ class ScriptEngine {
   }
 
   private findAnyEnemyMatch(cond: ConditionBlock): string | null {
+    if (cond.predicate === 'winding_up') return fieldThreats()[0]?.casterId ?? null;
     const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
     const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
     const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
@@ -1472,6 +1522,7 @@ class ScriptEngine {
   }
 
   private anyEnemyFailReason(cond: ConditionBlock): string {
+    if (cond.predicate === 'winding_up') return 'Враги не готовят удар';
     if (cond.predicate === 'exists') return text('editor.fail.noLivingEnemies');
     if (cond.predicate === 'hp_below') {
       const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
@@ -1516,6 +1567,8 @@ class ScriptEngine {
         const hp = ecs.getComponent<HealthComponent>(target, 'health');
         if (!hp || hp.current <= 0) return fail(text('editor.fail.targetDead'));
 
+        if (cond.predicate === 'winding_up')
+          return fieldThreats().some(t => t.casterId === targetId) ? ok() : fail('Цель не готовит удар');
         if (cond.predicate === 'exists') return ok();
         if (cond.predicate === 'hp_below') {
           const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
@@ -1561,6 +1614,8 @@ class ScriptEngine {
       }
 
       case 'any_enemy': {
+        if (cond.predicate === 'winding_up')
+          return this.findAnyEnemyMatch(cond) ? ok() : fail(this.anyEnemyFailReason(cond));
         const cls = cond.param?.type === 'enemy_class' ? cond.param.value : null;
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         const tag = cond.param?.type === 'skill_tag' ? cond.param.value : null;
@@ -1595,6 +1650,8 @@ class ScriptEngine {
       }
 
       case 'ally': {
+        if (cond.predicate === 'exists')
+          return hasLivingAlly(entity, false) ? ok() : fail('Нет союзников в строю');
         const myFaction = ecs.getComponent<FactionComponent>(entity, 'faction');
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;
         const statusVal = cond.param?.type === 'status_effect' ? cond.param.value : null;
@@ -1616,6 +1673,8 @@ class ScriptEngine {
       }
 
       case 'self': {
+        if (cond.predicate === 'in_danger') return inDanger(entityId) ? ok() : fail('Герой вне круга');
+        if (cond.predicate === 'enemy_near') return enemyNear(entityId) ? ok() : fail('Рядом нет врагов');
         const hp = ecs.getComponent<HealthComponent>(entity, 'health');
         if (!hp) return fail(text('editor.fail.noHealth'));
         const pct = cond.param?.type === 'percentage' ? cond.param.value : 50;

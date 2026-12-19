@@ -1,6 +1,8 @@
 import { ecs } from '../core/ecs';
 import type { EquipmentVisualComponent, HealthComponent, NameComponent, TargetComponent } from '../core/components';
 import { combatStats } from '../core/combatStats';
+import { battleSystem } from '../core/battleSystem';
+import { fieldThreats, fieldUnit, inDanger, isGuarded } from '../core/tacticalField';
 import { inputSystem } from '../core/inputSystem';
 import { scriptEngine } from '../core/scriptEngine';
 import { uiManager, type PartyMemberInfo } from '../ui/uiManager';
@@ -18,6 +20,8 @@ const glyphs = {
   pause: 'M8 5v14M16 5v14',
   resume: 'M6 4v16l13-8Z',
   move: 'm3 3 16 7-6 2-2 7ZM14 14l6 6',
+  thunder: 'M12 2 4 14h7l-2 8L20 9h-8l5-7Z',
+  ward: 'M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Zm0 4v11',
 };
 
 const icon = (id: keyof typeof glyphs) =>
@@ -66,6 +70,17 @@ export function createBattleHud() {
   root.dataset.battleHud = '';
   root.innerHTML = `
     <nav class="battle-party" aria-label="Выбор героя"></nav>
+    <div data-field-warning hidden>
+      ${icon('thunder')}
+      <div>
+        <strong></strong><time data-impact-time></time>
+        <small></small>
+      </div>
+      <button type="button" data-interrupt-cast aria-keyshortcuts="F">
+        <span>Прервать</span><kbd aria-hidden="true">F</kbd>
+      </button>
+      <i></i>
+    </div>
     <div class="battle-cast">
       <button class="battle-unit battle-self" title="Посмотреть действия героя">
         <em></em><strong></strong><i></i><small></small>
@@ -77,6 +92,16 @@ export function createBattleHud() {
     <div class="battle-hint">${icon('move')}<span>Клик по земле<br>перемещает героя</span></div>`;
   const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const party = find('.battle-party');
+  const warning = find('[data-field-warning]');
+  const spell = warning.querySelector('strong')!;
+  const timer = warning.querySelector('time')!;
+  const advice = warning.querySelector('small')!;
+  const interrupt = warning.querySelector('button')!;
+  const interruptLabel = interrupt.querySelector('span')!;
+  let caster: string | undefined;
+  interrupt.onclick = () => {
+    if (caster && battleSystem.interruptCast(caster)) update();
+  };
   const self = find('.battle-self');
   const foe = find('.battle-foe');
   const mode = find('.battle-self em');
@@ -102,6 +127,7 @@ export function createBattleHud() {
       button.title = hero.name + ' · ' + (index + 1);
       button.setAttribute('aria-label', button.title);
       button.innerHTML = '<span></span><kbd>' + (index + 1) + '</kbd>';
+      button.insertAdjacentHTML('beforeend', `<i class="ward">${icon('ward')}</i><i class="danger">${icon('thunder')}</i>`);
       button.onclick = () => inputSystem.onAllySelected?.(hero.entityId);
       party.append(button);
       const unit = ecs.getEntity(hero.entityId);
@@ -120,7 +146,29 @@ export function createBattleHud() {
     goal.remove();
     party.replaceChildren();
     members = [];
+    warning.hidden = true;
+    caster = undefined;
     root.remove();
+  }
+
+  function updateThreats() {
+    const [threat, next] = fieldThreats();
+    caster = threat?.casterId;
+    if (warning.hidden !== !threat) warning.hidden = !threat;
+    if (!threat) return;
+    const inZone = members.some(({ entityId }) => {
+      const unit = fieldUnit(entityId);
+      return unit && Math.hypot(unit.x - threat.x, unit.z - threat.z) <= threat.radius;
+    });
+    const cooldown = battleSystem.interruptCooldown;
+    setText(spell, threat.name);
+    const seconds = (value: number) => (Math.ceil(value * 10 - 1e-8) / 10).toFixed(1).replace('.', ',') + ' с';
+    setText(timer, seconds(threat.remaining));
+    setText(advice, next ? `Затем ${next.name} · ${seconds(next.remaining)}` :
+      inZone ? 'Выведи бойцов из круга' : 'Отряд вне круга');
+    setText(interruptLabel, cooldown > 0 ? 'Зарядка · ' + Math.ceil(cooldown) + ' с' : 'Прервать');
+    if (interrupt.disabled !== (cooldown > 0)) interrupt.disabled = cooldown > 0;
+    warning.style.setProperty('--until-impact', (100 * (1 - threat.remaining / threat.duration)).toFixed(1) + '%');
   }
 
   function update() {
@@ -138,6 +186,7 @@ export function createBattleHud() {
       previousPause = paused;
     }
     setText(clock, clockLabel(combatStats.getElapsedSec()));
+    updateThreats();
     const tasks = combatStats.getStates();
     goal.hidden = !tasks.length;
     if (tasks.length) setText(goal, 'Задачи  ' + tasks.filter(t => t.status === 'completed').length + ' / ' + tasks.length);
@@ -147,6 +196,15 @@ export function createBattleHud() {
       if (button.disabled !== !life) button.disabled = !life;
       const chosen = String(hero === active);
       if (button.getAttribute('aria-pressed') !== chosen) button.setAttribute('aria-pressed', chosen);
+      const danger = inDanger(hero.entityId);
+      const guarded = isGuarded(hero.entityId);
+      if (danger !== button.hasAttribute('data-danger') || guarded !== button.hasAttribute('data-guarded')) {
+        button.toggleAttribute('data-danger', danger);
+        button.toggleAttribute('data-guarded', guarded);
+        button.title = hero.name + ' · ' + (index + 1)
+          + (danger ? ' · В зоне удара' : '') + (guarded ? ' · Под защитой Эйтана' : '');
+        button.setAttribute('aria-label', button.title);
+      }
       meter(button, life);
     }
     if (!active) return;

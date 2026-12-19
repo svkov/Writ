@@ -1,6 +1,7 @@
 body[data-scene=battle] {
   --battle-safe-top:64px;
   --battle-safe-bottom:106px;
+  --warning-space:60px;
   --field-ink:#081522;
   --field-hp:#76ebc3;
   --field-edge:1px solid #ffe4a257;
@@ -82,6 +83,39 @@ body[data-scene=battle] #top-bar .speed-controls svg {stroke-width:3}
   position:absolute;bottom:-3px;left:-3px;border-radius:6px;border:1px solid #b89a6a;
   color:#ffe3a0;font:800 11px/17px var(--hud-face);background:#111c2c;width:17px
 }
+.battle-party i {
+  display:none;position:absolute;right:-4px;box-sizing:border-box;
+  width:clamp(16px,2.7vh,22px);aspect-ratio:1;border:1px solid currentColor;
+  border-radius:50%;box-shadow:0 2px 6px #0009;place-items:center;
+}
+.battle-party [data-guarded] .ward {display:grid;bottom:0;background:#0b3645;color:#8effec}
+.battle-party [data-danger] .danger {display:grid;top:0;background:#792523;color:#fff4af}
+body[data-scene=battle] #app .battle-party i svg:not(.writ-mark) {width:75%;height:75%;stroke-width:2}
+body[data-scene=battle] #app .battle-party i.danger svg:not(.writ-mark) {fill:currentColor}
+#app .battle-party [data-danger] span {border-color:#ff754e}
+[data-field-warning]:not([hidden]) {
+  display:flex;align-items:center;gap:12px;position:absolute;left:50%;transform:translateX(-50%);
+  top:var(--battle-safe-top);box-sizing:border-box;overflow:hidden;
+  padding:6px 9px 9px 12px;border:1px solid #ff996cbd;border-radius:13px;
+  background:linear-gradient(110deg,#5b2024fa,#211724f7 65%);box-shadow:0 4px 16px #0f061683;
+  color:#fff5da;white-space:nowrap;line-height:1.35;
+}
+body[data-scene=battle] #app [data-field-warning] svg:not(.writ-mark) {
+  width:24px;height:24px;stroke:#ffb885;fill:#ffd883;stroke-width:1;
+}
+[data-field-warning] time {color:#ffd59c;margin-left:9px}
+[data-field-warning] small {display:block;color:#ffcdbe;font-size:12px;font-weight:600;min-width:148px}
+[data-field-warning] i {
+  position:absolute;bottom:0;left:0;height:3px;width:var(--until-impact);
+  background:linear-gradient(90deg,#ff6040,#ffe69f);box-shadow:0 -1px 5px #ff573e66;
+}
+#app [data-interrupt-cast] {
+  color:#31190e;background:linear-gradient(#ffebb5,#ffaf77);border:1px solid #ffe6bf;
+  font:800 13px var(--hud-face);padding:8px 12px;border-radius:8px;line-height:17px;
+}
+#app [data-interrupt-cast]:disabled {color:#ffdebd;background:#411d24;border-color:#ffaa834d;cursor:default}
+[data-interrupt-cast] kbd {margin-left:7px;padding:0 4px;font:inherit;border:1px solid #8a4c33aa;border-radius:4px}
+[data-interrupt-cast]:disabled kbd {display:none}
 .battle-cast {
   position:absolute;bottom:15px;left:50%;transform:translateX(-50%);
   display:flex;align-items:center;gap:18px;max-width:97vw;
@@ -184,6 +218,10 @@ body[data-scene=battle] .writ-mixer {bottom:76px}
   #app .battle-party {top:115px;left:50%;transform:translateX(-50%);flex-direction:row;gap:8px}
   #app .battle-party button {width:min(13.5vw,47px);padding:2px}
   #app .battle-party button[aria-pressed=true] {transform:translateY(-3px)}
+  [data-field-warning]:not([hidden]) {top:calc(var(--battle-safe-top) + 6px);gap:8px;padding:5px 7px 8px}
+  [data-interrupt-cast] kbd {display:none}
+  #app [data-interrupt-cast] {padding:8px}
+  .battle-party i {width:16px}
   .battle-party kbd {display:none}
   .battle-cast {display:grid;grid-template-columns:1fr 1fr;align-items:end;width:max-content;gap:4px 20px;bottom:9px}
   [data-battle-hud] #skill-bar {grid-column:span 2;grid-row:2;gap:5px}
@@ -201,7 +239,10 @@ body[data-scene=battle] .writ-mixer {bottom:76px}
   body[data-scene=battle] .writ-mixer{bottom:194px}
 }
 @media(max-height:539px) and (orientation:landscape) {
-  body[data-scene=battle]{--battle-safe-top:52px;--battle-safe-bottom:72px}
+  body[data-scene=battle]{--battle-safe-top:52px;--battle-safe-bottom:72px;--warning-space:41px}
+  [data-field-warning]:not([hidden]) {top:47px;font-size:12px;gap:8px;padding:3px 6px 6px}
+  [data-field-warning] small {display:none}
+  #app [data-interrupt-cast] {font-size:12px;padding:4px 9px}
   body[data-scene=battle] #app #top-bar{padding:0 8px;height:48px}
   body[data-scene=battle] #app #top-bar .resource{max-width:27vw}
   body[data-scene=battle] #app .speed-controls{top:5px}
@@ -209,6 +250,8 @@ body[data-scene=battle] .writ-mixer {bottom:76px}
   .battle-clock{display:none}
   #app .battle-party{flex-direction:column;left:10px;top:48%;transform:translateY(-50%);gap:6px}
   #app .battle-party button {width:clamp(28px,9vh,43px);padding:2px}
+  .battle-party i {width:14px}
+  .battle-party kbd {font:800 9px/12px var(--hud-face);width:12px}
   .battle-cast {display:flex;bottom:4px;gap:10px}
   .battle-unit {width:clamp(105px,19vw,154px);padding:3px;gap:1px}
   .battle-unit strong{font-size:14px;line-height:1.05}

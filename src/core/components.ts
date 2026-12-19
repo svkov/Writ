@@ -73,6 +73,7 @@ export interface SkillComponent {
   value: number; // урон или % лечения (для taunt не используется)
   cooldown: number;
   currentCd: number;
+  windup?: { seconds: number; radius: number; displacement?: number };
   targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally' | 'all_enemies' | 'all_allies';
   tags?: SkillTag[];
   appliesStatus?: { type: StatusEffect; duration: number; power?: number };
@@ -141,7 +142,7 @@ export interface BossPhaseDef {
   vulnerableTo: AttackType;
   vulnerabilityMultiplier: number;
   fallbackMultiplier?: number;
-  skill: Pick<SkillComponent, 'id' | 'type' | 'value' | 'cooldown' | 'targetType' | 'tags' | 'appliesStatus' | 'summon'>;
+  skill: Pick<SkillComponent, 'id' | 'type' | 'value' | 'cooldown' | 'targetType' | 'tags' | 'appliesStatus' | 'summon' | 'windup'>;
   grantStatuses?: StatusEffectInstance[];
 }
 

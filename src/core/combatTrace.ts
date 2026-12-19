@@ -16,6 +16,8 @@ type DamageModifierReason =
   | 'attacker_weakened'
   | 'target_weakened'
   | 'damage_affinity'
+  | 'backstab'
+  | 'guard_aura'
   | 'equipment_bonus';
 
 export interface DamageModifierInput {
