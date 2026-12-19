@@ -1,0 +1,66 @@
+import { WebGLRenderer } from 'three';
+import type { UIScreenId } from '../ui/uiManager';
+import { navigation, confirmBattle, acceptsBattleKeys } from './navigation';
+import { Arena } from './arena';
+import { Camp } from './camp';
+import { feedbackIcon, showMenu } from './title';
+import { showAtlas } from './atlas';
+import { installHud } from './hud';
+import { planPanel } from './planPanel';
+import '@fontsource-variable/manrope';
+import '@fontsource/cinzel/600.css';
+import './stage.css';
+
+export function createStage() {
+  const renderer = new WebGLRenderer({ alpha: true, antialias: true });
+  const view = renderer.domElement;
+  view.className = 'writ-view';
+  view.setAttribute('aria-hidden', 'true');
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+  const resize = () => renderer.setSize(window.innerWidth, window.innerHeight, false);
+  resize();
+  window.addEventListener('resize', resize);
+  document.body.appendChild(view);
+  const arena = new Arena(renderer);
+  let camp: Camp | undefined;
+  let frame = 0;
+  let current: UIScreenId = 'boot';
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function drawCamp(ms: number) {
+    if (!camp) return;
+    camp.draw(renderer, reduced.matches ? 0 : ms * 0.001);
+    frame = requestAnimationFrame(drawCamp);
+  }
+  function setScreen(screen: UIScreenId) {
+    if (screen === current) return;
+    document.body.dataset.scene = screen;
+    const atCamp = ['title', 'workshop', 'sandbox'].includes(screen);
+    if (atCamp && !camp) {
+      camp = new Camp();
+      drawCamp(performance.now());
+    } else if (!atCamp && camp) {
+      cancelAnimationFrame(frame);
+      camp.destroy();
+      camp = undefined;
+    }
+    if (screen === 'world_map') arena.reset();
+    if (!(screen === 'battle' && current === 'preparation') && !reduced.matches)
+      view.animate([{ opacity: 0.36 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
+    current = screen;
+  }
+  installHud();
+  navigation();
+  document.title = 'WRIT · 3D';
+  return {
+    arena,
+    setScreen,
+    planPanel,
+    confirmBattle,
+    acceptsBattleKeys,
+    title: (saved: boolean) => {
+      feedbackIcon();
+      return showMenu(saved);
+    },
+    map: () => showAtlas(renderer),
+  };
+}

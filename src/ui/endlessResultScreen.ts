@@ -25,6 +25,7 @@ export function showEndlessResultScreen(
 ): Promise<'map' | 'replay'> {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
+    overlay.classList.add('writ-endless');
     overlay.style.cssText = [
       'position:fixed',
       'inset:0',

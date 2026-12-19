@@ -1,0 +1,286 @@
+/* Only loaded with the 3D renderer. Inline styles on shared controls encode
+   game state, so override presentation without overriding visibility or input. */
+:root {
+  --hud-face: "Manrope Variable", system-ui, sans-serif;
+  --hud-title: Georgia, "Times New Roman", serif;
+  --hud-gold: #f5d399;
+  --hud-mint: #8de5cc;
+  --hud-brass: #d3b07866;
+  --hud-line: #8bb6cc38;
+  --hud-muted: #a7bdd2;
+  --hud-panel: linear-gradient(140deg, #162839fa, #0b1524fa 65%, #0d1c2bfa);
+  --hud-action: linear-gradient(175deg, #ffe9b2, #ebc582 64%, #d7a866);
+}
+
+:is(#app, .writ-workshop, .writ-sandbox, .writ-replay, .writ-endless, [data-arena-planning],
+    #dialogue-overlay, #battle-stats-overlay, #levelup-overlay, #unlock-overlay, #result-overlay) {
+  font-family: var(--hud-face) !important;
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: #9c8058 #08121e;
+  accent-color: var(--hud-mint);
+  & :is(button,input,select) { font-family: inherit !important }
+  & button {
+    transition: filter .16s, color .16s, background-color .16s, box-shadow .16s !important;
+    cursor: pointer;
+  }
+  & button:enabled:hover { filter: brightness(1.2); box-shadow: inset 0 0 0 1px var(--hud-brass) !important }
+  & button:enabled:active { filter: brightness(.9) }
+  & :is(button, input, select):focus-visible {
+    outline: 2px solid var(--hud-gold) !important;
+    outline-offset: -2px;
+  }
+  & :is(select, input[type="text"]) {
+    border-color: #507080 !important;
+    background: #0c1928 !important;
+    color: #e6f4f4 !important;
+    border-radius: 5px !important;
+  }
+  & select:disabled { color: #849ab1 !important }
+}
+
+.writ-mark {
+  display: inline-block;
+  vertical-align: -.2em;
+  width: 1.25em;
+  height: 1.25em;
+  pointer-events: none;
+  fill: currentColor;
+  fill-opacity: .18;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.writ-mark path:nth-child(2) { fill: none }
+.rule-indicator:not(:empty) {
+  font-size: 0 !important;
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    rotate: 45deg;
+    background: var(--gem);
+    box-shadow: 0 0 6px var(--gem);
+  }
+}
+
+/* Battle and preparation */
+#app :is(#top-bar, #bottom-bar, #battle-script-panel) {
+  background: var(--hud-panel);
+  border-color: var(--hud-brass);
+  border-width: 1px;
+  box-shadow: 0 5px 24px #02091652;
+}
+#top-bar { gap: 14px; flex-shrink: 0 }
+#level-display {
+  color: var(--hud-gold) !important;
+  font-family: var(--hud-title);
+  font-size: 17px !important;
+}
+#battle-hotkey-hint {
+  font-size: 12px !important;
+  color: var(--hud-muted) !important;
+}
+.speed-controls { flex-shrink: 0; gap: 3px }
+#app :is(.speed-btn,.battle-nav-btn), [data-prep-back], [data-prep-workshop],
+.writ-workshop > :first-child > button, [data-text-id="sandbox.action.back"], #result-replay-btn {
+  background: #162d40 !important;
+  color: #d8e6e8 !important;
+  border: 1px solid #406074 !important;
+  border-radius: 5px !important;
+}
+#app .speed-btn { padding: 5px 9px; font-size: 12px }
+#app .speed-btn.active, #app .speed-btn.active:hover {
+  border-color: #77dec365 !important;
+  color: var(--hud-mint) !important;
+  background: #1b4246 !important;
+}
+#app :is(#bottom-resize-handle,#right-panel-resize-handle):hover { background: var(--hud-brass) }
+#app .tabs { background: #0a1623 }
+.tabs .tab-btn {
+  background: #102032;
+  color: var(--hud-muted);
+  font-size: 13px;
+  letter-spacing: .04em;
+  border: none;
+  border-right: 1px solid var(--hud-line);
+}
+.tabs .tab-btn.active {
+  background: linear-gradient(#eec78021, transparent);
+  box-shadow: inset 0 2px var(--hud-gold);
+  color: var(--hud-gold);
+}
+.tabs .tab-btn:hover:not(.active) { background: #192f40 }
+#tab-skills { padding: 8px 18px; overflow-x: auto }
+#tab-script { background: transparent }
+#tab-script .rule-row {
+  box-sizing: border-box;
+  background-image: linear-gradient(110deg, #19385188, #0d1d2b88) !important;
+}
+.rule-row :is(.drag-handle, .drag-handle + span) { color: var(--hud-muted) !important }
+#app :is(#tab-party,#tab-script,#battle-script-flow) { scrollbar-color: #a08a60 #09131d }
+#app :is(#battle-script-panel-title, .active-hero-label), [data-text-id="editor.node.title"],
+[data-text-id="prep.objectives.title"], [data-text-id="workshop.roster.title"] {
+  color: var(--hud-gold) !important;
+  letter-spacing: .1em;
+  font-size: 11px !important;
+}
+#battle-script-panel-title { padding: 5px 7px }
+#battle-script-panel.planning-mode { padding: 10px 8px }
+#battle-script-flow section, [data-prep-char] {
+  border-color: var(--hud-line) !important;
+  background: #0b1726e6 !important;
+  border-radius: 8px !important;
+}
+#battle-script-flow [data-prep-actions-panel] {
+  padding: 9px !important;
+  background: #0b1726 !important;
+  box-shadow: 0 4px 12px #0003;
+}
+[data-prep-actions-panel] > div { flex-wrap: wrap }
+[data-prep-actions-panel] button {
+  min-width: max-content !important;
+  padding-inline: 10px !important;
+  white-space: nowrap;
+}
+[data-prep-char][data-selected="true"] { border-color: #64cfb8a6 !important }
+[data-prep-char][data-focused="true"], .active-hero-indicator {
+  border: 1px solid var(--hud-brass) !important;
+  background: linear-gradient(115deg,#244346,#122232) !important;
+  box-shadow: inset 3px 0 var(--hud-gold);
+}
+[data-prep-char]:disabled { opacity: .8 !important }
+[data-prep-char]:disabled > div { color: #98afc4 !important }
+#app .skill-slot {
+  background: radial-gradient(circle at center, #334961, #102339 75%);
+  border: 1px solid var(--hud-brass);
+  box-shadow: inset 0 0 0 3px #0e1a2a, inset 0 0 0 4px #7f9cb236;
+  color: var(--hud-gold);
+  transition: box-shadow .2s, border-color .2s;
+}
+#app .skill-slot:hover {
+  border-color: var(--hud-gold);
+  box-shadow: 0 0 15px #f7ce9429;
+}
+.skill-slot .writ-mark {
+  width: 32px;
+  height: 32px;
+  position: relative;
+  top: 4px;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.skill-slot .key-hint {
+  top: 0;
+  left: 0;
+  padding: 1px 5px;
+  background: #0d1829;
+  color: #fbf3de;
+  border-radius: 0 0 5px 0;
+  z-index: 1;
+}
+.skill-slot .cooldown-overlay { background: #050c17d9 }
+#combat-log-panel {
+  background: #070f1c99;
+  border-color: var(--hud-line);
+  width: auto;
+  margin-inline: 18px;
+}
+#bottom-bar.battle-mode { min-height: 148px }
+#bottom-bar.battle-mode:has([data-combat-log-expanded="true"]) { min-height: 262px }
+#combat-log-panel > :first-child * { color: var(--hud-muted) !important }
+#combat-log-list { font-size: 11px !important }
+#add-rule-btn, [data-workshop-add-rule] {
+  color: var(--hud-mint) !important;
+  border-color: #639388 !important;
+  background: #103339 !important;
+}
+
+/* Menus and overlays */
+.writ-workshop {
+  background: radial-gradient(ellipse at 60% 10%,#284751c9,#0b1423f2 65%) !important;
+}
+.writ-workshop > :first-child {
+  background: var(--hud-panel) !important;
+  border-color: var(--hud-brass) !important;
+}
+.writ-workshop > :nth-child(2) > :first-child {
+  background: #0b1424e8 !important;
+  border-color: var(--hud-line) !important;
+}
+.writ-workshop > :nth-child(2) > :last-child { min-width: 0 }
+.writ-workshop :is(section:not([data-branch-ascension]), [data-recruit-card], [data-skill-node-detail]),
+[data-postbattle-card] {
+  background: var(--hud-panel) !important;
+  border-color: var(--hud-line) !important;
+  border-radius: 9px !important;
+}
+.writ-workshop [data-workshop-hero] > :first-child,
+[data-recruit-preview] {
+  background: radial-gradient(ellipse at center,#50888d66, #0a1422 73%) !important;
+  border-color: var(--hud-brass) !important;
+}
+.writ-workshop :is([data-workshop-tab], [data-workshop-roster]) { border-radius: 6px !important }
+[data-workshop-roster] > :nth-child(2), [data-text-id="workshop.subtitle3d"] { color: var(--hud-muted) !important }
+[data-workshop-essence] {
+  color: var(--hud-mint) !important;
+  background: #163337 !important;
+  border: 1px solid #7bc9bc40;
+}
+.writ-sandbox, .writ-endless, .writ-replay, #result-overlay, #levelup-overlay, #unlock-overlay, #battle-stats-overlay {
+  background: #040d1a96 !important;
+}
+:is(.writ-sandbox, .writ-endless, .writ-replay) > :first-child,
+#result-box, #unlock-box, #levelup-box, #dialogue-box, #bstats-box,
+[data-enemy-scene-card], [data-first-order-card], [data-skill-automation-step], [data-speed-lesson-card] {
+  border: 1px solid #cdaa70a6 !important;
+  background: var(--hud-panel) !important;
+  box-shadow: 0 18px 70px #0007, inset 0 0 0 4px #0d192986, inset 0 0 0 5px #ecc68026 !important;
+  box-sizing: border-box;
+  max-height: 94vh;
+  overflow: auto;
+  border-radius: 9px !important;
+  animation: hud-arrive .25s ease-out;
+}
+#dialogue-overlay { background: linear-gradient(transparent, #040811c9) }
+.writ-sandbox button:not([data-text-id]) {
+  color: var(--hud-mint) !important;
+  border-color: #467f75 !important;
+  background: #19363d !important;
+}
+#dialogue-box { max-width: 760px }
+#dialogue-speaker { color: var(--hud-mint) }
+#dialogue-text {
+  font: 20px/1.5 var(--hud-title);
+  color: #f8edda !important;
+}
+.writ-sandbox h2, [data-text-id="workshop.title"], #bstats-title, #unlock-char-name,
+#levelup-level, .writ-endless > :first-child > :first-child {
+  color: var(--hud-gold) !important;
+  font-family: var(--hud-title);
+}
+#result-title { font-family: var(--hud-title); letter-spacing: .03em }
+#result-title.victory { color: var(--hud-gold) }
+:is(#dialogue-next, #result-btn, #levelup-ok-btn, #unlock-btn, #bstats-btn, [data-start-battle],
+  [data-confirm-first-order], [data-skill-lesson-close], [data-add-skill-rule], [data-open-script-tab],
+  [data-text-id="sandbox.action.start"], [data-text-id="result.action.showSummary"],
+  [data-recruit-hire], [data-branch-ascension-buy], .writ-endless > div > :last-child button:last-child):enabled {
+  background: var(--hud-action) !important;
+  color: #221d1a !important;
+  border-radius: 5px !important;
+  box-shadow: inset 0 0 0 1px #ffdf97, inset 0 0 0 3px #b5834c66, 0 3px 12px #040c1880;
+  font-weight: 800 !important;
+}
+.writ-workshop, .writ-replay, #battle-script-panel.visible, #bottom-bar.battle-mode,
+#result-detail, [data-workshop-hero] { animation: hud-arrive .23s ease-out }
+@keyframes hud-arrive {
+  from { opacity: .35; translate: 0 6px }
+  to { opacity: 1; translate: 0 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#app,.writ-workshop,.writ-sandbox,.writ-replay,.writ-endless,#dialogue-overlay,#result-overlay),
+  :is(#app,.writ-workshop,.writ-sandbox,.writ-replay,.writ-endless,#dialogue-overlay,#result-overlay) * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { is3D } from '../editionMode';
 import { Application } from 'pixi.js';
 import { CharacterRenderer, resolveProceduralRendererKind } from '../render/characterRenderer';
 import { EntityStatusLayer } from '../render/statusVisuals';
@@ -32,6 +33,10 @@ export function createCharacterPreview(options: CharacterPreviewOptions): HTMLEl
     'overflow:hidden',
   ].join(';');
 
+  if (is3D) {
+    void import('../edition/portraits').then(({ portrait }) => portrait(root, options, width, height));
+    return root;
+  }
   const app = new Application();
   let renderer: CharacterRenderer | null = null;
   let statusLayer: EntityStatusLayer | null = null;

@@ -3,6 +3,7 @@ import { ReplayEvent, replayRecorder } from '../core/replayRecorder';
 import { getSkillDisplayName, normalizeCharacterScript } from '../core/scriptEngine';
 import { getCharacterDisplayName, text } from '../content/texts';
 import { renderFlowDiagram } from './flowRenderer';
+import { is3D } from '../editionMode';
 
 function formatTime(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -45,6 +46,7 @@ function markColor(kind: 'death' | 'skill' | 'rule' | 'wave'): string {
 export async function showReplayScreen(replayInput = replayRecorder.getLastBattle()): Promise<void> {
   if (!replayInput || typeof document === 'undefined') return;
   const replay = replayInput;
+  const views = is3D ? await import('../edition/portraits') : null;
 
   const names = new Map(replay.participants.map(participant => [participant.entityId, participant.name]));
   const marks = buildReplayMarks(replay);
@@ -63,6 +65,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
 
   await new Promise<void>((resolve) => {
     const overlay = document.createElement('div');
+    overlay.classList.add('writ-replay');
     overlay.style.cssText = [
       'position:fixed',
       'inset:0',
@@ -110,6 +113,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
     header.appendChild(titleWrap);
     header.appendChild(closeBtn);
     left.appendChild(header);
+    const stage = views?.replayStage(left, replay);
 
     const timelineBox = document.createElement('div');
     timelineBox.style.cssText = 'padding:16px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);';
@@ -318,6 +322,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
 
     function render() {
       const replayState = buildReplayState(replay, currentTime);
+      stage?.draw(replayState);
       slider.value = String(Math.floor(currentTime));
       timeLabel.textContent = `${formatTime(currentTime)} / ${formatTime(replay.durationMs)} · Волна ${replayState.activeWave}`;
       latestEventEl.textContent = replayState.latestEvent ? eventLabel(replayState.latestEvent, names) : 'Бой ещё не начался.';
@@ -387,6 +392,7 @@ export async function showReplayScreen(replayInput = replayRecorder.getLastBattl
 
     closeBtn.addEventListener('click', () => {
       setPlaying(false);
+      stage?.destroy();
       overlay.remove();
       resolve();
     });

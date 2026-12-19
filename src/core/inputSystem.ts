@@ -39,6 +39,15 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
   );
 }
 
+export function getCanvasPoint(event: MouseEvent, canvas: HTMLCanvasElement) {
+  const rect = canvas.getBoundingClientRect();
+  // Pixi uses resolution 1. In 3D the label plane can extend beyond a narrow window.
+  return {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height,
+  };
+}
+
 class InputSystem {
   private playerEntityId: string | null = null;
   private selectedEntityId: string | null = null;
@@ -73,13 +82,14 @@ class InputSystem {
     this.battleMode = value;
   }
 
-  init(canvas: HTMLCanvasElement, playerEntityId: string) {
+  init(canvas: HTMLCanvasElement, playerEntityId: string, acceptsKeys?: () => boolean) {
     this.playerEntityId = playerEntityId;
 
     if (this.listenersAttached) return;
     this.listenersAttached = true;
 
     window.addEventListener('keydown', (e) => {
+      if (acceptsKeys && (e.defaultPrevented || isTextEntryTarget(e.target) || !acceptsKeys())) return;
       const heroIndex = getHeroSelectHotkeyIndex(e.code);
       if (heroIndex !== null) {
         if (!this.battleMode || !this.manualActionsEnabled || e.ctrlKey || e.metaKey || isTextEntryTarget(e.target)) return;
@@ -117,11 +127,7 @@ class InputSystem {
     });
 
     canvas.addEventListener('click', (e) => {
-      const rect = canvas.getBoundingClientRect();
-      // Pixi логическое пространство = window.innerWidth × window.innerHeight (resizeTo: window).
-      // Canvas CSS-размер = game-container (меньше на top/bottom-bar).
-      const x = (e.clientX - rect.left) * (window.innerWidth / rect.width);
-      const y = (e.clientY - rect.top) * (window.innerHeight / rect.height);
+      const { x, y } = getCanvasPoint(e, canvas);
       this.handleClickAt(x, y);
     });
   }

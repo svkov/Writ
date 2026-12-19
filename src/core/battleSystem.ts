@@ -48,6 +48,7 @@ export interface DamageEvent {
 }
 
 export interface AnimationEvent {
+  targetId?: string;
   entityId: string;
   state: 'attack' | 'spell';
 }
@@ -1040,7 +1041,7 @@ export class BattleSystem {
           this.applyCharacterSkillEffects(attacker, 'basic_attack', actualTarget, damage);
         }
 
-        this.pendingAnimations.push({ entityId: attacker.id, state: 'attack' });
+        this.pendingAnimations.push({ entityId: attacker.id, targetId: actualTarget.id, state: 'attack' });
         cd.current = stats.attackCooldown;
 
         if (targetHealth.current <= 0) {

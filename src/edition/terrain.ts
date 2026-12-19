@@ -1,0 +1,138 @@
+import * as T from 'three';
+import type { BiomeId } from '../render/battleBackground';
+import { bake, box, glow, group, rock, rod, taper } from './geometry';
+import { dust, fire, pine, randomSequence, spire } from './scenery';
+
+const palettes: Record<BiomeId, string[]> = {
+  meadow: ['#315b50', '#396952', '#52764c', '#8ab763', '#f4e486', '#234945', '#30675b', '#acbdcc'],
+  dark_forest: ['#233e48', '#284952', '#335056', '#58ad91', '#98ffda', '#17283e', '#194748', '#536189'],
+  swamp: ['#38433c', '#4f5c46', '#4c5648', '#91aa50', '#c0fb81', '#203a32', '#415637', '#789285'],
+  ruins: ['#604d45', '#77665a', '#847161', '#bf9a6a', '#ffca62', '#543944', '#af5645', '#c59685'],
+  fortress: ['#363a4a', '#454857', '#504f60', '#887193', '#ff9e56', '#222434', '#32344e', '#676789'],
+  cave: ['#262538', '#302e48', '#3c3651', '#655593', '#8bfbff', '#272539', '#25759e', '#375269'],
+  volcano: ['#422935', '#55323c', '#4c3441', '#932e26', '#ff8a30', '#2a1c30', '#934429', '#c65747'],
+};
+
+export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
+  const rand = randomSequence(seed);
+  const [base, a, b, leaf, shimmer, bark, tip, sky] = palettes[biome];
+  const land = group(scene);
+  scene.background = new T.Color(sky);
+  scene.fog = new T.Fog(sky, 4810, 5800);
+  const lush = ['meadow', 'dark_forest', 'swamp'].includes(biome);
+  const stone = biome === 'fortress' || biome === 'ruins';
+  const cave = biome === 'cave';
+  const floor = group(land);
+  box(floor, base, 375, -29, 720, 3600, 51, 1850);
+  const surface = group(floor, 380, 0, 650);
+  // Shallow variations keep the actors' contact points on the same plane.
+  for (let i = 0; i < 195; i++) {
+    const x = rand() * 1700 - 850,
+      z = rand() * 1700 - 800;
+    const c = i % 4 === 0 ? a : i % 4 === 1 ? b : base;
+    if (stone) {
+      const col = i % 15,
+        row = Math.floor(i / 15);
+      box(surface, c, (col - 7) * 96 + (row % 2) * 47, -5 + rand(), (row - 6) * 117, 93, 7, 114);
+    } else {
+      const patch = taper(surface, c, x, -7 + rand() * 2.5, z, 63, 38 + rand() * 76, 8, 7);
+      patch.rotation.y = rand() * 6.28;
+      patch.scale.z *= 1.28;
+    }
+  }
+  const dais = group(floor, 354, 0, 610);
+  const slab = stone ? '#65606c' : lush ? '#647664' : '#483b4c';
+  const trim = stone ? '#b1996c' : lush ? '#a59f6b' : '#89615e';
+  // Worn stone circle and a compass inlay mark the centre of the arena.
+  for (let i = 0; i < 36; i++) {
+    const section = group(dais);
+    section.rotation.y = (i * Math.PI) / 18;
+    const distance = 225 + rand() * 5;
+    const block = box(section, i % 4 === 0 ? a : slab, 0, -3.3 + rand(), distance, 37, 8, 32);
+    block.rotation.y = rand() * 0.1 - 0.05;
+    box(section, trim, 0, 1.8, distance, 1.8, 1, 16);
+    if (i % 3 === 0) {
+      rock(section, trim, 0, 1, distance - 18, 8, 2, 21, true);
+      box(section, slab, 0, -2, distance + 36, 21, 6, 25).rotation.y = 0.785;
+    }
+  }
+  taper(dais, slab, 0, -2, 0, 97, 96, 6, 16);
+  taper(dais, trim, 0, 1.3, 0, 82, 82, 1, 16);
+  taper(dais, base, 0, 2, 0, 79, 79, 1, 16);
+  for (let i = 0; i < 8; i++) {
+    const spoke = group(dais);
+    spoke.rotation.y = (i * Math.PI) / 4;
+    rock(spoke, trim, 0, 3, i % 2 ? 34 : 52, 9, 1.6, i % 2 ? 26 : 47, true);
+  }
+  taper(dais, slab, 0, 4, 0, 19, 18, 3);
+  rock(dais, trim, 0, 6, 0, 10, 2, 14, true);
+  for (let i = 0; i < 34; i++) {
+    const x = -940 + i * 82;
+    rock(floor, bark, x, -137 + rand() * 62, -361 - rand() * 211, 225, 230 + rand() * 215, 177, true);
+    if (lush) {
+      pine(floor, x, -54, -110 - rand() * 200, 190 + rand() * 175, bark, tip);
+      pine(floor, x, -19, rand() * 127 - 60, 112 + rand() * 102, bark, tip);
+    } else if (stone) {
+      if (i % 4 === 0) spire(floor, x, -22, -161, 46, 129 + rand() * 170, bark, '#722e48', true);
+      box(floor, a, x, -10, -20, 82, 179, 73);
+      for (const s of [-1, 1]) box(floor, b, x + s * 20, 94, -20, 22, 32, 74);
+    }
+  }
+  for (let i = 0; i < 170; i++) {
+    const z = i < 60 ? rand() * 199 - 72 : rand() * 1580;
+    const x = i < 60 ? -530 + rand() * 1860 : (i % 2 ? -1 : 1) * (450 + rand() * 330) + 375;
+    if (cave || biome === 'volcano') {
+      rock(floor, bark, x, 0, z, 85, rand() * 191, 87);
+      if (i % 3 === 0) {
+        const sp = rock(floor, tip, x, 32, z, 28, rand() * 141, 29, true);
+        sp.rotation.z = rand() - 0.5;
+        rock(floor, '!' + shimmer, x, 35, z + 25, 8, 38, 12, true);
+        if (i % 12 === 0) glow(floor, shimmer, x, 52, z + 39, 144, 0.57);
+      }
+    } else {
+      rock(floor, i % 3 === 0 ? b : bark, x, -10, z, 45, 20 + rand() * 37, 34);
+      if (lush && i % 4 === 0) pine(floor, x, 0, z, 110 + rand() * 143, bark, tip);
+      if (stone && i % 6 === 0) {
+        taper(floor, '#727080', x, 48, z, 26, 22, 112, 7);
+        box(floor, '#8e8a94', x, 107, z, 50, 14, 54);
+      }
+    }
+  }
+  for (let i = 0; i < 415; i++) {
+    const x = rand() * 1230 - 230,
+      z = rand() * 1450;
+    if (Math.hypot(x - 354, z - 610) < 250) continue;
+    if (lush || biome === 'ruins') {
+      const length = (rand() * 10 + 6) * (x < 0 || x > 760 || z < 220 ? 2 : 1);
+      for (let j = -1; j < 2; j++) {
+        taper(floor, i % 2 ? leaf : a, x + 3 * j, length * 0.4, z, 3, 0, length, 3).rotation.z = -j * 0.45;
+      }
+      if (i % 6 === 0) rock(floor, '!' + shimmer, x + 2, length, z, 3, 4, 3);
+    } else {
+      rock(floor, a, x, 0, z, rand() * 10, rand() * 6, rand() * 8);
+      if (biome === 'volcano')
+        rod(floor, '!#fd5b26', [x, -1, z], [x + rand() * 111, -1, z + rand() * 155], 2);
+    }
+  }
+  for (const x of [54, 693]) {
+    const post = group(floor, x, 0, 290);
+    rod(post, '#483145', [0, 0, 0], [0, 145, 0], 4);
+    rock(post, '#ffd688', 0, 148, 0, 7, 16, 7, true);
+    rod(post, '#c7a364', [-37, 133, 0], [37, 133, 0], 3);
+    const color = x < 200 ? '#164d78' : '#992f36';
+    box(post, color, 0, 91, 0, 53, 78, 3);
+    box(post, color, 0, 54, 0, 37, 37, 3).rotation.z = 0.785;
+    rock(post, '#efca72', 0, 86, 3, 12, 28, 2, true);
+    rock(post, color, 0, 86, 4, 6, 16, 2, true);
+  }
+  bake(floor);
+  const mote = dust(land, 1500, 455, 71, shimmer);
+  const flames = [fire(land, 131, 0, 200, 0.65), fire(land, 594, 0, 204, 0.65)];
+  return {
+    land,
+    animate(t: number) {
+      flames.forEach((f, i) => f(t + i));
+      mote.position.set(346 + Math.sin(t) * 26, -42 + Math.sin(t * 1.6) * 11, 860);
+    },
+  };
+}

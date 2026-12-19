@@ -135,6 +135,13 @@ class NodeEditor {
 
   // ── Управление пачкой ─────────────────────────────────────────────────
 
+  resetParty() {
+    // On a profile reset the previous selection must not write its rules into the new party.
+    this.selectedCharId = null;
+    this.charScripts.clear();
+    this.setParty([]);
+  }
+
   setParty(party: PartyMember[]) {
     this.party = party;
     for (const member of party) {

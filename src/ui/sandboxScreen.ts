@@ -30,6 +30,7 @@ export function showSandboxScreen(): Promise<SandboxConfig | null> {
     const selected = new Set(unlocked.map(character => character.id));
 
     const overlay = document.createElement('div');
+    overlay.classList.add('writ-sandbox');
     overlay.style.cssText =
       'position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.9);display:flex;' +
       'align-items:center;justify-content:center;font-family:system-ui;color:#fff;';

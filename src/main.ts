@@ -1,3 +1,4 @@
+import { is3D } from './editionMode';
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
 import { ActiveSkillsComponent, SkillComponent, CooldownComponent, StatsComponent, HealthComponent } from './core/components';
@@ -179,18 +180,36 @@ async function init() {
     return;
   }
 
+  const boot = is3D ? document.createElement('div') : null;
+  if (boot) {
+    boot.style.cssText = 'position:fixed;inset:0;z-index:2000;display:grid;place-content:center;gap:18px;text-align:center;padding:30px;background:radial-gradient(ellipse at center,#1d3043,#061020);color:#ffdc94;font:600 36px Georgia,serif';
+    boot.textContent = 'WRIT';
+    document.body.appendChild(boot);
+  }
+  const edition = is3D ? (await import('./edition/stage')).createStage() : undefined;
+  uiManager.onScreenChange = edition?.setScreen;
   await app.init({
-    resizeTo: window,
-    backgroundColor: 0x222222,
+    backgroundAlpha: edition ? 0 : 1,
+    resizeTo: edition ? undefined : window,
+    resolution: 1,
+    backgroundColor: edition ? 0x000000 : 0x222222,
     antialias: true
   });
+
+  if (edition) {
+    // Resizing the window does not change the actors' original world coordinates.
+    const fitOverlay = () => app.renderer.resize(Math.max(840, window.innerWidth),
+      Math.max(800, window.innerHeight, app.canvas.height));
+    fitOverlay();
+    window.addEventListener('resize', fitOverlay);
+  }
 
   const gameContainer = document.getElementById('game-container');
   if (gameContainer) {
     gameContainer.appendChild(app.canvas);
   }
 
-  renderSystem = new RenderSystem(app);
+  renderSystem = new RenderSystem(app, edition?.arena);
   uiManager.setScreen('boot', null);
   void analyticsTracker.startSession();
   feedbackButton.init({ uiManager });
@@ -209,7 +228,7 @@ async function init() {
   });
 
   // Настраиваем ввод (один раз — слушатели не пересоздаются между уровнями)
-  inputSystem.init(app.canvas, '');
+  inputSystem.init(app.canvas, '', edition?.acceptsBattleKeys);
 
   // Подсказка при первой смерти союзника
   battleSystem.onAllyDefeated = () => tooltipSystem.show(
@@ -332,6 +351,7 @@ async function init() {
       levelManager.loadEndlessRun(endlessInitialCharIds, node.name, nodeId);
 
       const endlessResult = await showArenaPrepScreen({
+        planPanel: edition?.planPanel,
         levelId: node.levelId,
         missionName: node.name,
         missionEnemies: node.enemies,
@@ -420,6 +440,7 @@ async function init() {
     const encounter = getLevelEncounterViewModel(node.levelId);
 
     const result = await showArenaPrepScreen({
+      planPanel: edition?.planPanel,
       levelId: node.levelId,
       missionName: node.name,
       missionEnemies: encounter.summary,
@@ -494,12 +515,18 @@ async function init() {
   }
 
   async function goToWorldMap() {
+    if (edition) {
+      hideFirstOrderPrompt();
+      inputSystem.setBattleMode(false);
+      inputSystem.setManualActionsEnabled(false);
+    }
     uiManager.setScreen('world_map', null);
-    const selection = await showWorldMap();
+    const selection = await (edition ? edition.map() : showWorldMap());
     await handleWorldMapSelection(selection);
   }
 
   async function handleWorldMapSelection(selection: string | 'sandbox' | 'workshop') {
+    if (edition && selection === 'title') return goToTitle();
     if (selection === 'workshop') {
       uiManager.setScreen('workshop', null);
       await showWorkshopScreen();
@@ -631,13 +658,13 @@ async function init() {
       uiManager.enterBattleMode(
         async () => {
           if (levelManager.battleEnded) return;
-          if (!window.confirm(text('main.confirm.exitBattle'))) return;
+          if (!(edition ? await edition.confirmBattle(false) : window.confirm(text('main.confirm.exitBattle')))) return;
           levelManager.abortBattle();
           await goToWorldMap();
         },
-        () => {
+        async () => {
           if (levelManager.battleEnded) return;
-          if (!window.confirm(text('main.confirm.restartLevel'))) return;
+          if (!(edition ? await edition.confirmBattle(true) : window.confirm(text('main.confirm.restartLevel')))) return;
           levelManager.abortBattle();
           levelManager.restartLevel();
         },
@@ -666,7 +693,7 @@ async function init() {
       const endlessState = levelManager.getEndlessHudState();
       if (endlessState) endlessHud.show(endlessState);
 
-      if (levelManager.currentLevel === 1 && !pendingAutoMode && battleAutomationLocked) {
+      if (!edition && levelManager.currentLevel === 1 && !pendingAutoMode && battleAutomationLocked) {
         tooltipSystem.show(
           'first_battle',
           getFirstBattleHotkeyTooltipCopy(),
@@ -735,42 +762,39 @@ async function init() {
     }
   });
 
-  // Титул — первый экран; карта не инициализируется до выбора в титуле (F-9)
-  uiManager.setScreen('title', null);
-  const titleAction = await showTitleScreen(app, {
-    hasSavedProfile: roster.hasSavedProfile(),
-  });
+  async function goToTitle(): Promise<void> {
+    uiManager.setScreen('title', null);
+    const hasSavedProfile = roster.hasSavedProfile();
+    const titleAction = await (edition ? edition.title(hasSavedProfile) : showTitleScreen(app, { hasSavedProfile }));
 
-  if (isProfileResetAction(titleAction)) {
-    roster.reset();
-    scriptLibrary.reset();
-    playerSettings.reset();
-    uiManager.setTimeScale(playerSettings.getBattleSpeed(), false);
-    endlessModeManager.reset();
-    tooltipSystem.resetSeen();
-    worldMap.reset();
-  }
+    if (isProfileResetAction(titleAction)) {
+      if (edition) {
+        nodeEditor.resetParty();
+        planningScripts.clear();
+        currentParty = [];
+        currentNodeId = null;
+      }
+      roster.reset();
+      scriptLibrary.reset();
+      playerSettings.reset();
+      uiManager.setTimeScale(playerSettings.getBattleSpeed(), false);
+      endlessModeManager.reset();
+      tooltipSystem.resetSeen();
+      worldMap.reset();
+    }
 
-  if (titleAction === 'sandbox') {
-    // Напрямую обрабатываем sandbox через тот же путь, что и выбор на карте мира.
-    // Старый вариант (click по кнопке Тест-стенд) не работал: тайтл-оверлей уже удалён
-    // к этому моменту, кнопка не найдена, клик — no-op.
-    await handleWorldMapSelection('sandbox');
-    return;
-  }
+    if (titleAction === 'sandbox') return handleWorldMapSelection('sandbox');
 
-  // Титул мог авторезолвиться через MutationObserver, если тест программно открыл
-  // мастерскую/подготовку до завершения init(). В этом случае не рендерить карту мира
-  // поверх уже активного экрана — она перехватит клики (F-9, регрессия sprint31).
-  const screenAlreadyActive =
-    document.querySelector('[data-prep-threats="true"]') !== null ||
-    document.querySelector('[data-workshop-hero="true"], [data-workshop-tab]') !== null ||
-    document.getElementById('bottom-bar')?.classList.contains('battle-mode') === true;
-
-  if (!screenAlreadyActive) {
+    // The classic title can resolve automatically when a test has already opened a screen (F-9).
+    if (!edition && (
+      document.querySelector('[data-prep-threats="true"], [data-workshop-hero="true"], [data-workshop-tab]') ||
+      document.getElementById('bottom-bar')?.classList.contains('battle-mode')
+    )) return;
     await goToWorldMap();
   }
 
+  boot?.remove();
+  await goToTitle();
   console.log(`💡 ${getManualControlDebugCopy()}`);
 }
 
@@ -826,7 +850,19 @@ function updateSkillUI() {
   }
 }
 
-init().catch(console.error);
+init().catch(error => {
+  console.error(error);
+  if (!is3D || document.body.dataset.scene) return;
+  const message = document.createElement('div');
+  message.style.cssText = 'position:fixed;inset:0;display:grid;place-content:center;padding:36px;gap:18px;background:#091628;color:#fff4db';
+  message.textContent = text('app.3d.failed');
+  const classic = document.createElement('a');
+  classic.href = '/';
+  classic.style.color = '#7ce5cd';
+  classic.textContent = text('app.3d.classic');
+  message.appendChild(classic);
+  document.body.replaceChildren(message);
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

@@ -322,8 +322,11 @@ export class UIManager {
     });
   }
 
+  public onScreenChange?: (screen: UIScreenId) => void;
+
   public setScreen(screen: UIScreenId, levelId: number | null = this.currentLevelId) {
     this.currentScreen = screen;
+    this.onScreenChange?.(screen);
     this.currentLevelId = levelId;
   }
 

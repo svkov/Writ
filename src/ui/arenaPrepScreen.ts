@@ -1,3 +1,4 @@
+import { getCanvasPoint } from '../core/inputSystem';
 import { ecs } from '../core/ecs';
 import { FactionComponent, NameComponent, TransformComponent } from '../core/components';
 import { CHARACTER_DEFS, roster } from '../core/roster';
@@ -38,7 +39,20 @@ interface ArenaPrepWorkshopOptions {
   initialCharId?: string;
 }
 
+export interface PlanPanelParams {
+  levelId: number;
+  missionName?: string;
+  charId: string;
+  locked: boolean;
+  autoMode: boolean;
+  setMode: (autoMode: boolean) => void;
+  read: () => CharacterScriptInput;
+  apply: (script: CharacterScript) => void;
+  edit: () => void;
+}
+
 interface ArenaPrepScreenOptions {
+  planPanel?: (params: PlanPanelParams) => HTMLElement;
   levelId: number;
   missionName?: string;
   missionEnemies?: string;
@@ -58,13 +72,6 @@ interface ArenaPrepScreenOptions {
 
 const BTN = (extra = '') =>
   `border:none;cursor:pointer;border-radius:10px;font-weight:bold;font-size:12px;padding:9px 12px;${extra}`;
-
-function getCanvasPoint(event: MouseEvent, canvas: HTMLCanvasElement) {
-  const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) * (window.innerWidth / rect.width);
-  const y = (event.clientY - rect.top) * (window.innerHeight / rect.height);
-  return { x, y };
-}
 
 function findEnemyEntityAtEvent(event: MouseEvent, canvas: HTMLCanvasElement): string | null {
   const { x, y } = getCanvasPoint(event, canvas);
@@ -203,6 +210,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     const cleanupSceneListeners: Array<() => void> = [];
 
     const cleanup = () => {
+      if (options.planPanel) restoreBottomBar();
       cleanupSceneListeners.forEach(dispose => dispose());
       if (skillLessonTimer !== null) {
         window.clearInterval(skillLessonTimer);
@@ -330,6 +338,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     };
 
     const syncSkillAutomationLesson = () => {
+      if (!overlay.isConnected) return;
       const kind = getLessonKind();
       if (!kind) {
         skillLessonOverlay?.dispose();
@@ -527,6 +536,23 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       actions.appendChild(topRow);
 
       flow.appendChild(actions);
+      const hero = prepState.focusedCharId;
+      if (options.planPanel && hero && getScriptForChar && options.updateScriptForChar) {
+        flow.appendChild(options.planPanel({
+          levelId: options.levelId,
+          missionName: options.missionName,
+          charId: hero,
+          autoMode: prepState.autoMode,
+          locked: !automationUnlocked,
+          edit: () => uiManager.switchTab('script'),
+          setMode: autoMode => {
+            prepState = reducePrepSession(prepState, { type: 'setMode', autoMode }, buildCharacterSnapshots());
+            render();
+          },
+          read: () => getScriptForChar(hero),
+          apply: script => options.updateScriptForChar?.(hero, script),
+        }));
+      }
 
       // Sprint 42 D: стационарный блок «Угрозы и цели» убран из правой панели —
       // canvas-hover (inspectCard / createThreatCard scene mode) остаётся единственным
@@ -563,7 +589,8 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     render();
     if (automationUnlocked && getLessonKind()) {
       skillLessonTimer = window.setInterval(syncSkillAutomationLesson, 250);
-      window.requestAnimationFrame(syncSkillAutomationLesson);
+      const frame = window.requestAnimationFrame(syncSkillAutomationLesson);
+      cleanupSceneListeners.push(() => window.cancelAnimationFrame(frame));
     }
 
     const handleExternalFocus = (event: Event) => {
@@ -594,6 +621,13 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           const enemyId = findEnemyEntityAtEvent(event, canvas);
           if (enemyId) {
             pinnedEnemyId = enemyId;
+            const selector = getRightFlow()?.querySelector<HTMLSelectElement>('[data-plan-target]');
+            const enemy = ecs.getEntity(enemyId);
+            const name = enemy && ecs.getComponent<NameComponent>(enemy, 'name')?.name;
+            if (selector && name && Array.from(selector.options).some(option => option.value === name)) {
+              selector.value = name;
+              selector.dispatchEvent(new Event('change'));
+            }
             updateInspectedEnemy(enemyId);
             return;
           }
@@ -611,7 +645,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           canvas.removeEventListener('click', handleClick);
         });
 
-        if (enemyCards[0]) {
+        if (enemyCards[0] && !options.planPanel) {
           const initialEnemy = ecs.getEntities().find((entity) => {
             const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
             return faction?.side === 'enemy';

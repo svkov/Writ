@@ -18,6 +18,12 @@ import { BattleBackground, BiomeId } from './battleBackground';
 import { BATTLE_GROUND_TOP_Y, getContactShadowShape } from './sceneLayout';
 import { EntityStatusLayer } from './statusVisuals';
 
+interface ArenaRenderer {
+  setBackground(biome: BiomeId, seed: number): void;
+  reset(): void;
+  update(delta: number, ally: string | null, target: string | null): void;
+}
+
 export class RenderSystem {
   private app: Application;
   private entityRenderers: Map<string, CharacterRenderer> = new Map();
@@ -37,7 +43,7 @@ export class RenderSystem {
   private lastSeed = 0;
   private lastGroundTopY = BATTLE_GROUND_TOP_Y;
 
-  constructor(app: Application) {
+  constructor(app: Application, private arena?: ArenaRenderer) {
     this.app = app;
     this.damageNumbers = new DamageNumbers(app);
     this.background = new BattleBackground(app);
@@ -53,6 +59,7 @@ export class RenderSystem {
   };
 
   setBackground(biome: BiomeId, seed: number, groundTopY = BATTLE_GROUND_TOP_Y) {
+    if (this.arena) return this.arena.setBackground(biome, seed);
     this.lastBiome = biome;
     this.lastSeed = seed;
     this.lastGroundTopY = groundTopY;
@@ -60,6 +67,7 @@ export class RenderSystem {
   }
 
   reset() {
+    this.arena?.reset();
     for (const r of this.entityRenderers.values()) {
       this.app.stage.removeChild(r.container);
       r.destroy();
@@ -86,7 +94,10 @@ export class RenderSystem {
   }
 
   update(deltaTime: number) {
-    this.background.update(deltaTime);
+    const entities = ecs.getEntities();
+    const activeTargetId = this.resolveActiveHeroTargetId(entities);
+    if (this.arena) this.arena.update(deltaTime, this.selectedAllyId, activeTargetId);
+    else this.background.update(deltaTime);
 
     // Проигрываем события урона/лечения
     for (const event of battleSystem.pendingEvents) {
@@ -104,8 +115,6 @@ export class RenderSystem {
 
     this.damageNumbers.update(deltaTime);
 
-    const entities = ecs.getEntities();
-    const activeTargetId = this.resolveActiveHeroTargetId(entities);
     if (activeTargetId !== this.currentTargetId) {
       this.currentTargetId = activeTargetId;
       this.targetPulseTimer = activeTargetId ? this.targetPulseDuration : 0;
@@ -173,43 +182,45 @@ export class RenderSystem {
       const isTarget = entity.id === activeTargetId;
       const isSelectedAlly = entity.id === this.selectedAllyId && faction?.side === 'player';
 
-      // CharacterRenderer — тело персонажа
-      let renderer = this.entityRenderers.get(entity.id);
-      if (!renderer) {
-        const charIdComp = ecs.getComponent<CharIdComponent>(entity, 'charId');
-        const equipmentVisual = ecs.getComponent<EquipmentVisualComponent>(entity, 'equipmentVisual');
-        const charType = resolveProceduralRendererKind(charIdComp?.charId);
-        renderer = new CharacterRenderer(
-          transform.width,
-          transform.height,
-          charType,
-          faction?.side ?? 'enemy',
-          equipmentVisual,
-        );
-        this.app.stage.addChild(renderer.container);
-        this.entityRenderers.set(entity.id, renderer);
-      }
+      if (!this.arena) {
+        // CharacterRenderer — тело персонажа
+        let renderer = this.entityRenderers.get(entity.id);
+        if (!renderer) {
+          const charIdComp = ecs.getComponent<CharIdComponent>(entity, 'charId');
+          const equipmentVisual = ecs.getComponent<EquipmentVisualComponent>(entity, 'equipmentVisual');
+          const charType = resolveProceduralRendererKind(charIdComp?.charId);
+          renderer = new CharacterRenderer(
+            transform.width,
+            transform.height,
+            charType,
+            faction?.side ?? 'enemy',
+            equipmentVisual,
+          );
+          this.app.stage.addChild(renderer.container);
+          this.entityRenderers.set(entity.id, renderer);
+        }
 
-      let shadow = this.entityShadows.get(entity.id);
-      if (!shadow) {
-        shadow = new Graphics();
-        this.app.stage.addChildAt(shadow, 1);
-        this.entityShadows.set(entity.id, shadow);
-      }
-      shadow.clear();
-      const shadowShape = getContactShadowShape(transform);
-      shadow.ellipse(
-        shadowShape.centerX,
-        shadowShape.centerY,
-        shadowShape.radiusX,
-        shadowShape.radiusY,
-      ).fill({ color: 0x000000, alpha: shadowShape.alpha });
+        let shadow = this.entityShadows.get(entity.id);
+        if (!shadow) {
+          shadow = new Graphics();
+          this.app.stage.addChildAt(shadow, 1);
+          this.entityShadows.set(entity.id, shadow);
+        }
+        shadow.clear();
+        const shadowShape = getContactShadowShape(transform);
+        shadow.ellipse(
+          shadowShape.centerX,
+          shadowShape.centerY,
+          shadowShape.radiusX,
+          shadowShape.radiusY,
+        ).fill({ color: 0x000000, alpha: shadowShape.alpha });
 
-      renderer.container.x = transform.x;
-      renderer.container.y = transform.y;
-      renderer.setHitFlash(isFlashing);
-      const isStunned = statusEffects?.effects.some(effect => effect.type === 'stun') ?? false;
-      renderer.update(isStunned ? 0 : deltaTime);
+        renderer.container.x = transform.x;
+        renderer.container.y = transform.y;
+        renderer.setHitFlash(isFlashing);
+        const isStunned = statusEffects?.effects.some(effect => effect.type === 'stun') ?? false;
+        renderer.update(isStunned ? 0 : deltaTime);
+      }
 
       let statusLayer = this.statusLayers.get(entity.id);
       if (!statusLayer) {
@@ -232,12 +243,12 @@ export class RenderSystem {
 
       gfx.clear();
 
-      if (isSelectedAlly) {
+      if (isSelectedAlly && !this.arena) {
         gfx.rect(transform.x - 4, transform.y - 4, transform.width + 8, transform.height + 8);
         gfx.stroke({ color: 0x00bfff, width: 2 });
       }
 
-      if (isTarget) {
+      if (isTarget && !this.arena) {
         this.drawTargetMarker(gfx, transform);
       }
 
@@ -256,11 +267,17 @@ export class RenderSystem {
         const barX = transform.x;
         const barY = transform.y - 12;
 
+        if (this.arena) {
+          hb.roundRect(barX - 2, barY - 2, barWidth + 4, barHeight + 4, 3);
+          hb.fill({ color: 0x07121e, alpha: 0.88 });
+        }
         hb.rect(barX, barY, barWidth, barHeight);
         hb.fill({ color: 0x555555 });
 
         const healthPercent = health.current / health.max;
-        const fillBarColor = faction?.side === 'player' ? 0x2ecc71 : 0xe74c3c;
+        const fillBarColor = faction?.side === 'player'
+          ? (this.arena ? 0x74eac3 : 0x2ecc71)
+          : (this.arena ? 0xff745e : 0xe74c3c);
         hb.rect(barX, barY, barWidth * healthPercent, barHeight);
         hb.fill({ color: fillBarColor });
       }
@@ -270,8 +287,9 @@ export class RenderSystem {
         let nt = this.nameTexts.get(entity.id);
         if (!nt) {
           const style = new TextStyle({
-            fontFamily: 'Arial',
+            fontFamily: this.arena ? 'Manrope Variable' : 'Arial',
             fontSize: 12,
+            ...(this.arena ? {fontWeight: 'bold' as const, stroke: {color: 0x09172a, width: 3}} : {}),
             fill: '#ffffff',
             dropShadow: { color: '#000000', distance: 1 },
           });
@@ -281,7 +299,7 @@ export class RenderSystem {
         }
         nt.text = name.name;
         nt.x = transform.x + transform.width / 2 - nt.width / 2;
-        nt.y = transform.y - 28;
+        nt.y = transform.y - (this.arena ? 32 : 28);
       }
     }
   }

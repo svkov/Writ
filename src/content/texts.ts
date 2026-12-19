@@ -1,5 +1,7 @@
 export const TEXTS = {
   'app.title': 'Writ',
+  'app.3d.failed': 'Не удалось открыть WRIT 3D. Для запуска нужен браузер с поддержкой WebGL 2.',
+  'app.3d.classic': 'Открыть исходную версию',
   'app.meta.description': 'Writ - тактическая RPG: сначала веди бой вручную, потом превращай решения в работающие скрипты.',
 
   'term.skill.combat': 'приём',
@@ -660,6 +662,7 @@ export const TEXTS = {
   'workshop.close.arena': '← К арене',
   'workshop.title': 'МАСТЕРСКАЯ',
   'workshop.subtitle': 'После боя здесь должен быть один понятный шаг: усилить героя и вернуться в цикл.',
+  'workshop.subtitle3d': 'Выбери героя, чтобы изучить умения, сменить экипировку или настроить приказы.',
   'workshop.emptyEquipment': 'Без экипировки',
   'workshop.requirement.heroUnavailable': 'Герой недоступен',
   'workshop.requirement.learned': 'Уже изучено',

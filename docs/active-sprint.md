@@ -204,6 +204,10 @@ reactive rule`, плюс spotlight/copy polish на том же пути `→р�
 - [x] Player-facing copy on the onboarding path contains no unexplained
       `Ростер`, `skill`, `arbitration`, `v3` or raw ids.
 
+## Вне спринта
+
+- [x] [WRIT 3D](design/reference/writ-3d.md) — отдельная версия с общими сценариями и балансом, независимыми сохранениями и советником на подготовке.
+
 ## Roadmap
 
 Доменная миграция A-K в основном закрыта и стала reference-контекстом:

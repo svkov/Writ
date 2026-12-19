@@ -1,3 +1,4 @@
+import { is3D } from '../editionMode';
 import { roster } from '../core/roster';
 import type { WorkshopAttentionState } from '../core/workshopAttention';
 import {
@@ -96,6 +97,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     } = options;
 
     const overlay = document.createElement('div');
+    overlay.classList.add('writ-workshop');
     overlay.style.cssText = [
       'position:fixed', 'inset:0', 'background:#090f18', 'z-index:500',
       'display:flex', 'flex-direction:column',
@@ -121,8 +123,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     title.dataset.textId = 'workshop.title';
     const subtitle = document.createElement('div');
     subtitle.style.cssText = 'font-size:12px;color:#7890ac;';
-    subtitle.textContent = text('workshop.subtitle');
-    subtitle.dataset.textId = 'workshop.subtitle';
+    const subtitleId = is3D ? 'workshop.subtitle3d' : 'workshop.subtitle';
+    subtitle.textContent = text(subtitleId);
+    subtitle.dataset.textId = subtitleId;
     titleWrap.append(title, subtitle);
     header.appendChild(titleWrap);
 

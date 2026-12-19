@@ -1,3 +1,5 @@
+import { is3D } from '../editionMode';
+
 export type StorageEntryKind = 'exact' | 'prefix';
 export type StorageEntryVersion = 'v1' | 'unversioned' | 'prefix pattern';
 export type StorageEntryScope = 'profile' | 'presentation' | 'analytics' | 'test-dev' | 'tutorial';
@@ -13,16 +15,17 @@ export interface StorageRegistryEntry {
   prefix?: string;
 }
 
-export const ROSTER_STORAGE_KEY = 'automate_rpg_roster_v1';
-export const WORLD_MAP_STORAGE_KEY = 'automate_rpg_worldmap_v1';
-export const SCRIPT_LIBRARY_STORAGE_KEY = 'automate_rpg_script_library_v1';
-export const PLAYER_SETTINGS_STORAGE_KEY = 'automate_rpg_player_settings_v1';
-export const ENDLESS_RECORDS_STORAGE_KEY = 'automate_rpg_endless_records_v1';
+const profilePrefix = is3D ? 'writ3d:' : '';
+export const ROSTER_STORAGE_KEY = profilePrefix + 'automate_rpg_roster_v1';
+export const WORLD_MAP_STORAGE_KEY = profilePrefix + 'automate_rpg_worldmap_v1';
+export const SCRIPT_LIBRARY_STORAGE_KEY = profilePrefix + 'automate_rpg_script_library_v1';
+export const PLAYER_SETTINGS_STORAGE_KEY = profilePrefix + 'automate_rpg_player_settings_v1';
+export const ENDLESS_RECORDS_STORAGE_KEY = profilePrefix + 'automate_rpg_endless_records_v1';
 export const ANALYTICS_ANON_ID_STORAGE_KEY = 'automate_rpg_anon_id_v1';
 export const ANALYTICS_TRACK_BUFFER_STORAGE_KEY = 'automate_rpg_track_buffer_v1';
 export const ANALYTICS_NO_TRACK_STORAGE_KEY = '__noTrack';
-export const TOOLTIP_SEEN_STORAGE_PREFIX = 'tip_seen_';
-export const TOOLTIP_SEEN_STORAGE_PATTERN = 'tip_seen_<id>';
+export const TOOLTIP_SEEN_STORAGE_PREFIX = profilePrefix + 'tip_seen_';
+export const TOOLTIP_SEEN_STORAGE_PATTERN = profilePrefix + 'tip_seen_<id>';
 
 export const STORAGE_REGISTRY = [
   {

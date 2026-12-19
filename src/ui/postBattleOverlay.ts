@@ -30,7 +30,9 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       return;
     }
     const overlayEl = overlay;
-    const boxEl = box;
+    // The sandbox uses the static result controls again after the campaign slideshow.
+    const boxEl = box.cloneNode(false) as HTMLElement;
+    box.replaceWith(boxEl);
     if (!document.getElementById('post-battle-slideshow-style')) {
       const style = document.createElement('style');
       style.id = 'post-battle-slideshow-style';
@@ -64,6 +66,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     const cleanup = () => {
       window.removeEventListener('keydown', handleKeydown);
       overlayEl.style.display = 'none';
+      boxEl.replaceWith(box);
     };
 
     const finishPrimary = async () => {
