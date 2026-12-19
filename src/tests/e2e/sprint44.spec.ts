@@ -53,7 +53,7 @@ async function openWorkshopForFreya(page: Page) {
 test.describe('Sprint 44 — linear Chapter 1 and honest skill branches', () => {
   test.setTimeout(180000);
 
-  test('новый профиль идёт к Для прохождения главы этот бой не обязателен без захода на Арену', async ({ page }) => {
+  test('на новом профиле можно дойти до Командира крепости без боя на Арене', async ({ page }) => {
     await addStorageInitScript(page, {
       roster: {
         states: [],
