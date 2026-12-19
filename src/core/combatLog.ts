@@ -11,13 +11,16 @@ class CombatLog {
   private battleStartTime = 0;
   private readonly MAX = 200;
 
-  clear() {
+  private elapsed?: () => number;
+
+  clear(elapsed?: () => number) {
+    this.elapsed = elapsed;
     this.entries = [];
     this.battleStartTime = performance.now() / 1000;
   }
 
   add(type: CombatLogEntryType, text: string) {
-    const t = Math.max(0, performance.now() / 1000 - this.battleStartTime);
+    const t = this.elapsed?.() ?? Math.max(0, performance.now() / 1000 - this.battleStartTime);
     this.entries.push({ timestamp: t, type, text });
     if (this.entries.length > this.MAX) this.entries.shift();
   }
@@ -27,3 +30,7 @@ class CombatLog {
 }
 
 export const combatLog = new CombatLog();
+
+export function clockLabel(seconds: number) {
+  return [Math.floor(seconds / 60), Math.floor(seconds % 60)].map(n => String(n).padStart(2, '0')).join(':');
+}

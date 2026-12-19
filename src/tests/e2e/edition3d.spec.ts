@@ -45,7 +45,7 @@ test('3D · separate profile, campaign and first order', async ({ page }) => {
   await page.locator('[data-start-battle]').click();
   await page.waitForTimeout(500);
   await dismissDialogs(page);
-  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+  await expect(page.locator('[data-battle-hud]')).toBeVisible();
   await capture(page, 'combat');
   await page.keyboard.press('Space');
   await expect(page.locator('[data-confirm-first-order]')).toBeVisible();
@@ -228,7 +228,7 @@ test('3D · Вулканический пролом с четырьмя геро
   await capture(page, 'volcano-prep');
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);
-  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+  await expect(page.locator('[data-battle-hud]')).toBeVisible();
   await capture(page, 'volcano-battle');
   expect(errors).toEqual([]);
 });
@@ -275,7 +275,7 @@ test('3D · Ледяной венец открывается в старом п�
   await capture(page, 'frost-prep');
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);
-  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+  await expect(page.locator('[data-battle-hud]')).toBeVisible();
   await expect(page.locator('#endless-hud')).toHaveCount(0);
   await capture(page, 'frost-battle');
   expect(errors).toEqual([]);
@@ -300,7 +300,7 @@ test('3D · second chapter, biomes and exit from battle', async ({ page }) => {
   }
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);
-  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+  await expect(page.locator('[data-battle-hud]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.writ-confirm')).toBeVisible();
   await page.keyboard.press('KeyZ');
@@ -320,7 +320,7 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   await page.locator('[data-plan-mode=manual]').click();
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);
-  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+  await expect(page.locator('[data-battle-hud]')).toBeVisible();
 
   // Advance only the renderer between captures, keeping the simulation paused.
   const step = (seconds: number, attack = false) =>
@@ -437,5 +437,76 @@ test('3D · Лира выпускает стрелу с тетивы, остал
     return [first, second, battleSystem.activateSkill(id, 1)];
   }, castSeconds);
   expect(clicks).toEqual([true, false, true]);
+  expect(errors).toEqual([]);
+});
+
+
+test('3D · свободное поле, переключение отряда и журнал по герою', async ({ page }) => {
+  test.setTimeout(155000);
+  await chapterTwoProfile(page);
+  const errors = await open(page);
+  await page.locator('[data-title-action=continue]').click();
+  await page.locator('[data-world-map-node=s7]').click();
+  await page.locator('[data-world-map-start]').click();
+  await page.locator('[data-plan-mode=manual]').click();
+  await page.locator('[data-start-battle]').click();
+  await dismissDialogs(page);
+  const hud = page.locator('[data-battle-hud]');
+  await expect(hud).toBeVisible();
+  await expect(page.locator('#battle-script-panel')).toBeHidden();
+  await expect(page.locator('#bottom-bar')).toBeHidden();
+  await expect(hud.locator('[data-select-fighter]')).toHaveCount(6);
+  await page.keyboard.press('KeyZ');
+  await expect(page.locator('[data-speed="0"]')).toHaveClass(/active/);
+  await page.keyboard.press('Digit6');
+  await expect(hud.locator('.battle-self strong')).toHaveText('Грим');
+  await hud.locator('[data-select-fighter=archer]').click();
+  await expect(hud.locator('.battle-self strong')).toHaveText('Лира');
+  const current = await hud.locator('.battle-foe strong').innerText();
+  await hud.locator('.battle-foe').click();
+  await expect(hud.locator('.battle-foe strong')).not.toHaveText(current);
+  const position = () => page.evaluate(() => {
+    type Actor = { enemy: boolean; actor: { weapon: string }; base: {position: {x:number}}; marker: unknown };
+    type Debug = { getRenderSystem: () => { arena: { actors: Map<string, Actor> } } };
+    const game = (window as Window & { __AUTO_RPG_DEBUG__?: Debug }).__AUTO_RPG_DEBUG__!.getRenderSystem();
+    const hero = [...game.arena.actors.values()].find(x => !x.enemy && x.actor.weapon === 'bow')!;
+    return { x: hero.base.position.x, marker: Boolean(hero.marker) };
+  });
+  const point = await page.locator('#game-container canvas').evaluate((node: HTMLCanvasElement) => {
+    const rect = node.getBoundingClientRect();
+    return {x: rect.x + 365 * rect.width / node.width, y: rect.y + 414 * rect.height / node.height};
+  });
+  const before = await position();
+  await page.mouse.click(point.x, point.y);
+  await expect.poll(position).toEqual({ x: before.x, marker: true });
+  await capture(page, 'move');
+  await page.locator('[data-speed="0"]').click();
+  await expect.poll(async () => (await position()).x, {timeout: 10000}).toBeGreaterThan(before.x + 50);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('KeyZ');
+  await capture(page, 'field');
+  await hud.locator('.battle-self').click();
+  const journal = page.locator('dialog.writ-journal');
+  await expect(journal).toBeVisible();
+  await expect(journal.locator('nav [aria-pressed=true]')).toHaveText('Лира');
+  await journal.locator('nav button').first().click();
+  await expect(journal.locator('ol')).toContainText('Лира');
+  await capture(page, 'journal');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-speed="0"]')).toHaveClass(/active/);
+  for (const [width,height] of [[430,860],[800,390]]) {
+    await page.setViewportSize({width,height});
+    await capture(page, 'field-' + width);
+    const inside = await hud.locator('button').evaluateAll(nodes => nodes.every(node => {
+      const r=node.getBoundingClientRect();
+      return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
+    }));
+    expect(inside).toBe(true);
+  }
+  await page.locator('#battle-restart-btn').click();
+  await page.locator('.writ-confirm [value=ok]').click();
+  await expect(page.locator('[data-select-fighter]')).toHaveCount(6);
+  await expect(page.locator('.battle-self strong')).toHaveText('Лира');
+  await expect(page.locator('#skill-bar')).toHaveCount(1);
   expect(errors).toEqual([]);
 });

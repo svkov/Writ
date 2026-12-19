@@ -7,6 +7,7 @@ import { Arena } from './arena';
 import { Camp } from './camp';
 import { feedbackIcon, showMenu } from './title';
 import { showAtlas } from './atlas';
+import { createBattleHud } from './battleHud';
 import { installHud } from './hud';
 import { planPanel } from './planPanel';
 import { createQuickEditor } from './quickEditor';
@@ -26,6 +27,7 @@ export function createStage() {
   window.addEventListener('resize', resize);
   document.body.appendChild(view);
   const arena = new Arena(renderer);
+  const hud = createBattleHud();
   let camp: Camp | undefined;
   let frame = 0;
   let current: UIScreenId = 'boot';
@@ -37,6 +39,7 @@ export function createStage() {
   }
   function setScreen(screen: UIScreenId) {
     if (screen === current) return;
+    if (current === 'battle') hud.end();
     document.body.dataset.scene = screen;
     sound.scene(screen === 'battle' ? 'battle' : 'camp');
     const atCamp = ['title', 'workshop', 'sandbox'].includes(screen);
@@ -60,6 +63,7 @@ export function createStage() {
   document.title = 'WRIT · 3D';
   return {
     arena,
+    hud,
     playResult: (won: boolean) => sound.result(won),
     setScreen,
     planPanel,

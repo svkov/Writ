@@ -1,3 +1,4 @@
+import { clockLabel } from '../core/combatLog';
 import { describe, expect, it } from 'vitest';
 import { nearestAtPoint, getHeroSelectHotkeyIndex, getSkillSlotHotkeyIndex, isTextEntryTarget } from '../core/inputSystem';
 
@@ -43,4 +44,9 @@ it('выбирает ближайшую модель при пересечени
   expect(nearestAtPoint(units, 10, 10)).toBeUndefined();
   expect(nearestAtPoint(units, 131, 105)?.id).toBe('enemy');
   expect(nearestAtPoint(units, 119, 105)?.id).toBe('player');
+});
+
+it('таймер журнала показывает полные игровые секунды', () => {
+  expect(clockLabel(0)).toBe('00:00');
+  expect(clockLabel(65.93)).toBe('01:05');
 });

@@ -194,3 +194,15 @@ export function replayStage(parent: HTMLElement, replay: ReplayData) {
     },
   };
 }
+
+// A single render per hero. No extra animation loops while the battlefield is live.
+export function battlePortrait(parent: HTMLElement, options: PortraitOptions) {
+  const { scene, render } = stage(parent);
+  const actor = new Actor(options.charId, false, options.equipmentVisual);
+  actor.root.rotation.y = 0.28;
+  actor.root.scale.setScalar(1.78);
+  actor.root.position.y = -75;
+  scene.add(actor.root);
+  render();
+  dispose(scene);
+}

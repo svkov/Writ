@@ -132,7 +132,7 @@ function showFirstOrderPrompt() {
   nodeEditor.setCharScripts(nextScripts);
   uiManager.setScriptPanelContent(script, 'archer');
 
-  const target = document.getElementById('battle-script-panel') ?? document.getElementById('bottom-bar');
+  const target = document.querySelector<HTMLElement>('[data-battle-hud] #skill-bar') ?? document.getElementById('battle-script-panel') ?? document.getElementById('bottom-bar');
   firstOrderSpotlight = createTutorialSpotlight({
     target,
     overlayDataset: 'firstOrderLesson',
@@ -313,7 +313,7 @@ async function init() {
   nodeEditor.onScriptChanged = (charId, script) => {
     commitPlanningScript(charId, script);
   };
-  combatLogPanel.init();
+  if (!edition) combatLogPanel.init();
 
   let currentNodeId: string | null = null;
 
@@ -476,6 +476,7 @@ async function init() {
     onShowReplay: (replay) => showReplayScreen(replay),
     onShowBattleStats: (args) => showBattleStatsScreen(args),
     onBeforeLoad: () => {
+      edition?.hud.end();
       hideFirstOrderPrompt();
       firstOrderPromptShownForRun = false;
       renderSystem.reset();
@@ -488,7 +489,7 @@ async function init() {
       battleSystem.reset();
       scriptEngine.stop();
       nodeEditor.syncUI();
-      combatLog.clear();
+      combatLog.clear(edition ? () => combatStats.getElapsedSec() : undefined);
       combatLogPanel.hide();
       objectiveTracker.hide();
       battleAutomationLocked = false;
@@ -553,8 +554,10 @@ async function init() {
         uiManager.switchToCharacter(primary.charId, primary.entityId);
       }
 
-      combatLogPanel.show();
-      objectiveTracker.show(combatStats.getStates().map(state => state.objective));
+      if (!edition) {
+        combatLogPanel.show();
+        objectiveTracker.show(combatStats.getStates().map(state => state.objective));
+      }
 
       replayRecorder.startRecording({
         mode: levelManager.getReplayMode(),
@@ -586,6 +589,7 @@ async function init() {
           : null,
       );
 
+      edition?.hud.start(party);
       if (levelManager.currentLevel === 3 && !roster.hasSeenSpeedHotkeysLesson()) {
         uiManager.showSpeedHotkeysLesson(() => {
           roster.markSpeedHotkeysLessonSeen();
@@ -661,10 +665,11 @@ async function init() {
     updateSkillUI();
     updatePartyTab();
     nodeEditor.update();
-    combatLogPanel.update();
-    objectiveTracker.update();
-    if (uiManager.currentEntityId) {
-      uiManager.tickBattleScriptHighlights(uiManager.currentEntityId);
+    if (edition) edition.hud.update();
+    else {
+      combatLogPanel.update();
+      objectiveTracker.update();
+      if (uiManager.currentEntityId) uiManager.tickBattleScriptHighlights(uiManager.currentEntityId);
     }
   });
 

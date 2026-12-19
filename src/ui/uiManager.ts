@@ -1,3 +1,5 @@
+import { is3D } from '../editionMode';
+import { inputSystem } from '../core/inputSystem';
 import { battleSystem } from '../core/battleSystem';
 // Менеджер пользовательского интерфейса
 
@@ -159,7 +161,7 @@ export class UIManager {
 
     const rect = slot.getBoundingClientRect();
     const tw = this.tooltipEl.offsetWidth;
-    const left = Math.max(8, rect.left + rect.width / 2 - tw / 2);
+    const left = Math.max(8, Math.min(window.innerWidth - tw - 8, rect.left + rect.width / 2 - tw / 2));
     const top = rect.top - this.tooltipEl.offsetHeight - 8;
     this.tooltipEl.style.left = `${left}px`;
     this.tooltipEl.style.top = `${top}px`;
@@ -255,7 +257,11 @@ export class UIManager {
     this.syncSpeedButtons(buttons);
     buttons.forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const target = e.target as HTMLElement;
+        const target = e.currentTarget as HTMLElement;
+        if (is3D && target.dataset.speed === '0' && this.inBattleMode) {
+          inputSystem.onSpeedControl?.('pause');
+          return;
+        }
         const speed = parseInt(target.dataset.speed || '1') as TimeScale;
         this.setTimeScale(speed);
 
@@ -413,11 +419,11 @@ export class UIManager {
   public enterBattleMode(onBack: () => void, onRestart: () => void, onSkip?: (() => void) | null) {
     this.inBattleMode = true;
     this.inPlanningMode = false;
-    this.battleScriptFlow = document.getElementById('battle-script-flow');
-    this.battleScriptTitleEl = document.getElementById('battle-script-panel-title');
+    this.battleScriptFlow = is3D ? null : document.getElementById('battle-script-flow');
+    this.battleScriptTitleEl = is3D ? null : document.getElementById('battle-script-panel-title');
 
     const bottomBar = document.getElementById('bottom-bar');
-    bottomBar?.classList.add('battle-mode');
+    if (!is3D) bottomBar?.classList.add('battle-mode');
 
     const navBtns = document.getElementById('battle-nav-btns');
     navBtns?.classList.add('visible');
@@ -433,7 +439,7 @@ export class UIManager {
     }
 
     const panel = document.getElementById('battle-script-panel');
-    panel?.classList.add('visible');
+    if (!is3D) panel?.classList.add('visible');
 
     this.switchTab('skills');
     this.renderManualOverrideHint();
@@ -668,7 +674,7 @@ export class UIManager {
     this.passiveSlotKey = null;
     this.basicAttackObsSlotKey = null;
     this.clearSkillBar();
-    this.renderActiveHeroIndicator(charId, entityId);
+    if (!is3D || this.currentScreen !== 'battle') this.renderActiveHeroIndicator(charId, entityId);
 
     if (charId === 'archer') {
       this.initArcherSkills();
@@ -708,6 +714,7 @@ export class UIManager {
   private clearSkillBar() {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
+    this.hideTooltip();
     skillBar.innerHTML = '';
     this.skillSlots.clear();
   }
@@ -718,7 +725,7 @@ export class UIManager {
 
   private renderManualOverrideHint() {
     this.clearManualOverrideHint();
-    if (!this.inBattleMode || this.inPlanningMode || this.timeScale !== 0 || !scriptEngine.isRunning()) return;
+    if (is3D || !this.inBattleMode || this.inPlanningMode || this.timeScale !== 0 || !scriptEngine.isRunning()) return;
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return;
 
@@ -791,8 +798,10 @@ export class UIManager {
     const skillBar = document.getElementById('skill-bar');
     if (!skillBar) return null;
 
-    const slot = document.createElement('div');
+    const slot = document.createElement(is3D ? 'button' : 'div');
     slot.className = 'skill-slot';
+    slot.setAttribute('aria-label', skill.name);
+    slot.dataset.skillName = skill.name;
     slot.id = `slot-${skill.id}`;
     slot.dataset.skillSlot = skill.id;
     if (skill.key) slot.dataset.skillHotkey = skill.key;
