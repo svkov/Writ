@@ -87,7 +87,8 @@ function createDefaultWorkshopScript(charId: string): CharacterScript {
     : createParallelScript([], []);
 }
 
-export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
+export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
+  const graph = is3D ? await import('../edition/skillGraph') : null;
   return new Promise(resolve => {
     const {
       closeLabel = text('workshop.close.map'),
@@ -186,6 +187,10 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
     }
 
     function syncSelectedSkillNode(preferredNodeId?: string | null, forcePreferred = false) {
+      if (graph) {
+        if (forcePreferred) selectedSkillNodeId = preferredNodeId ?? null;
+        return;
+      }
       const tree = selectedCharId ? getTree(selectedCharId) : null;
       const allNodes = tree?.branches.flatMap(branch => branch.nodes) ?? [];
       if (!allNodes.length) {
@@ -509,8 +514,9 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       leftPanel.appendChild(addBtn);
     }
 
-    function renderSectionTabs(container: HTMLElement, attention: WorkshopAttentionState) {
+    function createSectionTabs(attention: WorkshopAttentionState) {
       const tabs = document.createElement('div');
+      tabs.dataset.workshopTabs = 'true';
       tabs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px;';
       const scriptLocked = editorSurface.getLockState().readOnly;
       const heroAttention = attention.heroes.find(hero => hero.charId === selectedCharId);
@@ -553,7 +559,7 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         tabs.appendChild(button);
       });
 
-      container.appendChild(tabs);
+      return tabs;
     }
 
     function renderHeroHeader(container: HTMLElement, charId: string) {
@@ -779,6 +785,21 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
       const tree = getTree(charId);
       const state = roster.getState(charId);
       if (!tree || !state) return;
+
+      if (graph) {
+        container.appendChild(graph.skillGraph({
+          tree,
+          state,
+          selectedNodeId: selectedSkillNodeId,
+          onSelect: id => { selectedSkillNodeId = id; },
+          onLearn: () => {
+            renderRoster();
+            container.querySelector('[data-workshop-tabs]')?.replaceWith(createSectionTabs(roster.getWorkshopAttentionState()));
+          },
+          ascension: (detail, branch) => renderBranchAscensionSection(detail, charId, branch),
+        }));
+        return;
+      }
 
       const topCard = document.createElement('section');
       topCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
@@ -1166,10 +1187,12 @@ export function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise
         return;
       }
 
-      if (!quickEditor || activeSection !== 'script' || editorSurface.getLockState().readOnly) {
+      const dedicatedPanel = (is3D && (activeSection === 'equipment' || activeSection === 'skills')) ||
+        (quickEditor && activeSection === 'script' && !editorSurface.getLockState().readOnly);
+      if (!dedicatedPanel) {
         renderHeroHeader(rightPanel, selectedCharId);
       }
-      renderSectionTabs(rightPanel, attention);
+      rightPanel.appendChild(createSectionTabs(attention));
 
       if (activeSection === 'characters') {
         renderCharactersSection(rightPanel, selectedCharId);
