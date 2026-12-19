@@ -1,3 +1,4 @@
+import { presentedTransform } from '../core/presentationTransform';
 import { Application, Graphics, Text, TextStyle } from 'pixi.js';
 import { ecs } from '../core/ecs';
 import {
@@ -164,7 +165,7 @@ export class RenderSystem {
 
     // Синхронизируем ECS с Pixi
     for (const entity of entities) {
-      const transform = ecs.getComponent<TransformComponent>(entity, 'transform');
+      const transform = presentedTransform(entity);
       const health = ecs.getComponent<HealthComponent>(entity, 'health');
       const name = ecs.getComponent<NameComponent>(entity, 'name');
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');

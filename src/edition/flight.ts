@@ -1,7 +1,5 @@
 import { Vector3 } from 'three';
 
-export const actionSeconds = 0.5;
-
 // The height offset vanishes at both endpoints. Orient the shaft along the
 // instantaneous velocity, including the downward pitch as it reaches the target.
 export function flightPath(from: Vector3, to: Vector3, rise: number) {

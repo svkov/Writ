@@ -284,3 +284,21 @@
     transition: none !important;
   }
 }
+
+#app .skill-slot[aria-disabled=true] {
+  cursor: wait;
+  border-color: #9c8565;
+}
+.skill-slot[aria-disabled=true] .writ-mark {opacity:.55}
+.skill-slot[aria-disabled=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 4px 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ffe3a3;
+  box-shadow: 0 0 6px #ebad5a;
+  transform-origin: left;
+  transform: scaleX(var(--action-left));
+  pointer-events: none;
+}

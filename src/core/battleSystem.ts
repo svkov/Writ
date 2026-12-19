@@ -1,3 +1,5 @@
+import { is3D } from '../editionMode';
+import { ActionTimers, castSeconds, meleeSeconds } from './actionTiming';
 // Система боя: расчет урона, кулдаунов и навыков
 
 import { ecs, Entity } from './ecs';
@@ -49,6 +51,7 @@ export interface DamageEvent {
 }
 
 export interface AnimationEvent {
+  closeIn?: boolean;
   impacts?: DamageEvent[];
   targetIds?: string[];
   targetId?: string;
@@ -87,6 +90,14 @@ export class BattleSystem {
   public onDefeat?: () => void;
   public onAllyDefeated?: () => void;
   public onAllEnemiesDefeated?: () => boolean;
+  private actions = new ActionTimers();
+  private resultDelay = 0;
+
+  constructor(private readonly animatedActions = is3D) {}
+
+  actionRemaining(id: string) {
+    return this.actions.fraction(id);
+  }
   private resolvedOutcome: 'victory' | 'defeat' | null = null;
   private manualInputUsed = false;
   private wonWithoutInput = false;
@@ -101,6 +112,8 @@ export class BattleSystem {
     this.onVictory = undefined;
     this.onDefeat = undefined;
     this.onAllEnemiesDefeated = undefined;
+    this.actions.clear();
+    this.resultDelay = 0;
     this.resolvedOutcome = null;
     this.manualInputUsed = false;
     this.wonWithoutInput = false;
@@ -145,6 +158,10 @@ export class BattleSystem {
   }
 
   update(deltaTime: number, currentTime: number) {
+    if (this.resolvedOutcome) {
+      this.advanceResult(deltaTime);
+      return;
+    }
     this.advanceTimers(deltaTime);
 
     // Логика боя (срабатывает раз в тик)
@@ -155,7 +172,10 @@ export class BattleSystem {
   }
 
   simulateToEnd(maxTicks = 2400, maxSeconds = 240): BattleSimulationResult {
-    this.resolvedOutcome = null;
+    if (this.resolvedOutcome) {
+      this.advanceResult(Infinity);
+      return { outcome: this.resolvedOutcome, elapsedSec: 0, ticks: 0 };
+    }
     let elapsedSec = 0;
     let ticks = 0;
 
@@ -167,6 +187,7 @@ export class BattleSystem {
     }
 
     if (this.resolvedOutcome) {
+      this.advanceResult(Infinity);
       return { outcome: this.resolvedOutcome, elapsedSec, ticks };
     }
 
@@ -183,6 +204,7 @@ export class BattleSystem {
   }
 
   private advanceTimers(deltaTime: number) {
+    this.actions.advance(deltaTime);
     combatStats.tick(deltaTime);
     const entities = ecs.getEntities();
     for (const entity of entities) {
@@ -261,6 +283,7 @@ export class BattleSystem {
       const health = ecs.getComponent<HealthComponent>(entity, 'health');
       if (!health || health.current <= 0) continue;
       this.updateBossPhase(entity);
+      if (this.actionRemaining(entity.id)) continue;
 
       // Пропускаем оглушённые сущности
       const statusEffects = ecs.getComponent<StatusEffectsComponent>(entity, 'statusEffects');
@@ -491,7 +514,7 @@ export class BattleSystem {
           this.applyStatus(ally, { type: 'rallied', duration: 6 });
         }
       }
-      this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
+      this.beginMotion(caster, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(caster);
       combatStats.recordSkillUse(skill.id, faction?.side ?? 'enemy');
@@ -509,7 +532,7 @@ export class BattleSystem {
         target: targetNames,
       }));
       this.recordSkillEvent(caster, skill.id, targets[0]);
-      this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
+      this.beginMotion(caster, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(caster);
       combatStats.recordSkillUse(skill.id, faction?.side ?? 'enemy');
@@ -529,7 +552,7 @@ export class BattleSystem {
         target: targetName,
       }));
       this.recordSkillEvent(caster, skill.id, summoned);
-      this.pendingAnimations.push({ entityId: caster.id, state: 'spell' });
+      this.beginMotion(caster, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(caster);
       combatStats.recordSkillUse(skill.id, faction?.side ?? 'enemy');
@@ -920,6 +943,13 @@ export class BattleSystem {
 
   private beginMotion(source: Entity, state: AnimationEvent['state'], target?: Entity | null) {
     const animation: AnimationEvent = { entityId: source.id, state, targetId: target?.id };
+    if (this.animatedActions) {
+      const kind = ecs.getComponent<CharacterClassComponent>(source, 'characterClass');
+      const actor = ecs.getComponent<CharIdComponent>(source, 'charId')?.charId;
+      // The boss may change damage affinity between phases while still carrying a sword.
+      animation.closeIn = !!target && (kind?.attackType === 'melee' || actor === 'chapter2_boss');
+      this.actions.start(source.id, animation.closeIn ? meleeSeconds : castSeconds);
+    }
     this.pendingAnimations.push(animation);
     return animation;
   }
@@ -1088,7 +1118,9 @@ export class BattleSystem {
     const attackerName = ecs.getComponent<NameComponent>(attacker, 'name')?.name ?? 'Враг';
     console.log(`🛡️ [${paladinName}] Контрудар → [${attackerName}]: ${finalCounterDmg} урона`);
     this.recordAttackEvent(paladin, attacker, finalCounterDmg);
-    this.emitDamage(attacker, finalCounterDmg, 'damage', this.beginMotion(paladin, 'attack', attacker));
+    // A passive riposte must not interrupt a skill or an ongoing charge.
+    const counter = this.actionRemaining(paladin.id) ? undefined : this.beginMotion(paladin, 'attack', attacker);
+    this.emitDamage(attacker, finalCounterDmg, 'damage', counter);
     this.applyOnHitEquipmentEffects(paladin, attacker, finalCounterDmg);
     if (attackerHealth.current <= 0) this.onEntityDefeated(attacker, paladin);
   }
@@ -1135,7 +1167,7 @@ export class BattleSystem {
   }
 
   public triggerBasicAttack(entityId: string, source: 'manual' | 'script' = 'manual'): boolean {
-    if (this.resolvedOutcome) return false;
+    if (this.resolvedOutcome || this.actionRemaining(entityId)) return false;
     if (source === 'manual') this.recordManualInput();
     const entity = ecs.getEntity(entityId);
     if (!entity) return false;
@@ -1159,10 +1191,11 @@ export class BattleSystem {
   }
 
   activateEntitySkill(entityId: string, source: 'manual' | 'script' = 'manual'): boolean {
-    if (this.resolvedOutcome) return false;
+    if (this.resolvedOutcome || this.actionRemaining(entityId)) return false;
     if (source === 'manual') this.recordManualInput();
     const entity = ecs.getEntity(entityId);
     if (!entity) return false;
+    if (this.animatedActions && this.hasStatus(entity, 'stun')) return false;
     const skill = ecs.getComponent<SkillComponent>(entity, 'skill');
     if (!skill) return false;
     if (skill.currentCd > 0) {
@@ -1176,7 +1209,7 @@ export class BattleSystem {
   }
 
   activateSkill(playerId: string, skillIndex: number, source: 'manual' | 'script' = 'manual'): boolean {
-    if (this.resolvedOutcome) return false;
+    if (this.resolvedOutcome || this.actionRemaining(playerId)) return false;
     if (source === 'manual') this.recordManualInput();
     const player = ecs.getEntity(playerId);
     if (!player) return false;
@@ -1302,7 +1335,7 @@ export class BattleSystem {
       this.applyStatus(target, { type: 'marked', duration: 6 });
       combatLog.add('skill', textf('battle.log.mark', { actor: playerName }));
       this.recordSkillEvent(player, skill.id, target);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1451,7 +1484,7 @@ export class BattleSystem {
         target: targetName,
       }));
       this.recordSkillEvent(player, skill.id, target);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1471,7 +1504,7 @@ export class BattleSystem {
         target: allyName,
       }));
       this.recordSkillEvent(player, skill.id, ally);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1641,7 +1674,7 @@ export class BattleSystem {
         skill: text('battle.log.skill.frenzyRoar'),
       }));
       this.recordSkillEvent(player, skill.id, player);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1653,7 +1686,7 @@ export class BattleSystem {
         skill: text('battle.log.skill.ironGut'),
       }));
       this.recordSkillEvent(player, skill.id, player);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1667,7 +1700,7 @@ export class BattleSystem {
       this.applyStatus(target, { type: 'weakened', duration: 5, power: 1 });
       combatLog.add('skill', textf('battle.log.weaken', { actor: playerName }));
       this.recordSkillEvent(player, skill.id, target);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1720,7 +1753,7 @@ export class BattleSystem {
         target: allyName,
       }));
       this.recordSkillEvent(player, skill.id, ally);
-      this.pendingAnimations.push({ entityId: player.id, state: 'spell' });
+      this.beginMotion(player, 'spell');
       skill.currentCd = skill.cooldown;
       this.applySkillUseEquipmentEffects(player);
       combatStats.recordSkillUse(skill.id, 'player');
@@ -1817,6 +1850,15 @@ export class BattleSystem {
       })[0] ?? candidates[0];
   }
 
+  private advanceResult(seconds: number) {
+    if (this.resultDelay <= 0) return;
+    this.resultDelay = Math.max(0, this.resultDelay - seconds);
+    if (!this.resultDelay) {
+      if (this.resolvedOutcome === 'victory') this.onVictory?.();
+      else this.onDefeat?.();
+    }
+  }
+
   private checkBattleEnd() {
     if (this.resolvedOutcome) return;
     const entities = ecs.getEntities();
@@ -1833,7 +1875,6 @@ export class BattleSystem {
       this.battleActive = false;
       this.wonWithoutInput = false;
       combatStats.finish(false);
-      this.onDefeat?.();
     } else if (enemies.length === 0) {
       if (this.onAllEnemiesDefeated?.()) return;
       console.log('🎉 ПОБЕДА: Все враги повержены!');
@@ -1841,7 +1882,11 @@ export class BattleSystem {
       this.battleActive = false;
       this.wonWithoutInput = !this.manualInputUsed;
       combatStats.finish(true);
-      this.onVictory?.();
+    }
+    if (this.resolvedOutcome) {
+      // Keep the last swing and its impact visible before replacing the stage.
+      this.resultDelay = meleeSeconds;
+      if (!this.animatedActions) this.advanceResult(Infinity);
     }
   }
 }

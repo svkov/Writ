@@ -10,11 +10,20 @@ import type {
 } from '../core/components';
 import type { BiomeId } from '../render/battleBackground';
 import { Actor, arrow, RELEASE } from './actors';
-import { actionSeconds, flightPath, shotRise } from './flight';
+import { castSeconds, meleeSeconds } from '../core/actionTiming';
+import { contactPoint, meleePose } from './melee';
+import { flightPath, shotRise } from './flight';
 import { bake, box, dispose, glow, group, lights, rock, rod } from './geometry';
 import { camera, shadow } from './scenery';
 import { landscape } from './terrain';
 import { tilt, placement, framing } from './projection';
+
+interface Opponent {
+  base: T.Group;
+  home: T.Vector3;
+  elapsed: number;
+  opponent?: Opponent;
+}
 
 function fighter(parent: T.Scene, id: string, enemy: boolean, kit?: EquipmentVisualComponent) {
   const base = group(parent);
@@ -49,6 +58,10 @@ function fighter(parent: T.Scene, id: string, enemy: boolean, kit?: EquipmentVis
     aura,
     cast,
     action: null as 'attack' | 'spell' | null,
+    home: new T.Vector3(),
+    strike: new T.Vector3(),
+    opponent: undefined as Opponent | undefined,
+    elapsed: 0,
     progress: 0,
     shots: [] as Shot[],
     aim: undefined as T.Vector3 | undefined,
@@ -149,7 +162,8 @@ export class Arena {
   private launch(unit: Fighter, shot: Shot) {
     const { actor } = unit;
     const start = actor.muzzle.getWorldPosition(new T.Vector3());
-    const end = shot.destination;
+    const end = shot.destination.clone();
+    const correction = new T.Vector3();
     const distance = start.distanceTo(end);
     const melee = actor.weapon === 'axe' || actor.weapon === 'sword';
     const bow = actor.weapon === 'bow';
@@ -195,6 +209,10 @@ export class Arena {
       duration,
       move(t) {
         path(t, root.position, velocity);
+        correction.subVectors(shot.victim.base.position, end);
+        correction.y = 0;
+        root.position.addScaledVector(correction, t * t);
+        velocity.addScaledVector(correction, 2 * t);
         root.quaternion.setFromUnitVectors(direction, velocity.normalize());
         if (bow && t < 0.18) root.quaternion.slerp(orientation, 1 - t / 0.18);
         if (sweep) {
@@ -230,20 +248,75 @@ export class Arena {
     const weapon = unit.actor.weapon;
     unit.action =
       first && (weapon === 'bow' || weapon === 'axe' || weapon === 'sword') ? 'attack' : animation.state;
+    unit.opponent = animation.closeIn ? first?.victim : undefined;
+    unit.elapsed = 0;
     unit.progress = 0;
-    unit.aim = undefined;
-    if (first) {
-      const aim = first.destination.clone().sub(unit.base.position);
-      aim.y -= 57 * unit.actor.root.scale.y;
-      if (weapon === 'bow') aim.y += 4 * shotRise(aim.length());
-      unit.aim = aim.normalize();
+    unit.aim = first ? new T.Vector3() : undefined;
+  }
+
+  private advanceFormation(dt: number) {
+    for (const unit of this.actors.values()) if (unit.action) unit.elapsed += dt;
+    for (const unit of this.actors.values()) {
+      if (!unit.action) continue;
+      const victim = unit.opponent;
+      if (!victim) {
+        unit.progress = unit.elapsed / castSeconds;
+        continue;
+      }
+      const pose = meleePose(unit.elapsed);
+      unit.progress = pose.swing;
+      if (unit.shots.length) {
+        const duel = victim.opponent === unit && Math.abs(unit.elapsed - victim.elapsed) < 0.2;
+        const pack = [...this.actors.values()].filter((other) => other.opponent === victim);
+        const flank = (pack.indexOf(unit) - (pack.length - 1) / 2) * 0.74;
+        unit.strike.copy(
+          contactPoint(
+            unit.home,
+            duel ? victim.home : victim.base.position,
+            unit.enemy ? 1 : -1,
+            flank,
+            duel,
+          ),
+        );
+      }
+      unit.base.position.lerpVectors(unit.home, unit.strike, pose.distance);
+    }
+    for (const [id, unit] of this.actors) {
+      const entity = ecs.getEntity(id);
+      const transform = entity && ecs.getComponent<TransformComponent>(entity, 'transform');
+      if (entity && transform && unit.opponent) {
+        ecs.addComponent(entity, 'presentedTransform', {
+          ...transform,
+          x: transform.x + unit.base.position.x - unit.home.x,
+          y: transform.y + (unit.base.position.z - unit.home.z) * Math.sin(tilt),
+        });
+      }
+      for (const shot of unit.shots) {
+        shot.destination.x = shot.victim.base.position.x;
+        shot.destination.z = shot.victim.base.position.z;
+      }
+      const first = unit.shots[0];
+      if (first && unit.aim) {
+        const aim = unit.aim.subVectors(first.destination, unit.base.position);
+        aim.y -= 57 * unit.scale;
+        if (unit.actor.weapon === 'bow') aim.y += 4 * shotRise(aim.length());
+        aim.normalize();
+      }
     }
   }
 
   private impact(event: DamageEvent, victim?: Fighter) {
     const heal = event.type === 'heal';
     if (victim && !heal) victim.hitTime = 0.14;
-    this.numbers.push(event);
+    this.numbers.push(
+      victim
+        ? {
+            ...event,
+            x: event.x + victim.base.position.x - victim.home.x,
+            y: event.y + (victim.base.position.z - victim.home.z) * Math.sin(tilt),
+          }
+        : event,
+    );
     const where = victim?.base.position ?? placement(event.x, event.y + 94);
     const root = group(this.scene, where.x, 44, where.z + 28);
     root.scale.setScalar(0.4);
@@ -334,7 +407,8 @@ export class Arena {
         this.dirty = true;
       }
       const { x, z } = placement(transform.x + transform.width / 2, foot);
-      unit.base.position.set(x, 0, z);
+      unit.home.set(x, 0, z);
+      if (!unit.opponent) unit.base.position.copy(unit.home);
       unit.scale = transform.height * 0.0103;
       unit.actor.root.scale.setScalar(unit.scale);
       unit.actor.root.rotation.y = enemy ? -0.77 : 0.77;
@@ -357,6 +431,7 @@ export class Arena {
     }
     const claimed = new Set<DamageEvent>();
     for (const a of battleSystem.pendingAnimations) this.prepareMotion(a, claimed);
+    this.advanceFormation(dt);
     for (const event of battleSystem.pendingEvents) {
       if (!claimed.has(event)) this.impact(event, this.actors.get(event.targetId));
     }
@@ -379,9 +454,13 @@ export class Arena {
         ecs
           .getComponent<StatusEffectsComponent>(e, 'statusEffects')
           ?.effects.some((effect) => effect.type === 'stun');
-      if (!stunned || unit.shots.length) {
-        unit.seconds += dt;
-        unit.progress += dt / actionSeconds;
+      if (!stunned || unit.action) unit.seconds += dt;
+      const run = unit.opponent ? meleePose(unit.elapsed) : null;
+      if (run) {
+        const facing = unit.strike.clone().sub(unit.home);
+        const turn = Math.atan2(facing.x, facing.z);
+        const rest = unit.enemy ? -0.77 : 0.77;
+        unit.actor.root.rotation.y = T.MathUtils.lerp(rest, turn, Math.min(1, run.distance * 4));
       }
       if (unit.shots.length && unit.progress >= RELEASE) {
         // Sample the exact release pose even if a slow frame skipped past it.
@@ -389,7 +468,11 @@ export class Arena {
         for (const shot of unit.shots) this.launch(unit, shot);
         unit.shots.length = 0;
       }
-      if (unit.progress >= 1) unit.action = null;
+      if (unit.elapsed >= (run ? meleeSeconds : castSeconds)) {
+        unit.action = null;
+        unit.opponent = undefined;
+        if (e && run) ecs.removeComponent(e, 'presentedTransform');
+      }
       const cast = unit.action === 'spell' ? Math.sin(unit.progress * Math.PI) : 0;
       unit.cast.visible = cast > 0;
       unit.cast.position.y = cast * 78;
@@ -397,7 +480,15 @@ export class Arena {
       unit.aura.material.opacity = hit ? 0.8 : cast;
       unit.aura.visible = hit || cast > 0;
       unit.mark.rotation.y = ambient;
-      unit.actor.animate(prep ? ambient : unit.seconds, unit.action, unit.progress, hit, unit.aim);
+      unit.actor.animate(
+        prep ? ambient : unit.seconds,
+        unit.action,
+        unit.progress,
+        hit,
+        unit.aim,
+        run?.stride,
+        run?.running,
+      );
     }
     if (this.dirty) this.layout();
     this.ground.animate(ambient);

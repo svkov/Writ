@@ -1,7 +1,8 @@
+import { presentedTransform } from '../core/presentationTransform';
 // Система ввода: обработка клавиатуры и кликов по сущностям
 
 import { ecs } from '../core/ecs';
-import { TransformComponent, TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent, SkillComponent } from '../core/components';
+import { TargetComponent, NameComponent, FactionComponent, ActiveSkillsComponent, SkillComponent } from '../core/components';
 import { battleSystem } from '../core/battleSystem';
 
 export const HERO_SELECT_HOTKEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] as const;
@@ -196,7 +197,7 @@ class InputSystem {
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
       if (faction?.side !== 'player') continue;
 
-      const transform = ecs.getComponent<TransformComponent>(entity, 'transform');
+      const transform = presentedTransform(entity);
       if (!transform) continue;
 
       if (
@@ -224,7 +225,7 @@ class InputSystem {
       const faction = ecs.getComponent<FactionComponent>(entity, 'faction');
       if (faction?.side !== 'enemy') continue;
 
-      const transform = ecs.getComponent<TransformComponent>(entity, 'transform');
+      const transform = presentedTransform(entity);
       if (!transform) continue;
 
       if (

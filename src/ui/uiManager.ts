@@ -1,3 +1,4 @@
+import { battleSystem } from '../core/battleSystem';
 // Менеджер пользовательского интерфейса
 
 import { getArbitrationReasonLabel, renderFlowDiagram, updateFlowExecutionExplanation } from './flowRenderer';
@@ -837,6 +838,14 @@ export class UIManager {
     const slot = this.skillSlots.get(skillId);
     if (!slot) return;
 
+    const busy = this.currentEntityId && battleSystem.actionRemaining(this.currentEntityId);
+    if (busy) {
+      slot.style.setProperty('--action-left', String(busy));
+      slot.setAttribute('aria-disabled', 'true');
+    } else if (slot.hasAttribute('aria-disabled')) {
+      slot.style.removeProperty('--action-left');
+      slot.removeAttribute('aria-disabled');
+    }
     const overlay = slot.querySelector('.cooldown-overlay') as HTMLElement;
     if (!overlay) return;
 

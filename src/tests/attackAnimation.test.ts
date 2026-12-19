@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { battleSystem as battle } from '../core/battleSystem';
+import { BattleSystem, battleSystem as battle } from '../core/battleSystem';
 import type { ActiveSkillsComponent, SkillComponent } from '../core/components';
 import { ecs } from '../core/ecs';
 
@@ -127,4 +127,56 @@ it('a mark and a fully absorbed attack animate without inventing damage', () => 
   expect(battle.pendingAnimations.flatMap((motion) => motion.impacts ?? [])).toEqual([]);
   expect(battle.pendingEvents).toEqual([]);
   expect(battle.pendingShieldImpacts).toEqual([target.id]);
+});
+
+it('3D rejects simultaneous casts without spending another cooldown, independently for each hero', () => {
+  const b = new BattleSystem(true);
+  b.reset();
+  const foe = unit('enemy', 350);
+  const hero = archer(foe.id);
+  const ally = archer(foe.id);
+  expect(b.activateSkill(hero, 2)).toBe(true);
+  expect(b.activateSkill(hero, 1)).toBe(false);
+  expect(b.triggerBasicAttack(hero)).toBe(false);
+  expect(b.activateSkill(ally, 2)).toBe(true);
+  expect(
+    ecs.getComponent<ActiveSkillsComponent>(ecs.getEntity(hero)!, 'activeSkills')!.skills[1].currentCd,
+  ).toBe(0);
+  b.update(0, 0);
+  expect(b.actionRemaining(hero)).toBe(1);
+  b.update(0.49, 0);
+  expect(b.activateSkill(hero, 1, 'script')).toBe(false);
+  b.update(0.01, 0);
+  expect(b.activateSkill(hero, 1, 'script')).toBe(true);
+  b.reset();
+  expect(b.actionRemaining(hero)).toBe(0);
+});
+
+it('3D blocks a melee skill until the hero returns and holds the result for the final hit', () => {
+  const b = new BattleSystem(true);
+  b.reset();
+  const foe = unit('enemy', 350, 40);
+  const hero = unit('player', 90);
+  ecs.addComponent(hero, 'characterClass', { attackType: 'melee', characterClass: 'warrior' });
+  ecs.addComponent(hero, 'target', { targetId: foe.id });
+  ecs.addComponent<SkillComponent>(hero, 'skill', {
+    id: 'hit',
+    type: 'attack',
+    value: 40,
+    cooldown: 4,
+    currentCd: 0,
+    targetType: 'enemy',
+  });
+  const won = vi.fn();
+  b.onVictory = won;
+  b.triggerBasicAttack(hero.id);
+  expect(b.pendingAnimations[0].closeIn).toBe(true);
+  b.update(0.75, 0);
+  expect(b.activateEntitySkill(hero.id)).toBe(false);
+  b.update(0.25, 0);
+  expect(b.activateEntitySkill(hero.id)).toBe(true);
+  expect(won).not.toHaveBeenCalled();
+  b.update(1.1, 0);
+  b.update(1.1, 0);
+  expect(won).toHaveBeenCalledTimes(1);
 });

@@ -293,7 +293,15 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   const step = (seconds: number, attack = false) =>
     page.evaluate(
       async ({ seconds, attack }) => {
-        type Unit = { actor: import('../../edition/actors').Actor; hitTime: number; incoming: number };
+        type Unit = {
+          home: import('three').Vector3;
+          base: import('three').Group;
+          opponent?: Unit;
+          enemy: boolean;
+          actor: import('../../edition/actors').Actor;
+          hitTime: number;
+          incoming: number;
+        };
         type Arena = {
           actors: Map<string, Unit>;
           fx: { root: import('three').Group; finish?: () => void }[];
@@ -312,6 +320,7 @@ test('3D · Лира выпускает стрелу с тетивы, остал
           // @ts-expect-error browser-side Vite source import
           const { ecs } = await import('/src/core/ecs.ts');
           uiManager.setTimeScale(0, false);
+          battleSystem.update(1.1, 0);
           for (let i = 0; i < 3; i++) game.update(1);
           const enemies = [...arena.actors.keys()].filter(
             (id) => ecs.getEntity(id)?.components.get('faction').side === 'enemy',
@@ -327,10 +336,13 @@ test('3D · Лира выпускает стрелу с тетивы, остал
         }
         game.update(seconds);
         const units = [...arena.actors.values()];
-        const archer = units.find((unit) => unit.actor.weapon === 'bow')!;
+        const archer = units.find((unit) => !unit.enemy && unit.actor.weapon === 'bow')!;
+        const melee = units.filter((unit) => !unit.enemy && ['axe', 'sword'].includes(unit.actor.weapon));
         const flights = arena.fx.filter((item) => item.finish);
         const tips = units.map(({ actor }) => actor.muzzle.getWorldPosition(actor.muzzle.position.clone()));
         return {
+          moved: melee.map((u) => u.home.distanceTo(u.base.position)),
+          reach: melee.map((u) => u.opponent?.base.position.distanceTo(u.base.position) ?? Infinity),
           visible: archer.actor.muzzle.children[0].visible,
           origins: flights.map((f) => Math.min(...tips.map((tip) => tip.distanceTo(f.root.position)))),
           hits: units.filter((unit) => unit.hitTime > 0).length,
@@ -347,18 +359,39 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   await capture(page, 'motion-draw');
   const release = await step(0.04);
   expect(release.visible).toBe(false);
-  expect(release.origins).toHaveLength(6);
+  expect(release.origins).toHaveLength(4);
+  expect(release.moved).toHaveLength(2);
+  expect(Math.min(...release.moved)).toBeGreaterThan(45);
   expect(Math.max(...release.origins)).toBeLessThan(0.01);
   await capture(page, 'motion-release');
   const flight = await step(0.08);
-  expect(flight.origins).toHaveLength(6);
+  expect(flight.origins).toHaveLength(4);
   expect(Math.min(...flight.origins)).toBeGreaterThan(1);
   expect(flight.hits).toBe(0);
   await capture(page, 'motion-flight');
-  const landed = await step(0.32);
+  const strike = await step(0.174);
+  expect(Math.max(...strike.reach)).toBeLessThan(95);
+  expect(Math.min(...strike.moved)).toBeGreaterThan(60);
+  await capture(page, 'motion-strike');
+  const landed = await step(0.16);
   expect(landed.waiting).toBe(0);
   expect(landed.origins).toHaveLength(0);
   expect(landed.hits).toBeGreaterThan(0);
   await capture(page, 'motion-impact');
+  const home = await step(0.37);
+  expect(Math.max(...home.moved)).toBeLessThan(0.01);
+  const clicks = await page.evaluate(async () => {
+    // @ts-expect-error browser-side Vite source import
+    const { battleSystem } = await import('/src/core/battleSystem.ts');
+    // @ts-expect-error browser-side Vite source import
+    const { uiManager } = await import('/src/ui/uiManager.ts');
+    const id = uiManager.currentEntityId;
+    battleSystem.update(1.1, 0);
+    const first = battleSystem.activateSkill(id, 0);
+    const second = battleSystem.activateSkill(id, 1);
+    battleSystem.update(0.51, 0);
+    return [first, second, battleSystem.activateSkill(id, 1)];
+  });
+  expect(clicks).toEqual([true, false, true]);
   expect(errors).toEqual([]);
 });

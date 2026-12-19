@@ -4,8 +4,8 @@ import { armourColours, armourDetail, frostCrown, pauldrons, relicClasp } from '
 import type { EquipmentVisualComponent } from '../core/components';
 import { bake, box, glow, group, rock, rod, taper } from './geometry';
 
-export { arrow };
-export const RELEASE = 0.48;
+import { releasePhase as RELEASE } from '../core/actionTiming';
+export { arrow, RELEASE };
 
 const gold = '#e5a645',
   bright = '#ffe4a0',
@@ -174,6 +174,7 @@ export class Actor {
   private readonly right = group(this.torso, 17, 50, 0);
   private readonly grip = group(this.right, 8, -13, 10);
   private readonly offhand = group(this.left, -8, -13, 10);
+  private readonly legs: Group[] = [];
   readonly muzzle = new Group();
   readonly weapon: Weapon;
   private readonly bow?: ReturnType<typeof bowRig>;
@@ -212,12 +213,14 @@ export class Actor {
 
     for (const s of [-1, 1]) {
       const boot = group(body, s * 9, 0, s * 2);
+      this.legs.push(boot);
       boot.rotation.y = s * 0.18;
       taper(boot, ink, 0, 18, 0, 6, 7, 23);
       box(boot, leather, 0, 5, 3, 13, 10, 19);
       taper(boot, heavy ? plate : leather, 0, 12, 0, 7, 8, 11);
       taper(boot, trim, 0, 17, 0, 8, 8, 2);
       if (heavy) rock(boot, plate, 0, 7, 8, 8, 6, 7);
+      bake(boot);
       const fold = group(mantle, s * 9, -22, -9);
       fold.rotation.set(0.35, 0, s * 0.26);
       taper(fold, cloth, 0, 0, 0, 15, 8, 47, 5).scale.z *= 0.43;
@@ -329,7 +332,15 @@ export class Actor {
     }
   }
 
-  animate(seconds: number, action: 'attack' | 'spell' | null, progress: number, hit: boolean, aim?: Vector3) {
+  animate(
+    seconds: number,
+    action: 'attack' | 'spell' | null,
+    progress: number,
+    hit: boolean,
+    aim?: Vector3,
+    stride = 0,
+    running = 0,
+  ) {
     const t = seconds + this.phase;
     const breath = Math.sin(t * 2.6);
     const p = action ? MathUtils.clamp(progress, 0, 1) : 0;
@@ -353,13 +364,24 @@ export class Actor {
 
     this.body.rotation.set(hit && !this.bow ? -0.13 : 0, pose * yaw, 0, 'YXZ');
     this.body.position.z = hit ? -4 : 0;
+    this.body.position.y = Math.abs(Math.sin(stride)) * running * 3;
+    this.body.rotation.x += running * 0.16;
+    this.legs.forEach((leg, index) => {
+      const side = index ? 1 : -1;
+      const swing = side * Math.sin(stride) * running;
+      // Pivot at the hip; the foot lifts on the forward half of the stride.
+      leg.rotation.x = -swing * 0.62;
+      leg.position.z = side * 2 - 26 * Math.sin(leg.rotation.x);
+      leg.position.y =
+        26 * (1 - Math.cos(leg.rotation.x)) + Math.max(0, side * Math.cos(stride)) * running * 5;
+    });
     this.torso.position.y = breath * 0.85 + prepare * 2 - thrust * 1.5;
     this.head.rotation.set(
       0.025 * breath - pitch * pose - prepare * 0.12,
       Math.sin(t * 1.4) * 0.08,
       0.025 * Math.cos(t),
     );
-    this.mantle.rotation.x = 0.075 * Math.sin(t * 3) + thrust * 0.35 + follow * 0.17;
+    this.mantle.rotation.x = running * 0.5 + 0.075 * Math.sin(t * 3) + thrust * 0.35 + follow * 0.17;
     this.mantle.rotation.z = 0.05 * Math.cos(t * 2.5) + follow * 0.12;
     if (this.bow) {
       const twist = cast ? 0 : 1.24 * pose;
@@ -400,6 +422,8 @@ export class Actor {
         left ? -0.18 * pose : 0.19 * pose,
       );
     }
+    this.left.rotation.x += running * Math.sin(stride) * 0.44;
+    this.right.rotation.x -= running * Math.sin(stride) * 0.44;
     this.head.rotation.y -= this.torso.rotation.y * 0.76;
   }
 }
