@@ -56,6 +56,10 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 .qo-heading .qo-label,.qo-targets .qo-label {color:var(--gold);white-space:nowrap}
 .qo-label {font:800 11px/1.4 var(--hud-face);text-transform:uppercase;letter-spacing:.09em}
 .qo-heading button {color:var(--gold);font-size:11px;padding:3px 7px;min-height:25px;border-color:var(--hud-brass);background:#282a30}
+.qo-modes {display:flex;gap:4px;flex:1}
+.qo-modes button {flex:1;white-space:nowrap;color:#c2d5ea;background:#12273b;border-color:#344d65}
+.qo-heading:has(.qo-modes) {gap:6px}
+.qo-heading:has(.qo-modes) [data-quick-all] {padding-inline:6px}
 .qo-skills,.qo-rows {overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#45637c transparent;display:grid;align-content:start;gap:6px}
 .qo-skills button {
   width:100%;text-align:left;justify-content:start;padding:7px 10px;gap:10px;min-height:52px;
@@ -64,6 +68,9 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 .qo-skills button[data-present=true] {background:linear-gradient(105deg,#193244,#0c1929);border-color:#294254}
 .qo-skills button>.qo-icon {margin-left:auto;color:var(--gold)}
 .qo-skills button[data-present=true]>.qo-icon {color:var(--hud-mint);width:14px}
+@container(min-width:766px) {
+  .qo-skills:has([data-quick-add=guard]) button {min-height:44px;padding:4px 8px}
+}
 .qo-info {min-width:0;display:grid;gap:2px;justify-items:start}
 .qo-info b {font-weight:700;font-size:13px;color:#ebf4ff}
 .qo-info small {text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:100%}
@@ -73,6 +80,15 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
   background:radial-gradient(circle,#304356,#132438 67%);box-shadow:inset 0 0 0 2px #0f1d2b;
 }
 .qo-emblem .writ-mark {width:23px;height:23px;filter:drop-shadow(0 1px 5px currentColor)}
+.qo-emblem[data-maneuver] {
+  color:#89ebd4;border-color:#437e7b;
+  background:radial-gradient(circle,#225359,#132438 70%);
+}
+.qo-emblem:is([data-maneuver=interrupt],[data-maneuver=flank]) {
+  color:#ffd0a1;border-color:#a37256;
+  background:radial-gradient(circle,#614439,#22283b 70%);
+}
+.qo-emblem .qo-icon {width:22px;height:22px;filter:drop-shadow(0 1px 5px currentColor)}
 .qo-targets {
   flex:none;overflow-x:auto;background:linear-gradient(90deg,#1d2a35,#112134);
   border:1px solid #374653;border-radius:8px;padding:7px 10px;scrollbar-width:thin
@@ -96,6 +112,8 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
   box-shadow:inset 2px 0 #518eaa;
 }
 .qo-row[data-quick-skill=ally_heal] {box-shadow:inset 2px 0 var(--hud-mint)}
+.qo-row[data-maneuver] {box-shadow:inset 2px 0 #62d5cb}
+.qo-row:is([data-maneuver=interrupt],[data-maneuver=flank]) {box-shadow:inset 2px 0 #df9878}
 .qo-row[data-quick-skill=attack] {box-shadow:inset 2px 0 #c9a771}
 .qo-row[draggable=true] {cursor:grab}
 .qo-row[data-enabled=false] > :is(.qo-grip,.qo-then,.qo-if,svg) {opacity:.48;filter:grayscale(.8)}
@@ -183,12 +201,14 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
 @container(max-width:765px) {
   .qo-grid {display:flex;flex-direction:column;gap:8px}
   .qo-palette {border-right:0;padding:0;flex:none;gap:4px}
+  .qo-modes {flex:none}
   .qo-skills {display:flex;flex-wrap:nowrap;overflow-x:auto}
   .qo-skills button {width:auto;min-height:39px;flex:none;padding:4px 8px;gap:6px}
   .qo-info small,.qo-heading small,.qo-notice,.qo-icon+.qo-label {display:none}
   .qo-emblem {width:27px;height:27px}
   .qo-emblem .writ-mark {width:19px;height:19px}
   .qo-content {gap:5px;flex:1}
+  #quick-panel .qo-rows {padding-bottom:38px;scroll-padding-bottom:38px}
   .qo-header {flex-wrap:wrap;gap:4px}
   .qo-heroes {flex-basis:100%}
   .qo-header button {font-size:11px;padding:4px 7px}

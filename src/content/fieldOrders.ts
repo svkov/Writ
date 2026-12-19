@@ -1,6 +1,6 @@
 import type { FieldOrder } from '../core/tacticalField';
 
-const FIELD_ORDERS = {
+export const FIELD_ORDERS = {
   evade: { name: 'Уйти из круга', hint: 'Когда грозит удар' },
   interrupt: { name: 'Прервать замах', hint: 'Общий приём отряда' },
   distance: { name: 'Держать дистанцию', hint: 'Если враг подошёл' },

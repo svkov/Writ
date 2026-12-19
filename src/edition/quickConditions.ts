@@ -21,6 +21,23 @@ interface ParamChoice {
   title?: string;
 }
 
+export function quickPredicates(subject: ConditionSubject, field: boolean, saved?: ConditionPredicate) {
+  const options = PREDICATES_FOR_SUBJECT[subject];
+  if (!field && !saved) return options;
+  const extra: typeof options = [];
+  if (subject === 'self') {
+    extra.push(
+      { value: 'in_danger', label: 'В опасном круге' },
+      { value: 'enemy_near', label: 'Рядом с врагом' },
+    );
+  } else if (subject === 'current_enemy' || subject === 'any_enemy') {
+    extra.push({ value: 'winding_up', label: 'Готовит удар' });
+  } else if (subject === 'ally') {
+    extra.push({ value: 'exists', label: 'В строю' });
+  }
+  return [...options, ...extra.filter(option => field || option.value === saved)];
+}
+
 export function paramChoices(
   charId: string,
   subject: ConditionSubject,
@@ -80,8 +97,9 @@ export function chooseCondition(
   subject: ConditionSubject,
   requested: ConditionPredicate,
   actionSkill?: string,
+  field = false,
 ): ConditionBlock {
-  const allowed = PREDICATES_FOR_SUBJECT[subject];
+  const allowed = quickPredicates(subject, field);
   const predicate = allowed.find((item) => item.value === requested)?.value ?? allowed[0].value;
   if (predicate === 'hp_below' || predicate === 'hp_above') {
     const hp = current.param?.type === 'percentage' ? current.param.value : 50;

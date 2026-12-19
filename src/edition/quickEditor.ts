@@ -1,4 +1,9 @@
 import { getCharacterDisplayName, text } from '../content/texts';
+import { FIELD_ORDERS, fieldOrderLabel, isFieldOrder } from '../content/fieldOrders';
+import { levelManager } from '../core/levelManager';
+import { roster } from '../core/roster';
+import type { FieldOrder } from '../core/tacticalField';
+import { worldMap } from '../core/worldMap';
 import {
   getActionLabel,
   getCharacterSkillDefs,
@@ -6,7 +11,6 @@ import {
   getConditionPercentageOptions,
   getSwitchTargetParamOptions,
   SUBJECT_OPTIONS,
-  PREDICATES_FOR_SUBJECT,
   type ConditionBlock,
   getRuleConditions,
   getTargetPrioritySelectorLabel,
@@ -15,7 +19,7 @@ import {
   type Rule,
   type TargetPrioritySelector,
 } from '../core/scriptEngine';
-import { chooseCondition, healthThreshold, paramChoices } from './quickConditions';
+import { chooseCondition, healthThreshold, paramChoices, quickPredicates } from './quickConditions';
 import { createCompatMigrationBanner } from '../ui/scriptEditorControls';
 import {
   addQuickRule,
@@ -57,6 +61,12 @@ const paths = {
   add: 'M5 12h14M12 5v14',
   check: 'm4 12 5 5L20 6',
   magic: 'M4 20 16 8m-4 4 3 3M5 4v6M2 7h6m10 7v6m-3-3h6M18 2v5m-2.5-2.5h5',
+  evade: 'M18 12a8 8 0 1 1-7-8M9 15 21 3m-7 0h7v7',
+  interrupt: 'm14 2-4 6m-4 6h5l-1 8 10-13h-4m-13-5 18 16',
+  distance: 'M2 12h20m-16-5-4 5 4 5m12-10 4 5-4 5M12 4v3m0 10v3',
+  retreat: 'm11 5-7 7 7 7m9-14-7 7 7 7',
+  guard: 'm12 2 9 4v5c0 5-4 9-9 11-5-2-9-6-9-11V6ZM8 12h8m-4-4v8',
+  flank: 'M10 15a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-6 4c7 5 17 1 17-8 0-4-4-8-8-8M17 1l-5 2 4 4',
 };
 
 function sign(name: keyof typeof paths) {
@@ -88,6 +98,7 @@ function button(label: string, click: () => void, icon?: keyof typeof paths, com
 
 function skillKey(rule: Rule) {
   const { action } = rule;
+  if (action.type === 'maneuver' && action.param?.type === 'maneuver') return action.param.value;
   if (action.type !== 'use_skill') return action.type;
   if (action.param?.type === 'skill_id') return action.param.value;
 }
@@ -178,6 +189,7 @@ function conditions(
   rule: Rule,
   charId: string,
   apply: (script: CharacterScript) => void,
+  field: boolean,
 ) {
   const tray = el('div', 'qo-tray');
   const list = getRuleConditions(rule);
@@ -188,11 +200,11 @@ function conditions(
     row.dataset.quickCondition = String(index);
     const replace = (value: ConditionBlock) => edit(index, value);
     const who = dropdown('Кого проверяем', SUBJECT_OPTIONS, c.subject, (option) =>
-      replace(chooseCondition(charId, c, option.value, c.predicate, skillKey(rule))),
+      replace(chooseCondition(charId, c, option.value, c.predicate, skillKey(rule), field)),
     );
     who.dataset.quickWho = '';
-    const what = dropdown('Проверка', PREDICATES_FOR_SUBJECT[c.subject], c.predicate, (option) =>
-      replace(chooseCondition(charId, c, c.subject, option.value, skillKey(rule))),
+    const what = dropdown('Проверка', quickPredicates(c.subject, field, c.predicate), c.predicate, (option) =>
+      replace(chooseCondition(charId, c, c.subject, option.value, skillKey(rule), field)),
     );
     what.dataset.quickPredicate = '';
     row.append(el('span', 'qo-join', index ? 'И' : 'Если'), who, what);
@@ -240,6 +252,13 @@ function conditions(
     { id: 'ally', label: 'Здоровье союзника < 70%', condition: health('ally', 70) },
     { id: 'self', label: 'Здоровье героя < 30%', condition: health('self', 30) },
   ];
+  if (field) {
+    presets.unshift(
+      { id: 'danger', label: 'В опасном круге', condition: { subject: 'self', predicate: 'in_danger', param: null } },
+      { id: 'casting', label: 'Враг готовит удар', condition: { subject: 'any_enemy', predicate: 'winding_up', param: null } },
+      { id: 'near', label: 'Враг рядом', condition: { subject: 'self', predicate: 'enemy_near', param: null } },
+    );
+  }
   if (rule.action.type === 'use_skill') {
     presets.unshift({
       id: 'ready',
@@ -410,8 +429,20 @@ export function createQuickEditor() {
   return { quickEditor, rememberOrder, clearHistory: () => histories.clear() };
 }
 
-function availableActions(charId: string, version: CharacterScript['version']) {
+function emblem(id: string | undefined, icon: string) {
+  const mark = el('i', 'qo-emblem');
+  if (id && isFieldOrder(id)) {
+    mark.dataset.maneuver = id;
+    mark.append(sign(id));
+  } else mark.textContent = icon;
+  return mark;
+}
+
+function availableActions(charId: string, version: CharacterScript['version'], orders: FieldOrder[]) {
   return [
+    ...orders.map(id => ({
+      id, name: FIELD_ORDERS[id].name, description: FIELD_ORDERS[id].hint, icon: '', cooldown: 0,
+    })),
     ...getCharacterSkillDefs(charId),
     {
       id: 'attack',
@@ -444,6 +475,17 @@ function availableActions(charId: string, version: CharacterScript['version']) {
 function board(params: EditorParams, history: OrderHistory) {
   const root = el('section', 'orders-board');
   const { charId } = params;
+  const field = worldMap.getState('s13') !== 'locked' && (!params.party || levelManager.currentLevel >= 15);
+  const allies = (params.party?.map(hero => hero.charId) ?? roster.getUnlocked().map(hero => hero.id))
+    .filter(id => id !== charId);
+  const guardDefault = allies.includes('healer') ? 'healer' : allies[0];
+  const orders: FieldOrder[] = [];
+  if (field) {
+    orders.push('evade', 'interrupt');
+    if (charId === 'paladin' && guardDefault) orders.push('guard');
+    orders.push(charId === 'kaios' || charId === 'paladin' ? 'flank' : 'distance', 'retreat');
+  }
+  let maneuvers = field;
   root.dataset.quickHero = charId;
   let expanded: string | undefined;
   let dragging: { rule?: string; skill?: string } | undefined;
@@ -527,7 +569,7 @@ function board(params: EditorParams, history: OrderHistory) {
   }
 
   function insert(script: CharacterScript, key: string, index?: number) {
-    const next = addQuickRule(script, key, index);
+    const next = addQuickRule(script, key, index, guardDefault);
     focusRule = next.rules.find((rule) => skillKey(rule) === key)?.id;
     if (key === 'ally_heal' || key === 'wait' || key === 'switch_target') expanded = focusRule;
     apply(next, 'Приказ добавлен');
@@ -535,7 +577,7 @@ function board(params: EditorParams, history: OrderHistory) {
 
   function renderPalette(script: CharacterScript, actions: ReturnType<typeof availableActions>) {
     const heading = el('div', 'qo-heading');
-    const batchActions = actions.filter((item) => item.id !== 'wait' && item.id !== 'switch_target');
+    const batchActions = actions.filter((item) => !isFieldOrder(item.id) && item.id !== 'wait' && item.id !== 'switch_target');
     const all = button(
       'Добавить все',
       () => {
@@ -543,13 +585,29 @@ function board(params: EditorParams, history: OrderHistory) {
         apply(batch, 'Приказы добавлены');
       },
       'magic',
+      field,
     );
     all.dataset.quickAll = 'true';
     all.title = 'Добавить недостающие приёмы и обычную атаку';
-    heading.append(el('span', 'qo-label', 'Действия'), all);
+    if (field) {
+      const modes = el('div', 'qo-modes');
+      for (const [id, label] of [['field', 'Манёвры IV'], ['skills', 'Приёмы']]) {
+        const mode = button(label, () => {
+          maneuvers = id === 'field';
+          renderPalette(script, actions);
+          palette.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
+        });
+        mode.dataset.quickPalette = id;
+        mode.setAttribute('aria-pressed', String(maneuvers === (id === 'field')));
+        modes.append(mode);
+      }
+      heading.append(modes);
+      if (!maneuvers) heading.append(all);
+    } else heading.append(el('span', 'qo-label', 'Действия'), all);
     const list = el('div', 'qo-skills');
     let missing = 0;
     for (const action of actions) {
+      if (maneuvers !== isFieldOrder(action.id)) continue;
       const match = script.rules.find((r) => skillKey(r) === action.id);
       if (!match && batchActions.includes(action)) missing++;
       const item = button(
@@ -579,7 +637,7 @@ function board(params: EditorParams, history: OrderHistory) {
         el('b', '', action.name),
         el('small', '', match ? (match.enabled ? 'В приказах' : 'Отключено') : detail),
       );
-      item.append(el('i', 'qo-emblem', action.icon), info, sign(match ? 'check' : 'add'));
+      item.append(emblem(action.id, action.icon), info, sign(match ? 'check' : 'add'));
       if (!match) moveStart(item, { skill: action.id });
       list.append(item);
     }
@@ -595,12 +653,15 @@ function board(params: EditorParams, history: OrderHistory) {
   ) {
     const row = el('div', 'qo-row');
     const key = skillKey(rule);
+    const param = rule.action.param;
+    const maneuver = param?.type === 'maneuver' ? param : null;
+    if (maneuver) row.dataset.maneuver = maneuver.value;
     row.dataset.quickRule = rule.id;
     row.dataset.quickSkill = key ?? rule.action.type;
     row.dataset.enabled = String(rule.enabled);
     const action = actions.find((a) => a.id === key);
     const name =
-      key === 'switch_target'
+      key === 'switch_target' || maneuver
         ? getActionLabel(rule.action, charId)
         : (action?.name ?? getActionLabel(rule.action, charId));
     const grip = el('span', 'qo-grip', String(index + 1).padStart(2, '0'));
@@ -619,20 +680,33 @@ function board(params: EditorParams, history: OrderHistory) {
     const then = el('label', 'qo-then');
     const label = el('span', 'qo-info');
     label.append(el('b', '', name));
+    if (maneuver && !field) label.append(el('small', '', 'Только в главе IV'));
+    else if (maneuver?.value === 'guard' && !allies.includes(maneuver.allyCharId ?? ''))
+      label.append(el('small', '', 'Вне отряда'));
+    else if (maneuver?.value === 'guard')
+      label.append(el('small', '', 'Держаться рядом с союзником'));
     if (rule.label && rule.label !== name && rule.label.replace(' -> ', ' → ') !== text('ruleTemplate.rule.firstOrderAttack'))
       label.append(el('small', '', rule.label));
+    const choices = actions.flatMap(({ id, name }) => id === 'guard'
+      ? allies.map(ally => ({ value: 'guard:' + ally, label: fieldOrderLabel('guard', ally) }))
+      : [{ value: id, label: name }]);
+    const selected = maneuver?.value === 'guard' ? 'guard:' + maneuver.allyCharId : key ?? name;
+    if (maneuver && !choices.some(option => option.value === selected))
+      choices.push({ value: selected, label: name });
     const selectAction = dropdown(
       'Изменить действие',
-      actions.map(({ id, name }) => ({ value: id, label: name })),
-      key ?? name,
+      choices,
+      selected,
       (option) => {
         focusRule = rule.id;
         if (option.value === 'wait' || option.value === 'switch_target') expanded = rule.id;
-        apply(setQuickAction(script, rule.id, option.value));
+        if (option.value.startsWith('guard:'))
+          apply(setQuickAction(script, rule.id, 'guard', undefined, option.value.slice(6)));
+        else apply(setQuickAction(script, rule.id, option.value));
       },
     );
     selectAction.dataset.quickAction = '';
-    then.append(el('i', 'qo-emblem', action?.icon ?? '⚙'), label, sign('down'), selectAction);
+    then.append(emblem(key, action?.icon ?? '⚙'), label, sign('down'), selectAction);
     const tools = el('div', 'qo-tools');
     function edit(command: Parameters<typeof editQuickRule>[2]) {
       const next = editQuickRule(script, rule.id, command);
@@ -667,7 +741,7 @@ function board(params: EditorParams, history: OrderHistory) {
         const added = getRuleConditions(next.rules[index]).length > getRuleConditions(rule).length;
         apply(next);
         if (added) rows.querySelector('.qo-tactics')?.scrollIntoView({ block: 'nearest' });
-      });
+      }, field || !!maneuver);
       if (rule.action.type === 'switch_target' && script.version === 1) {
         const choices = getSwitchTargetParamOptions(params.enemyNames).map((item) => ({
           ...item,
@@ -723,7 +797,7 @@ function board(params: EditorParams, history: OrderHistory) {
     const oldTop = priorPalette?.scrollTop ?? 0;
     const oldPaletteLeft = priorPalette?.scrollLeft ?? 0;
     toolbar(saved);
-    const actions = availableActions(charId, script.version);
+    const actions = availableActions(charId, script.version, orders);
     renderPalette(script, actions);
     const newPalette = palette.querySelector('.qo-skills')!;
     newPalette.scrollTop = oldTop;
@@ -732,7 +806,9 @@ function board(params: EditorParams, history: OrderHistory) {
     const line = el('div', 'qo-heading');
     const help =
       script.version === 3
-        ? 'Приём важнее атаки. При равенстве сработает верхний приказ.'
+        ? field
+          ? 'Уход из круга и прерывание важнее приёмов. Из двух срочных приказов сработает верхний.'
+          : 'Приём важнее атаки. При равенстве сработает верхний приказ.'
         : 'Сработает первый подходящий приказ сверху вниз.';
     line.title = help;
     line.append(
