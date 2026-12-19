@@ -149,15 +149,14 @@ test('3D · workshop, sandbox and preparation shortcuts', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('3D · second chapter, biomes and endless arena', async ({ page }) => {
-  test.setTimeout(160000);
+async function chapterTwoProfile(page: Page, party?: string[]) {
   await page.addInitScript(
-    ({ keys, save }) => {
+    ({ keys, save, party }) => {
       localStorage.setItem(
         'writ3d:' + keys.roster,
         JSON.stringify({
           ...save,
-          states: save.states.map((hero) => ({ ...hero, unlocked: true })),
+          states: save.states.map((hero) => ({ ...hero, unlocked: !party || party.includes(hero.id) })),
           firstOrderConfirmed: true,
           skillAutomationLessonSeen: true,
           targetPriorityLessonSeen: true,
@@ -183,8 +182,54 @@ test('3D · second chapter, biomes and endless arena', async ({ page }) => {
         }),
       );
     },
-    { keys: e2eStorageKeys, save: unlockedProfileSave },
+    { keys: e2eStorageKeys, save: unlockedProfileSave, party },
   );
+}
+
+test('3D · Вулканический пролом с четырьмя героями в подготовке и бою', async ({ page }) => {
+  test.setTimeout(80000);
+  await page.setViewportSize({ width: 1470, height: 843 });
+  await chapterTwoProfile(page, ['archer', 'healer', 'paladin', 'zara']);
+  const errors = await open(page);
+  await page.locator('[data-title-action=continue]').click();
+  await page.locator('[data-world-map-node=s7]').click();
+  await page.locator('[data-world-map-start]').click();
+  await expect(page.locator('[data-prep-char][data-selected=true]')).toHaveCount(4);
+  await expect(page.locator('.writ-plan')).toContainText('Вулканический пролом');
+  await expect(page.locator('canvas.writ-view')).toHaveCSS('opacity', '1');
+  // Sample the empty foreground below the enemies in arena coordinates.
+  const clip = await page.locator('#game-container canvas').evaluate((plane: HTMLCanvasElement) => {
+    const rect = plane.getBoundingClientRect();
+    const scale = rect.width / plane.width;
+    return { x: rect.x + 270 * scale, y: rect.y + 440 * scale, width: 390 * scale, height: 70 * scale };
+  });
+  const floor = await page.screenshot({ clip, scale: 'css' });
+  const orangeFraction = await page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+    let orange = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 170 && pixels[i + 1] < 140 && pixels[i + 2] < 72) orange++;
+    }
+    return orange / (image.width * image.height);
+  }, floor.toString('base64'));
+  // Allow isolated sparks, but no bright strokes across the floor.
+  expect(orangeFraction).toBeLessThan(0.005);
+  await capture(page, 'volcano-prep');
+  await page.locator('[data-start-battle]').click();
+  await dismissDialogs(page);
+  await expect(page.locator('#bottom-bar.battle-mode')).toBeVisible();
+  await capture(page, 'volcano-battle');
+  expect(errors).toEqual([]);
+});
+
+test('3D · second chapter, biomes and endless arena', async ({ page }) => {
+  test.setTimeout(160000);
+  await chapterTwoProfile(page);
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
   await expect(page.locator('[data-world-map-chapter="2"]')).toBeVisible();

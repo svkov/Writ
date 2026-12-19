@@ -13,6 +13,58 @@ const palettes: Record<BiomeId, string[]> = {
   volcano: ['#422935', '#55323c', '#4c3441', '#932e26', '#ff8a30', '#2a1c30', '#934429', '#c65747'],
 };
 
+function lavaPools(floor: T.Group, rand: () => number) {
+  // Keep molten rock at the foot of the cliffs, outside the formation and target markers.
+  const pools = [
+    [-33, 387, 70, 127],
+    [-52, 813, 85, 185],
+    [795, 495, 82, 166],
+    [778, 1026, 60, 127],
+    [405, 1260, 174, 108],
+  ];
+  return pools.map(([x, z, width, depth]) => {
+    const basin = group(floor, x, 0, z);
+    const crust = '#301e2b';
+    const bed = taper(basin, crust, 0, -2, 0, width * 1.18, width, 5, 9);
+    bed.scale.z *= depth / width;
+    for (let i = 0; i < 3; i++) {
+      const radius = width * [0.94, 0.75, 0.52][i];
+      const lava = taper(basin, ['!#902b22', '!#d4411d', '!#ff7626'][i], 0, i * 0.6, 0, radius, radius, 2, 8);
+      lava.scale.z *= depth / width;
+    }
+    for (let i = 0; i < 19; i++) {
+      const angle = (i * Math.PI * 2) / 19;
+      const r = 0.64 + rand() * 0.38;
+      const size = 10 + rand() * 20;
+      const stone = rock(
+        basin,
+        i % 3 ? crust : '#583039',
+        Math.cos(angle) * width * r,
+        0,
+        Math.sin(angle) * depth * r,
+        size,
+        size * (0.25 + rand() * 0.6),
+        size * 1.18,
+      );
+      stone.rotation.y = angle;
+    }
+    for (let i = 0; i < 9; i++) {
+      const size = 4 + rand() * 14;
+      rock(
+        basin,
+        i % 3 ? '#51222a' : '!#ffb442',
+        (rand() - 0.5) * width,
+        2,
+        (rand() - 0.5) * depth,
+        size,
+        1 + rand() * 4,
+        size * 0.7,
+      );
+    }
+    return glow(basin, '#ff5313', 0, 18, 19, 208, 0.46);
+  });
+}
+
 export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
   const rand = randomSequence(seed);
   const [base, a, b, leaf, shimmer, bark, tip, sky] = palettes[biome];
@@ -110,10 +162,9 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
       if (i % 6 === 0) rock(floor, '!' + shimmer, x + 2, length, z, 3, 4, 3);
     } else {
       rock(floor, a, x, 0, z, rand() * 10, rand() * 6, rand() * 8);
-      if (biome === 'volcano')
-        rod(floor, '!#fd5b26', [x, -1, z], [x + rand() * 111, -1, z + rand() * 155], 2);
     }
   }
+  const embers = biome === 'volcano' ? lavaPools(floor, rand) : [];
   for (const x of [54, 693]) {
     const post = group(floor, x, 0, 290);
     rod(post, '#483145', [0, 0, 0], [0, 145, 0], 4);
@@ -132,6 +183,9 @@ export function landscape(scene: T.Scene, biome: BiomeId, seed: number) {
     land,
     animate(t: number) {
       flames.forEach((f, i) => f(t + i));
+      embers.forEach((light, i) => {
+        light.material.opacity = 0.46 + 0.07 * Math.sin(t * 1.6 + i * 2);
+      });
       mote.position.set(346 + Math.sin(t) * 26, -42 + Math.sin(t * 1.6) * 11, 860);
     },
   };
