@@ -2,6 +2,8 @@ import type { Group } from 'three';
 import { Actor } from './actors';
 import { bake, box, group, rock, rod, taper } from './geometry';
 import { shadow } from './scenery';
+import { groundHeight } from './kingdomHeight';
+import { drape } from './kingdomDecal';
 
 type Role = 'player' | 'king' | 'villager' | 'engineer' | 'soldier' | 'lady' | 'merchant' | 'commander';
 type Animate = (time: number, stride: number) => void;
@@ -55,8 +57,7 @@ function face(head: Group, role: Role) {
     taper(head, ink, 0, 7.5, 0, 17.4, 14.8, 6, 10);
     taper(head, steel, 0, 12, 0, 17, 10, 11, 10);
     taper(head, gold, 0, 6.5, 0, 18, 17, 2.3, 10);
-    for (const s of sides)
-      box(head, steel, s * 14, -1, 4, 5, 16, 11).rotation.z = -s * 0.15;
+    for (const s of sides) box(head, steel, s * 14, -1, 4, 5, 16, 11).rotation.z = -s * 0.15;
     rock(head, gold, 0, 7, 17, 3.8, 5, 1.7, true);
     if (role === 'commander') {
       rock(head, red, 0, 21, -6, 4, 8, 19).rotation.x = -0.26;
@@ -114,7 +115,7 @@ function face(head: Group, role: Role) {
     taper(head, accent, 0, 14, 0, 17, 16, 4);
     for (let i = 0; i < 4; i++) {
       const flower = group(head, 11, 12, 11);
-      flower.rotation.z = i * Math.PI / 2;
+      flower.rotation.z = (i * Math.PI) / 2;
       rock(flower, '#ff8098', 3, 0, 0, 3, 2.3, 2.7);
     }
     rock(head, gold, 11, 12, 14, 2, 2, 2);
@@ -249,7 +250,8 @@ function limb(root: Group, chest: Group, role: Role, side: number) {
 export function traveler(parent: Group, role: Role): Animate {
   const human = group(parent);
   human.scale.setScalar(role === 'player' ? 0.03 : 0.027);
-  shadow(human, 26).position.y = 0.65;
+  const shade = shadow(human, 26);
+  shade.position.y = 0.65;
   const hips = group(human);
   const body = group(hips);
   const head = group(body, 0, 41, 0);
@@ -259,6 +261,7 @@ export function traveler(parent: Group, role: Role): Animate {
   const limbs = sides.map((side) => limb(hips, body, role, side));
   const phase = 0.53 + Object.keys(clothes).indexOf(role) * 1.33;
   const animate: Animate = (time, stride) => {
+    drape(shade);
     const t = time + phase;
     const breath = Math.sin(t * 2.65);
     const step = Math.cos(t * 12) * stride;
@@ -266,9 +269,14 @@ export function traveler(parent: Group, role: Role): Animate {
     hips.position.y = 35.6 - 3.3 * stride + 2.8 * lift * lift;
     body.position.y = 0.6 * breath;
     body.rotation.set(stride * 0.23, step * 0.19 + breath * 0.045, -0.06 * step);
-    head.rotation.set(-0.2 - stride * 0.11 + 0.05 * breath, 0.19 * Math.sin(t * 1.38) - step * 0.15, 0.03 * breath);
+    head.rotation.set(
+      -0.2 - stride * 0.11 + 0.05 * breath,
+      0.19 * Math.sin(t * 1.38) - step * 0.15,
+      0.03 * breath,
+    );
     eyes.scale.y = Math.min(1, 0.12 + Math.abs((t % 4.7) - 0.09) * 11);
-    if (cloak) cloak.rotation.set(0.33 + 0.37 * stride + 0.08 * Math.sin(4 * t), 0, 0.11 * step + 0.06 * breath);
+    if (cloak)
+      cloak.rotation.set(0.33 + 0.37 * stride + 0.08 * Math.sin(4 * t), 0, 0.11 * step + 0.06 * breath);
     for (const move of limbs) move(step, lift, breath, stride);
   };
   animate(0, 0);
@@ -311,16 +319,28 @@ export function wanderers(parent: Group, id: string, commanded: boolean): Animat
     const z = party.length === 1 ? 0 : i ? -0.64 : 0.53;
     const base = group(parent, side * (party.length === 2 ? 0.75 : 1.21), 0, z);
     base.rotation.y = side * 0.22;
-    if (kind === 'commander') return traveler(base, 'commander');
+    function onSlope(move: Animate): Animate {
+      return (time, stride) => {
+        const c = Math.cos(parent.rotation.y),
+          s = Math.sin(parent.rotation.y);
+        const x = parent.position.x + base.position.x * c + z * s;
+        const depth = parent.position.z + z * c - base.position.x * s;
+        base.position.y = groundHeight(x, depth) - parent.position.y;
+        move(time, stride);
+      };
+    }
+    if (kind === 'commander') return onSlope(traveler(base, 'commander'));
     const actor = new Actor(kind, true);
     const leader = i === (commanded ? 1 : 0);
     base.scale.setScalar(leader && boss ? 0.025 : leader ? 0.021 : 0.0195);
     base.add(actor.root);
-    shadow(base, 35).position.y = 1;
-    return (time, stride) => {
+    const shade = shadow(base, 35);
+    shade.position.y = 1;
+    return onSlope((time, stride) => {
+      drape(shade);
       const t = time + 0.43 * i;
       actor.animate(t, null, 0, false, undefined, t * 13, stride);
-    };
+    });
   });
   return (time, stride) => {
     for (const move of members) move(time, stride);

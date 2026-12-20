@@ -13,6 +13,7 @@ import {
   type Patrol,
 } from '../core/kingdom';
 import { nearby, resumeJourney } from '../core/journey';
+import { discover, landmarks } from '../core/landmarks';
 import { roster } from '../core/roster';
 import { oilReward } from '../core/commerce';
 import { clockLabel } from './daylight';
@@ -20,6 +21,7 @@ import { speak, silence } from './voice';
 import { chronicle, commissions, fieldLines, type StoryPage } from '../content/kingdomStory';
 import { sound } from './sound';
 import { createKingdomView } from './kingdomView';
+import { chartRelief } from './kingdomChart';
 import { guide, icon } from './expeditionGuide';
 import './atlas.css';
 
@@ -254,10 +256,16 @@ export function createAtlas(renderer: WebGLRenderer) {
           true,
         );
       }
-      function book(map: boolean) {
+      function book(map: boolean, site?: string) {
         const x = `<button data-dismiss class="dismiss" aria-label="Закрыть">${icon('close')}</button>`;
         modal(map ? 'survey-book' : 'logbook', (map ? info.overview() : info.journal()) + x);
-        if (map) select(info.destination() ?? 'farm1');
+        if (map) {
+          get('.chart').prepend(chartRelief());
+          select(site ?? info.destination() ?? 'farm1');
+        } else if (get('[data-journal]').classList.contains('unread')) {
+          get('[data-journal]').classList.remove('unread');
+          get('.diary').classList.add('recent');
+        }
       }
       function select(id: string) {
         for (const pin of dialog.querySelectorAll<HTMLElement>('[data-place]'))
@@ -292,7 +300,14 @@ export function createAtlas(renderer: WebGLRenderer) {
           action?.();
         } else if (d.dismiss !== undefined) close();
         else if (d.place) select(d.place);
-        else if (d.track) {
+        else if (d.showSite) book(true, d.showSite);
+        else if (d.revisit) {
+          const site = landmarks.find(({ id }) => id === d.revisit);
+          if (!site) return;
+          close();
+          stop();
+          path = routeTo(pos, site.viewpoint);
+        } else if (d.track) {
           if (info.locked(d.track) && !npc(d.track)) {
             close();
             message(info.locked(d.track));
@@ -477,6 +492,13 @@ export function createAtlas(renderer: WebGLRenderer) {
           message('Погоня закончилась');
         }
         alarm.hidden = !chased;
+        const site = discover(pos, journey.discoveries);
+        if (site) {
+          journey.discoveries.unshift(site.id);
+          save();
+          get('[data-journal]').classList.add('unread');
+          if (!chased) message(site.name + ' · Новая запись в дневнике');
+        }
         if (goal && npc(goal) && distance(pos, places[goal]) < 2.55) {
           const id = goal;
           stop();
@@ -516,7 +538,7 @@ export function createAtlas(renderer: WebGLRenderer) {
             continue;
           }
           const band = bands.get(id);
-          const point = view.project(band?.at ?? places[id], band ? 3.5 : 3.85);
+          const point = view.project(band?.at ?? places[id], band ? 3.5 : 3.24);
           label.hidden =
             !!focus || point.x < 0 || point.x > innerWidth || point.y < 24 || point.y > innerHeight - 12;
           if (label.hidden) continue;

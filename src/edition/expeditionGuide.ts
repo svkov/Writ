@@ -3,6 +3,7 @@ import { oilReward } from '../core/commerce';
 import { text } from '../content/texts';
 import { chronicle, commissions, missions } from '../content/kingdomStory';
 import { places, roads, obstacles, region, regions, type Point } from '../core/kingdom';
+import { landmarks } from '../core/landmarks';
 import { barrier, campaignGoal, glory, jobs, led, type Journey } from '../core/journey';
 import { worldMap } from '../core/worldMap';
 import { roster } from '../core/roster';
@@ -46,10 +47,6 @@ const won = (id: string) => worldMap.getState(id) === 'completed';
 const at = (p: Point) => `left:${p.x / 2}%;top:clamp(14px, ${p.z / 1.6}%, calc(100% - 14px))`;
 const jobsFor = (id: string) => id.replace(/^npc_/, '');
 const terrain = `<svg class="parchment" viewBox="0 0 200 160" aria-hidden="true">
-  <rect width="200" height="160" fill="#795541"/>
-  <path fill="#3c6853" d="M0 70H100Q90 92 103 110T95 160H0Z"/>
-  <path fill="#3c576a" d="M0 0H120L102 81Q90 74 70 80T30 82L0 76Z"/>
-  <path fill="#7492a5" d="M99 0H200V82Q180 73 160 80T103 80Q94 68 101 40T99 0"/>
   <g opacity=".46" fill="#0b2934">${obstacles
     .map(
       (p) =>
@@ -130,9 +127,17 @@ export function guide(journey: Journey) {
         : id.startsWith('npc_')
           ? activity(id)
           : (missions[id] ?? name(id));
+  const discoveries = () =>
+    (journey.discoveries ?? []).map((id) => landmarks.find((site) => site.id === id)!);
   function overview() {
     return `<header><h2>Королевство Арден</h2><span>Выбери место на карте</span></header>
     <div class="survey"><div class="chart">${terrain}
+      ${discoveries()
+        .map(
+          ({ id, name, point }) =>
+            `<button data-place="${id}" data-kind="landmark" aria-label="${name}" title="${name}" style="${at(point)}">${icon('feather')}</button>`,
+        )
+        .join('')}
       ${markers()
         .map(
           (id) =>
@@ -143,6 +148,11 @@ export function guide(journey: Journey) {
     </div><aside class="site-detail"></aside></div>`;
   }
   function detail(id: string) {
+    const site = discoveries().find((entry) => entry.id === id);
+    if (site)
+      return `<small>${regions[region(site.point) - 1]} · Из дневника Яна</small>
+        <h3>${site.name}</h3><p>${site.note}</p>
+        <button class="gold" data-revisit="${id}">${icon('compass')} Идти сюда</button>`;
     const job = jobsFor(id);
     const node = worldMap.getNodeById(job);
     const done = completed(id);
@@ -168,6 +178,7 @@ export function guide(journey: Journey) {
   const merit = (id: string) => '+' + glory(worldMap.getNodeById(id)!) + ' славы';
   function journal() {
     const goal = story();
+    const notes = discoveries();
     return `<header><h2>Дневник гонца</h2><span>Слава ${fame} · Победы ${nodes.filter((n) => won(n.id)).length}</span></header>
     <div class="diary"><section><small>${met() ? 'Глас Железных Сердец' : 'Ян Вель · королевская почта'}</small>
     <h3>${won('s16') ? 'Вейр ушёл на север' : met() ? 'За короля' : 'Письмо от покойника'}</h3>
@@ -184,8 +195,21 @@ export function guide(journey: Journey) {
     <span>${commissions[id].task}<small>${finished(id) ? 'Выполнено' : id === 'side1' && oilDue() ? activity('npc_side1') : active(id) ? missions[id] : name('npc_' + id) + ' · ' + regions[region(places['npc_' + id]) - 1]}</small></span>${finished(id) ? '' : icon('start')}</button>`,
       )
       .join('')}
-    </section><section><small>Письма и записи</small>
-    ${['past', 'lore', ...journey.scenes].map((key) => `<details ${key === 'past' ? 'open' : ''}><summary>${chronicle[key].title}</summary><p>${chronicle[key].body}</p><small>${chronicle[key].speaker}</small></details>`).join('')}
+    </section><section>
+    <small class="notes-heading">${icon('feather')} Путевые заметки · ${notes.length} из ${landmarks.length}</small>
+    ${
+      notes.length
+        ? notes
+            .map(
+              ({ id, name, note, point }, i) => `<details data-note="${id}" ${i ? '' : 'open'}>
+          <summary>${name}</summary><p>${note}</p>
+          <button data-show-site="${id}">${icon('map')} ${regions[region(point) - 1]} · На карте</button></details>`,
+            )
+            .join('')
+        : '<p>По слухам, мельница к северу от мастерской всё ещё работает. Надо заглянуть.</p>'
+    }
+    <small class="letters-heading">Письма и записи</small>
+    ${['past', 'lore', ...journey.scenes].map((key) => `<details ${key === 'past' && !notes.length ? 'open' : ''}><summary>${chronicle[key].title}</summary><p>${chronicle[key].body}</p><small>${chronicle[key].speaker}</small></details>`).join('')}
     ${
       fame
         ? `<details class="deeds"><summary>Подвиги · ${fame} славы</summary>${nodes

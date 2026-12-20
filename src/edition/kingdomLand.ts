@@ -3,7 +3,22 @@ import { distance, obstacles, places, region, type Point } from '../core/kingdom
 import { bake, box, glow, group, rock, rod, taper } from './geometry';
 import { randomSequence } from './scenery';
 import { drawGround, seaLevel } from './kingdomGround';
-import { fortress, homestead, pavilion, lighthouse, questSite, ferryLanding, mechanicStall } from './kingdomBuildings';
+import { groundHeight } from './kingdomHeight';
+import { landmarks } from '../core/landmarks';
+import { buildLandmark } from './kingdomLandmarks';
+import { kingdomVerge } from './kingdomVerge';
+import { kingdomStream } from './kingdomStream';
+import { kingdomWildlife } from './kingdomWildlife';
+import { kingdomNature } from './kingdomNature';
+import {
+  fortress,
+  homestead,
+  pavilion,
+  lighthouse,
+  questSite,
+  ferryLanding,
+  mechanicStall,
+} from './kingdomBuildings';
 
 type Animate = (time: number, liberated: boolean) => void;
 type Cover = (typeof obstacles)[number];
@@ -75,6 +90,25 @@ function thicket(parent: T.Group, r: number, random: Random, winter: boolean) {
         0.55,
       );
     }
+  }
+}
+
+function peaks(parent: T.Group, r: number, random: Random) {
+  for (const i of [0, -1, 1]) {
+    const h = r * (i ? 1.15 + random() * 0.48 : 2.19);
+    const mountain = group(parent, i * r * 0.49, -0.23, r * (i ? 0.16 : -0.28));
+    mountain.rotation.y = random() * 1.5;
+    mountain.rotation.z = (random() - 0.5) * 0.32;
+    const width = r * (i ? 0.6 : 0.84);
+    taper(mountain, i ? '#47647d' : '#405775', 0, h * 0.5, 0, width, 0, h, 7);
+    const snow = i ? 0.37 : 0.48;
+    taper(mountain, '#d8f6ff', 0, h * (1 - snow / 2), 0, width * (snow + 0.035), 0, h * snow, 7);
+  }
+  for (let i = -2; i < 3; i++) {
+    const x = r * i * 0.34;
+    const z = r * (0.8 - Math.abs(i) * 0.1);
+    if (i % 2) fir(parent, x, z, r * (0.44 + random() * 0.49), true, false);
+    else rock(parent, '#7da1b4', x, 0.11, z, r * 0.27, r * 0.23, r * 0.27);
   }
 }
 
@@ -244,6 +278,8 @@ function feature(p: T.Group, o: Cover, random: Random, animations: Animate[]) {
   }
   if (district === 2 && random() < 0.54) {
     pool(p, r, random, o.x > 145);
+  } else if (district === 3 && r > 2.75) {
+    peaks(p, r, random);
   } else if (district === 4 && r > 2.51 && Math.min(o.x, o.z) < 10) {
     wreck(p, r);
   } else if (district === 2 || (district === 4 && random() < 0.8) || (district === 3 && random() < 0.49)) {
@@ -273,9 +309,12 @@ function occlusion(p: T.Group, o: Cover) {
   );
   const materials = meshes.map((m) => m.material);
   let dim = false;
-  return (focus: Point) => {
+  return (focus: Point, focusY: number, slope: number) => {
     const behind = o.z - focus.z;
-    const blocked = behind > 0 && behind < height + 0.6 && Math.abs(focus.x - o.x) < o.r * 0.93;
+    const blocked =
+      behind > 0 &&
+      Math.abs(focus.x - o.x) < o.r * 0.98 &&
+      behind * slope < p.position.y - focusY + height + 0.6;
     if (dim === blocked) return;
     dim = blocked;
     meshes.forEach((mesh, i) => {
@@ -307,7 +346,7 @@ function floaters(parent: T.Group) {
       const r = winter ? 0.057 : 0.044;
       const w = air ? r : random() * 1.14 + 0.31,
         h = air ? r * 2.02 : 0.085;
-      const y = air ? 0.25 + random() * 4 : seaLevel + 0.06;
+      const y = air ? groundHeight(x, z) + 0.45 + random() * 4 : seaLevel + 0.06;
       const tip = air ? y + h : y,
         far = air ? z : z - h;
       const tint = new T.Color(
@@ -362,17 +401,27 @@ function floaters(parent: T.Group) {
 
 export function kingdomLand(parent: T.Group) {
   drawGround(parent);
+  kingdomNature(parent);
+  kingdomVerge(parent);
   const random = randomSequence(7463191);
   const dock = group(parent, places.npc_side2.x, 0, places.npc_side2.z);
-  const animations: Animate[] = [floaters(parent), ferryLanding(dock, seaLevel)];
+  const animations: Animate[] = [floaters(parent), ferryLanding(dock, seaLevel), kingdomStream(parent)];
+  const wildlife = kingdomWildlife(parent);
   const cover = obstacles.map((o) => {
-    const p = group(parent, o.x, 0, o.z);
-    feature(p, o, random, animations);
+    const p = group(parent, o.x, groundHeight(o.x, o.z), o.z);
+    const site = landmarks.find(({ point }) => point === o);
+    if (site) {
+      const tick = buildLandmark(p, site.id, o.r);
+      if (tick) animations.push(tick);
+    } else feature(p, o, random, animations);
     bake(p);
     return occlusion(p, o);
   });
-  return (time: number, focus?: Point, liberated = false) => {
+  return (time: number, focus: Point, liberated: boolean, tilt: number) => {
+    wildlife(time, focus);
     animations.forEach((tick) => tick(time, liberated));
-    if (focus) cover.forEach((reveal) => reveal(focus));
+    const focusY = groundHeight(focus.x, focus.z);
+    const slope = Math.tan(tilt);
+    cover.forEach((reveal) => reveal(focus, focusY, slope));
   };
 }

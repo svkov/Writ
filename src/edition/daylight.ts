@@ -58,6 +58,18 @@ interface Scenery {
 
 export function daylight(scene: T.Scene, scenery: Scenery = {}) {
   const { sky, key, rim } = lights(scene);
+  if (scenery.terrain) {
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 174 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.normalBias = 0.045;
+    key.shadow.radius = 1.65;
+    scene.add(key.target);
+    scenery.terrain.traverse((node) => {
+      if (node instanceof T.Mesh && node.material instanceof T.MeshStandardMaterial) node.castShadow = true;
+    });
+  }
   const ridges = scenery.range && backdropMaterial(scenery.range);
   const stars = scenery.stars && backdropMaterial(scenery.stars);
   if (stars) {
@@ -78,7 +90,7 @@ export function daylight(scene: T.Scene, scenery: Scenery = {}) {
   let background: T.Color | null = null;
   let lastSky = -1;
 
-  return (canvas: HTMLCanvasElement, indoors = false) => {
+  return (canvas: HTMLCanvasElement, indoors = false, focus?: T.Vector3) => {
     const seconds = indoors ? 300 : clock.seconds(performance.now());
     const { day, night, east, height } = sunPosition(seconds);
     const elevation = Math.abs(height);
@@ -93,6 +105,12 @@ export function daylight(scene: T.Scene, scenery: Scenery = {}) {
     key.color.copy(shade(0xffe6b9, dawn ? 0xffbb78 : 0xff9a5d, 0x99beff));
     key.intensity = 2.26 - 0.89 * night;
     key.position.set(-3.8 - east * 7, 3.6 + 4.7 * elevation, 4.5);
+    if (focus && key.castShadow) {
+      // Move the shadow frustum in steps to keep it still while walking.
+      key.target.position.set(Math.round(focus.x / 8) * 8, 4, Math.round(focus.z / 8) * 8);
+      key.position.setLength(85).add(key.target.position);
+      key.shadow.intensity = 0.94 - night * 0.49;
+    }
     rim.color.copy(shade(0x95d3ff, 0xb9a6ff, 0x73caff));
     rim.intensity = 2.65 + 0.28 * day - 0.5 * night;
     rim.position.set(3.2 + east * 3, 3, -4);
