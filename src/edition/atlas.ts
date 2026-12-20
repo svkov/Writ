@@ -136,7 +136,9 @@ function landmark(parent: T.Group, node: WorldNode) {
         const face = group(p, 0, 42, scale === 1 ? 1 : 7);
         face.scale.setScalar(scale);
         box(face, c, 0, 7, 0, 42, 28, 8);
-        taper(face, c, 0, -17, 0, 0, 21, 21, 4).scale.z = 4;
+        const tip = taper(face, c, 0, -17, 0, 21, 0, 21, 4);
+        tip.scale.z = 4;
+        tip.rotation.x = Math.PI;
       }
       rock(p, metal, 0, 42, 16, 9, 17, 5, true);
     }

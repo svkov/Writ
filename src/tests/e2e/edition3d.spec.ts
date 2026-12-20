@@ -8,7 +8,9 @@ async function open(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (msg) => {
-    if (msg.type() === 'error') console.log(msg.text());
+    if (msg.type() !== 'error') return;
+    if (msg.text().includes('THREE.BufferGeometry')) errors.push(msg.text());
+    else console.log(msg.text());
   });
   await page.addInitScript((keys) => {
     localStorage.setItem(keys.analyticsNoTrack, '1');
