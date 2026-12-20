@@ -3,7 +3,9 @@ import { regionNumber, wonNorth, type North } from './north';
 import { northernRoute, objective, roadsFor, type Site } from './northSites';
 
 // Named destinations follow the local road. Ground clicks always take the shortest path.
-export function travelRoute(n: North, to: Point): Point[] {
+export function travelRoute(n: North, to: Point & Partial<Pick<Site, 'kind'>>): Point[] {
+  // Approach the crank on the left. The arm and the pile of stones occupy the road.
+  if (to.kind === 'engine') return northernRoute(n, { x: to.x - 3.1, z: to.z + 2.55 });
   const direct = northernRoute(n, to);
   const from = n.position;
   if (

@@ -1,6 +1,7 @@
 import type { WebGLRenderer } from 'three';
 import { voyage } from './northVoyage';
 import { vision } from './northVision';
+import { kromCinema } from './kromCinema';
 import { sound } from './sound';
 import { silence } from './voice';
 import './arrival.css';
@@ -9,6 +10,7 @@ const stories = {
   sail: {
     title: 'Стылое море',
     duration: 12.4,
+    stills: [0.85, 8.3],
     captions: [
       [0, 'Ян Вель', '«Догоняй»… Что ж, Верден Вейр. Ответ я доставлю лично.'],
       [5.9, 'Ян Вель', 'Вон там, за мысом! Вейр высаживает солдат. От берега дорога одна — к стенам Крома.'],
@@ -18,9 +20,50 @@ const stories = {
       [5.9, 'learn', 2],
     ],
   },
+  siege: {
+    title: 'На подступах к Крому',
+    duration: 9.6,
+    stills: [1.71, 4.93, 8.12],
+    captions: [
+      [0, 'Ян Вель', 'Первый отряд, к катапультам! Разбейте оба караула за стеной.'],
+      [3.4, 'Ян Вель', 'Как возьмёте ворота, зажгите огонь на башне. Я буду ждать сигнала.'],
+      [7, 'Ян Вель', 'Остальные, за мной. Идём к тайному ходу!'],
+    ],
+    cues: [
+      [0, 'gust', -4],
+      [2.91, 'blade', -6],
+      [5.82, 'shield', -3],
+      [6.8, 'step', -4],
+      [7.2, 'step', -2],
+      [7.72, 'step', 1],
+      [8.14, 'step', -2],
+      [8.65, 'step', -4],
+    ],
+  },
+  passage: {
+    title: 'Сигнал с башни',
+    duration: 7.8,
+    stills: [2.07, 6.62],
+    captions: [
+      [0, 'Штурмовой отряд', 'Ворота наши! Давай факел!'],
+      [3.45, 'Ян Вель', 'Вижу сигнал. Идём! Тише… Под плитами что-то стучит.'],
+    ],
+    cues: [
+      [0.56, 'draw', 2],
+      [0.92, 'impact', -6],
+      [1.08, 'embers', -1],
+      [3.52, 'step', -9],
+      [4.12, 'step', -11],
+      [4.61, 'step', -8],
+      [5.41, 'magic', -10],
+      [6.26, 'impact', -12],
+      [6.59, 'impact', -10],
+    ],
+  },
   vision: {
     title: 'Усыпальница Орена',
     duration: 19.4,
+    stills: [3.58, 8.6, 13.5, 16.9],
     captions: [
       [0, 'Ян Вель', 'Кто здесь? Я слышу, как бьётся сердце. Но гробница запечатана.'],
       [
@@ -38,10 +81,36 @@ const stories = {
       [16.4, 'shield', 4],
     ],
   },
+  victory: {
+    title: 'Над стенами Крома',
+    duration: 9.7,
+    stills: [3.56, 8.53],
+    captions: [
+      [0, 'Ян Вель', 'Вейр повержен. Поднимайте знамя Радана!'],
+      [4.1, 'Ян Вель', 'Отряд, ко мне! Как же я рад снова видеть вас всех.'],
+    ],
+    cues: [
+      [0, 'gust', 1],
+      [0.68, 'clang', -7],
+      [2.5, 'chime', 0],
+      [4.53, 'step', -2],
+      [4.92, 'step', -5],
+      [5.5, 'step', 0],
+      [6.1, 'step', -3],
+      [7.38, 'learn', 3],
+      [8.46, 'chime', 5],
+    ],
+  },
 } as const;
 
-export async function playNorthCinema(renderer: WebGLRenderer, scene: 'sail' | 'vision', party: string[]) {
-  const film = scene === 'sail' ? voyage(party) : vision();
+export async function playNorthCinema(
+  renderer: WebGLRenderer,
+  scene: keyof typeof stories,
+  party: string[],
+  rear: string[] = [],
+) {
+  const film =
+    scene === 'sail' ? voyage(party) : scene === 'vision' ? vision() : kromCinema(scene, party, rear);
   const story = stories[scene];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dialog = document.createElement('dialog');
@@ -106,8 +175,7 @@ export async function playNorthCinema(renderer: WebGLRenderer, scene: 'sail' | '
           }
           bar.style.transform = 'scaleX(' + time / story.duration + ')';
           if (!reduced || changed || resized) {
-            const still = scene === 'sail' ? [0.85, 8.3] : [3.58, 8.6, 13.5, 16.9];
-            film.draw(renderer, reduced ? still[index - 1] : time);
+            film.draw(renderer, reduced ? story.stills[index - 1] : time);
             resized = false;
           }
           frame = requestAnimationFrame(draw);

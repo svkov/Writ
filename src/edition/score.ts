@@ -1,8 +1,8 @@
-export type Theme = 'camp' | 'battle';
+export type Theme = 'camp' | 'siege' | 'battle';
 export type Instrument = 'harp' | 'strings' | 'flute' | 'cellos' | 'drum' | 'snare' | 'shaker';
 type Note = { instrument: Instrument; midi: number; level: number; pan: number; delay: number };
 
-// Modal D minor. Both arrangements share the four-note call, D–A–C–D.
+// Modal D minor. All arrangements share the four-note call, D–A–C–D.
 const harmonies = [
   [38, 45, 50, 53, 57, 64],
   [34, 41, 46, 50, 53, 57],
@@ -25,7 +25,7 @@ const melody = [
 ];
 
 export function beatLength(theme: Theme) {
-  return 60 / (theme === 'camp' ? 66 : 128);
+  return 60 / (theme === 'camp' ? 66 : theme === 'siege' ? 94 : 128);
 }
 
 export function scoreStep(theme: Theme, step: number): Note[] {
@@ -38,13 +38,26 @@ export function scoreStep(theme: Theme, step: number): Note[] {
   function add(instrument: Instrument, midi: number, level: number, pan = 0, delay = 0) {
     notes.push({ instrument, midi, level, pan, delay });
   }
-  if (pulse === 0 || (!battle && pulse === 4)) {
+  if (pulse === 0 || (theme === 'camp' && pulse === 4)) {
     add('strings', chord[0] + 12, 0.21, -0.22);
     add('strings', chord[3], 0.12, 0.38, 0.048);
     add('strings', chord[4], 0.085, -0.44, 0.064);
   }
   const lead = melody[bar % 8][pulse];
-  if (!battle) {
+  if (theme === 'siege') {
+    // A low call and answer leaves the upper register clear for the sling and impact.
+    const response = bar % 2 === 1;
+    if (pulse === 0 || pulse === 4 || pulse === (response ? 7 : 3)) {
+      add('drum', pulse === 0 ? 54 : 58, pulse === 0 ? 0.48 : 0.29, response ? 0.23 : -0.23);
+      add('cellos', chord[pulse === 0 ? 0 : 1], 0.32, -0.16);
+    }
+    if (pulse === 6 || (variation && pulse === 2)) {
+      add('snare', 56, 0.15, 0.24);
+      if (bar % 4 === 3) add('snare', 55, 0.11, -0.16, beatLength(theme) / 4);
+    }
+    if (lead && bar % 4 < 2) add('flute', lead - 12, 0.12, response ? 0.31 : -0.29);
+    if (variation && pulse % 2 === 1) add('harp', chord[1 + Math.floor(pulse / 2)] + 12, 0.14, 0.12);
+  } else if (!battle) {
     const picking = variation ? [0, 1, 4, 2, 3, 5, 2, 4] : [0, 1, 2, 4, 3, 1, 2, 4];
     if (pulse !== 7 || variation)
       add(

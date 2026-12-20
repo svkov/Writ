@@ -110,10 +110,10 @@ async function go(page: Page, id: string) {
   await expect(button).toBeVisible({ timeout });
   await button.click();
 }
-async function win(page: Page, photo?: string) {
+async function win(page: Page, photo?: string, playOut = false) {
   await page.locator('[data-start-battle]').click({ timeout });
   if (photo) await shot(page, photo);
-  await page.locator('#battle-skip-btn').click({ timeout });
+  if (!playOut) await page.locator('#battle-skip-btn').click({ timeout });
   const next = page.locator('#result-btn');
   await expect(next).toBeVisible({ timeout });
   for (let n = 0; n < 6 && (await next.isVisible()); n++) await next.click();
@@ -133,19 +133,50 @@ test('Погоня из старого сохранения, корабль и �
   await expect(page.locator('[data-world-map-start][data-goal=chase2]')).toBeVisible({ timeout });
   expect(errors).toEqual([]);
 });
+async function watch(page: Page, scene: string) {
+  const film = page.locator(`[data-cinema=${scene}]`);
+  await expect(film).toBeVisible({ timeout });
+  if (process.env.WRIT_SHOTS) await page.waitForTimeout(1400);
+  await shot(page, 'cut-' + scene);
+  if (process.env.WRIT_SHOTS && scene === 'victory') {
+    await expect(film.locator('p')).toContainText('Отряд, ко мне', { timeout });
+    await page.waitForTimeout(2850);
+    if (await film.isVisible()) await shot(page, 'cut-reunion');
+  }
+  if (await film.isVisible()) await page.keyboard.press('Space');
+  await expect(film).toHaveCount(0, { timeout });
+}
 test('Разделение, три катапульты, проход через стену и караул без второй группы', async ({ page }) => {
   const errors = await enter(page, { zone: 'pursuit', wins: chase, position: { x: 100, z: 82 } });
+  test.setTimeout(360000);
   await go(page, 'divide');
-  await expect(page.locator('[data-assign]')).toHaveCount(6);
+  await expect(page.locator('[data-assign]')).toHaveCount(6, { timeout });
   await shot(page, 'split');
   const group = await page
     .locator('[data-assign][aria-pressed=true]')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-assign')));
   await page.locator('[data-split]').click();
+  await watch(page, 'siege');
+  await expect(page.locator('[data-sector]')).toHaveCount(3, { timeout });
+  await shot(page, 'approach');
   await go(page, 'shoot0');
-  await go(page, 'shoot1');
-  await go(page, 'shoot2');
-  await expect(page.locator('[data-world-map-start][data-goal=gate1]')).toBeVisible({ timeout });
+  const scope = page.locator('[data-battery="0"]');
+  await expect(scope).toBeVisible({ timeout });
+  await page.keyboard.press('Escape');
+  await expect(scope).toHaveCount(0, { timeout });
+  await expect(page.locator('[data-order="shoot0"]')).toBeEnabled({ timeout });
+  await go(page, 'shoot0');
+  await scope.locator('input').fill('0');
+  if (process.env.WRIT_SHOTS) await page.waitForTimeout(770);
+  await expect(scope).toHaveAttribute('data-accurate', 'true');
+  await shot(page, 'krom-aim');
+  await page.keyboard.press('Space');
+  await expect(scope).toHaveAttribute('data-stage', 'flying', { timeout });
+  await shot(page, 'krom-flight');
+  await expect(scope.locator('.ks-report')).toContainText('Вымпел', { timeout });
+  await shot(page, 'krom-hit');
+  await expect(scope).toHaveCount(0, { timeout });
+  await expect(page.locator('[data-order="gate1"]')).toBeEnabled({ timeout });
   await shot(page, 'siege');
   await go(page, 'gate1');
   await expect(page.locator('[data-start-battle]')).toBeVisible({ timeout });
@@ -154,8 +185,46 @@ test('Разделение, три катапульты, проход через
       .locator('[data-prep-char]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-prep-char'))),
   ).toEqual(group);
-  await win(page);
-  await expect(page.locator('[data-world-map-start][data-goal=gate2]')).toBeVisible({ timeout });
+  await win(page, 'krom-west', true);
+  await page.locator('[data-order="shoot2"]').click();
+  await page.locator('[data-battery="2"] [data-launch]').click();
+  await expect(page.locator('[data-order="gate2"]')).toBeEnabled({ timeout });
+  await page.locator('[data-order="shoot1"]').click();
+  await page.locator('[data-battery="1"] input').fill('-230');
+  await shot(page, 'krom-center');
+  await page.locator('[data-launch]').click();
+  await expect(page.locator('.ks-report')).toContainText('Ворота разбиты', { timeout });
+  await expect(page.locator('[data-battery]')).toHaveCount(0, { timeout });
+  await expect(page.locator('[data-sector="1"]')).toBeDisabled({ timeout });
+  await go(page, 'gate2');
+  await win(page, 'krom-east', true);
+  await go(page, 'gate3');
+  await win(page, 'krom-guard', true);
+  await watch(page, 'passage');
+  await expect(page.locator('[data-world-map-start][data-goal=vision]')).toBeVisible({ timeout });
+  expect(errors).toEqual([]);
+});
+test('Прицел на узком экране, уменьшенное движение и сохранение пролома', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const errors = await enter(page, {
+    zone: 'pursuit',
+    wins: chase,
+    ...split,
+    breaches: [],
+    position: { x: 118, z: 70 },
+  });
+  await shot(page, 'krom-mobile');
+  await page.locator('[data-order="shoot2"]').click();
+  await expect(page.locator('[data-battery="2"]')).toHaveAttribute('data-accurate', 'true');
+  await shot(page, 'krom-mobile-aim');
+  await page.locator('[data-launch]').click();
+  await expect(page.locator('[data-order="gate2"]')).toBeEnabled({ timeout });
+  await page.reload();
+  await page.locator('[data-title-action=continue]').click();
+  await expect(page.locator('[data-order="gate2"]')).toBeEnabled({ timeout });
+  await expect(page.locator('[data-order="shoot0"]')).toBeEnabled({ timeout });
+  await expect(page.locator('[data-cinema]')).toHaveCount(0, { timeout });
   expect(errors).toEqual([]);
 });
 test('Дух Орена, скелеты и Верден Вейр, захват Крома и вылазка', async ({ page }) => {
@@ -164,14 +233,15 @@ test('Дух Орена, скелеты и Верден Вейр, захват �
   await go(page, 'vision');
   await expect(page.locator('[data-cinema=vision]')).toBeVisible({ timeout });
   await shot(page, 'vision');
-  await page.locator('[data-cinema=vision] button').click();
+  await page.keyboard.press('Enter');
   await go(page, 'crypt');
   await expect(page.locator('[data-start-battle]')).toBeVisible({ timeout });
   await expect(page.locator('[data-prep-char=archer]')).toHaveCount(0);
   await expect(page.locator('[data-prep-char=healer]')).toHaveCount(1);
-  await win(page);
+  await win(page, 'krom-bones', true);
   await go(page, 'veir');
-  await win(page);
+  await win(page, 'krom-veir', true);
+  await watch(page, 'victory');
   await expect(page.locator('[data-north=castle]')).toBeVisible({ timeout });
   await expect(page.locator('.north-panel')).toContainText('Ключи от Крома', { timeout });
   await page.locator('[data-answer=ok]').click();
@@ -182,7 +252,7 @@ test('Дух Орена, скелеты и Верден Вейр, захват �
   await expect(page.locator('[data-north=engineer]')).toBeVisible({ timeout });
   await shot(page, 'engineer');
   await go(page, 'engineer');
-  await win(page);
+  await win(page, 'krom-engineer', true);
   await expect(page.locator('[data-world-map-start][data-goal=mage]')).toBeVisible({ timeout });
   await page.locator('[data-hub=economy]').click();
   await page.locator('[data-answer=ship]').click();

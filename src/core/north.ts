@@ -1,3 +1,4 @@
+import { exposed, siegeScene, type SiegeScene } from './krom';
 import { slots, type Material, type Blueprint, type Stock, parts } from './forging';
 import type { Point } from './kingdom';
 
@@ -81,6 +82,7 @@ export type North = {
   group: string[];
   rear: string[];
   breaches: number[];
+  pendingScene?: SiegeScene;
   supplies: number;
   stock: Stock;
   upgrades: number;
@@ -171,6 +173,10 @@ export function resumeNorth(value?: Partial<North>): North {
     const qty = value.stock?.[k];
     if (typeof qty === 'number' && Number.isSafeInteger(qty) && qty > 0) state.stock[k] = qty;
   }
+  if (value.pendingScene) {
+    state.pendingScene = value.pendingScene;
+    if (!siegeScene(state)) delete state.pendingScene;
+  }
   return state;
 }
 export function flag(n: North, id: string) {
@@ -191,6 +197,7 @@ export function divide(n: North, all: string[], front: string[]) {
   const group = [...new Set(all.filter((id) => front.includes(id)))];
   const rear = all.filter((id) => !group.includes(id));
   if (!group.length || !rear.length || !wonNorth(n, 'chase3') || conquered(n)) return false;
+  if (!n.group.length && !n.breaches.length) n.pendingScene = 'siege';
   n.group = group;
   n.rear = rear;
   return true;
@@ -209,13 +216,7 @@ export function allowedFight(n: North, id: string) {
   if (wonNorth(n, id)) return false;
   if (id.startsWith('chase'))
     return n.zone === 'pursuit' && (id === 'chase1' || wonNorth(n, 'chase' + (Number(id[5]) - 1)));
-  if (id.startsWith('gate'))
-    return (
-      n.zone === 'pursuit' &&
-      n.group.length > 0 &&
-      n.breaches.length === 3 &&
-      (id === 'gate3' ? wonNorth(n, 'gate2') && wonNorth(n, 'gate1') : true)
-    );
+  if (id.startsWith('gate')) return n.zone === 'pursuit' && n.group.length > 0 && exposed(n, id);
   if (id === 'crypt') return n.zone === 'crypt' && wonNorth(n, 'gate3') && n.flags.includes('vision');
   if (id === 'veir') return n.zone === 'pursuit' && wonNorth(n, 'crypt');
   if (id === 'dragon') return n.zone === 'dragon' && seals(n) === 4;
@@ -258,13 +259,25 @@ export function victory(n: North, id: string) {
   const first = !wonNorth(n, id);
   if (first) n.wins.push(id);
   if (id === 'gate3') {
+    n.pendingScene = 'passage';
     moveZone(n, 'crypt');
     n.notice = 'Ворота открыты. Ян со вторым отрядом спускается в усыпальницу.';
+  } else if (id === 'gate1' || id === 'gate2') {
+    const side = id === 'gate1' ? 'Западный' : 'Восточный';
+    n.notice =
+      side +
+      ' караул разбит. ' +
+      (exposed(n, 'gate3')
+        ? 'Захвати надвратную башню.'
+        : n.breaches.length < 3
+          ? 'Продолжай обстрел.'
+          : 'Остался второй караул.');
   } else if (id === 'crypt') {
     moveZone(n, 'pursuit');
     n.position = { x: 100, z: 44 };
     n.notice = 'Тайный ход вывел во двор. Вейр у донжона.';
   } else if (id === 'veir') {
+    n.pendingScene = 'victory';
     moveZone(n, 'castle');
     n.supplies += 4;
     n.notice = 'Вейр пал. Радан доверил тебе Кром. На четырёх рубежах проснулось зло.';

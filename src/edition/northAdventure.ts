@@ -1,3 +1,5 @@
+import { batteries, breach, siegeScene } from '../core/krom';
+import { catapultSequence } from './kromShot';
 import { readFinding, travelBook } from './northJournal';
 import { discoveries, recordDiscovery } from '../core/northDiscoveries';
 import { questTargets, stepPatrol, travelRoute } from '../core/northTravel';
@@ -41,7 +43,8 @@ function mission(n: North, s?: Site, rescue = false) {
     if (s?.id === 'veir') return 'Настигни Вейра во дворе';
     if (s?.id === 'divide') return 'Вейр укрылся в Кроме. Раздели отряд';
     if (s?.kind === 'engine') return 'Пробей стену · ' + n.breaches.length + ' из 3';
-    if (siege(n)) return 'Войди через пролом и разбей караул';
+    if (s?.id === 'gate3') return 'Захвати башню и подай сигнал Яну';
+    if (siege(n)) return 'Войди в пролом и разбей караул';
     return 'Догони Вердена Вейра';
   }
   if (n.zone === 'castle') {
@@ -81,14 +84,45 @@ export async function northAdventure(renderer: WebGLRenderer): Promise<string> {
     save();
   }
   for (;;) {
+    sound.scene(siege(n) ? 'siege' : 'camp');
+    const scene = siegeScene(n);
+    if (scene) {
+      await playNorthCinema(renderer, scene, n.group, n.rear);
+      delete n.pendingScene;
+      save();
+    }
     const action = await playField(renderer, n);
     save();
     if (action === 'vision') {
       await playNorthCinema(renderer, 'vision', n.rear);
       flag(n, 'vision');
       save();
-    } else if (action !== 'refresh') return action;
+    } else if (action !== 'refresh') {
+      if (siege(n)) sound.scene('camp');
+      return action;
+    }
   }
+}
+
+function siegeOrders(n: North, sites: Site[]) {
+  if (!siege(n)) return '';
+  const orders = batteries.map(({ guard, name }, index) => {
+    const intact = !n.breaches.includes(index);
+    const order = sites.find((p) => p.id === (intact ? 'shoot' + index : guard));
+    const taken = wonNorth(n, guard);
+    const mark = intact ? 'available' : taken ? 'completed' : order ? 'battle' : 'locked';
+    const action = intact
+      ? 'Катапульта'
+      : taken
+        ? 'Взят'
+        : order
+          ? index === 1
+            ? 'Решётка'
+            : 'Караул'
+          : 'Нужны фланги';
+    return `<button data-sector="${index}" data-order="${order?.id ?? ''}" ${order ? '' : 'disabled'}>${icon(mark)}<span>${name}<small>${action}</small></span></button>`;
+  });
+  return `<div class="krom-orders" role="group" aria-label="Направления штурма">${orders.join('')}</div>`;
 }
 
 function playField(renderer: WebGLRenderer, n: North) {
@@ -127,7 +161,7 @@ function playField(renderer: WebGLRenderer, n: North) {
       : [];
     root.innerHTML = `
       <div class="terrain-hit" data-ground></div><div class="world-labels"></div>
-      <section class="location"><i>${icon('compass')}</i><div><small></small><h1>${zoneName(zone)}</h1></div></section>
+      <section class="location"><i>${icon('compass')}</i><div><small></small><h1>${siege(n) ? 'Штурм Крома' : zoneName(zone)}</h1></div></section>
       <nav>
         <button data-world-map-action="title" aria-label="Лагерь">${icon('camp')}<span>Лагерь</span></button>
         <button data-world-map-action="workshop" aria-label="Мастерская">${icon('workshop')}<span>Мастерская</span></button>
@@ -136,6 +170,7 @@ function playField(renderer: WebGLRenderer, n: North) {
       </nav>
       <div class="trail-status" role="status"><span hidden></span><span data-pursuit hidden></span></div>
       <button class="world-tag proximity" hidden></button>
+      ${siegeOrders(n, sites)}
       ${party ? `<button class="n-members" data-regroup title="Изменить состав отрядов"><small>${siege(n) ? 'Штурмовой отряд' : 'Вместе с Яном'} · Сменить</small>${party}</button>` : ''}
       ${hub ? `<div class="n-hub">${actions.map(([id, label, mark]) => `<button data-hub="${id}">${icon(mark)} ${label}</button>`).join('')}</div>` : ''}
       <button class="chart-open" data-overview>${icon('map')}${hub ? 'Мир' : 'Карта'}</button>
@@ -155,18 +190,18 @@ function playField(renderer: WebGLRenderer, n: North) {
       tag.dataset.goal = String(main === site);
       tag.innerHTML =
         icon(
-          site.kind === 'battle' || site.kind === 'engine'
+          site.kind === 'battle'
             ? 'battle'
             : site.kind === 'discovery'
               ? 'feather'
-              : site.kind === 'cache'
+              : site.kind === 'cache' || site.kind === 'engine'
                 ? 'available'
                 : site.kind === 'portal'
                   ? 'crown'
                   : 'quest',
         ) +
         '<span>' +
-        site.name +
+        (site.kind === 'engine' ? batteries[Number(site.id.slice(-1))].name : site.name) +
         '</span>';
       tag.setAttribute('aria-label', site.name);
       tag.onclick = () => travel(site);
@@ -183,7 +218,7 @@ function playField(renderer: WebGLRenderer, n: North) {
     let frame = 0,
       ended = false,
       paused = false,
-      heading = 0.3,
+      heading = siege(n) ? Math.PI : 0.3,
       time = 0,
       last = 0,
       saveAt = 0,
@@ -211,7 +246,7 @@ function playField(renderer: WebGLRenderer, n: North) {
       const pan = 0.43 * Math.sin(time * 0.98);
       if ((zone === 'pursuit' && pos.x < 46) || front === 4 || zone === 'mage')
         sound.cue('surf', 0.24, pan, -1 + pan * 4);
-      else if (front === 2 || zone === 'dragon' || zone === 'engineer')
+      else if (siege(n) || front === 2 || zone === 'dragon' || zone === 'engineer')
         sound.cue('embers', 0.26, pan, pan * 6);
       else if (front === 3) sound.cue('gust', 0.23, pan, pan * 7);
       else if (zone === 'crypt') sound.cue('chime', 0.13, pan, -12);
@@ -238,7 +273,8 @@ function playField(renderer: WebGLRenderer, n: North) {
     }
     function useNearby() {
       const site = nearest(pos, 4.4);
-      if (site) void modal(() => interact(site));
+      if (site?.kind === 'engine') travel(site);
+      else if (site) void modal(() => interact(site));
     }
     prompt.onclick = useNearby;
     function track(which: 'main' | 'cargo' | 'captive') {
@@ -344,21 +380,26 @@ function playField(renderer: WebGLRenderer, n: North) {
             'Понятно',
           );
         } else if (await splitPanel(root, n)) {
-          n.notice = 'Веди штурмовой отряд к катапультам. Ян ушёл к тайному входу.';
+          n.notice = 'Выбери, с какой стены начать штурм.';
           finish('refresh');
         }
       } else if (p.kind === 'engine') {
         const i = Number(p.id.slice(-1));
         if (n.breaches.includes(i)) return;
-        get('.world-labels').style.visibility = 'hidden';
-        await view.fire(i, () => {
-          n.breaches.push(i);
-          save();
-        });
+        const fired = await view.fire(
+          catapultSequence(root, i, (offset) => {
+            if (breach(n, i, offset)) save();
+          }),
+        );
+        if (!fired) return;
         n.notice =
-          n.breaches.length === 3
-            ? 'Стены пробиты. Веди отряд через проломы.'
-            : 'Пролом готов · ' + n.breaches.length + ' из 3';
+          i === 1
+            ? wonNorth(n, 'gate1') && wonNorth(n, 'gate2')
+              ? 'Ворота разбиты. Осталась решётка.'
+              : 'Ворота разбиты. Очисти фланги, чтобы добраться до решётки.'
+            : n.breaches.length === 3
+              ? 'Разбей караул за стеной.'
+              : 'Иди в пролом или продолжай обстрел.';
         finish('refresh');
       } else if (p.id === 'council') await openChart();
       else if (p.id === 'smith') {
@@ -467,6 +508,13 @@ function playField(renderer: WebGLRenderer, n: North) {
       if (main) travel(main);
       else if (canReturn) transition('castle');
     };
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sector]')) {
+      const order = sites.find((p) => p.id === button.dataset.order);
+      if (order)
+        button.onclick = () => {
+          if (!paused) travel(order);
+        };
+    }
     const regroup = get('[data-regroup]');
     if (regroup)
       regroup.onclick = () =>
@@ -601,8 +649,9 @@ function playField(renderer: WebGLRenderer, n: North) {
           return false;
         }
       }
-      if (goal && distance(goal, pos) < 2.72) {
+      if (goal && (goal.kind === 'engine' ? !route.length : distance(goal, pos) < 2.72)) {
         const target = goal;
+        if (target.kind === 'engine') heading = Math.PI + (target.id === 'shoot2' ? -0.26 : 0.26);
         void modal(() => interact(target));
       }
       return moved;
@@ -625,7 +674,7 @@ function playField(renderer: WebGLRenderer, n: North) {
         }
       }
       if (ended) return;
-      if (paused && root.querySelector('dialog[open]:not(.n-letter)')) {
+      if (paused && root.querySelector('dialog[open]:not(.n-letter,.krom-shot)')) {
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -670,9 +719,11 @@ function playField(renderer: WebGLRenderer, n: North) {
             ? 'Осмотреть'
             : near.kind === 'battle'
               ? 'В бой'
-              : near.kind === 'talk'
-                ? 'Говорить'
-                : 'Открыть';
+              : near.kind === 'engine'
+                ? 'Навести'
+                : near.kind === 'talk'
+                  ? 'Говорить'
+                  : 'Открыть';
       }
       root.dataset.x = pos.x.toFixed(2);
       root.dataset.z = pos.z.toFixed(2);

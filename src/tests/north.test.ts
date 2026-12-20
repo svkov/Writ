@@ -61,6 +61,7 @@ const camp = () => resumeNorth({ active: true, zone: 'castle', wins: ['veir'], s
 function siegeParty() {
   const n = resumeNorth({ active: true, zone: 'pursuit', wins: ['chase1', 'chase2', 'chase3'] });
   divide(n, party, ['paladin']);
+  delete n.pendingScene;
   n.position = { x: 82, z: 68 };
   return n;
 }
@@ -91,13 +92,14 @@ describe('Погоня за Вейром и штурм Крома', () => {
     expect(battleParty(n, 'mage')).toBeUndefined();
   });
 
-  it('сначала три выстрела, затем оба караула, видение, усыпальница и Вейр', () => {
+  it('три выстрела и два караула открывают путь к решётке, видению и Вейру', () => {
     const n = siegeParty();
     expect(siege(n)).toBe(true);
     for (const i of [1, 0, 2]) {
-      expect(canCross(n, { x: 100, z: 50 })).toBe(false);
-      expect(northernRoute(n, { x: 82, z: 43 })).toEqual([]);
-      expect(allowedFight(n, 'gate1')).toBe(false);
+      expect(canCross(n, { x: 100, z: 50 })).toBe(n.breaches.includes(1));
+      expect(northernRoute(n, { x: 82, z: 43 }).length > 0).toBe(n.breaches.length > 0);
+      expect(allowedFight(n, 'gate1')).toBe(n.breaches.includes(0));
+      expect(allowedFight(n, 'gate3')).toBe(false);
       expect(locations(n)).toContain('shoot' + i);
       n.breaches.push(i);
       expect(locations(n)).not.toContain('shoot' + i);

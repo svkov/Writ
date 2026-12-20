@@ -128,7 +128,7 @@ function apparition(scene: T.Scene) {
   };
 }
 
-export function vision() {
+export function tombScene() {
   const scene = new T.Scene();
   scene.background = new T.Color('#11112a');
   const fog = new T.Fog('#191537', 15, 41);
@@ -142,6 +142,11 @@ export function vision() {
   scene.add(shimmer);
   const gleam = glow(scene, '#41f9df', 1.28, 3.75, -4.73, 9);
   tomb(scene);
+  return { scene, fog, shimmer, gleam };
+}
+
+export function vision() {
+  const { scene, fog, shimmer, gleam } = tombScene();
   const yan = group(scene, -2.37, 0.018, 1.42);
   yan.rotation.y = 1.98;
   const pose = traveler(yan, 'player', 'stage');

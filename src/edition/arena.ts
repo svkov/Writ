@@ -2,6 +2,7 @@ import { sound } from './sound';
 import * as T from 'three';
 import { battleSystem, type AnimationEvent, type DamageEvent } from '../core/battleSystem';
 import { ecs } from '../core/ecs';
+import { levelManager } from '../core/levelManager';
 import { facing, fieldUnit } from '../core/tacticalField';
 import type {
   CharIdComponent,
@@ -22,6 +23,7 @@ import { YanReaction } from './yanReaction';
 import { daylight } from './daylight';
 import { camera, shadow } from './scenery';
 import { landscape } from './terrain';
+import { kromArena } from './kromArena';
 import { tilt, placement, framing } from './projection';
 import { FieldVisuals, skillForecast } from './fieldVisuals';
 
@@ -165,7 +167,7 @@ export class Arena {
   }
   setBackground(biome: BiomeId, seed: number) {
     if (this.ground) dispose(this.ground.land);
-    this.ground = landscape(this.scene, biome, seed);
+    this.ground = kromArena(this.scene, levelManager.currentLevel) ?? landscape(this.scene, biome, seed);
     this.indoors = biome === 'cave';
     this.dirty = true;
   }
@@ -738,7 +740,7 @@ export class Arena {
       this.watch(this.reduced.matches ? 0 : this.time, 0, gesture);
     }
     if (this.dirty) this.layout();
-    this.ground.animate(ambient);
+    this.ground.animate(this.reduced.matches ? 0 : ambient);
     this.lighting(this.renderer.domElement, this.indoors);
     this.renderer.render(this.scene, this.view);
     return this.numbers;

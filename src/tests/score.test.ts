@@ -4,12 +4,16 @@ import { synthesize, type Sample } from '../edition/soundBank';
 
 describe('WRIT sound', () => {
   it('shares the melodic mode but adds a faster rhythmic section in battle', () => {
-    const score = (theme: 'camp' | 'battle') =>
+    const score = (theme: 'camp' | 'siege' | 'battle') =>
       Array.from({ length: 128 }, (_, step) => scoreStep(theme, step)).flat();
-    expect(beatLength('battle')).toBeLessThan(beatLength('camp'));
+    expect(beatLength('siege')).toBeLessThan(beatLength('camp'));
+    expect(beatLength('battle')).toBeLessThan(beatLength('siege'));
+    const drums = (theme: 'battle' | 'siege') => score(theme).filter((n) => n.instrument === 'drum').length;
+    expect(drums('siege')).toBeGreaterThan(0);
+    expect(drums('siege')).toBeLessThan(drums('battle'));
     expect(score('camp').some((n) => n.instrument === 'drum')).toBe(false);
     expect(score('battle').some((n) => n.instrument === 'drum')).toBe(true);
-    for (const theme of ['camp', 'battle'] as const) {
+    for (const theme of ['camp', 'siege', 'battle'] as const) {
       expect(scoreStep(theme, 0)).toEqual(scoreStep(theme, 128));
       expect(score(theme).every((n) => Number.isFinite(n.midi) && n.level > 0 && n.level < 1)).toBe(true);
     }

@@ -1,4 +1,5 @@
-const release = 0.32;
+export const catapultRelease = 0.32;
+export const wallTarget = { y: 3, z: -16 } as const;
 export const catapultImpact = 1.2;
 const pivotHeight = 1.46;
 const armLength = 2.17;
@@ -17,13 +18,13 @@ const start = bucket(releaseAngle);
 
 export function catapultPose(time: number, target: { x: number; y: number; z: number }) {
   const age = Math.max(0, time);
-  if (age < release) {
-    const angle = 0.27 + (releaseAngle - 0.27) * (age / release) ** 2;
+  if (age < catapultRelease) {
+    const angle = 0.27 + (releaseAngle - 0.27) * (age / catapultRelease) ** 2;
     return { angle, position: bucket(angle), flying: false, hit: false };
   }
-  const elapsed = age - release;
+  const elapsed = age - catapultRelease;
   const angle = -2.02 + (2.02 + releaseAngle) * Math.exp(-7 * elapsed) * Math.cos(13.6 * elapsed);
-  const t = Math.min(1, elapsed / (catapultImpact - release));
+  const t = Math.min(1, elapsed / (catapultImpact - catapultRelease));
   return {
     angle,
     position: {

@@ -1,3 +1,4 @@
+import { batteries } from './krom';
 import { discoveries } from './northDiscoveries';
 import {
   fronts,
@@ -202,13 +203,12 @@ export function northSites(n: North): Site[] {
       battle('chase2', 84, 116);
       battle('chase3', 119, 104);
     } else if (!n.group.length) place('divide', 'Разделить отряд', 100, 82, 'build');
-    else if (n.breaches.length < 3) {
-      for (let i = 0; i < 3; i++)
-        if (!n.breaches.includes(i)) place('shoot' + i, 'Катапульта ' + (i + 1), 82 + i * 18, 68, 'engine');
-    } else {
+    else {
       battle('gate1', 82, 43);
       battle('gate2', 118, 43);
       battle('gate3', 100, 32);
+      for (const [i, b] of batteries.entries())
+        if (!n.breaches.includes(i)) place('shoot' + i, 'Катапульта · ' + b.name, b.x, 68, 'engine');
     }
     cache('cart', 'silk', 64, 144);
     cache('barrel', 'coal', 132, 113);
@@ -257,7 +257,7 @@ export function objective(n: North, sites: Site[]) {
   );
 }
 const wall = 50;
-const gateways = [82, 100, 118];
+const gateways = batteries.map((b) => b.x);
 const side = (p: Point) => (p.z >= wall + 1.9 ? 1 : p.z <= wall - 1.9 ? -1 : 0);
 const opening = (p: Point) => gateways.findIndex((x) => Math.abs(p.x - x) < 3.4);
 const beside = (x: number, direction: number) => ({ x, z: wall + direction * 3 });
@@ -267,8 +267,8 @@ export function canCross(n: North, p: Point) {
   if (n.zone === 'pursuit' && shoreDistance(p.x, p.z) < 0.5) return false;
   if (n.zone === 'castle') return p.z >= 24 && p.z <= 47 && Math.abs(p.x - 100) <= 24;
   if (n.zone !== 'pursuit' || side(p) === 1) return true;
-  if (!n.group.length || !gateways.every((_, i) => n.breaches.includes(i))) return false;
-  return side(p) === 0 ? opening(p) >= 0 : Math.abs(p.x - 100) <= 26 && p.z >= 24;
+  if (!n.group.length || !n.breaches.length) return false;
+  return side(p) === 0 ? n.breaches.includes(opening(p)) : Math.abs(p.x - 100) <= 26 && p.z >= 24;
 }
 
 export function northernRoute(n: North, p: Point): Point[] {
@@ -283,6 +283,8 @@ export function northernRoute(n: North, p: Point): Point[] {
   if (!from) return [beside(start.x, to), p];
   if (!to) return [beside(p.x, from), p];
   const cost = (x: number) => distance(start, beside(x, from)) + distance(p, beside(x, to));
-  const gate = gateways.reduce((best, x) => (cost(x) < cost(best) ? x : best));
+  const open = gateways.filter((_, i) => n.breaches.includes(i));
+  if (!open.length) return [];
+  const gate = open.reduce((best, x) => (cost(x) < cost(best) ? x : best));
   return [beside(gate, from), beside(gate, to), p];
 }

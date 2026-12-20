@@ -2,6 +2,8 @@ import * as T from 'three';
 import { bake, box, glow, group, rock, rod, taper } from './geometry';
 import { randomSequence } from './scenery';
 import { catapultImpact, catapultPose } from './catapultMotion';
+import { fallingWall, fireballTrail, fires } from './kromEffects';
+import { pennant } from './kromSiege';
 import { sound } from './sound';
 
 const { sin, cos, PI } = Math;
@@ -27,7 +29,9 @@ function banner(p: T.Group, x: number, y: number, z: number, cloth: string) {
   rock(flag, trim, 0, -0.07, 0.11, 0.22, 0.9, 0.06, true);
 }
 
-function turret(p: T.Group, cloth: string, high: boolean) {
+type Tick = (time: number) => void;
+
+function turret(p: T.Group, cloth: string, high: boolean, wind?: Tick[]) {
   const h = high ? 8.52 : 6.7;
   taper(p, basalt, 0, 0.94, 0, 2.92, 2.33, 2.1, 10);
   taper(p, slate, 0, h * 0.5, 0, 2.45, 2.22, h, 10);
@@ -58,24 +62,26 @@ function turret(p: T.Group, cloth: string, high: boolean) {
   const pole = h + (high ? 6.53 : 0.53);
   taper(p, iron, 0, pole + 1.31, 0, 0.093, 0.078, 2.69);
   rock(p, trim, 0, pole + 2.88, 0, 0.19, 0.42, 0.19, true);
-  for (let j = 0; j < 6; j++)
-    box(
-      p,
-      j === 1 ? copper : cloth,
-      -0.21 - j * 0.4,
-      pole + 2.21 - j * 0.05,
-      0.2 * sin(j),
-      0.48,
-      1 - 0.11 * j,
-      0.18,
-    );
+  if (wind) wind.push(pennant(group(p, 0, pole + 2.6, 0), cloth, high ? 3.8 : 2.55));
+  else
+    for (let j = 0; j < 6; j++)
+      box(
+        p,
+        j === 1 ? copper : cloth,
+        -0.21 - j * 0.4,
+        pole + 2.21 - j * 0.05,
+        0.2 * sin(j),
+        0.48,
+        1 - 0.11 * j,
+        0.18,
+      );
   banner(p, 0, h - 1.77, 2.49, cloth);
 }
 
-function hall(p: T.Group, cloth: string) {
+function hall(p: T.Group, cloth: string, wind?: Tick[]) {
   for (const s of sides) {
-    turret(group(p, s * 10, 0, 0), cloth, true);
-    turret(group(p, s * 24, 0, 0), cloth, false);
+    turret(group(p, s * 10, 0, 0), cloth, true, wind);
+    turret(group(p, s * 24, 0, 0), cloth, false, wind);
     box(p, basalt, s * 16.8, 2.68, 0, 12, 5.4, 2.41);
     for (const y of [0.55, 4.77]) box(p, slate, s * 17, y, 0, 12, 0.38, 2.89);
     for (let j = 0; j < 5; j++) {
@@ -203,14 +209,51 @@ function parapet(p: T.Group, width: number) {
   }
 }
 
-function weakWall(p: T.Group, number: number) {
+function outerGate(p: T.Group) {
+  box(p, iron, 0, 2.4, 1.49, 5.08, 4.82, 0.18);
+  for (const s of sides) {
+    for (let i = 0; i < 5; i++) {
+      const high = 4.75 - 0.032 * i * i;
+      box(p, i % 2 ? oak : '#8d462f', s * (0.28 + i * 0.484), high / 2, 1.6, 0.45, high, 0.16);
+    }
+    for (const y of [0.48, 1.62, 3.98]) {
+      const len = y === 0.48 ? 2.36 : 1.75;
+      box(p, iron, s * (2.5 - len / 2), y, 1.724, len, 0.235, 0.12);
+      for (const pin of [0.35, 0.74, 1.14]) rock(p, trim, s * (2.5 - pin), y, 1.817, 0.063, 0.063, 0.046);
+      taper(p, iron, s * 2.52, y, 1.73, 0.14, 0.14, 0.48);
+    }
+    box(p, copper, s * 0.094, 2.37, 1.72, 0.1, 4.72, 0.11);
+    for (let i = 0; i < 6; i++) {
+      const a = 0.12 + i * 0.221;
+      const stone = box(
+        p,
+        i % 2 ? slate : grey,
+        s * 2.82 * cos(a),
+        4.09 + 1.25 * sin(a),
+        1.68,
+        0.64,
+        0.49,
+        0.5,
+      );
+      stone.rotation.z = -s * Math.atan2(1.25 * cos(a), 2.82 * sin(a));
+    }
+  }
+  rock(p, trim, 0, 5.45, 1.99, 0.39, 0.61, 0.21, true);
+}
+function weakWall(p: T.Group, number: number, captured: boolean) {
   const wall = group(p);
   parapet(wall, 8);
   for (const side of sides) {
     box(wall, grey, 2.8 * side, 2.49, 1.46, 0.58, 4.95, 0.43);
     for (const y of [0.5, 3.8]) box(wall, basalt, 2.8 * side, y, 1.46, 0.79, 0.43, 0.7);
   }
-  const target = group(wall, 0, 2.9, 1.62);
+  if (number === 1) outerGate(wall);
+  else
+    for (const s of sides) {
+      rod(wall, oak, [-2.5 * s, 0.62, 1.43], [2.5 * s, 4.82, 1.43], 0.18);
+      for (const y of [0.51, 3.8]) rock(wall, copper, 2.8 * s, y, 1.83, 0.14, 0.14, 0.12);
+    }
+  const target = group(wall, 0, 2.9, number === 1 ? 1.84 : 1.62);
   for (const [r, z, c] of [
     [1.82, 0, iron],
     [1.56, 0.16, trim],
@@ -221,54 +264,146 @@ function weakWall(p: T.Group, number: number) {
     box(target, '!#ffedb9', (i - number / 2) * 0.52, 0, 0.43, 0.23, 1.49, 0.13);
   bake(wall);
   const broken = group(p);
-  const rand = randomSequence(2536 + number);
-  const rubble = Array.from({ length: 19 }, (_, i) => {
-    const side = i % 2 ? -1 : 1;
-    const kind = group(broken);
-    const s = 0.31 + rand() * 0.44;
-    if (i % 3 === 0) box(kind, basalt, 0, 0, 0, s * 2.2, s * 1.4, s * 1.42);
-    else rock(kind, i % 2 ? grey : slate, 0, 0, 0, s, s * 0.77, s);
-    kind.rotation.y = rand() * PI;
-    bake(kind);
-    return {
-      kind,
-      start: new T.Vector3((rand() - 0.5) * 6.8, 2 + rand() * 3.81, rand()),
-      end: new T.Vector3(side * (3.51 + rand() * 0.77), 0.24 + rand() * 0.32, rand() * 5.72 - 2.86),
-      peak: 0.42 + rand() * 2.1,
-    };
-  });
-  const puff = glow(p, '#ff7430', 0, 2.3, 1.7, 11);
+  const collapse = fallingWall(broken, number, captured);
   let wasOpen: boolean | undefined;
-  let start = -Infinity;
-  return (time: number, open: boolean) => {
+  let start = -Infinity,
+    impact = 0;
+  return (time: number, open: boolean, hitX: number, worldTime: number) => {
     if (open && wasOpen === false) {
-      if (time > 0) start = time;
+      start = time > 0 ? time : -Infinity;
+      impact = hitX;
       sound.cue('impact', 0.78, (number - 1) * 0.46, -9);
     }
     wasOpen = open;
     wall.visible = !open;
     broken.visible = open;
-    const t = time > 0 ? time - start : Infinity;
-    puff.visible = open && t < 0.36;
-    if (puff.visible) puff.material.opacity = 0.96 - t * 2.6;
-    if (open)
-      for (const { kind, start, end, peak } of rubble) {
-        const u = Math.min(1, t / (0.39 + 0.15 * peak));
-        kind.position.lerpVectors(start, end, u);
-        kind.position.y += 4 * peak * u * (1 - u);
-        kind.rotation.x = u * peak * 3;
+    if (open) collapse(time > 0 ? time - start : Infinity, worldTime, impact);
+  };
+}
+
+function spire(p: T.Group, cloth: string) {
+  const h = 16;
+  taper(p, basalt, 0, h * 0.5, 0, 3.24, 2.92, h, 10);
+  taper(p, slate, 0, h + 0.5, 0, 2.93, 3.63, 1.35, 10);
+  for (const y of [6.9, 12.4, 16, 17.1])
+    taper(p, grey, 0, y, 0, y >= 16 ? 3.67 : 3.26, y >= 16 ? 3.67 : 3.26, 0.24, 10);
+  for (let i = 0; i < 10; i++) {
+    const flank = group(p);
+    flank.rotation.y = ((i + 0.5) * PI) / 5;
+    for (const y of [9.44, 14.4]) {
+      box(flank, basalt, 0, y, 2.89, 1.06, 2.73, 0.26);
+      box(flank, '!#ffc266', 0, y, 3.03, 0.51, 2.05, 0.1);
+      box(flank, copper, 0, y - 0.3, 3.08, 0.72, 0.13, 0.11);
+    }
+    taper(flank, basalt, 0, 17.96, 3.33, 0.44, 0.28, 2.25, 6);
+    rock(flank, trim, 0, 19.22, 3.33, 0.25, 0.54, 0.25, true);
+  }
+  for (let i = 0; i < 3; i++) {
+    const r = 4 - i * 1.14;
+    taper(p, '#243563', 0, 18.48 + i * 2.08, 0, r, r - 1.6, 2.83, 10);
+    taper(p, copper, 0, 17.12 + i * 2.08, 0, r + 0.04, r, 0.2, 10);
+  }
+  rod(p, iron, [0, 23.64, 0], [0, 27.28, 0], 0.112);
+  rock(p, trim, 0, 27.33, 0, 0.26, 0.61, 0.26, true);
+  bake(p);
+  return pennant(group(p, 0, 27, 0), cloth, 5);
+}
+
+function sentry(p: T.Group, offset: number) {
+  const body = group(p);
+  for (const s of sides) {
+    box(body, iron, s * 0.18, 0.34, 0, 0.25, 0.67, 0.29);
+    rock(body, slate, s * 0.39, 1.08, 0.03, 0.24, 0.28, 0.24);
+  }
+  taper(body, '#8e2639', 0, 0.82, 0, 0.44, 0.33, 0.79, 7);
+  taper(body, iron, 0, 0.72, 0, 0.432, 0.414, 0.13);
+  taper(body, iron, 0, 1.49, 0, 0.36, 0.33, 0.72);
+  for (const s of sides) box(body, '!#ffb645', 0.11 * s, 1.46, 0.332, 0.078, 0.115, 0.074);
+  taper(body, grey, 0, 1.79, 0, 0.47, 0.29, 0.32, 9);
+  taper(body, trim, 0, 1.64, 0, 0.49, 0.49, 0.085, 9);
+  rock(body, '#ce3842', 0, 2.03, -0.08, 0.16, 0.29, 0.56);
+  rock(body, '#992039', 0, 1.85, -0.52, 0.12, 0.43, 0.21);
+  const shield = group(body, -0.28, 0.92, 0.44);
+  for (const [color, r, z] of [
+    [copper, 0.53, 0],
+    ['#ab2038', 0.45, 0.08],
+  ] as const)
+    taper(shield, color, 0, 0, z, r, r, 0.12, 8).rotation.x = PI / 2;
+  rock(shield, trim, 0, 0, 0.17, 0.13, 0.34, 0.07, true);
+  bake(body);
+  const spear = group(p, 0.54, 1.12, 0.24);
+  rod(spear, oak, [0, -1, 0], [0, 1.76, 0], 0.065);
+  rock(spear, grey, 0, 1.87, 0, 0.159, 0.52, 0.159, true);
+  taper(spear, copper, 0, 1.54, 0, 0.101, 0.101, 0.14);
+  bake(spear);
+  return (time: number) => {
+    const phase = time * 1.1 + offset;
+    p.position.x = offset + 0.62 * sin(phase);
+    p.rotation.y = 0.56 * cos(phase);
+    body.position.y = 0.07 * Math.abs(sin(phase * 4));
+    spear.rotation.x = 0.22 + 0.29 * sin(phase * 1.94);
+    spear.rotation.z = -0.19 + 0.13 * cos(phase * 1.37);
+  };
+}
+
+function garrison(parent: T.Group, cloth: string) {
+  const wind: Tick[] = [];
+  for (const x of [0, -17.4, 17.4]) {
+    const tower = group(parent, x, 0, -36);
+    if (x) tower.scale.setScalar(0.66);
+    wind.push(spire(tower, cloth));
+  }
+  const braziers = group(parent);
+  const flames = [];
+  for (const x of [-9, 9])
+    for (const s of sides) {
+      const x0 = x + s * 1.34;
+      rod(braziers, iron, [x0, 2.91, 1.64], [x0, 3.73, 2.48], 0.12);
+      taper(braziers, basalt, x0, 3.73, 2.48, 0.21, 0.42, 0.49, 7);
+      taper(braziers, copper, x0, 3.94, 2.48, 0.44, 0.44, 0.11, 7);
+      flames.push({ x: x0, y: 4, z: 2.48, size: 0.54, smoke: false });
+    }
+  bake(braziers);
+  wind.push(fires(group(parent), flames));
+  const guard = [-12.76, -5.47, 5.47, 12.76].map((x) => {
+    const actor = group(parent, x, 6.17, 0.76);
+    const move = sentry(actor, x);
+    const gate = x < -9 ? 0 : x > 9 ? 2 : 1;
+    const shelter = 9 * Math.sign(x);
+    let retreat = -Infinity;
+    return (time: number, breaches: readonly number[]) => {
+      if (!breaches.includes(gate)) {
+        move(time);
+        retreat = Infinity;
+        return;
       }
+      if (retreat === Infinity) retreat = time;
+      const age = time - retreat;
+      actor.visible = time > 0 && age >= 0 && age < 0.67;
+      if (!actor.visible) return;
+      const run = T.MathUtils.smoothstep(age, 0, 0.68);
+      move(time);
+      actor.position.x = T.MathUtils.lerp(actor.position.x, shelter, run);
+      actor.rotation.y += Math.sign(shelter - x) * 1.57 * run;
+      actor.position.y = 6.17 + 0.54 * sin(PI * run) - run * 0.32;
+    };
+  });
+  return (time: number, breaches: readonly number[]) => {
+    for (const animate of wind) animate(time);
+    for (const move of guard) move(time, breaches);
   };
 }
 
 export function kromFortress(parent: T.Group, captured = false) {
   const cloth = captured ? '#127577' : '#992039';
-  hall(group(parent, 0, 0, -30.4), cloth);
+  const wind: Tick[] = [];
+  hall(group(parent, 0, 0, -30.4), cloth, captured ? undefined : wind);
   court(parent, cloth);
+  const patrol = captured ? undefined : garrison(parent, cloth);
   const towers = [-28, -9, 9, 28].map((x) => {
     const p = group(parent, x);
     const high = Math.abs(x) > 20;
-    turret(p, cloth, high);
+    turret(p, cloth, high, captured ? undefined : wind);
     return { x, high, fade: reveal(p) };
   });
   const sections = [-25, -12, -6.5, 6.5, 12, 25].map((x) => {
@@ -277,12 +412,21 @@ export function kromFortress(parent: T.Group, captured = false) {
     parapet(p, width);
     return { x, fade: reveal(p) };
   });
-  const gates = [-18, 0, 18].map((x, i) => weakWall(group(parent, x), i));
-  return (time: number, breached: readonly number[], px = Infinity, pz = Infinity) => {
+  const gates = [-18, 0, 18].map((x, i) => weakWall(group(parent, x), i, captured));
+  return (
+    time: number,
+    breached: readonly number[],
+    px = Infinity,
+    pz = Infinity,
+    impactX = 0,
+    worldTime = time,
+  ) => {
+    patrol?.(worldTime, breached);
+    for (const animate of wind) animate(worldTime);
     for (const { x, high, fade } of towers)
       fade(Math.abs(px - x) < 3.52 && pz < 1 && pz > (high ? -17 : -10));
     for (const { x, fade } of sections) fade(Math.abs(px - x) < 3.36 && pz < 1 && pz > -7);
-    gates.forEach((animate, i) => animate(time, breached.includes(i)));
+    gates.forEach((animate, i) => animate(time, breached.includes(i), impactX, worldTime));
   };
 }
 
@@ -334,7 +478,24 @@ export function siegeEngine(parent: T.Group) {
   const stone = group(parent);
   rock(stone, '#373649', 0, 0, 0, 0.53, 0.54, 0.53);
   rock(stone, '#66504d', 0.15, 0.18, 0.1, 0.37, 0.39, 0.41);
-  const trail = glow(stone, '#ff9539', 0, 0, 0.24, 2.64);
+  const fire = group(stone);
+  for (let i = 0; i < 11; i++) {
+    const a = 2.4 * i;
+    const stripe = box(
+      fire,
+      i % 3 ? '!#ff6c17' : '!#ffbf2e',
+      0.39 * cos(a),
+      0.38 * sin(a),
+      0.18 * cos(a * 3.1),
+      0.18,
+      0.5,
+      0.56,
+    );
+    stripe.rotation.set(a, 0.24, a);
+  }
+  bake(fire);
+  const trail = glow(stone, '#ff9139', 0, 0, 0.32, 3.42);
+  const tail = fireballTrail(parent);
   bake(frame);
   bake(arm);
   bake(stone);
@@ -350,7 +511,9 @@ export function siegeEngine(parent: T.Group) {
     const pose = catapultPose(elapsed, target);
     arm.rotation.x = pose.angle;
     stone.visible = !pose.hit;
-    trail.visible = pose.flying;
+    fire.visible = trail.visible = pose.flying;
+    trail.material.opacity = 0.86 + 0.14 * cos(elapsed * 61);
+    tail(elapsed, target, pose);
     stone.position.copy(pose.position);
     stone.rotation.x = -7.3 * elapsed;
   };

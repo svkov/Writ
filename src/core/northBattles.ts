@@ -479,7 +479,7 @@ const battles = [
   battle(
     24,
     'gate1',
-    'Пролом в куртине',
+    'Западный пролом',
     'fortress',
     [strength(warden, 0.53), strength(hunter, 0.56)],
     hunter,
@@ -487,7 +487,7 @@ const battles = [
   battle(
     25,
     'gate2',
-    'Надвратная башня',
+    'Восточная звонница',
     'fortress',
     [strength(warden, 0.61), strength(bomber, 0.48)],
     bomber,

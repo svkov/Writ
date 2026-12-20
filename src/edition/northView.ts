@@ -1,3 +1,4 @@
+import { wallTarget } from './catapultMotion';
 import { channelBed } from './northChannels';
 import { discoveries } from '../core/northDiscoveries';
 import { northernFind, supply } from './northFinds';
@@ -19,7 +20,9 @@ import { daylight } from './daylight';
 import { shadow } from './scenery';
 import { elevation, paintNorth } from './northTerrain';
 import { kromFortress, siegeEngine } from './kromFortress';
-import { catapultImpact } from './catapultMotion';
+import type { KromShot } from './kromShot';
+import { kromSiege } from './kromSiege';
+import { batteries } from '../core/krom';
 
 const tilt = 0.76;
 let zoom = 1;
@@ -111,22 +114,30 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
   const localLight = new T.PointLight(0xffaf54, 0, 9);
   scene.add(localLight);
   if (zone === 'pursuit' || zone === 'castle') {
-    const update = kromFortress(group(terrain, 100, 0, 50), zone === 'castle');
-    animations.push((t) => update(t, n.breaches, n.position.x - 100, n.position.z - 50));
+    const update = kromFortress(group(terrain, 100, 0, 50), zone === 'castle' || n.wins.includes('veir'));
+    animations.push(kromSiege(scene, n, height));
+    animations.push((t) =>
+      update(shot?.time ?? t, n.breaches, n.position.x - 100, n.position.z - 50, shot?.offset ?? 0, t),
+    );
     if (siege(n))
-      for (let i = 0; i < 3; i++) {
-        const tick = siegeEngine(group(terrain, 82 + 18 * i, 0, 68));
-        const target = new T.Vector3(0, 3, -18);
-        animations.push((t) => tick(t, n.breaches.includes(i) || shot?.index === i, target));
+      for (const [i, battery] of batteries.entries()) {
+        const tick = siegeEngine(group(terrain, battery.x, 0, 68));
+        const target = new T.Vector3(0, wallTarget.y, wallTarget.z);
+        animations.push((t) => {
+          const aim = shot?.index === i ? shot : undefined;
+          target.x = aim?.offset ?? 0;
+          tick(aim?.time ?? t, n.breaches.includes(i) || !!aim?.launched, target);
+        });
       }
   }
-  let shot:
-    | { index: number; start?: number; hitAt?: number; impact: () => void; done: () => void }
-    | undefined;
-  function fire(index: number, impact: () => void) {
-    return new Promise<void>((done) => {
-      shot = { index, impact, done };
-    });
+  let shot: KromShot | undefined;
+  async function fire(sequence: KromShot) {
+    shot = sequence;
+    try {
+      return await sequence.finished;
+    } finally {
+      shot = undefined;
+    }
   }
   const objects = sites.map((site) => {
     const p = group(scene);
@@ -241,24 +252,18 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
       focus.x += (100 - x) * wide * 0.63;
       span = Math.max(span, 31 * zoom);
     }
+    if (siege(n)) {
+      const pan = T.MathUtils.smoothstep(z, 48, 68) * (1 - T.MathUtils.smoothstep(z, 85, 110));
+      const approach = T.MathUtils.smoothstep(z, 67, 81);
+      focus.z -= pan * (9 + approach * 5) * Math.min(1, zoom);
+      focus.x += (100 - x) * 0.3 * pan * T.MathUtils.smoothstep(innerWidth / innerHeight, 0.86, 1.42);
+      span = Math.max(span, (26 + pan * (11 + approach * 5)) * zoom);
+    }
+    let yaw = 0,
+      pitch = tilt;
     if (shot) {
-      // Share the first rendered frame with the sling so a slow frame can't break the wall early.
-      const age = time - (shot.start ??= time);
-      if (shot.hitAt === undefined && (reduced.matches || age >= catapultImpact)) {
-        shot.hitAt = time;
-        shot.impact();
-      }
-      const sinceHit = shot.hitAt === undefined ? 0 : time - shot.hitAt;
-      const pan = reduced.matches
-        ? 1
-        : T.MathUtils.smootherstep(age, 0, 0.42) * (1 - T.MathUtils.smootherstep(sinceHit, 0.47, 0.86));
-      focus.x += (82 + 18 * shot.index - x) * pan;
-      focus.z += (59 - z) * pan;
-      span += Math.max(0, 30 - span) * pan;
-      if (sinceHit >= (reduced.matches ? 0.24 : 0.86)) {
-        shot.done();
-        shot = undefined;
-      }
+      shot.step(dt);
+      ({ span, yaw, pitch } = shot.frame(focus, span, tilt));
     }
     if (inspecting) {
       const narrow = matchMedia('(max-width:740px) and (orientation:portrait)').matches;
@@ -273,10 +278,15 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
     camera.bottom = -span / 2;
     camera.right = (camera.top * innerWidth) / innerHeight;
     camera.left = -camera.right;
-    camera.position.set(focus.x, focus.y + 110 * sin(tilt), focus.z + 110 * cos(tilt));
+    camera.position.set(
+      focus.x + 110 * sin(yaw) * cos(pitch),
+      focus.y + 110 * sin(pitch),
+      focus.z + 110 * cos(yaw) * cos(pitch),
+    );
     camera.lookAt(focus);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    shot?.project(camera);
     for (const move of animations) move(t, speed);
     terrainTick(t, focus);
     for (const [i, wave] of wake.entries()) {

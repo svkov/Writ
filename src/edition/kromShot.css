@@ -1,0 +1,311 @@
+.atlas.north dialog.krom-shot {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #fcefd7;
+  border: none;
+  box-shadow: none;
+  background: linear-gradient(180deg, #07142194, transparent 19%, transparent 73%, #02121c96);
+  border-radius: 0;
+  animation: none;
+}
+.atlas .krom-shot::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.atlas.north .krom-shot header {
+  display: block;
+  position: absolute;
+  top: 3%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  margin: 0;
+  pointer-events: none;
+  color: #fff4d8;
+  text-shadow: 0 2px 6px #000;
+}
+.atlas.north .krom-shot header small {
+  font-size: 12px;
+  letter-spacing: 3.1px;
+  color: #ffe4a0;
+}
+.atlas.north .krom-shot h2 {
+  color: #ffefcd;
+  margin: 4px 0;
+  font-size: clamp(20px, 3vw, 34px);
+}
+.atlas .krom-shot .ks-salvo,
+.atlas .krom-shot .ks-report {
+  position: absolute;
+  bottom: clamp(12px, 4vh, 42px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border: 1px solid #e1b979ad;
+  box-shadow:
+    inset 0 0 0 4px #0a1623,
+    inset 0 0 0 5px #ead09a30,
+    0 7px 25px #0a1322aa;
+  background: radial-gradient(ellipse at 65% 0, #294558f5, #0b1927fb 75%);
+  border-radius: 16px;
+  padding: 18px 24px;
+  text-align: center;
+  width: max-content;
+  max-width: 96vw;
+}
+.atlas .krom-shot .ks-report {
+  color: #ffe0a2;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.atlas .krom-shot .ks-salvo section {
+  width: clamp(260px, 28vw, 370px);
+  min-width: 0;
+}
+.atlas .ks-salvo label {
+  font-size: 15px;
+  letter-spacing: 0.15px;
+  display: block;
+}
+.atlas .ks-advice {
+  font-size: 12px;
+  color: #b5cfd7;
+  display: block;
+}
+.atlas.north .ks-salvo button {
+  font-size: 18px;
+  height: 53px;
+  padding: 0 19px;
+  white-space: nowrap;
+  outline: none;
+}
+.atlas .ks-salvo kbd {
+  font: 700 11px/1.6 sans-serif;
+  padding: 1px 5px;
+  border: 1px solid #83552b82;
+  border-radius: 4px;
+}
+.ks-meter {
+  height: 12px;
+  margin: 17px 4px;
+  border-radius: 6px;
+  border: 1px solid #a48f68;
+  background: repeating-linear-gradient(90deg, #ffffff28 0 1px, transparent 1px 8.333%), #050f1b;
+  position: relative;
+}
+.ks-meter i {
+  inset: -1px auto -1px 50%;
+  position: absolute;
+  width: var(--width);
+  background: linear-gradient(90deg, #a4653a, #f8c46c 38%, #ffefb9 50%, #f8c46c 62%, #a4653a);
+  border-inline: 2px solid #fff3bb;
+  transform: translateX(-50%);
+}
+.ks-meter b {
+  position: absolute;
+  background: #fff;
+  border: 2px solid #2e4250;
+  width: 10px;
+  border-radius: 3px;
+  height: 28px;
+  top: -9px;
+  transform: translateX(-50%);
+  box-shadow: 0 0 7px #fbf8de;
+}
+.ks-meter input {
+  position: absolute;
+  inset: -14px -6px;
+  margin: 0;
+  width: calc(100% + 12px);
+  height: 40px;
+  appearance: none;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.ks-meter:focus-within {
+  outline: 2px solid #fff4bf;
+  outline-offset: 6px;
+}
+.ks-arc {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ks-arc > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  background: #ffeacf;
+  box-shadow:
+    0 1px 4px #331e0a,
+    inset 0 0 3px #ffd26b;
+  border-radius: 100%;
+}
+.ks-arc b {
+  width: 34px;
+  height: 34px;
+  background: #ffb74c14;
+  border: 2px solid #fff0ae;
+  box-shadow:
+    0 0 0 2px #121c2db5,
+    0 0 11px #ffd995;
+}
+.ks-arc b:after,
+.ks-arc b:before {
+  content: '';
+  position: absolute;
+  inset: 50% -6px auto;
+  height: 2px;
+  background: #fff;
+  box-shadow: 0 0 2px black;
+}
+.ks-arc b:after {
+  transform: rotate(90deg);
+}
+[data-accurate='true'] .ks-arc b {
+  background: #75ffc89c;
+  border-color: #94ffdb;
+  box-shadow:
+    0 0 0 2px #142b30c4,
+    0 0 20px #52ffbf;
+}
+.atlas.north .krom-shot:not([data-stage='aim']) :is(.ks-salvo, header, .dismiss, .ks-arc) {
+  display: none;
+}
+@media (max-width: 600px) {
+  .atlas .krom-shot .ks-salvo {
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px 20px;
+    bottom: 15px;
+  }
+  .atlas .krom-shot .ks-salvo section {
+    width: min(310px, 80vw);
+  }
+  .atlas.north .ks-salvo button {
+    width: 100%;
+    flex: auto;
+    height: 42px;
+  }
+  .atlas .ks-salvo label {
+    font-size: 14px;
+  }
+  .atlas.north .krom-shot header {
+    top: 18px;
+  }
+}
+@media (pointer: coarse) {
+  .atlas .ks-salvo kbd {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .atlas .krom-shot .ks-salvo {
+    flex-direction: row;
+    bottom: 8px;
+    gap: 10px;
+    padding: 10px 14px;
+  }
+  .atlas .ks-salvo :is(label, .ks-advice) {
+    display: none;
+  }
+  .atlas.north .ks-salvo button {
+    font-size: 14px;
+    height: 36px;
+  }
+  .atlas.north .krom-shot header {
+    top: 8px;
+  }
+  .atlas.north .krom-shot h2 {
+    font-size: 18px;
+  }
+}
+
+.atlas .krom-orders {
+  position: absolute;
+  top: calc(79px + var(--gap));
+  right: var(--gap);
+  display: flex;
+  gap: 4px;
+}
+.atlas .krom-orders button {
+  height: auto;
+  min-width: 100px;
+  padding: 8px 11px;
+  text-align: left;
+  gap: 7px;
+  line-height: 1.25;
+  font-size: 14px;
+}
+.atlas .krom-orders small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b8cedf;
+}
+.atlas .krom-orders svg {
+  color: #ffdc94;
+  width: 18px;
+}
+.atlas .krom-orders [data-order^='gate'] svg {
+  color: #ff8865;
+}
+.atlas .krom-orders button:disabled {
+  color: #9fe0c8;
+  opacity: 0.9;
+  cursor: default;
+}
+.atlas .krom-orders button:disabled svg {
+  color: inherit;
+}
+.atlas:has(.krom-orders) .trail-status {
+  top: calc(45px + var(--gap));
+  max-width: min(385px, 33vw);
+}
+@media (max-width: 1100px) {
+  .atlas:has(.krom-orders) .trail-status {
+    top: calc(147px + var(--gap));
+    max-width: 92%;
+  }
+}
+@media (max-width: 760px) {
+  .atlas .krom-orders {
+    top: 128px;
+    width: calc(100% - var(--gap) * 2);
+  }
+  .atlas .krom-orders button {
+    min-width: 0;
+    flex: 1;
+    padding: 6px 2px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .atlas .krom-orders svg {
+    width: 14px;
+  }
+  .atlas:has(.krom-orders) .trail-status {
+    top: 180px;
+    max-width: 92%;
+  }
+}
+@media (max-height: 500px) {
+  .atlas .krom-orders {
+    display: none;
+  }
+  .atlas:has(.krom-orders) .trail-status {
+    top: 6%;
+  }
+}

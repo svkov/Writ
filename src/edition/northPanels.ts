@@ -103,7 +103,7 @@ export async function splitPanel(root: HTMLElement, n: North) {
     root,
     `<small>Осада Крома</small><h2>Раздели отряд</h2>
   <p>Нажми на миньона, чтобы сменить его отряд. ${party.length >= 4 ? 'Лучше отправить хотя бы двоих в каждую группу.' : 'Оставь хотя бы одного бойца с Яном.'}</p>
-  <div class="ns-columns"><div>${icon('battle')}<b>Штурм</b><span>Пробить стену и взять ворота</span></div><div>${icon('feather')}<b>С Яном</b><span>Через гробницу к Вейру</span></div></div>
+  <div class="ns-columns"><div>${icon('battle')}<b>Штурм</b><span>У стен уклоняйся от взрывов и прерывай заклинания.</span></div><div>${icon('feather')}<b>С Яном</b><span>Пройди гробницу. Во дворе первым убери арбалетчика.</span></div></div>
   <div class="north-divide">${party.map(({ id, level }) => `<button data-assign="${id}"><i></i><b>${roster.getDef(id)!.name} · ${level}</b><span></span></button>`).join('')}</div>
   ${withoutOrders.length ? '<p>Без приказов · ' + withoutOrders.join(', ') + '. Задай действия перед боем или возьми управление на себя.</p>' : ''}
   <p class="north-counts" aria-live="polite"></p><button class="gold" data-answer="go" data-split>${n.group.length ? 'Принять состав' : 'Начать штурм'} ${icon('battle')}</button>`,
@@ -206,8 +206,13 @@ function surveyProgress(n: North) {
       if (!wonNorth(n, 'chase3'))
         return 'Погоня · ' + n.wins.filter((id) => id.startsWith('chase')).length + ' из 3';
       if (!n.group.length) return 'Подготовь штурм';
-      if (n.breaches.length < 3) return 'Проломы · ' + n.breaches.length + ' из 3';
-      return 'Караул · ' + n.wins.filter((id) => id.startsWith('gate')).length + ' из 3';
+      return (
+        'Проломы ' +
+        n.breaches.length +
+        '/3 · Караулы ' +
+        n.wins.filter((id) => id.startsWith('gate')).length +
+        '/3'
+      );
     case 'crypt':
       return n.flags.includes('vision') ? 'Победи скелетов' : 'Встреться с духом короля';
     case 'castle':
@@ -233,7 +238,8 @@ function siteDetails(n: North, s: Site) {
     return wonNorth(n, n.zone + '_3') ? 'Дорога свободна. Забери награду.' : front.threat;
   if (s.kind === 'cache') return 'Материал для кузни · 2 шт.';
   if (s.kind === 'battle') return northNode(s.id)?.enemies;
-  if (s.kind === 'engine') return 'Подойди к катапульте и пробей стену.';
+  if (s.kind === 'engine')
+    return 'Наведи катапульту на золотую метку. За точный удар на стене Крома поднимут твой вымпел.';
   if (s.kind === 'discovery') return 'Вернись к месту находки.';
   if (s.id === 'vision') return 'Поговори с духом Орена у подземных врат.';
   if (s.id === 'divide') return 'Выбери, кто возьмёт ворота, а кто пойдёт с Яном.';
@@ -331,7 +337,7 @@ export async function fieldChart(root: HTMLElement, n: North, sites: Site[]) {
         ? 'За стеной остался последний отряд Вейра.'
         : !n.group.length
           ? 'Пройди от причала по следам обоза до лагеря у стен. Там можно разделить отряд.'
-          : 'Три катапульты пробьют три пролома. Открой ворота, чтобы Ян смог спуститься в гробницу.',
+          : 'Пробей обе стены и ворота. В каждый боковой пролом можно войти сразу. Разбей стражу на флангах и захвати надвратную башню, чтобы подать Яну сигнал.',
     crypt: 'Вторая группа вошла в тайный ход с Яном. За склепом Орена есть выход во двор замка.',
     engineer:
       'В кузне хранятся бронепластины, волокно и чароруда. Выбор корпуса определит, как сражается миньон.',
