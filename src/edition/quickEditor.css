@@ -1,9 +1,5 @@
-/* Keep the arena's resizable panel and the flow diagram on the same tab. */
+/* Keep the orders and the flow diagram on the same tab. */
 #tab-script:has(#quick-panel:not([hidden])) > :not(#quick-panel) { display:none!important }
-body[data-scene=preparation] #bottom-bar:has(#tab-script.active #quick-panel) { min-height:min(398px,52vh) }
-body[data-scene=preparation]:has(#tab-script.active .orders-board) .writ-plan :is(.order-target,[data-plan-edit],.skill-suggestion) { display:none }
-body[data-scene=preparation]:has(#tab-script.active .orders-board) .writ-plan { padding:10px 12px;gap:8px }
-body[data-scene=preparation]:has(#tab-script.active .orders-board) .writ-plan h2 {display:none}
 body[data-scene=preparation]:has(#tab-script.active .orders-board) [data-enemy-scene-card] {padding:8px 12px!important;width:min(220px,55vw)!important}
 body[data-scene=preparation]:has(#tab-script.active .orders-board) [data-prep-threat-mode=scene]>:not(:first-child) {display:none!important}
 body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
@@ -231,8 +227,6 @@ body[data-scene=workshop] [data-enemy-scene-card] {display:none!important}
   .qo-check+.qo-check {border-top:1px solid #33586c;padding-top:5px}
 }
 @media(max-width:680px) {
-  body[data-scene=preparation] #bottom-bar:has(#tab-script.active #quick-panel) {min-height:56vh}
-  body[data-scene=preparation]:has(#tab-script.active #quick-panel) #app #battle-script-panel.visible {height:14vh}
   #quick-panel .orders-board {padding:6px 10px}
 }
 @media(max-height:570px) {

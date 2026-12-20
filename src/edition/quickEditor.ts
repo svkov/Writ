@@ -1,6 +1,7 @@
 import { getCharacterDisplayName, text } from '../content/texts';
 import { FIELD_ORDERS, fieldOrderLabel, isFieldOrder } from '../content/fieldOrders';
 import { levelManager } from '../core/levelManager';
+import { HERO_TRIALS } from '../core/heroTrials';
 import { roster } from '../core/roster';
 import type { FieldOrder } from '../core/tacticalField';
 import { worldMap } from '../core/worldMap';
@@ -475,7 +476,9 @@ function availableActions(charId: string, version: CharacterScript['version'], o
 function board(params: EditorParams, history: OrderHistory) {
   const root = el('section', 'orders-board');
   const { charId } = params;
-  const field = worldMap.getState('s13') !== 'locked' && (!params.party || levelManager.currentLevel >= 15);
+  const field = params.party
+    ? levelManager.currentLevel >= 15
+    : worldMap.getState('s13') !== 'locked' || HERO_TRIALS.some(trial => worldMap.getState(trial.id) !== 'locked');
   const allies = (params.party?.map(hero => hero.charId) ?? roster.getUnlocked().map(hero => hero.id))
     .filter(id => id !== charId);
   const guardDefault = allies.includes('healer') ? 'healer' : allies[0];
@@ -591,7 +594,7 @@ function board(params: EditorParams, history: OrderHistory) {
     all.title = 'Добавить недостающие приёмы и обычную атаку';
     if (field) {
       const modes = el('div', 'qo-modes');
-      for (const [id, label] of [['field', 'Манёвры IV'], ['skills', 'Приёмы']]) {
+      for (const [id, label] of [['field', 'Манёвры'], ['skills', 'Приёмы']]) {
         const mode = button(label, () => {
           maneuvers = id === 'field';
           renderPalette(script, actions);
@@ -680,7 +683,7 @@ function board(params: EditorParams, history: OrderHistory) {
     const then = el('label', 'qo-then');
     const label = el('span', 'qo-info');
     label.append(el('b', '', name));
-    if (maneuver && !field) label.append(el('small', '', 'Только в главе IV'));
+    if (maneuver && !field) label.append(el('small', '', 'В испытаниях и главе IV'));
     else if (maneuver?.value === 'guard' && !allies.includes(maneuver.allyCharId ?? ''))
       label.append(el('small', '', 'Вне отряда'));
     else if (maneuver?.value === 'guard')

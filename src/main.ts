@@ -362,6 +362,7 @@ async function init() {
     const encounter = getLevelEncounterViewModel(node.levelId);
 
     const result = await showArenaPrepScreen({
+      soloCharId: node.soloCharId,
       quickLesson: edition?.quickLesson,
       planPanel: edition?.planPanel,
       levelId: node.levelId,

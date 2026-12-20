@@ -15,6 +15,7 @@ export interface PrepCharacterSnapshot {
 
 export interface PrepSessionState {
   levelId: number;
+  soloCharId?: 'archer' | 'paladin';
   selectedCharIds: string[];
   focusedCharId: string | null;
   autoMode: boolean;
@@ -69,6 +70,7 @@ export type PrepCommand =
 
 export interface CreatePrepSessionOptions {
   levelId: number;
+  soloCharId?: 'archer' | 'paladin';
   characters: PrepCharacterSnapshot[];
   initialSelectedCharIds?: string[];
   focusedCharId?: string | null;
@@ -92,7 +94,9 @@ function isUnlocked(characters: PrepCharacterSnapshot[], charId: string): boolea
 function normalizeSelection(
   requestedCharIds: string[] | undefined,
   characters: PrepCharacterSnapshot[],
+  soloCharId?: string,
 ): string[] {
+  if (soloCharId) return isUnlocked(characters, soloCharId) ? [soloCharId] : [];
   const unlockedIds = getUnlockedIds(characters);
   const unlockedSet = new Set(unlockedIds);
   const selected = unique((requestedCharIds?.length ? requestedCharIds : unlockedIds)
@@ -110,7 +114,7 @@ function normalizeFocus(
   if (requestedFocus && selectedCharIds.includes(requestedFocus) && isUnlocked(characters, requestedFocus)) {
     return requestedFocus;
   }
-  return selectedCharIds[0] ?? getUnlockedIds(characters)[0] ?? null;
+  return selectedCharIds[0] ?? null;
 }
 
 function normalizeAutomation(
@@ -125,7 +129,7 @@ function normalizeState(
   characters: PrepCharacterSnapshot[],
   preferredFocus: string | null | undefined = state.focusedCharId,
 ): PrepSessionState {
-  const selectedCharIds = normalizeSelection(state.selectedCharIds, characters);
+  const selectedCharIds = normalizeSelection(state.selectedCharIds, characters, state.soloCharId);
   const focusedCharId = normalizeFocus(preferredFocus, selectedCharIds, characters);
   return {
     ...state,
@@ -145,10 +149,11 @@ export function createPrepSession(options: CreatePrepSessionOptions): PrepSessio
     automationUnlocked = true,
     automationLockReason = '',
   } = options;
-  const selectedCharIds = normalizeSelection(initialSelectedCharIds, characters);
+  const selectedCharIds = normalizeSelection(initialSelectedCharIds, characters, options.soloCharId);
 
   return {
     levelId,
+    soloCharId: options.soloCharId,
     selectedCharIds,
     focusedCharId: normalizeFocus(focusedCharId, selectedCharIds, characters),
     autoMode: normalizeAutomation(automationUnlocked, defaultAutoMode),
@@ -211,7 +216,8 @@ export function buildPrepViewModel(
 ): PrepViewModel {
   const normalized = normalizeState(state, characters);
   const selected = new Set(normalized.selectedCharIds);
-  const partyCards = characters.map((character): PrepPartyCardViewModel => ({
+  const available = state.soloCharId ? characters.filter(hero => hero.charId === state.soloCharId) : characters;
+  const partyCards = available.map((character): PrepPartyCardViewModel => ({
     ...character,
     selected: selected.has(character.charId),
     focused: normalized.focusedCharId === character.charId,

@@ -1,6 +1,6 @@
 import { getCanvasPoint } from '../core/inputSystem';
 import { ecs } from '../core/ecs';
-import { FactionComponent, NameComponent, TransformComponent } from '../core/components';
+import { CharIdComponent, FactionComponent, NameComponent, TransformComponent } from '../core/components';
 import { CHARACTER_DEFS, roster } from '../core/roster';
 import type { EnemyViewModel } from '../core/enemyViewModel';
 import type { LevelObjective } from '../core/combatStats';
@@ -8,6 +8,7 @@ import {
   getRuleConditions,
   isPriorityScript,
   normalizeCharacterScript,
+  scriptEngine,
 } from '../core/scriptEngine';
 import type {
   CharacterScript,
@@ -22,6 +23,7 @@ import {
   hasPrepSelectionChanged,
   reducePrepSession,
   type PrepCharacterSnapshot,
+  type PrepPartyCardViewModel,
   type PrepSessionState,
 } from '../core/prepViewModel';
 import { text, textf, type TextId } from '../content/texts';
@@ -46,6 +48,14 @@ export interface PlanPanelParams {
   charId: string;
   locked: boolean;
   autoMode: boolean;
+  actions: HTMLElement;
+  party: PrepPartyCardViewModel[];
+  soloCharId?: 'archer' | 'paladin';
+  focus: (charId: string) => void;
+  toggle: (charId: string) => void;
+  inspectedName?: string;
+  inspect: (name: string) => void;
+  firstTarget: () => string | undefined;
   setMode: (autoMode: boolean) => void;
   read: () => CharacterScriptInput;
   apply: (script: CharacterScript) => void;
@@ -61,6 +71,7 @@ export interface QuickLessonParams {
 }
 
 interface ArenaPrepScreenOptions {
+  soloCharId?: 'archer' | 'paladin';
   planPanel?: (params: PlanPanelParams) => HTMLElement;
   quickLesson?: (params: QuickLessonParams) => HTMLElement;
   levelId: number;
@@ -167,16 +178,20 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         };
       });
     };
+    const active = options.planPanel && uiManager.currentEntityId && ecs.getEntity(uiManager.currentEntityId);
     let prepState: PrepSessionState = createPrepSession({
       levelId: options.levelId,
       characters: buildCharacterSnapshots(),
       initialSelectedCharIds,
+      soloCharId: options.soloCharId,
+      focusedCharId: active ? ecs.getComponent<CharIdComponent>(active, 'charId')?.charId : null,
       automationUnlocked,
       defaultAutoMode,
       automationLockReason: options.automationLockReason ?? '',
     });
     let lastNotifiedPrepState = prepState;
     let pinnedEnemyId: string | null = null;
+    let inspectedName: string | undefined;
     let skillLessonOverlay: TutorialSpotlight | null = null;
     let skillLessonTimer: number | null = null;
     type GuidedLessonKind = QuickLessonParams['kind'];
@@ -215,9 +230,6 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     ].join(';');
     overlay.appendChild(inspectCard);
 
-    // Правая панель — это `#battle-script-panel.planning-mode` (Sprint 41 layout ownership).
-    // `enterPlanningMode` навешивает класс; inspector/header/threats/footer рендерятся
-    // в `#battle-script-flow`. Состав отряда уехал в `#tab-party` через `fillPartyTabForPrep`.
     const getRightFlow = (): HTMLElement | null =>
       document.getElementById('battle-script-flow');
 
@@ -235,6 +247,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       completionHint?.remove();
       const flow = document.getElementById('battle-script-flow');
       if (flow) delete flow.dataset.prepThreats;
+      if (options.planPanel) document.querySelector('[data-prep-composition]')?.remove();
       overlay.remove();
     };
 
@@ -259,12 +272,12 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       inspectCard.appendChild(createThreatCard(enemyCard, 'scene', { displayName: enemyName ?? enemyCard.name }));
     };
 
-    const notifySelectionChanged = (options: { force?: boolean } = {}) => {
-      const { force = false } = options;
+    const notifySelectionChanged = ({ force = false }: { force?: boolean } = {}) => {
       if (!force && !hasPrepSelectionChanged(lastNotifiedPrepState, prepState)) return;
       lastNotifiedPrepState = prepState;
       // Состав меняется → levelManager.loadLevel пере-загрузит ECS; старый entityId больше не валиден.
       pinnedEnemyId = null;
+      if (options.planPanel) updateInspectedEnemy(null);
       onSelectionChanged?.([...prepState.selectedCharIds]);
     };
 
@@ -272,7 +285,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       prepState.selectedCharIds.map(charId => normalizeCharacterScript(getScriptForChar?.(charId) ?? []));
 
     const getLessonKind = (): GuidedLessonKind | null => {
-      if (!automationUnlocked) return null;
+      if (!automationUnlocked || options.soloCharId) return null;
       if (options.levelId === 2 && !roster.hasSeenTargetPriorityLesson()) return 'priority';
       if (options.levelId === 3 && !roster.hasSeenReactiveHealLesson()) return 'heal';
       if (!roster.hasSeenSkillAutomationLesson()) return 'skill';
@@ -492,7 +505,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     };
 
     const handlePartyCardClick = (charId: string, unlocked: boolean) => {
-      if (!unlocked) return;
+      if (!unlocked || options.soloCharId) return;
       prepState = reducePrepSession(prepState, { type: 'togglePartyMember', charId }, buildCharacterSnapshots());
       if (prepState.focusedCharId) onFocusCharacter?.(prepState.focusedCharId);
       render();
@@ -504,8 +517,6 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
       prepState = reducePrepSession(prepState, { type: 'refreshCharacters' }, characters);
       const viewModel = buildPrepViewModel(prepState, characters, { enemyCards, objectives });
 
-      // Состав отряда — в нижнюю вкладку «Отряд» (через uiManager.fillPartyTabForPrep).
-      // Импортируем лениво, чтобы не плодить цикл на старте модуля.
       const flow = getRightFlow();
       // Sprint 52.5 (F-11): сохраняем scrollTop перед пересозданием DOM, иначе
       // innerHTML='' сбрасывает скролл правой панели при каждом render().
@@ -519,11 +530,6 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
         flow.dataset.prepThreats = 'true';
         flow.style.gap = '8px';
       }
-
-      // Состав — в #tab-party.
-      uiManager.fillPartyTabForPrep(viewModel.partyCards, {
-        onCardClick: handlePartyCardClick,
-      });
 
       if (!flow) return;
 
@@ -591,6 +597,20 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           levelId: options.levelId,
           missionName: options.missionName,
           charId: hero,
+          actions: topRow,
+          party: viewModel.partyCards,
+          soloCharId: options.soloCharId,
+          focus: id => onFocusCharacter?.(id),
+          toggle: id => handlePartyCardClick(id, true),
+          inspectedName,
+          inspect: name => { inspectedName = name; },
+          firstTarget: () => {
+            const script = getScriptForChar(hero);
+            if (!uiManager.currentEntityId || !('targetPriorities' in script)) return;
+            const id = scriptEngine.previewPriorityTarget(uiManager.currentEntityId, script.targetPriorities);
+            const enemy = id && ecs.getEntity(id);
+            if (enemy) return ecs.getComponent<NameComponent>(enemy, 'name')?.name;
+          },
           autoMode: prepState.autoMode,
           locked: !automationUnlocked,
           edit: () => uiManager.switchTab('script'),
@@ -601,13 +621,11 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
           read: () => getScriptForChar(hero),
           apply: script => options.updateScriptForChar?.(hero, script),
         }));
+      } else {
+        uiManager.fillPartyTabForPrep(viewModel.partyCards, { onCardClick: handlePartyCardClick });
       }
 
-      // Sprint 42 D: стационарный блок «Угрозы и цели» убран из правой панели —
-      // canvas-hover (inspectCard / createThreatCard scene mode) остаётся единственным
-      // источником карточек врагов.
-
-      if (viewModel.objectives.length > 0) {
+      if (!options.planPanel && viewModel.objectives.length > 0) {
         const objectivesSection = document.createElement('section');
         objectivesSection.dataset.prepObjectives = 'true';
         objectivesSection.style.cssText = 'padding:12px 14px;border-radius:14px;background:rgba(9,12,18,0.92);border:1px solid rgba(91,141,184,0.3);';
@@ -652,7 +670,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
 
     const handleExternalFocus = (event: Event) => {
       const charId = (event as CustomEvent<{ charId?: string }>).detail?.charId;
-      if (!charId) return;
+      if (!charId || (options.soloCharId && options.soloCharId !== charId)) return;
       const previousState = prepState;
       prepState = reducePrepSession(prepState, { type: 'focusCharacter', charId }, buildCharacterSnapshots());
       // Всегда re-render: после loadLevel (#onPartyCreated → exitPlanningMode clears
@@ -665,7 +683,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     cleanupSceneListeners.push(() => window.removeEventListener(ARENA_PREP_FOCUS_CHARACTER_EVENT, handleExternalFocus));
 
     if (getEnemyCardForEntity) {
-      const canvas = document.querySelector('canvas');
+      const canvas = document.querySelector('#game-container canvas');
       if (canvas instanceof HTMLCanvasElement) {
         const handleMove = (event: MouseEvent) => {
           if (pinnedEnemyId) return;

@@ -1,60 +1,430 @@
-.writ-plan {
+/* Arena measures the header, deck and scout sheet to project the same scene under the pointer. */
+body[data-scene=preparation] {
+  --prep-head: 68px;
+  --prep-deck: 157px;
+  --prep-inset: clamp(10px,1.3vw,24px);
+  --prep-subtle: #adc5d8;
+  --prep-gold: #ffdda0;
+}
+body[data-scene=preparation]:has(#tab-script.active) { --prep-deck: min(440px,54vh) }
+body[data-scene=preparation] #app {
+  & #top-bar {
+    height:var(--prep-head);box-sizing:border-box;pointer-events:none;visibility:hidden;
+  }
+  & #game-container::before {
+    background:linear-gradient(180deg,#07142666,transparent 11%,transparent 77%,#07142688),
+      radial-gradient(ellipse at 38% 46%,transparent 35%,#07142370);
+  }
+  & :is(#bottom-resize-handle,#right-panel-resize-handle) { display:none }
+  & #battle-script-panel.planning-mode {
+    top:calc(var(--prep-head) + var(--prep-inset));
+    bottom:calc(var(--prep-deck) + var(--prep-inset))!important;
+    right:var(--prep-inset);
+    width:clamp(310px,27vw,402px)!important;
+    max-width:none;
+    border:1px solid var(--hud-brass);
+    padding:0;
+    border-radius:14px;
+    background:linear-gradient(145deg,#172e43f7,#0b1728f5 65%);
+    box-shadow:0 12px 35px #02051269,inset 0 0 0 3px #142334;
+    animation:none;
+    z-index:12;
+  }
+  & #battle-script-flow {
+    padding:16px;
+    gap:14px!important;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  & #battle-script-flow section.writ-plan {
+    flex:none;
+    background:none!important;
+    border:0!important;
+    padding:0;
+  }
+  & #battle-script-flow [data-prep-actions-panel] {
+    position:fixed!important;
+    inset:0 0 auto;
+    box-sizing:border-box;
+    height:var(--prep-head);
+    border:0!important;
+    border-bottom:1px solid var(--hud-brass)!important;
+    padding:0 var(--prep-inset)!important;
+    border-radius:0!important;
+    background:linear-gradient(110deg,#12273bfa,#091523f5 56%,#142637fb)!important;
+    box-shadow:0 5px 26px #050d1e55!important;
+  }
+  & #bottom-bar {
+    height:var(--prep-deck)!important;
+    min-height:0;
+    box-sizing:border-box;
+    border-top:1px solid var(--hud-brass);
+    background:linear-gradient(130deg,#142c40f7,#091523f9 69%);
+  }
+  & #bottom-bar .tabs {
+    align-items:center;
+    padding:0 80px 0 var(--prep-inset);
+    gap:4px;
+    height:42px;
+    flex-shrink:0;
+    background:#071321b3;
+    border-bottom:1px solid #6fa7b22e;
+  }
+  & #bottom-bar .tab-btn {
+    flex:none;
+    height:100%;
+    font-size:13px;
+    border:0;
+    padding:0 22px;
+    background:none;
+    box-shadow:none;
+    letter-spacing:0;
+  }
+  & #bottom-bar .tab-btn[data-tab=party] {order:-1}
+  & #bottom-bar .tab-btn[data-tab=skills] {order:1}
+  & #bottom-bar .tab-btn.active {
+    color:var(--prep-gold);
+    background:linear-gradient(0deg,#ffcd821f,transparent 90%);
+    box-shadow:inset 0 -2px var(--hud-gold);
+  }
+  & #bottom-bar .tab-btn:hover {color:#fff1cf}
+  & #bottom-bar .tabs::after {
+    content:'Выбери героя на поле или на портрете';
+    order:3;
+    color:var(--prep-subtle);
+    font-size:12px;
+    font-weight:550;
+    margin-left:auto;
+  }
+  &:has(#tab-script.active) #bottom-bar .tabs::after {content:'Нажми на врага, чтобы назначить первую цель'}
+  &:has([data-plan-locked]) #bottom-bar .tab-btn[data-tab=script] {display:none}
+  &:has([data-plan-locked]) #bottom-bar .tabs::after {display:none}
+  & #bottom-bar #tab-party {padding:0;min-height:0}
+}
+body[data-scene=preparation] :is(.writ-audio,[data-feedback-button]) {
+  top:calc(100vh - var(--prep-deck) + 8px)!important;bottom:auto!important;
+}
+body[data-scene=preparation] .writ-mixer {bottom:var(--prep-deck)}
+body[data-scene=preparation] [data-enemy-scene-card] {
+  top:calc(var(--prep-head) + 10px)!important;
+  padding:10px 12px!important;
+  width:min(278px,36vw)!important;
+}
+body[data-scene=preparation] [data-prep-threat-mode=scene]>:nth-child(n+3){display:none}
+.prep-symbol {
+  width:18px;height:18px;display:inline-block;stroke:currentColor;fill:none;stroke-width:1.75;
+  stroke-linejoin:round;stroke-linecap:round;vertical-align:middle;flex:none;pointer-events:none;
+}
+[data-prep-actions-panel] > div {
+  height:100%;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  gap:12px!important;
+}
+#app [data-prep-actions-panel] button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 14px!important;
+  border-radius:9px!important;
+  height:40px;
+  min-width:0!important;
   flex:none;
-  display:grid;
-  gap:10px;
-  padding:15px;
-  font-size:12px;
-  line-height:1.55;
-  color:#e4ecf7;
+  gap:7px;
+  font:700 13px/1 var(--hud-face);
+}
+#app [data-prep-actions-panel] :is([data-prep-back],[data-prep-workshop]) svg {color:var(--prep-gold)}
+#app [data-prep-actions-panel] [data-start-battle] {
+  flex:none!important;
+  min-width:clamp(120px,13vw,225px)!important;
+  padding:0 clamp(20px,3vw,58px)!important;
+  color:#291d12;
+  font-size:16px;
+}
+[data-prep-actions-panel] h1 {
+  min-width:0;flex:1;margin:0;
+  color:var(--prep-gold);
+  font:700 clamp(18px,1.8vw,25px)/1.07 var(--hud-title);
+  text-wrap:balance;
+}
+.prep-mode {
+  display:flex;
+  border-radius:9px;
+  padding:3px;
+  background:#091827;
   border:1px solid var(--hud-line);
 }
-.writ-plan h2 {
-  margin:0;
-  color:#ffebc5;
-  font:23px/1.1 var(--hud-title);
+#app .prep-mode [data-plan-mode] {
+  border:1px solid transparent;
+  border-radius:7px!important;
+  background:none;
+  color:var(--prep-subtle);
+  height:32px;
 }
-.writ-plan [role=group],.writ-plan .order-target {
-  display:flex;
-  gap:5px;
-}
-.writ-plan button,.writ-plan select {
-  border-radius:5px;
-  font-weight:700;
-  font-size:12px;
-  padding:8px;
-  border:1px solid #41627a;
-  color:#dcedff;
-  background:#132a3c;
-  cursor:pointer;
-}
-.writ-plan select { min-width:0; flex:1 }
-.writ-plan [role=group] button { flex:1 }
-.writ-plan button[aria-pressed=true] {
-  background:#214545;
-  border-color:#589886;
+#app .prep-mode [aria-pressed=true] {
   color:var(--hud-mint);
+  background:linear-gradient(#215050,#173a40);
+  border-color:#64c3ad80;
 }
-.writ-plan .order-callout {
-  padding:11px 12px;
-  border-radius:5px;
-  background:linear-gradient(120deg,#15343f,#122133);
-  box-shadow:inset 2px 0 var(--hud-mint);
+.writ-plan {
+  display:flex;flex-direction:column;
+  gap:16px;
+  color:#e4effa;
+  font:550 13px/1.48 var(--hud-face);
+  & [hidden]{display:none!important}
+  & h3 {
+    display:flex;align-items:center;gap:8px;
+    font:700 18px/1.3 var(--hud-title);
+    margin:0 0 11px;
+    color:var(--prep-gold);
+  }
+  & small {
+    margin-left:auto;
+    color:var(--prep-subtle);
+    font:650 11px/1.4 var(--hud-face);
+  }
+  & p {margin:0}
+  & button,& select {
+    color:#e5f1ff;
+    border:1px solid #45637a;
+    background:#163249;
+    padding:8px 11px;
+    border-radius:7px;
+    font:700 12px/1.35 var(--hud-face);
+    cursor:pointer;
+  }
+  & button:disabled {opacity:.65;cursor:default}
+  & details {font-size:12px;color:#cadbec}
+  & summary {font-weight:700;color:#9aceed;cursor:pointer}
+  & details p {margin:6px 0}
+  & > div + div {border-top:1px solid var(--hud-line);padding-top:14px}
 }
-.writ-plan b { color:var(--hud-mint); font-size:13px }
-.writ-plan p { margin:5px 0 0 }
-.writ-plan .order-target { margin:10px 0 6px }
-.writ-plan [data-plan-apply] { background:var(--hud-action); color:#31230f; border-color:#fad998 }
-.writ-plan [data-plan-apply]:disabled { filter:grayscale(.4); opacity:.6; cursor:default }
-.writ-plan [data-plan-status] { color:#bcd2e4; font-size:11px }
-.writ-plan kbd {
-  background:#0b1925;
-  color:var(--hud-gold);
-  border:1px solid var(--hud-brass);
-  border-bottom-width:2px;
-  border-radius:4px;
-  padding:1px 5px;
-  font:bold 12px var(--hud-face);
+.prep-switch {
+  display:flex;gap:6px;
+  & button {display:grid;place-items:center;padding:0;width:36px}
+  & select {flex:1;min-width:0;text-align:center;padding:8px 4px;font-size:14px}
+  & select:disabled {opacity:1;color:#f7dca9!important;appearance:none;cursor:default}
 }
-.skill-suggestion {padding:8px 11px;background:#1e3040;border-radius:4px}
-.skill-suggestion summary {cursor:pointer;color:var(--hud-gold);font-weight:700}
-.skill-suggestion button {margin-top:8px;width:100%}
+.prep-enemy {
+  & [data-prep-enemy-stats] {display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0}
+  & strong {color:#ffa798;font-size:12px}
+  & details {margin-top:7px}
+}
+.prep-vitals {
+  display:flex;
+  gap:12px;
+  align-items:center;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:0;
+  color:#d5e6f4;
+  & > span {display:flex;align-items:center;gap:4px}
+  & .prep-symbol {width:14px;height:14px;color:#ff958b;fill:#ff958b38}
+  & > span:nth-child(2) svg {color:#ffdc9f;fill:#ffdc9f45}
+  & > span:nth-child(3) svg {color:#8cd6ff;fill:#8cd6ff20}
+}
+.prep-orders {
+  & h3 {color:var(--hud-mint)}
+  & .order-target {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  & [data-plan-status] {color:#d5e6f4;font-size:12px}
+  & [data-plan-apply] {background:#164044;color:#a6f2df;border:1px solid #549e8e;flex:none}
+  & [data-plan-edit] {display:flex;align-items:center;justify-content:space-between;width:100%;font-size:13px}
+  & details {margin-top:10px}
+  & details summary {color:var(--hud-mint)}
+  & details button {width:100%;margin-top:4px}
+}
+body[data-scene=preparation]:has(#tab-script.active) #app .prep-orders {display:none}
+.prep-goals {
+  & [data-objective-id] {display:flex;gap:10px;margin:8px 0 0;align-items:center;font-size:12px}
+  & [data-objective-id]::before {
+    content:"";width:6px;height:6px;rotate:45deg;border:1px solid #dcb875;flex:none;margin-left:3px;
+  }
+  & small {color:var(--hud-mint);white-space:nowrap;letter-spacing:-.03em}
+  & b {display:block;margin-top:8px;color:#8de5cc;font-size:12px}
+}
+.prep-first {
+  & kbd {font:700 12px var(--hud-face);padding:0 6px;border:1px solid #e1bb7c80;border-bottom-width:2px;color:var(--prep-gold);border-radius:4px}
+  & p + p {margin-top:6px}
+}
+.prep-roster {
+  display:flex;
+  align-items:stretch;
+  gap:10px;
+  position:relative;
+  flex:1;
+  padding:10px var(--prep-inset);
+  overflow:auto hidden;
+  scrollbar-width:thin;
+  & [data-prep-char] {
+    flex:1;
+    min-width:154px;
+    max-width:295px;
+    position:relative;
+    border:1px solid #37546a;
+    opacity:.8;
+    box-sizing:border-box;
+  }
+  & [data-selected=true] {opacity:1}
+  & [data-prep-char]:first-child {margin-left:auto}
+  & [data-prep-char]:last-child {margin-right:auto}
+  & .prep-passive {display:grid;align-content:center;gap:4px;padding:0 12px;max-width:435px;color:#c3d5e4;margin-right:auto;font-size:13px}
+  & .prep-passive strong {display:flex;align-items:center;gap:5px;color:var(--prep-gold)}
+  & .prep-passive p {margin:0}
+  & [data-selected=false] .prep-face {filter:grayscale(.95)}
+  & [data-focused=true] .prep-face {border-color:#f8cc85;box-shadow:0 0 15px #e6b95126}
+  & button {
+    background:transparent;
+    border:0;
+    color:#e7f2ff;
+    border-radius:8px;
+  }
+  & [data-prep-focus] {
+    display:grid;align-items:center;text-align:left;
+    grid-template-columns: min-content 1fr;
+    column-gap:9px;row-gap:5px;
+    padding:8px 11px;
+    width:100%;height:100%;
+  }
+  & [data-prep-toggle] {
+    position:absolute;right:4px;top:3px;
+    display:grid;place-items:center;
+    padding:6px;color:var(--prep-subtle);
+  }
+  & [data-prep-toggle] svg {
+    background:#153043;border-radius:50%;
+    padding:2px;
+    border:1px solid #5f849a;
+    width:14px;height:14px;
+    stroke-width:2.5;
+  }
+  & [data-prep-toggle][aria-pressed=true] svg {color:#052929;background:#82dcc3;border-color:#94f3d9}
+  & [data-prep-toggle]:disabled {cursor:default}
+  & [data-prep-toggle]:enabled:hover svg {border-color:var(--prep-gold)}
+  & .prep-face {
+    display:block;
+    box-sizing:border-box;
+    background:radial-gradient(circle,#436672,#162a40 74%);
+    border:1px solid #719399;
+    width:44px;height:44px;
+    border-radius:50%;
+    overflow:hidden;
+  }
+  & .prep-profile {display:grid;gap:2px}
+  & b {font-weight:800;font-size:15px}
+  & small {color:var(--prep-subtle);font-size:11px;font-weight:600;white-space:nowrap}
+  & .prep-vitals {grid-column:1/-1;justify-content:space-between}
+}
+@media(min-width:1450px) {
+  body[data-scene=preparation]{--prep-deck:168px}
+  .prep-roster .prep-face {width:52px;height:52px}
+  .prep-roster b {font-size:17px}
+  .writ-plan {font-size:14px}
+}
+@media(max-width:1100px) {
+  #app [data-prep-actions-panel] [data-prep-workshop] span,
+  #app [data-prep-actions-panel] [data-prep-back] span {display:none}
+  #app [data-prep-actions-panel] :is([data-prep-workshop],[data-prep-back]) {padding:0!important;width:40px}
+  [data-prep-actions-panel] > div {gap:8px!important}
+  body[data-scene=preparation] #app #battle-script-flow {padding:12px}
+  .writ-plan {gap:12px}
+  .writ-plan > div + div {padding-top:10px}
+  .prep-roster {gap:6px}
+  .prep-roster [data-prep-char] {min-width:145px}
+  .prep-roster [data-prep-focus] {padding:8px;column-gap:6px}
+  .prep-roster [data-prep-toggle] {top:2px;right:1px;padding:4px}
+  .prep-roster .prep-face {width:38px;height:38px}
+  .prep-roster .prep-vitals {font-size:11px;gap:6px}
+}
+@media(max-width:860px) {
+  .prep-roster .prep-passive {display:none}
+  .prep-roster [data-prep-char]:has(+ .prep-passive) {margin-right:auto}
+  #app .prep-mode [data-plan-mode] {padding:0 8px!important;font-size:12px}
+  #app [data-prep-actions-panel] [data-start-battle] {padding:0 14px!important;font-size:14px;min-width:0!important}
+  body[data-scene=preparation] #app #bottom-bar .tabs::after {display:none}
+  body[data-scene=preparation] #app #battle-script-panel.planning-mode {width:282px!important}
+}
+@media(max-width:740px) {
+  body[data-scene=preparation]{--prep-head:92px;--prep-deck:143px}
+  body[data-scene=preparation]:has(#tab-script.active) {--prep-deck:58vh}
+  #app [data-prep-actions-panel] > div {
+    display:grid!important;
+    grid-template-columns:auto 1fr auto auto;
+    grid-template-rows:50px 38px;
+    gap:0 9px!important;
+  }
+  body:has([data-plan-locked]) {--prep-head:50px}
+  #app [data-prep-actions-panel] .prep-mode {grid-row:2;grid-column:1/-1;padding:2px}
+  #app [data-prep-actions-panel] [data-plan-mode] {flex:1;height:29px;font-size:12px}
+  #app [data-prep-actions-panel] button {height:34px}
+  #app [data-prep-actions-panel] :is([data-prep-workshop],[data-prep-back]) {width:34px}
+  #app [data-prep-actions-panel] h1 {font-size:clamp(14px,4vw,18px)}
+  #app [data-prep-actions-panel] [data-start-battle] {padding:0 12px!important;font-size:13px}
+  #app .prep-symbol {width:16px;height:16px}
+  body[data-scene=preparation] #app #battle-script-panel.planning-mode {
+    top:auto;bottom:var(--prep-deck)!important;
+    left:0;right:0;width:100%!important;
+    height:clamp(176px,calc(100vh - var(--prep-head) - var(--prep-deck) - 66vw),41vh);
+    border-radius:14px 14px 0 0;
+    border-bottom:none;
+  }
+  body[data-scene=preparation]:has(#tab-script.active) #app #battle-script-panel.planning-mode.visible {
+    height:0;border:0;
+  }
+  body[data-scene=preparation]:has(#tab-script.active) #app #battle-script-panel.planning-mode.visible:has([data-quick-lesson-kind]) {
+    height:92px;
+  }
+  body[data-scene=preparation] #app #bottom-bar .tabs {height:38px;gap:0}
+  body[data-scene=preparation] #app #bottom-bar .tab-btn {flex:1;padding:0 6px}
+  body[data-scene=preparation] #app #battle-script-flow {padding:11px 15px}
+  body[data-scene=preparation] [data-enemy-scene-card] {display:none!important}
+  .writ-plan {gap:11px;font-size:12px}
+  .writ-plan h3 {font-size:16px;margin-bottom:7px}
+  .prep-enemy [data-prep-enemy-stats] {margin:7px 0}
+  .prep-switch select {font-size:13px;padding:6px}
+  .prep-vitals {gap:8px;font-size:11px}
+  .prep-roster {padding:7px 10px 9px}
+  .prep-roster [data-prep-char] {min-width:150px;max-width:245px}
+  .prep-roster [data-prep-toggle] {padding:6px}
+  .prep-roster .prep-symbol {width:13px!important;height:13px!important}
+}
+@media(max-width:740px) and (orientation:portrait) {
+  body[data-scene=preparation]:has(#tab-script.active) .writ-plan {display:none}
+}
+@media(max-height:570px) and (orientation:landscape) {
+  .prep-roster .prep-passive {display:none}
+  .prep-roster [data-prep-char]:has(+ .prep-passive) {margin-right:auto}
+  body[data-scene=preparation]{--prep-head:44px;--prep-deck:96px;--prep-inset:6px}
+  body[data-scene=preparation]:has(#tab-script.active) {--prep-deck:60vh}
+  #app [data-prep-actions-panel] > div {display:flex!important;gap:5px!important}
+  #app [data-prep-actions-panel] h1 {font-size:15px}
+  #app [data-prep-actions-panel] button {height:32px}
+  #app [data-prep-actions-panel] .prep-mode {padding:2px}
+  #app [data-prep-actions-panel] [data-plan-mode] {flex:none;height:26px;font-size:11px;padding:0 6px!important}
+  #app [data-prep-actions-panel] [data-plan-mode] svg {display:none}
+  #app [data-prep-actions-panel] [data-start-battle] {padding:0 9px!important;font-size:12px}
+  body[data-scene=preparation] #app #battle-script-panel.planning-mode.visible {
+    top:calc(var(--prep-head) + var(--prep-inset));left:auto;
+    width:min(38vw,290px)!important;
+    right:var(--prep-inset);height:auto;bottom:calc(var(--prep-deck) + var(--prep-inset))!important;
+  }
+  body[data-scene=preparation] #app #bottom-bar .tabs {height:31px}
+  body[data-scene=preparation] #app #bottom-bar .tab-btn {font-size:12px;padding:2px 12px}
+  body[data-scene=preparation] :is(.writ-audio,[data-feedback-button]) {top:calc(100vh - var(--prep-deck) + 2px)!important}
+  .prep-roster {padding:5px 8px}
+  .prep-roster [data-prep-char] {min-width:137px;max-width:218px}
+  .prep-roster [data-prep-focus] {padding:4px 8px}
+  .prep-roster .prep-vitals {display:none}
+  .prep-roster .prep-profile small {font-size:10px}
+  .prep-roster b {font-size:13px}
+  .writ-plan {font-size:12px}
+  .writ-plan h3 {font-size:16px;margin:0 0 5px}
+  .prep-enemy [data-prep-enemy-stats] {flex-wrap:wrap;margin:5px 0}
+}
+@media(max-height:570px) and (orientation:landscape) and (max-width:910px) {
+  .prep-roster [data-prep-char] {min-width:114px}
+  .prep-roster .prep-profile small {display:none}
+  .prep-roster [data-prep-focus] {padding:4px 5px;column-gap:4px}
+  .prep-roster .prep-face {width:33px;height:33px}
+  .prep-roster [data-prep-toggle] {padding:3px;top:11px}
+  .prep-roster [data-prep-toggle] svg {width:11px;height:11px}
+}
