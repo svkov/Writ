@@ -1,4 +1,6 @@
 import { StatusEffect } from './components';
+import { is3D } from '../editionMode';
+import { masteryEffect } from './artifacts';
 import type { CharacterState } from './roster';
 import { text, textf } from '../content/texts';
 
@@ -887,7 +889,7 @@ export function getBranchAscensionStatus(
     branchName: branch.name,
     step,
     maxSteps: MAX_BRANCH_ASCENSION_STEPS,
-    effectDescription,
+    effectDescription: is3D ? masteryEffect(branchId) : effectDescription,
     capstoneNodeId: capstone.id,
     capstoneUnlocked,
     nextCost,

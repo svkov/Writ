@@ -30,9 +30,8 @@ import {
   type HeroPassiveEffectView,
 } from '../core/heroActionViewModel';
 import { createCharacterPreview } from './characterPreview';
-import { createEquipmentPanel, type InventoryFilter } from './equipmentScreen';
+import { createEquipmentPanel } from './equipmentScreen';
 import { getEquipmentVisual } from '../core/equipment';
-import { itemIcon } from './itemArt';
 import { renderSkillTree } from './skillTreeScreen';
 import { text, textf } from '../content/texts';
 
@@ -44,7 +43,7 @@ export interface WorkshopScreenOptions {
   quickEditor?: QuickEditorFactory;
   closeLabel?: string;
   initialCharId?: string;
-  initialSection?: WorkshopSection;
+  initialSection?: WorkshopSection | 'merchant';
   enemyNames?: string[];
   automationUnlocked?: boolean;
   automationLockReason?: string;
@@ -66,7 +65,7 @@ const CLASS_LABELS = {
   warrior: text('workshop.class.warrior'),
 } as const;
 
-function toVisibleSection(section: WorkshopSection | undefined): VisibleWorkshopSection {
+function toVisibleSection(section: WorkshopScreenOptions['initialSection']): VisibleWorkshopSection {
   if (section === 'skills' || section === 'equipment' || section === 'script') return section;
   return 'characters';
 }
@@ -89,7 +88,10 @@ function createDefaultWorkshopScript(charId: string): CharacterScript {
 }
 
 export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): Promise<void> {
-  const graph = is3D ? await import('../edition/skillGraph') : null;
+  if (is3D) {
+    const { showForge } = await import('../edition/forge');
+    return showForge(options, createDefaultWorkshopScript);
+  }
   return new Promise(resolve => {
     const {
       closeLabel = text('workshop.close.map'),
@@ -130,7 +132,7 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
     title.dataset.textId = 'workshop.title';
     const subtitle = document.createElement('div');
     subtitle.style.cssText = 'font-size:12px;color:#7890ac;';
-    const subtitleId = is3D ? 'workshop.subtitle3d' : 'workshop.subtitle';
+    const subtitleId = 'workshop.subtitle';
     subtitle.textContent = text(subtitleId);
     subtitle.dataset.textId = subtitleId;
     titleWrap.append(title, subtitle);
@@ -171,7 +173,6 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
     body.appendChild(rightPanel);
 
     let selectedCharId = initialCharId ?? roster.getUnlocked()[0]?.id ?? '';
-    let gearFilter: InventoryFilter = 'all';
     let activeSection: VisibleWorkshopSection = toVisibleSection(initialSection);
     let selectedSkillNodeId: string | null = null;
     let recruitPanelOpen = initialSection === 'recruits';
@@ -188,10 +189,6 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
     }
 
     function syncSelectedSkillNode(preferredNodeId?: string | null, forcePreferred = false) {
-      if (graph) {
-        if (forcePreferred) selectedSkillNodeId = preferredNodeId ?? null;
-        return;
-      }
       const tree = selectedCharId ? getTree(selectedCharId) : null;
       const allNodes = tree?.branches.flatMap(branch => branch.nodes) ?? [];
       if (!allNodes.length) {
@@ -620,18 +617,6 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
       const gearCard = document.createElement('div');
       gearCard.style.cssText = 'padding:12px;border-radius:12px;background:#121b2b;border:1px solid #26374f;';
       gearCard.innerHTML = `<div data-text-id="workshop.hero.equipmentTitle" style="font-size:10px;color:#8fd3ff;font-weight:bold;letter-spacing:.05em;">${text('workshop.hero.equipmentTitle')}</div><div style="font-size:13px;color:#dce6f4;line-height:1.55;margin-top:6px;">${getEquipmentSummary(charId)}</div>`;
-      if (is3D && roster.getEquippedItems(charId).length) {
-        const equipped = gearCard.lastElementChild!;
-        equipped.replaceChildren();
-        for (const item of roster.getEquippedItems(charId)) {
-          const label = document.createElement('div');
-          label.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:4px;';
-          const icon = itemIcon(item.id);
-          icon.style.width = icon.style.height = '26px';
-          label.append(icon, item.name);
-          equipped.appendChild(label);
-        }
-      }
       summaryRow.appendChild(gearCard);
 
       const passiveCard = document.createElement('div');
@@ -795,21 +780,6 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
       const tree = getTree(charId);
       const state = roster.getState(charId);
       if (!tree || !state) return;
-
-      if (graph) {
-        container.appendChild(graph.skillGraph({
-          tree,
-          state,
-          selectedNodeId: selectedSkillNodeId,
-          onSelect: id => { selectedSkillNodeId = id; },
-          onLearn: () => {
-            renderRoster();
-            container.querySelector('[data-workshop-tabs]')?.replaceWith(createSectionTabs(roster.getWorkshopAttentionState()));
-          },
-          ascension: (detail, branch) => renderBranchAscensionSection(detail, charId, branch),
-        }));
-        return;
-      }
 
       const topCard = document.createElement('section');
       topCard.style.cssText = 'padding:14px 16px;border-radius:14px;background:#121b2b;border:1px solid #26374f;margin-bottom:16px;';
@@ -1197,8 +1167,7 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
         return;
       }
 
-      const dedicatedPanel = (is3D && (activeSection === 'equipment' || activeSection === 'skills')) ||
-        (quickEditor && activeSection === 'script' && !editorSurface.getLockState().readOnly);
+      const dedicatedPanel = quickEditor && activeSection === 'script' && !editorSurface.getLockState().readOnly;
       if (!dedicatedPanel) {
         renderHeroHeader(rightPanel, selectedCharId);
       }
@@ -1221,10 +1190,8 @@ export async function showWorkshopScreen(options: WorkshopScreenOptions = {}): P
 
       rightPanel.appendChild(createEquipmentPanel({
         activeCharId: selectedCharId,
-        filter: gearFilter,
         onActiveCharChange: (charId) => selectChar(charId),
-        onEquipmentChanged: (filter) => {
-          if (is3D) gearFilter = filter;
+        onEquipmentChanged: () => {
           renderRoster();
           renderRight();
         },

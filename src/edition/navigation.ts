@@ -56,7 +56,7 @@ export function navigation() {
       shown(editor + '.orders-board [aria-expanded=true]')?.click();
     else if (shown(editor + '[data-quick-back]')) shown(editor + '[data-quick-back]')?.click();
     else if (shown('.writ-sandbox')) shown('[data-text-id="sandbox.action.back"]')?.click();
-    else if (shown('.writ-workshop')) shown('.writ-workshop > :first-child > button')?.click();
+    else if (shown('.writ-workshop')) shown('[data-workshop-close]')?.click();
     else if (scene === 'world_map') shown('[data-world-map-action="title"]')?.click();
     else if (scene === 'preparation' && !shown('#dialogue-overlay')) shown('[data-prep-back]')?.click();
     else if (acceptsBattleKeys()) {

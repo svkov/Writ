@@ -1,14 +1,19 @@
 import { text } from '../content/texts';
-import { applyEquipmentStats, getEquipmentItems } from '../core/equipment';
+import { applyEquipmentStats, effectiveSkillCooldown, getEquipmentItems } from '../core/equipment';
+import { masteryStats } from '../core/artifacts';
 import type { CharacterState } from '../core/roster';
-import { applyNodeBonus, getCharacterUnlockedSkillsFromNodes, type SkillNode } from '../core/skillTree';
+import {
+  applyNodeBonus,
+  getCharacterUnlockedSkillsFromNodes,
+  type SkillNode,
+  type UnlockedSkillDef,
+} from '../core/skillTree';
 
 export function previewSkillPath(state: CharacterState, path: SkillNode[]) {
   const planned = path.filter((node) => !state.unlockedNodes.includes(node.id));
   const price = planned.reduce((count, node) => count + node.cost.skillPoints, 0);
   const items = getEquipmentItems([state.equipment.weapon, state.equipment.armor, state.equipment.relic]);
-  const stats = ({ atk, def, maxHp, cd }: CharacterState) =>
-    applyEquipmentStats({ atk, def, maxHp, attackCooldown: cd }, items);
+  const stats = (hero: CharacterState) => applyEquipmentStats(masteryStats(hero), items);
   const after = { ...state, unlockedNodes: [...state.unlockedNodes] };
   for (const step of planned) {
     applyNodeBonus(after, step.id);
@@ -23,8 +28,12 @@ export function previewSkillPath(state: CharacterState, path: SkillNode[]) {
     { label: text('stat.health.label'), before: from.maxHp, after: to.maxHp, unit: '' },
     { label: 'Интервал атак', before: from.attackCooldown, after: to.attackCooldown, unit: ' с' },
   ];
-  const current = getCharacterUnlockedSkillsFromNodes(state.id, state.unlockedNodes);
-  const learned = getCharacterUnlockedSkillsFromNodes(after.id, after.unlockedNodes);
+  const withGear = (skill: UnlockedSkillDef) => ({
+    ...skill,
+    cooldown: effectiveSkillCooldown(skill.cooldown, items),
+  });
+  const current = getCharacterUnlockedSkillsFromNodes(state.id, state.unlockedNodes).map(withGear);
+  const learned = getCharacterUnlockedSkillsFromNodes(after.id, after.unlockedNodes).map(withGear);
   for (const skill of current) {
     const next = learned.find((candidate) => candidate.id === skill.id);
     if (next && skill.cooldown !== next.cooldown) {

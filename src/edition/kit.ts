@@ -1,5 +1,6 @@
 import type { Group } from 'three';
 import { box, glow, group, rock, rod, taper } from './geometry';
+import { gems } from './relicPalette';
 
 const brass = '#eca645';
 const ivory = '#fff6c1';
@@ -81,7 +82,23 @@ export function pauldrons(arm: Group, s: number, armour?: string | null) {
 export function relicClasp(head: Group, torso: Group, relic: string) {
   // Two matching settings keep the relic visible both in profile and underneath a hood.
   for (const setting of [group(torso, 0, 49, 23), group(head, 0, 9, 21)]) {
-    if (relic === 'bloodstone') {
+    if (gems[relic]) {
+      const [stone, shade, pale] = gems[relic];
+      const flared = ['master_healer','master_archer','master_zara','master_grim'].includes(relic);
+      for (const s of [-1,1]) {
+        rock(setting, brass, s * 6, 2, 0, 5, 10, 4, true).rotation.z = -s * (flared ? 0.81 : 0.29);
+        rock(setting, pale, s * 8, 3, 1, 2.7, 7, 4, true).rotation.z = -s * (flared ? 0.81 : 0.29);
+        rock(setting, shade, s * 7, -2, 2, 3, 7, 4, true).rotation.z = -s * 1.1;
+      }
+      if (relic === 'sun_dial' || relic === 'master_paladin') {
+        rock(setting, brass, 0, 0, 0, 5, 14, 3, true);
+        rock(setting, ivory, 0, 0, 1, 14, 3, 2, true);
+      }
+      rock(setting, dark, 0, 0, 3, 8, 10, 3, true);
+      rock(setting, stone, 0, 0, 4, 6, 8, 3, true);
+      rock(setting, '!' + pale, 0, 1, 6, 3, 5, 2, true);
+      glow(setting, stone, 0, 0, 7, 31, 0.35);
+    } else if (relic === 'bloodstone') {
       rock(setting, '#731b3d', 0, 0, 0, 8, 10, 3, true);
       rock(setting, brass, 0, 0, 1, 7, 9, 3, true);
       rock(setting, '#d1194e', 0, 0, 3, 6, 8, 3, true);

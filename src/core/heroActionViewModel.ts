@@ -2,6 +2,7 @@ import { text, textf } from '../content/texts';
 import { BASE_CHAR_SKILL_DEFS, getCharacterSkillDefs, type SkillDef } from './scriptEngine';
 import { getNode, getSkillNodeBonusLines } from './skillTree';
 import { roster } from './roster';
+import { effectiveSkillCooldown, type EquipmentItem } from './equipment';
 
 type HeroActionKind = 'basic' | 'skill';
 type HeroPassiveEffectKind = 'passive' | 'attribute';
@@ -28,13 +29,13 @@ interface HeroActionViewModel {
   passiveEffects: HeroPassiveEffectView[];
 }
 
-function skillToAction(skill: SkillDef): HeroActionView {
+function skillToAction(skill: SkillDef, items: EquipmentItem[]): HeroActionView {
   return {
     id: skill.id,
     kind: 'skill',
     name: skill.name,
     description: skill.description ?? skill.name,
-    cooldown: skill.cooldown,
+    cooldown: effectiveSkillCooldown(skill.cooldown, items),
     icon: skill.icon,
   };
 }
@@ -51,13 +52,14 @@ export function buildHeroActionViewModel(charId: string): HeroActionViewModel {
     name: text('heroAction.basicAttack.name'),
     description: textf('heroAction.basicAttack.description', {
       damage: Math.round(damage * 10) / 10,
-      cooldown: Math.round(cooldown * 10) / 10,
+      cooldown: Math.round(cooldown * 100) / 100,
     }),
     cooldown,
     icon: '⚔️',
   }];
 
-  actions.push(...getCharacterSkillDefs(charId).map(skillToAction));
+  const items = roster.getEquippedItems(charId);
+  actions.push(...getCharacterSkillDefs(charId).map(skill => skillToAction(skill, items)));
 
   const passiveEffects: HeroPassiveEffectView[] = [];
   if (def) {

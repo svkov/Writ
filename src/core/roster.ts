@@ -1,9 +1,12 @@
 import { AttackType, CharacterClass } from './components';
+import { is3D } from '../editionMode';
+import { masteryStats } from './artifacts';
 import {
   canUnlock,
   applyNodeBonus,
   getBranchAscensionCost,
   getBranchAscensionStatus,
+  MAX_BRANCH_ASCENSION_STEPS,
   getTree,
   normalizeBranchAscension,
   normalizeUnlockedNodes,
@@ -22,6 +25,7 @@ import {
   getConditionUnlockKeys,
   getEquipmentItem,
   getEquipmentItems,
+  marketPrice,
 } from './equipment';
 import { ROSTER_STORAGE_KEY } from './storageRegistry';
 import { text, textf } from '../content/texts';
@@ -562,8 +566,15 @@ export class Roster {
       ...normalizeBranchAscension(charId, state.branchAscension),
       [branchId]: status.step + 1,
     };
+    this.grantMasteryRelic(state);
     this.save();
     return true;
+  }
+
+  private grantMasteryRelic(state: CharacterState) {
+    if (!is3D || !state.unlocked || !Object.values(state.branchAscension).includes(MAX_BRANCH_ASCENSION_STEPS)) return;
+    const item = getEquipmentItem('master_' + state.id);
+    if (item && !this.hasItem(item.id)) this.inventory.push(item.id);
   }
 
   // Суммарное кол-во непотраченных очков по всем разблокированным персонажам
@@ -599,10 +610,12 @@ export class Roster {
     return this.getOwnedItems().map(item => {
       const ownerId = this.getItemOwner(item.id);
       const isEquippedByChar = ownerId === charId;
-      const classAllowed = canEquipItem(item, def.characterClass);
+      const classAllowed = canEquipItem(item, def.characterClass, charId);
 
       let reason: string | null = null;
-      if (!classAllowed) {
+      if (!classAllowed && item.boundHero) {
+        reason = textf('equipment.reason.boundHero', { name: this.getDef(item.boundHero)?.name ?? item.boundHero });
+      } else if (!classAllowed) {
         reason = textf('equipment.reason.classOnly', {
           classes: item.allowedClasses.map(characterClass => CLASS_LABELS[characterClass]).join(' / '),
         });
@@ -626,6 +639,24 @@ export class Roster {
     return this.inventory.includes(itemId);
   }
 
+  tradeItem(itemId: string, operation: 'buy' | 'sell') {
+    const item = getEquipmentItem(itemId);
+    if (!is3D || !item || this.getItemOwner(itemId)) return false;
+    const price = marketPrice(item, operation);
+    if (price === null) return false;
+    if (operation === 'buy') {
+      if (this.hasItem(itemId) || this.essence < price) return false;
+      this.essence -= price;
+      this.inventory.push(itemId);
+    } else {
+      if (!this.hasItem(itemId)) return false;
+      this.inventory = this.inventory.filter(id => id !== itemId);
+      this.essence += price;
+    }
+    this.save();
+    return true;
+  }
+
   addItem(itemId: string): boolean {
     const item = getEquipmentItem(itemId);
     if (!item || this.inventory.includes(itemId)) return false;
@@ -647,7 +678,7 @@ export class Roster {
   getEffectiveStats(charId: string): CharacterCombatStatsView | null {
     const state = this.states.get(charId);
     if (!state) return null;
-    return applyEquipmentStats({
+    return applyEquipmentStats(is3D ? masteryStats(state) : {
       atk: state.atk,
       def: state.def,
       maxHp: state.maxHp,
@@ -682,7 +713,7 @@ export class Roster {
     const item = getEquipmentItem(itemId);
     if (!item || item.slot !== slot) return false;
     if (!this.inventory.includes(itemId)) return false;
-    if (!canEquipItem(item, def.characterClass)) return false;
+    if (!canEquipItem(item, def.characterClass, charId)) return false;
 
     const owner = this.getItemOwner(itemId);
     if (owner && owner !== charId) return false;
@@ -891,6 +922,7 @@ export class Roster {
 
       this.states = restoredStates;
       this.inventory = parsed.inventory.filter(itemId => !!getEquipmentItem(itemId));
+      for (const state of restoredStates.values()) this.grantMasteryRelic(state);
       this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
       this.automationUnlocked = this.resolveAutomationUnlocked(parsed, restoredStates);
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);

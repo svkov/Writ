@@ -65,6 +65,7 @@ export function portrait(root: HTMLElement, options: PortraitOptions, width: num
   glow(scene, '#118c86', 0, 42, -40, 160, 0.52);
 
   let yaw = -0.28;
+  actor.root.rotation.y = yaw;
   canvas.addEventListener('pointermove', (event) => {
     yaw = 2 * (event.offsetX / canvas.clientWidth - 0.5);
   });
@@ -86,7 +87,7 @@ export function portrait(root: HTMLElement, options: PortraitOptions, width: num
     }
     if (visible && now - last >= 40) {
       last = now;
-      actor.root.rotation.y += (yaw - actor.root.rotation.y) * 0.28;
+      actor.root.rotation.y = reduced.matches ? yaw : actor.root.rotation.y + (yaw - actor.root.rotation.y) * 0.28;
       actor.animate(reduced.matches ? 0 : now / 1000, null, 0, false);
       render();
       root.dataset.characterPreviewReady = 'true';

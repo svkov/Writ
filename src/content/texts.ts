@@ -692,6 +692,7 @@ export const TEXTS = {
   'workshop.class.mage': 'Маг',
   'workshop.class.warrior': 'Воин',
   'workshop.close.map': '← На карту',
+  'workshop.close.camp': 'В лагерь',
   'workshop.close.nextBattle': '← К следующему бою',
   'workshop.close.arena': '← К арене',
   'workshop.title': 'МАСТЕРСКАЯ',
@@ -1299,6 +1300,7 @@ const TEXT_FORMATTERS = {
   }) => `Базовый удар: ${damage} урона, восстановление ${cooldown}с.`,
   'equipment.owner.assigned': ({ owner }: { owner: string }) => `На ${owner}`,
   'equipment.reason.classOnly': ({ classes }: { classes: string }) => `Только для ${classes}`,
+  'equipment.reason.boundHero': ({ name }: { name: string }) => `Личный предмет · ${name}`,
   'equipment.reason.equippedBy': ({ owner }: { owner: string }) => `Надето на ${owner}`,
   'equipment.subtitle': ({ name }: { name: string }) =>
     `${name} · Нажми на предмет, чтобы надеть или снять его.`,

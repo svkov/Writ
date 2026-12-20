@@ -1,5 +1,6 @@
 import type { CharacterClass, EquipmentVisualComponent, StatusEffect } from './components';
 import { text, textList } from '../content/texts';
+import { artifacts } from './artifacts';
 
 export type EquipmentSlot = 'weapon' | 'armor' | 'relic';
 type EquipmentRarity = 'common' | 'uncommon' | 'rare';
@@ -41,6 +42,9 @@ interface EquipmentRelicEffect {
 }
 
 export interface EquipmentItem {
+  origin?: 'trial' | 'mastery' | 'merchant';
+  boundHero?: string;
+  price?: number;
   id: string;
   name: string;
   slot: EquipmentSlot;
@@ -88,6 +92,7 @@ const LIGHT_CLASSES: CharacterClass[] = ['archer', 'support', 'mage'];
 const ALL_CLASSES: CharacterClass[] = ['archer', 'support', 'mage', 'warrior'];
 
 const EQUIPMENT_ITEMS: EquipmentItem[] = [
+  ...artifacts,
   {
     id: 'hunter_bow',
     name: text('equipment.hunter_bow.name'),
@@ -254,12 +259,30 @@ export function getEquipmentItems(itemIds: Array<string | null | undefined>): Eq
     .filter((item): item is EquipmentItem => !!item);
 }
 
-export function canEquipItem(item: EquipmentItem, characterClass: CharacterClass): boolean {
-  return item.allowedClasses.includes(characterClass);
+export function canEquipItem(item: EquipmentItem, characterClass: CharacterClass, charId?: string): boolean {
+  return (!item.boundHero || item.boundHero === charId) && item.allowedClasses.includes(characterClass);
+}
+
+const prices: Record<EquipmentRarity, number> = { common: 36, uncommon: 64, rare: 110 };
+
+export function marketPrice(item: EquipmentItem, trade: 'buy' | 'sell') {
+  if (item.origin === 'trial' || item.origin === 'mastery') return null;
+  if (trade === 'sell') return item.origin === 'merchant' ? null : prices[item.rarity] / 2;
+  if (item.id === 'wasteland_shield' || item.id === 'scale_mail') return null;
+  return item.price ?? prices[item.rarity];
+}
+
+export function merchantStock() {
+  return EQUIPMENT_ITEMS.filter(item => marketPrice(item, 'buy') !== null);
 }
 
 function getEquippedItemIds(loadout: EquipmentLoadout): string[] {
   return [loadout.weapon, loadout.armor, loadout.relic].filter((itemId): itemId is string => !!itemId);
+}
+
+export function effectiveSkillCooldown(base: number, items: EquipmentItem[]): number {
+  const delta = items.reduce((total, item) => total + (item.skillCooldownDelta ?? 0), 0);
+  return delta ? Math.max(1, base + delta) : base;
 }
 
 export function applyEquipmentStats(
@@ -294,7 +317,7 @@ export function listCompatibleItems(
   return ownedItemIds
     .map(itemId => EQUIPMENT_BY_ID.get(itemId))
     .filter((item): item is EquipmentItem => !!item)
-    .filter(item => item.slot === slot && canEquipItem(item, characterClass))
+    .filter(item => item.slot === slot && canEquipItem(item, characterClass, currentCharId))
     .filter(item => {
       const owner = findItemOwner(states, item.id);
       if (!owner) return true;
@@ -392,6 +415,7 @@ export function rollLootItems(params: LootRollParams): EquipmentItem[] {
 
   const ownedIds = new Set(params.ownedItemIds);
   const compatiblePool = EQUIPMENT_ITEMS
+    .filter(item => !item.origin)
     .filter(item => !ownedIds.has(item.id))
     .filter(item => item.allowedClasses.some(charClass => params.rosterClasses.includes(charClass)))
     .filter(item => rarityPool.includes(item.rarity));

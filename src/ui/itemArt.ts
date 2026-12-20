@@ -1,3 +1,4 @@
+import { gems } from '../edition/relicPalette';
 import type { EquipmentItem } from '../core/equipment';
 
 const gold = '#edaa45',
@@ -52,25 +53,49 @@ function bow(demon: boolean) {
   );
 }
 
+function recurve(frame: string, edge: string, pale: string) {
+  const limb = path(frame,'M10 31 16 15 39 10 54 3 51 9 37 15 23 23 16 34Z') +
+    path(edge,'M10 29 15 12 29 17 38 9 54 2 50 9 42 13 24 20 17 29Z') +
+    path(pale,'M10 28 16 8 23 16 17 14ZM34 14 45 4 57 3 43 9Z');
+  return '<g transform="rotate(42 32 32)">' + line(pale,1.3,'M50 6V58') +
+    '<g transform="translate(0 64) scale(1 -1)">' + limb + '</g>' + limb +
+    path(frame,'M11 25H19V39H11Z') + line(edge,2,'M11 26H20M11 38H20') +
+    line(pale,1.7,'M7 32H54') + path(edge,'M1 32 12 27 9 32 12 37ZM43 32 48 26H56L52 32 56 38H48Z') + '</g>';
+}
+
+const crests: Record<string, string> = {
+  sun_dial: 'M32 1 36 14 42 5 41 18 55 12 48 25 61 24 49 32 61 40 46 39 55 53 38 46 32 62Z',
+  ember_heart: 'M32 57 7 32 6 18 20 9 32 22Z',
+  master_archer: 'M32 56 15 42 23 40 13 36 5 17 21 24 10 10 23 15 32 26Z',
+  master_healer: 'M32 55 6 33 4 18 20 31 15 9 27 21 32 1Z',
+  master_paladin: 'M32 61 10 43 6 9 27 13 32 3Z',
+  master_zara: 'M32 59 10 46 3 19 21 32 17 12 29 20 32 1Z',
+  master_kaios: 'M32 45 13 36 5 4 19 18 29 15 32 9Z M14 39 27 47 20 61Z',
+  master_grim: 'M32 55 20 51 6 31 15 8 16 27 25 36 32 6Z',
+};
+function crest(id: string): [string, string] {
+  const [stone, shade, pale] = gems[id];
+  const wings = pair(path(gold,crests[id]) + path(pale,'M32 18 19 26 10 19 19 34 32 44Z'));
+  return [shade, wings + gem(32,32,14,20,dark,shade,stone) + gem(32,32,9,14,shade,stone,pale)];
+}
+
 const art: Record<string, [string, string]> = {
   hunter_bow: ['#256452', `<g transform="rotate(42 32 32)">${bow(false)}</g>`],
   demon_hunter_bow: ['#762445', `<g transform="rotate(42 32 32)">${bow(true)}</g>`],
   pathfinder_bow: [
-    '#804427',
-    `<g transform="rotate(38 32 32)">` +
-      path('#853820', 'M27 57 29 22H35L37 57Z') +
-      path('#e67830', 'M27 57 30 22H32V57Z') +
-      line(light, 1.5, 'M5 31 32 40 59 31') +
-      pair(
-        path(gold, 'M3 32 8 18 24 16 32 20V28L22 22 12 24Z') +
-          path(light, 'M4 28 9 17 23 15 29 18 13 21Z') +
-          path('#ff7432', 'M12 20 8 11 20 17 14 10 27 17Z'),
-      ) +
-      path(gold, 'M26 14 38 14 38 31 26 31ZM26 51H38V55H26Z') +
-      line('#fff3dc', 2, 'M32 10V40') +
-      path(steel, 'M32 3 26 14 32 12 38 14Z') +
-      gem(32, 23, 5, 7, '#b3431f', '#ffb43b', '#fff7a4') +
-      '</g>',
+    '#985324', recurve('#592e27', '#ffad31', '#fff39c'),
+  ],
+  trial_bow: [
+    '#253b71', recurve('#386d9b', '#a8e7ff', '#edffff') +
+      gem(20,19,4,6,'#1c5d82','#8ef4ff','#fff'),
+  ],
+  trial_aegis: [
+    '#224777', pair(path(steel, 'M32 3 6 14 12 41 32 61Z') +
+      path('#213661', 'M32 8 11 17 16 39 32 54Z') +
+      path('#4478b1','M32 11 14 20 18 34 31 44Z') +
+      path(gold,'M32 8 27 24 16 20 24 30 17 38 29 36 32 52Z') +
+      path(light, 'M32 15 29 26 21 24 30 31 32 44Z')) +
+      gem(32,30,7,9,'#be5d2f','#ffc340','#ffffda'),
   ],
   restoration_wand: [
     '#176256',
@@ -184,7 +209,7 @@ const art: Record<string, [string, string]> = {
 
 export function itemIcon(id: string) {
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const [colour, drawing] = art[id] ?? ['#365571', gem(32, 32, 15, 22, dark, steel, light)];
+  const [colour, drawing] = (gems[id] ? crest(id) : art[id]) ?? ['#365571', gem(32, 32, 15, 22, dark, steel, light)];
   icon.setAttribute('viewBox', '0 0 64 64');
   icon.setAttribute('aria-hidden', 'true');
   icon.setAttribute('class', 'gear-icon');
@@ -202,7 +227,8 @@ export function itemCaption(item: EquipmentItem) {
   if (item.stats.attackCooldownDelta)
     info.push('Атака быстрее на ' + (-item.stats.attackCooldownDelta).toLocaleString('ru') + ' с');
   if (item.onHitStatus?.type === 'marked') info.push('Метка на ' + item.onHitStatus.duration + ' с');
-  if (item.startStatus?.type === 'shield') info.push('Щит в начале боя');
+  const shield = item.startStatus;
+  if (shield?.type === 'shield') info.push('Щит на старте · ' + (shield.power ?? 0) + ' урона · ' + shield.duration + ' с');
   if (item.maxIncomingDamage) info.push('До ' + item.maxIncomingDamage + ' урона за удар');
   if (item.relicEffect?.selfHealOnSkillUse)
     info.push('+' + item.relicEffect.selfHealOnSkillUse + ' здоровья за приём');
