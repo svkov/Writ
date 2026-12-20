@@ -1,4 +1,5 @@
 import { AttackType, CharacterClass } from './components';
+import { oilReward, purchasePrice } from './commerce';
 import { is3D } from '../editionMode';
 import { masteryStats } from './artifacts';
 import {
@@ -73,6 +74,7 @@ interface StorageLike {
 }
 
 interface RosterSaveData {
+  oilDelivered?: boolean;
   states: CharacterState[];
   inventory: string[];
   essence: number;
@@ -269,6 +271,7 @@ export class Roster {
   private states: Map<string, CharacterState> = new Map();
   private inventory: string[] = [];
   private essence = 0;
+  private oilDelivered = false;
   private automationUnlocked = false;
   private firstAutoWinShown = false;
   private firstEditorTutorialSeen = false;
@@ -292,6 +295,7 @@ export class Roster {
     this.states.clear();
     this.inventory = [];
     this.essence = 0;
+    this.oilDelivered = false;
     this.automationUnlocked = false;
     this.firstAutoWinShown = false;
     this.firstEditorTutorialSeen = false;
@@ -480,11 +484,25 @@ export class Roster {
     return true;
   }
 
-  recruit(id: string): boolean {
+  hasDeliveredOil() {
+    return this.oilDelivered;
+  }
+
+  deliverOil(found: boolean) {
+    if (!found || this.oilDelivered) return false;
+    this.oilDelivered = true;
+    this.essence += oilReward;
+    this.save();
+    return true;
+  }
+
+  recruit(id: string, fame = 0): boolean {
     const state = this.states.get(id);
     const def = this.getDef(id);
     if (!state || !def?.recruitCost || state.unlocked) return false;
-    if (!this.spendEssence(def.recruitCost)) return false;
+    const price = purchasePrice(def.recruitCost, fame);
+    if (this.essence < price) return false;
+    this.essence -= price;
     state.unlocked = true;
     this.save();
     return true;
@@ -639,10 +657,11 @@ export class Roster {
     return this.inventory.includes(itemId);
   }
 
-  tradeItem(itemId: string, operation: 'buy' | 'sell') {
+  tradeItem(itemId: string, operation: 'buy' | 'sell', fame = 0, tikhon = false) {
     const item = getEquipmentItem(itemId);
     if (!is3D || !item || this.getItemOwner(itemId)) return false;
-    const price = marketPrice(item, operation);
+    if (tikhon && !this.oilDelivered) return false;
+    const price = marketPrice(item, operation, fame, tikhon);
     if (price === null) return false;
     if (operation === 'buy') {
       if (this.hasItem(itemId) || this.essence < price) return false;
@@ -923,6 +942,7 @@ export class Roster {
       this.states = restoredStates;
       this.inventory = parsed.inventory.filter(itemId => !!getEquipmentItem(itemId));
       for (const state of restoredStates.values()) this.grantMasteryRelic(state);
+      this.oilDelivered = parsed.oilDelivered === true;
       this.essence = typeof parsed.essence === 'number' ? parsed.essence : 0;
       this.automationUnlocked = this.resolveAutomationUnlocked(parsed, restoredStates);
       this.firstAutoWinShown = this.resolveFirstAutoWinShown(parsed, restoredStates);
@@ -1009,6 +1029,7 @@ export class Roster {
       states: Array.from(this.states.values()),
       inventory: this.inventory,
       essence: this.essence,
+      ...(this.oilDelivered ? { oilDelivered: true } : {}),
       automationUnlocked: this.automationUnlocked,
       firstAutoWinShown: this.firstAutoWinShown,
       firstEditorTutorialSeen: this.firstEditorTutorialSeen,

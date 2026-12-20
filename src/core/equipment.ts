@@ -1,5 +1,6 @@
 import type { CharacterClass, EquipmentVisualComponent, StatusEffect } from './components';
 import { text, textf, textList } from '../content/texts';
+import { purchasePrice } from './commerce';
 import { is3D } from '../editionMode';
 import { artifacts } from './artifacts';
 
@@ -269,11 +270,11 @@ export function canEquipItem(item: EquipmentItem, characterClass: CharacterClass
 
 const prices: Record<EquipmentRarity, number> = { common: 36, uncommon: 64, rare: 110 };
 
-export function marketPrice(item: EquipmentItem, trade: 'buy' | 'sell') {
+export function marketPrice(item: EquipmentItem, trade: 'buy' | 'sell', fame = 0, tikhon = false) {
   if (item.origin === 'trial' || item.origin === 'mastery') return null;
   if (trade === 'sell') return item.origin === 'merchant' ? null : prices[item.rarity] / 2;
   if (item.id === 'wasteland_shield' || item.id === 'scale_mail') return null;
-  return item.price ?? prices[item.rarity];
+  return purchasePrice(item.price ?? prices[item.rarity], fame, tikhon);
 }
 
 export function merchantStock() {

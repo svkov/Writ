@@ -1,3 +1,4 @@
+import { fameDiscount, purchasePrice } from '../core/commerce';
 import { expect, it, vi } from 'vitest';
 import { Roster, CHARACTER_DEFS, roster as party } from '../core/roster';
 import { buildHeroActionViewModel } from '../core/heroActionViewModel';
@@ -135,4 +136,34 @@ it('восстанавливает личную награду за старые
   expect(old.getEssence()).toBe(45);
   expect(old.getState('archer')!.atk).toBe(12);
   expect(old.getEffectiveStats('archer')!.atk).toBe(18);
+});
+
+it('сдаёт маслёнку ровно один раз, сохраняет награду и право торговать', () => {
+  const { roster, restore } = profile();
+  roster.addEssence(100);
+  expect(roster.tradeItem('hunter_bow', 'buy', 0, true)).toBe(false);
+  expect(roster.deliverOil(false)).toBe(false);
+  expect(roster.deliverOil(true)).toBe(true);
+  expect(roster.deliverOil(true)).toBe(false);
+  const loaded = restore();
+  expect(loaded.deliverOil(true)).toBe(false);
+  expect(loaded.hasDeliveredOil()).toBe(true);
+  expect(loaded.getEssence()).toBe(130);
+  expect(loaded.tradeItem('hunter_bow', 'buy', 100, true)).toBe(true);
+  expect(loaded.getEssence()).toBe(101);
+  expect(loaded.tradeItem('hunter_bow', 'sell', 100, true)).toBe(true);
+  expect(loaded.getEssence()).toBe(119);
+  loaded.reset();
+  expect(restore().hasDeliveredOil()).toBe(false);
+});
+
+it('каждые 50 славы снижают цены до 20%, включая наём', () => {
+  expect([0, 49, 50, 100, 150, 200, 500].map(fameDiscount)).toEqual([0, 0, 5, 10, 15, 20, 20]);
+  expect(purchasePrice(100, 1000, true)).toBe(70);
+  const { roster, restore } = profile();
+  roster.addEssence(76);
+  expect(roster.recruit('zara', 49)).toBe(false);
+  expect(roster.recruit('zara', 50)).toBe(true);
+  expect(restore().getEssence()).toBe(0);
+  expect(restore().getState('zara')?.unlocked).toBe(true);
 });

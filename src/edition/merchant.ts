@@ -5,6 +5,7 @@ import {
   getEquipmentVisual,
   type EquipmentItem,
 } from '../core/equipment';
+import { currentFame, discountNote } from './reputation';
 import { roster, CHARACTER_DEFS } from '../core/roster';
 import { itemIcon, itemCaption } from '../ui/itemArt';
 import { createCharacterPreview } from '../ui/characterPreview';
@@ -12,7 +13,14 @@ import { el, button, sign } from './forgeParts';
 
 type Trade = 'buy' | 'sell';
 
-export function merchant(hero: string, refresh: () => void, showEquipment: (charId: string) => void) {
+export function merchant(
+  hero: string,
+  refresh: () => void,
+  showEquipment: (charId: string) => void,
+  tikhon = false,
+) {
+  const fame = currentFame();
+  const priceFor = (item: EquipmentItem, trade: Trade) => marketPrice(item, trade, fame, tikhon)!;
   const panel = el('div', 'fg-market');
   const catalogue = el('div', 'fg-catalogue');
   const toggles = el('div', 'fg-modes');
@@ -42,7 +50,7 @@ export function merchant(hero: string, refresh: () => void, showEquipment: (char
 
   function showItem(item: EquipmentItem) {
     const selling = mode === 'sell';
-    const value = marketPrice(item, mode)!;
+    const value = priceFor(item, mode);
     const after = roster.getEssence() + (selling ? value : -value);
     const candidates = CHARACTER_DEFS.filter((def) => canEquipItem(item, def.characterClass, def.id));
     const wearer =
@@ -54,7 +62,13 @@ export function merchant(hero: string, refresh: () => void, showEquipment: (char
       el(
         'small',
         'fg-label',
-        item.origin === 'merchant' ? 'Только у торговца' : selling ? 'Из рюкзака' : 'У Мирона',
+        item.origin === 'merchant'
+          ? 'Только у торговца'
+          : selling
+            ? 'Из рюкзака'
+            : tikhon
+              ? 'У Тихона'
+              : 'У Мирона',
       ),
       el('h3', '', item.name),
     );
@@ -82,7 +96,7 @@ export function merchant(hero: string, refresh: () => void, showEquipment: (char
       after < 0 ? 'Не хватает ' + -after + ' эсс.' : 'Баланс после сделки · ' + after,
     );
     const trade = button('fg-primary', (selling ? 'Продать за ' : 'Купить за ') + value + ' эсс.', () => {
-      if (!roster.tradeItem(item.id, mode)) return;
+      if (!roster.tradeItem(item.id, mode, fame, tikhon)) return;
       selected = null;
       receipt = (selling ? 'Продано' : 'В рюкзаке') + ' · ' + item.name;
       refresh();
@@ -110,7 +124,7 @@ export function merchant(hero: string, refresh: () => void, showEquipment: (char
     }
     hint.textContent = selling
       ? 'Можно продать обычные вещи из рюкзака. Надетые и уникальные предметы останутся у тебя.'
-      : 'Выбери вещь для примерки. Купленное снаряжение попадёт в рюкзак.';
+      : discountNote(fame, tikhon);
     goods.replaceChildren();
     if (!items.length)
       goods.append(
@@ -132,7 +146,7 @@ export function merchant(hero: string, refresh: () => void, showEquipment: (char
       option.setAttribute('aria-pressed', String(selected === item.id));
       const info = el('span', 'fg-good-info');
       info.append(el('strong', '', item.name), el('small', '', itemCaption(item)));
-      const price = el('b', 'fg-price', String(marketPrice(item, mode)));
+      const price = el('b', 'fg-price', String(priceFor(item, mode)));
       price.prepend(sign('gem'));
       option.append(itemIcon(item.id), info, price);
       goods.append(option);
@@ -140,7 +154,10 @@ export function merchant(hero: string, refresh: () => void, showEquipment: (char
     const selection = items.find((item) => item.id === selected);
     if (selection) showItem(selection);
     else {
-      detail.replaceChildren(sign(receipt ? 'star' : 'merchant'), el('h3', '', receipt || 'Лавка Мирона'));
+      detail.replaceChildren(
+        sign(receipt ? 'star' : 'merchant'),
+        el('h3', '', receipt || (tikhon ? 'Лавка Тихона' : 'Лавка Мирона')),
+      );
       if (receipt) detail.append(el('p', 'fg-mute', 'Осталось ' + roster.getEssence() + ' эсс.'));
     }
   }
