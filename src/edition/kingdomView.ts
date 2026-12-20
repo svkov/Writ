@@ -2,10 +2,12 @@ import { worldMap } from '../core/worldMap';
 import * as T from 'three';
 import { places, type Point, type Patrol } from '../core/kingdom';
 import { led } from '../core/journey';
+import type { Stash } from '../core/roadsideLoot';
 import { commissions } from '../content/kingdomStory';
 import { group } from './geometry';
 import { daylight } from './daylight';
 import { kingdomLand } from './kingdomLand';
+import { kingdomLoot } from './kingdomLoot';
 import { traveler, wanderers } from './kingdomPeople';
 import { groundDepth, groundHeight, groundInset } from './kingdomHeight';
 import { drape } from './kingdomDecal';
@@ -33,6 +35,7 @@ export function createKingdomView(renderer: T.WebGLRenderer) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 350);
   const terrain = group(scene);
   const land = kingdomLand(terrain);
+  const loot = kingdomLoot(terrain);
   const lighting = daylight(scene, { terrain });
   const hero = group(scene);
   const pose = traveler(hero, 'player');
@@ -71,6 +74,12 @@ export function createKingdomView(renderer: T.WebGLRenderer) {
       (cameraTarget.y + groundInset) / Math.tan(tilt);
     return { x: worldX, z: groundDepth(worldX, flatZ, tilt) };
   }
+  function hitStash(s: Stash, x: number, y: number) {
+    const top = project(s, s.kind === 'tent' ? 3.74 : 2);
+    const base = project(s, 0);
+    const width = Math.max(16, ((s.kind === 'tent' ? 1.5 : 1) * innerHeight) / span);
+    return Math.abs(x - top.x) < width && y > top.y - 12 && y < base.y + width * 0.5;
+  }
   function draw(
     position: Point,
     heading: number,
@@ -81,6 +90,7 @@ export function createKingdomView(renderer: T.WebGLRenderer) {
     focus: string | undefined,
     dt: number,
     t: number,
+    looted: string[],
   ) {
     const target = focus && focus !== 'player' ? places[focus] : position;
     const portrait = innerWidth < 740 && innerHeight > innerWidth;
@@ -118,6 +128,7 @@ export function createKingdomView(renderer: T.WebGLRenderer) {
     const time = reduce.matches ? 0 : t;
     pose(time, stride);
     land(time, target, worldMap.getState('s16') === 'completed', tilt);
+    loot(time, looted);
     for (const f of figures.values()) f.actor.visible = false;
     function figure(id: string, p: Point, band?: Patrol) {
       if (focus && focus !== id) return;
@@ -184,6 +195,7 @@ export function createKingdomView(renderer: T.WebGLRenderer) {
     draw,
     project,
     ground,
+    hitStash,
     zoom: (amount: number) => {
       zoom = T.MathUtils.clamp(zoom + amount, 0.67, 1.55);
     },

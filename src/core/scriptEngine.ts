@@ -1,3 +1,4 @@
+import { archetype, forgeCooldownDelta } from './forging';
 import { ecs, Entity } from './ecs';
 import {
   HealthComponent, TargetComponent,
@@ -335,6 +336,23 @@ export const SKILL_DISPLAY_NAMES: Record<string, string> = {
   storm_pull: text('skill.storm_pull.name'),
   storm_eye: text('skill.storm_eye.name'),
   trial_sweep: 'Круговой удар',
+  amber_roots: 'Петля из корней',
+  breach: 'Удар молотом',
+  shards: 'Град осколков',
+  thunderhead: 'Раскат грома',
+  ash_fall: 'Огненный обстрел',
+  bone_sweep: 'Взмах клинка',
+  usurper: 'Королевская сталь',
+  iron_rain: 'Огненный дождь',
+  forge_slam: 'Кузнечный удар',
+  sap: 'Кража жизни',
+  eruption: 'Обрушение свода',
+  glass_prison: 'Ледяная темница',
+  squall: 'Штормовой вал',
+  dragon_roar: 'Рёв Арката',
+  dragon_breath: 'Дыхание Арката',
+  status_poison: 'Отравленная стрела',
+  status_marked: 'Метка ловчего',
   boss_burn: text('skill.boss_burn.name'),
   boss_summon: text('skill.boss_summon.name'),
   boss_poison: text('skill.boss_poison.name'),
@@ -354,10 +372,9 @@ export function getSkillDisplayName(skillId: string, charId?: string): string {
 }
 
 export function getCharacterSkillDefs(charId: string): SkillDef[] {
-  return [
-    ...(BASE_CHAR_SKILL_DEFS[charId] ?? []),
-    ...getUnlockedSkills(charId),
-  ];
+  const skills = [...(BASE_CHAR_SKILL_DEFS[archetype(charId)] ?? []), ...getUnlockedSkills(charId)];
+  const delta = forgeCooldownDelta(charId);
+  return delta ? skills.map(skill => ({ ...skill, cooldown: Math.max(1, skill.cooldown + delta) })) : skills;
 }
 
 // ── Варианты UI ──────────────────────────────────────────────────────────────
@@ -662,7 +679,7 @@ export function getConditionStatusOptions(charId: string, subject: ConditionSubj
     const requirement = CONDITION_STATUS_REQUIREMENTS.find(candidate =>
       candidate.status === option.value &&
       candidate.subjects.includes(subject) &&
-      (!candidate.charIds || candidate.charIds.includes(charId)),
+      (!candidate.charIds || candidate.charIds.includes(archetype(charId))),
     );
     if (
       !requirement ||
@@ -690,7 +707,7 @@ export function getConditionPercentageOptions(
       candidate.value === value &&
       candidate.subjects.includes(subject) &&
       candidate.predicates.includes(predicate) &&
-      (!candidate.charIds || candidate.charIds.includes(charId)),
+      (!candidate.charIds || candidate.charIds.includes(archetype(charId))),
     );
     if (!requirement || isUnlocked(charId, requirement.key)) {
       return { value, label: `${value}%`, disabled: false };
@@ -707,7 +724,7 @@ export function getConditionPercentageOptions(
     .filter(requirement =>
       requirement.subjects.includes(subject) &&
       requirement.predicates.includes(predicate) &&
-      (!requirement.charIds || requirement.charIds.includes(charId)) &&
+      (!requirement.charIds || requirement.charIds.includes(archetype(charId))) &&
       !options.some(option => option.value === requirement.value),
     )
     .forEach(requirement => {

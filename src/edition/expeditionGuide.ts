@@ -4,6 +4,8 @@ import { text } from '../content/texts';
 import { chronicle, commissions, missions } from '../content/kingdomStory';
 import { places, roads, obstacles, region, regions, type Point } from '../core/kingdom';
 import { landmarks } from '../core/landmarks';
+import { stashes } from '../core/roadsideLoot';
+import { conquered } from '../core/north';
 import { barrier, campaignGoal, glory, jobs, led, type Journey } from '../core/journey';
 import { worldMap } from '../core/worldMap';
 import { roster } from '../core/roster';
@@ -19,6 +21,8 @@ const stormAdvice: Record<string, string> = {
 };
 
 const paths = {
+  ship: 'M12 2v14m-1-12L4 14h7m3-8 6 8h-6M2 16h20l-4 5H6z',
+  purse: 'M10 7 6 2l6 1 6-1-4 5zM8 7h8M9 8C1 15 1 22 12 22S23 15 15 8M12 11l-2 4 2 4 2-4z',
   trade: 'M3 9h18l-3-6H6L3 9zm1 0v11h16V9M9 20v-6h6v6M7 9l2-6m8 6-2-6M3 9q2 5 6 0 3 5 6 0 4 5 6 0',
   crown: 'M3 17 2 6l6 5 4-8 4 8 6-5-1 11H3Zm1 3h16',
   map: 'M3 19V5l6-2 6 2 6-2v14l-6 2-6-2zM9 3v14m6-12v14M5 8l2 3m-2 0 2-3',
@@ -81,8 +85,9 @@ export function guide(journey: Journey) {
         : id.startsWith('npc_')
           ? commissions[jobsFor(id)].person
           : (worldMap.getNodeById(id)?.name ?? 'Арден');
-  const main = () =>
-    journey.track ?? (oilDue() ? 'npc_side1' : story()) ?? jobs.find((id) => !finished(id) && !locked(id));
+  const canSail = won('s16');
+  const sailing = conquered(worldMap.north) ? 'Вернуться в Кром' : 'В погоню';
+  const main = () => journey.track ?? (canSail ? undefined : oilDue() ? 'npc_side1' : story());
   const destination = () => {
     const id = main();
     return id ? objective(id) : undefined;
@@ -130,7 +135,7 @@ export function guide(journey: Journey) {
   const discoveries = () =>
     (journey.discoveries ?? []).map((id) => landmarks.find((site) => site.id === id)!);
   function overview() {
-    return `<header><h2>Королевство Арден</h2><span>Выбери место на карте</span></header>
+    return `<header><h2>Королевство Арден</h2>${canSail ? `<button data-north class="gold">${icon('ship')} ${sailing}</button>` : '<span>Выбери место на карте</span>'}</header>
     <div class="survey"><div class="chart">${terrain}
       ${discoveries()
         .map(
@@ -181,7 +186,8 @@ export function guide(journey: Journey) {
     const notes = discoveries();
     return `<header><h2>Дневник гонца</h2><span>Слава ${fame} · Победы ${nodes.filter((n) => won(n.id)).length}</span></header>
     <div class="diary"><section><small>${met() ? 'Глас Железных Сердец' : 'Ян Вель · королевская почта'}</small>
-    <h3>${won('s16') ? 'Вейр ушёл на север' : met() ? 'За короля' : 'Письмо от покойника'}</h3>
+    <h3>${conquered(worldMap.north) ? 'Кром освобождён' : canSail ? 'Вейр ушёл на север' : met() ? 'За короля' : 'Письмо от покойника'}</h3>
+    ${canSail ? `<button class="errand" data-north>${icon('ship')}<span>${sailing}<small>Корабль ждёт у Чёрного маяка</small></span>${icon('start')}</button>` : ''}
     ${goal ? `<button class="errand" data-track="${goal}">${icon('crown')}<span>${missions[goal] ?? name(goal)}<small>${name(goal)}</small></span>${icon('start')}</button>` : ''}
     <p class="fame" data-fame>${discountNote(fame)}</p>
     <button class="errand" data-track="broker">${icon('trade')}<span>Нанять миньонов<small>Механик Левон · Зелёный тракт</small></span>${icon('start')}</button>
@@ -208,6 +214,14 @@ export function guide(journey: Journey) {
             .join('')
         : '<p>По слухам, мельница к северу от мастерской всё ещё работает. Надо заглянуть.</p>'
     }
+    <details data-stash-log><summary>Тайники · ${journey.looted?.length ?? 0} из ${stashes.length}</summary>
+    <p>Замечу золотой огонёк — загляну в палатку, сундук или мешочек. Если вещь у меня уже есть, заберу эссенции.</p>
+    ${regions
+      .map((name, i) => {
+        const local = stashes.filter((s) => region(s) === i + 1);
+        return `<div>${name}<b>${local.filter((s) => journey.looted?.includes(s.id)).length} из ${local.length}</b></div>`;
+      })
+      .join('')}</details>
     <small class="letters-heading">Письма и записи</small>
     ${['past', 'lore', ...journey.scenes].map((key) => `<details ${key === 'past' && !notes.length ? 'open' : ''}><summary>${chronicle[key].title}</summary><p>${chronicle[key].body}</p><small>${chronicle[key].speaker}</small></details>`).join('')}
     ${
@@ -237,6 +251,8 @@ export function guide(journey: Journey) {
       : '';
   }
   return {
+    canSail,
+    sailing,
     fame,
     oilDue,
     merit,

@@ -1,3 +1,4 @@
+import { archetype } from './forging';
 import { text, textf } from '../content/texts';
 import { BASE_CHAR_SKILL_DEFS, getCharacterSkillDefs, type SkillDef } from './scriptEngine';
 import { getNode, getSkillNodeBonusLines } from './skillTree';
@@ -90,6 +91,6 @@ export function buildHeroActionViewModel(charId: string): HeroActionViewModel {
 
 export function buildHeroStartingActions(charId: string): HeroActionView[] {
   const model = buildHeroActionViewModel(charId);
-  const baseSkillIds = new Set((BASE_CHAR_SKILL_DEFS[charId] ?? []).map(skill => skill.id));
+  const baseSkillIds = new Set((BASE_CHAR_SKILL_DEFS[archetype(charId)] ?? []).map(skill => skill.id));
   return model.actions.filter(action => action.kind === 'basic' || baseSkillIds.has(action.id));
 }

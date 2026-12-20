@@ -1,5 +1,7 @@
 /// <reference types="node" />
 import { join } from 'node:path';
+import { roadDialogue } from '../../content/kingdomStory';
+import { voiceLines } from '../../edition/voiceCatalog';
 import { approachSeconds, castSeconds, releasePhase, swingSeconds } from '../../core/actionTiming';
 import { test, expect, type Page } from 'playwright/test';
 import { dismissDialogs, e2eStorageKeys, unlockedProfileSave } from './helpers';
@@ -32,6 +34,11 @@ async function capture(page: Page, name: string) {
 test('3D · separate profile, campaign and first order', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await open(page);
+  const clip = voiceLines().get(roadDialogue.s1.after_win[0].text)!;
+  let played = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/voice/' + clip.file) played++;
+  });
   await capture(page, 'title');
   await page.getByText('Как играть').click();
   await expect(page.locator('dialog')).toBeVisible();
@@ -68,10 +75,17 @@ test('3D · separate profile, campaign and first order', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('#result-overlay')).toBeVisible();
   for (let slide = 0; slide < 5 && (await page.locator('#result-btn').isVisible()); slide++) {
+    expect(played).toBe(0);
     await page.locator('#result-btn').click();
   }
-  await expect(page.locator('.writ-workshop,[data-world-map-screen]')).toBeVisible();
-  if (await page.locator('.writ-workshop').isVisible()) await page.keyboard.press('Escape');
+  await expect(page.locator('[data-world-map-screen]')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.writ-workshop')).toHaveCount(0);
+  await expect.poll(() => played).toBe(1);
+  await expect(page.locator('body')).toHaveClass(/workshop-news/);
+  await page.locator('[data-world-map-action=workshop]').click();
+  await expect(page.locator('.writ-workshop')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('body')).not.toHaveClass(/workshop-news/);
+  await page.keyboard.press('Escape');
   await expect(page.locator('[data-world-map-action=sandbox]')).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), e2eStorageKeys.roster)).toEqual(
     '{"original":true}',

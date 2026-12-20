@@ -1,3 +1,5 @@
+import { battleParty, allowedFight } from './core/north';
+import { northNode } from './core/northBattles';
 import { is3D } from './editionMode';
 import { Application } from 'pixi.js';
 import { ecs } from './core/ecs';
@@ -343,14 +345,18 @@ async function init() {
   async function startNodeWithPrep(nodeId: string) {
     levelManager.configureSandbox(false);
     currentNodeId = nodeId;
-    const node = worldMap.getNodeById(nodeId)!;
+    const mission = edition ? northNode(nodeId) : undefined;
+    if (mission && !allowedFight(worldMap.north,nodeId)) return goToWorldMap();
+    const node = mission ?? worldMap.getNodeById(nodeId)!;
+    const allowedCharIds = mission ? battleParty(worldMap.north,nodeId) : undefined;
+    edition?.arena.setObserverVisible(!nodeId.startsWith('gate'));
     uiManager.setScreen('preparation', node.levelId);
     const scripts = readActiveScripts();
 
     planningScripts = new Map(scripts);
     planningAutomationUnlocked = !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked());
     planningAutomationLockReason = getAutomationLockReason(node.levelId);
-    const initialSelectedCharIds = node.soloCharId ? [node.soloCharId] : roster.getUnlocked().map(state => state.id);
+    const initialSelectedCharIds = node.soloCharId ? [node.soloCharId] : allowedCharIds ?? roster.getUnlocked().map(state => state.id);
     const resumeBattleSpeed = uiManager.timeScale === 0 ? 1 : uiManager.timeScale;
     planningPreviewActive = true;
     uiManager.setPlanningModeActive(true);
@@ -362,6 +368,7 @@ async function init() {
     const encounter = getLevelEncounterViewModel(node.levelId);
 
     const result = await showArenaPrepScreen({
+      allowedCharIds,
       soloCharId: node.soloCharId,
       quickLesson: edition?.quickLesson,
       planPanel: edition?.planPanel,
@@ -435,12 +442,19 @@ async function init() {
       inputSystem.setManualActionsEnabled(false);
     }
     uiManager.setScreen('world_map', null);
-    const selection = await (edition ? edition.map() : showWorldMap());
+    const selection = await (edition ? worldMap.north.active && worldMap.getState('s16') === 'completed'
+      ? edition.north() : edition.map() : showWorldMap());
     await handleWorldMapSelection(selection);
   }
 
   async function handleWorldMapSelection(selection: string | 'sandbox' | 'workshop') {
     if (edition && selection === 'title') return goToTitle();
+    if (edition && (selection === 'north' || selection === 'arden')) {
+      worldMap.north.active = selection === 'north' && worldMap.getState('s16') === 'completed';
+      worldMap.saveNorth();
+      await goToWorldMap();
+      return;
+    }
     const vendor = edition && (selection === 'tikhon' || selection === 'broker') ? selection : undefined;
     if (selection === 'workshop' || vendor) {
       uiManager.setScreen('workshop', null);

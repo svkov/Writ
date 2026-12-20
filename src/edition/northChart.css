@@ -1,0 +1,135 @@
+.north-chart[open] {
+  --edge: clamp(12px, 2vw, 33px);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 26vw, 365px);
+  align-items: center;
+  box-sizing: border-box;
+  width: min(1420px, 96vw, calc(120dvh + clamp(285px, 26vw, 365px)));
+  max-width: 96vw;
+  max-height: 94dvh;
+  margin: auto;
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #e4f0f7;
+  font: 600 14px/1.45 'Manrope Variable', sans-serif;
+  background: radial-gradient(ellipse at 68% 0, #1d3b49, #081624 85%);
+  border: 1px solid #bc9d67;
+  border-radius: 17px;
+  box-shadow: 0 25px 85px #01061399, inset 0 0 0 5px #0512217d;
+}
+.north-chart::backdrop { background: #05111dc9; backdrop-filter: blur(7px) }
+.nc-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 9px;
+  user-select: none;
+  box-shadow: 0 0 0 1px #91e0d53b, 0 12px 30px #0712226b;
+}
+.nc-island[data-passage] { cursor: pointer }
+.nc-shore { transition: stroke .18s, filter .18s }
+.nc-island[data-passage]:hover .nc-shore,
+.nc-here .nc-shore { stroke: #ffe4a0; stroke-width: 5; filter: drop-shadow(0 1px 5px #fcce6f77) brightness(1.15) }
+.nc-fog { opacity: .48 }
+.nc-label, .nc-mark, .nc-ocean {
+  fill: #fff6db;
+  font-weight: bold;
+  font-size: 25px;
+  paint-order: stroke;
+  stroke: #0e2534;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+.nc-mark { fill: #9ffddd; font: 800 17px 'Manrope Variable', sans-serif; stroke-width: 4 }
+.nc-here .nc-label { fill: #ffe69c }
+.nc-ocean { font-weight: 400; font-size: 19px; font-style: italic; fill: #b7e5df; letter-spacing: 1.5px; stroke: #134a54; stroke-width: 4 }
+.nc-current { animation: nc-tide .68s linear infinite }
+@keyframes nc-tide { to { stroke-dashoffset: -12 } }
+.north-chart section { padding: var(--edge); padding-right: calc(var(--edge) * .75) }
+.north-chart section > small {
+  display: block;
+  font: 800 11px/1.5 'Manrope Variable', sans-serif;
+  letter-spacing: .1em;
+  color: #93e8d4;
+  text-transform: uppercase;
+}
+.north-chart h2 { margin: 8px 0 19px; color: #ffdd97; font: bold clamp(29px, 2.85vw, 43px)/1.12 Georgia, serif }
+.north-chart p { font-size: clamp(14px, 1.16vw, 17px); line-height: 1.65; font-weight: 500; margin: 0 }
+.north-chart button {
+  cursor: pointer;
+  font: 750 15px/1.42 'Manrope Variable', sans-serif;
+  color: #ecf8ff;
+  border: 1px solid #7295a764;
+  border-radius: 8px;
+  background: #122a3a;
+  transition: background .16s, border-color .16s, filter .16s;
+}
+.north-chart button:focus-visible { outline: 2px solid #ffe4a3; outline-offset: 2px }
+.north-chart button:disabled { cursor: default; opacity: .64 }
+.north-chart button:enabled:hover { background-color: #1d3d4c; border-color: #addec7 }
+.nc-key { display: flex; flex-wrap: wrap; gap: 5px 15px; margin: 25px 0; font-size: 13px }
+.nc-key span { display: flex; align-items: center; gap: 6px; color: #ff956e }
+.nc-key span + span { color: #91ffe3 }
+.nc-key span::before { content: ''; width: 1.4em; border-bottom: 3px dotted }
+.north-chart .nc-gold {
+  width: 100%;
+  padding: 13px 10px;
+  font-size: 16px;
+  border-color: #ffe1a3;
+  color: #251b13;
+  background: linear-gradient(#ffe7ae, #d8a961);
+  box-shadow: inset 0 0 0 2px #88582447;
+}
+.north-chart .nc-gold:hover { filter: brightness(1.08) }
+.nc-gold span { margin-left: .4em }
+.nc-routes { position: relative }
+.north-chart .nc-routes > small { margin-right: 36px }
+.north-chart .nc-close {
+  position: absolute;
+  top: calc(var(--edge) - 6px);
+  right: calc(var(--edge) * .75);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font: 22px/1 Arial, sans-serif;
+  color: #adcedb;
+}
+.nc-routes nav { display: grid; gap: clamp(5px, .75vh, 10px) }
+.nc-routes nav button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  padding: clamp(6px, 1vh, 11px) 13px;
+  gap: 13px;
+  text-align: left;
+}
+.nc-routes nav button[aria-current] { border-color: #a4d5bb; background: #194140 }
+.nc-routes nav i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(135deg, #fff7, transparent 70%), var(--region);
+  box-shadow: inset -3px -3px #041e4042, 0 0 0 1px #091725, 0 0 0 2px var(--region);
+  transform: rotate(45deg);
+}
+.nc-routes nav small { display: block; color: #b0cad8; font-size: 12px; font-weight: 550; margin-top: 2px }
+.nc-routes nav b { color: #9eddd0; font-size: 18px }
+.nc-routes nav button:disabled b { font-size: 14px }
+@media (max-width: 810px) {
+  .north-chart[open] { grid-template-columns: 1fr; width: min(640px, 96vw) }
+  .north-chart section { padding: 18px 7px 7px }
+  .north-chart h2 { font-size: 26px; margin: 6px 0 12px }
+  .nc-key { margin: 14px 0 }
+  .nc-routes nav { grid-template-columns: repeat(2, 1fr) }
+  .nc-routes nav button { font-size: 13px; padding: 8px 9px; gap: 9px }
+  .nc-routes nav i { width: 9px; height: 9px }
+  .nc-routes nav small { font-size: 11px }
+}
+@media (max-width: 495px) {
+  .nc-routes nav b { display: none }
+  .nc-routes nav button { grid-template-columns: auto 1fr; line-height: 1.25 }
+  .nc-label { font-size: 28px }
+}

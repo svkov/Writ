@@ -116,7 +116,7 @@ function heroPage(
     statsRow.append(stat);
   }
   stage.append(statsRow);
-  if (options.onArrival && id !== 'archer') {
+  if (options.onArrival && id !== 'archer' && !id.startsWith('crafted')) {
     const memory = button('fg-link', text('workshop.hero.memory'), () => void options.onArrival!(id));
     memory.dataset.heroMemory = id;
     stage.append(memory);
@@ -162,7 +162,15 @@ function heroPage(
     );
     skills.append(detail);
   }
-  const reward = getEquipmentItem('master_' + id)!;
+  const reward = getEquipmentItem('master_' + id);
+  if (!reward) {
+    const dossier = el('div', 'fg-dossier');
+    dossier.dataset.workshopHero = 'true';
+    dossier.append(stage,activeGear);
+    main.append(skills);
+    sheet.append(dossier, main);
+    return sheet;
+  }
   const owned = roster.hasItem(reward.id);
   const tree = getTree(id)!;
   const best = tree.branches
@@ -240,6 +248,10 @@ export function showForge(
   const quickEditor = options.quickEditor ?? createQuickEditor().quickEditor;
   return new Promise<void>((resolve) => {
     const { vendor } = options;
+    if (!vendor) {
+      roster.readWorkshopNews();
+      document.body.classList.remove('workshop-news');
+    }
     let page: Page =
       vendor === 'broker'
         ? 'recruits'

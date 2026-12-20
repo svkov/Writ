@@ -1,3 +1,5 @@
+import { forgedLook } from '../core/forging';
+
 export const TEXTS = {
   'app.title': 'Writ',
   'app.3d.failed': 'Не удалось открыть WRIT 3D. Для запуска нужен браузер с поддержкой WebGL 2.',
@@ -276,11 +278,11 @@ export const TEXTS = {
   'skill.ally_heal.name': 'Лечение',
   'skill.ally_heal.desc': 'Лечит самого раненого союзника на 20% от его максимального здоровья',
   'skill.taunt.name': 'Провокация',
-  'skill.taunt.desc': 'Заставляет врагов, кроме лекарей, атаковать Эйтана',
+  'skill.taunt.desc': 'Враги, кроме лекарей, атакуют бойца, вызвавшего их на себя',
   'skill.ember_bolt.name': 'Ядовитый болт',
   'skill.ember_bolt.desc': 'Наносит 120% урона и отравляет цель на 4 с',
   'skill.frenzy_strike.name': 'Яростный удар',
-  'skill.frenzy_strike.desc': 'Наносит 135% урона и восстанавливает Кайосу четверть нанесённого урона',
+  'skill.frenzy_strike.desc': 'Наносит 135% урона и возвращает четверть нанесённого урона в виде здоровья',
   'skill.bone_guard.name': 'Костяной страж',
   'skill.bone_guard.desc': 'Призывает Костяного стража, который сражается на стороне отряда',
   'skill.mark.name': 'Отметить цель',
@@ -303,12 +305,12 @@ export const TEXTS = {
   'skill.ash_bind.name': 'Пепельные путы',
   'skill.ash_bind.desc': 'Наносит 65% урона и оглушает цель на 1,2 с',
   'skill.blood_cleave.name': 'Кровавый разлом',
-  'skill.blood_cleave.desc': 'Наносит 150% урона и восстанавливает Кайосу четверть нанесённого урона',
-  'skill.blood_cleave.capstoneDesc': 'Наносит 150% урона, лечит Кайоса на четверть урона и восстанавливается на 2 с быстрее',
+  'skill.blood_cleave.desc': 'Наносит 150% урона и возвращает четверть нанесённого урона в виде здоровья',
+  'skill.blood_cleave.capstoneDesc': 'Наносит 150% урона, лечит бойца на четверть урона и восстанавливается на 2 с быстрее',
   'skill.frenzy_roar.name': 'Рёв ярости',
-  'skill.frenzy_roar.desc': 'Увеличивает урон Кайоса на 10% на 5 с',
+  'skill.frenzy_roar.desc': 'Увеличивает урон бойца на 10% на 5 с',
   'skill.iron_gut.name': 'Железная выдержка',
-  'skill.iron_gut.desc': 'Даёт Кайосу щит на 8 с. Чем выше защита, тем прочнее щит',
+  'skill.iron_gut.desc': 'Даёт бойцу щит на 8 с. Чем выше защита, тем прочнее щит',
   'skill.weakening_hex.name': 'Печать упадка',
   'skill.weakening_hex.desc': 'На 5 с враг наносит на 15% меньше урона и получает на 15% больше',
   'skill.bone_spikes.name': 'Костяные шипы',
@@ -342,9 +344,9 @@ export const TEXTS = {
   'skilltree.condition.enemyHasNoMark': 'цель без метки',
   'skilltree.condition.burningEnemy': 'горящая цель',
   'skilltree.condition.poisonedEnemy': 'отравленная цель',
-  'skilltree.condition.selfHpBelow50': 'Кайос ранен',
-  'skilltree.condition.selfRallied': 'Кайос воодушевлён',
-  'skilltree.condition.selfHasShield': 'Кайос под щитом',
+  'skilltree.condition.selfHpBelow50': 'боец ранен',
+  'skilltree.condition.selfRallied': 'боец воодушевлён',
+  'skilltree.condition.selfHasShield': 'боец под щитом',
   'skilltree.condition.enemyWeakened': 'цель ослаблена',
   'skilltree.condition.summonAlive': 'страж жив',
   'skilltree.condition.linkedAlly': 'связанный союзник',
@@ -802,6 +804,9 @@ export const TEXTS = {
   'level.primary.workshop': 'В мастерскую',
   'level.primary.retry': 'Попробовать снова',
   'level.summary.fastUpgrade': 'В Мастерской можно усилить отряд',
+  'level.north.ending': 'Аркат повержен',
+  'level.north.castle': 'Возвращайся в Кром.',
+  'level.north.continue': 'Вернись на карту, чтобы продолжить поход.',
   'level.summary.canContinue': 'Можно идти дальше',
   'level.celebration.autoWin.title': 'Первая победа по скрипту!',
   'level.celebration.autoWin.body': 'Отряд выполнил твои приказы и выиграл бой без вмешательства.',
@@ -1364,7 +1369,7 @@ export function textList(ids: TextId[]): string[] {
 }
 
 export function getCharacterDisplayName(charId: string): string {
-  return text(CHARACTER_DISPLAY_NAME_IDS[charId] ?? 'hero.unknown.name');
+  return forgedLook(charId)?.def.name ?? text(CHARACTER_DISPLAY_NAME_IDS[charId] ?? 'hero.unknown.name');
 }
 
 function isTextId(id: string): id is TextId {

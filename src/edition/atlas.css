@@ -59,6 +59,11 @@
 .atlas .trail-status{top:14%;left:50%;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:92%}
 .atlas .trail-status span{display:block;text-align:center;background:#062238ed;color:var(--gold);border:var(--edge);padding:9px 16px;border-radius:9px;box-shadow:var(--shadow)}
 .atlas .trail-status [data-pursuit]{background:#83271fe8;color:#fff4d7}
+.atlas .trail-status [data-loot]{display:flex;align-items:center;gap:12px;width:fit-content;margin:6px auto 0;border-color:#ffc47a;text-align:left}
+.atlas .trail-status [data-loot]>:first-child{width:37px;height:37px}
+.atlas [data-loot] span{background:none;box-shadow:none;padding:0;border:0;text-align:left}
+.atlas [data-stash-log] div{display:flex;justify-content:space-between;padding:3px 0}
+.atlas [data-stash-log] b{color:var(--jade)}
 .atlas dialog{
   background:radial-gradient(ellipse at 100% 0,#294557aa,transparent 58%),linear-gradient(145deg,#102537,#0b1524);
   padding:clamp(18px,2.4vw,36px);width:min(1040px,94vw);max-width:96vw;
@@ -82,6 +87,7 @@
 .atlas .trial-loot>:first-child{width:50px;height:50px}
 .atlas .trial-loot strong{display:block;color:var(--gold);font-size:15px}
 .atlas dialog header{display:flex;gap:16px;align-items:baseline;color:var(--faint);margin:0 35px 20px 0}
+.atlas .survey-book [data-north]{flex:none;margin:8px 0 0 auto;padding:7px 14px}
 .atlas .dismiss{position:absolute;right:17px;top:17px;border-radius:50%;padding:7px}
 .atlas .survey{display:flex;align-items:center;gap:3%}
 .atlas .chart{position:relative;flex:none;width:min(64%,86dvh);aspect-ratio:5/4;cursor:crosshair;outline:var(--edge);border-radius:7px;isolation:isolate}

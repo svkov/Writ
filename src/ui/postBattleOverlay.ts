@@ -76,6 +76,7 @@ export async function showPostBattleOverlay(args: PostBattleOverlayArgs): Promis
     const finishPrimary = async () => {
       const result = { lootChoice };
       cleanup();
+      if (viewModel.outcome === 'victory') voice?.deferSummary(viewModel.summaryLines);
       await args.onPrimary?.(result);
       resolve(result);
     };
@@ -379,7 +380,7 @@ export async function showPostBattleOverlay(args: PostBattleOverlayArgs): Promis
       container.appendChild(meta);
 
       if (viewModel.summaryLines.length > 0) {
-        if (!heardSummary) voice?.speakSummary(viewModel.summaryLines);
+        if (!heardSummary && viewModel.outcome !== 'victory') voice?.speakSummary(viewModel.summaryLines);
         heardSummary = true;
         const noteList = document.createElement('div');
         noteList.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:14px;';

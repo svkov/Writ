@@ -203,7 +203,7 @@ describe('skillTree unlock helpers', () => {
     roster.unlockSkillNode('kaios', 'kaios_rage_5');
     expect(getUnlockedSkills('kaios').find(skill => skill.id === 'blood_cleave')).toMatchObject({
       cooldown: 7,
-      description: 'Наносит 150% урона, лечит Кайоса на четверть урона и восстанавливается на 2 с быстрее',
+      description: 'Наносит 150% урона, лечит бойца на четверть урона и восстанавливается на 2 с быстрее',
     });
   });
 

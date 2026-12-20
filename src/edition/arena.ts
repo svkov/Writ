@@ -16,7 +16,9 @@ import { Actor, arrow, RELEASE } from './actors';
 import { castSeconds, meleeSeconds } from '../core/actionTiming';
 import { contactPoint, contactTime, followThrough, freePoint, meleePose, route, sampleRoute } from './melee';
 import { flightPath, shotRise } from './flight';
-import { bake, box, dispose, glow, group, rock, rod } from './geometry';
+import { bake, box, dispose, glow, group, rock, rod, taper } from './geometry';
+import { traveler } from './kingdomPeople';
+import { YanReaction } from './yanReaction';
 import { daylight } from './daylight';
 import { camera, shadow } from './scenery';
 import { landscape } from './terrain';
@@ -108,6 +110,11 @@ type Flight = {
 
 export class Arena {
   private scene = new T.Scene();
+  private lookout = group(this.scene, 270, 0, 224);
+  private yan = group(this.lookout, 0, 13);
+  private watch = traveler(this.yan, 'player', 'stage');
+  private reaction = new YanReaction();
+  private hasObserver = true;
   private lighting = daylight(this.scene);
   private indoors = false;
   private view = camera(1, 1, tilt);
@@ -135,6 +142,15 @@ export class Arena {
   private guideMatrix = new T.Matrix4();
 
   constructor(private renderer: T.WebGLRenderer) {
+    // The lookout is scenery. It must not be in the targeting or collision lists.
+    const stones = group(this.lookout);
+    taper(stones, '#414558', 0, 3, 0, 42, 39, 13, 8);
+    taper(stones, '#b98753', 0, 9.5, 0, 38, 37, 3, 8);
+    taper(stones, '#6d6673', 0, 12, 0, 37, 36, 3, 8);
+    bake(stones);
+    this.yan.scale.setScalar(30);
+    this.yan.rotation.y = 0.47;
+    this.lookout.visible = false;
     this.guide.visible = false;
     this.guide.frustumCulled = false;
     this.scene.add(this.guide);
@@ -143,6 +159,10 @@ export class Arena {
     });
     for (const el of [this.bounds, this.rightPanel, this.bottom]) this.observer.observe(el);
   }
+  setObserverVisible(visible: boolean) {
+    this.hasObserver = visible;
+    this.reaction.reset();
+  }
   setBackground(biome: BiomeId, seed: number) {
     if (this.ground) dispose(this.ground.land);
     this.ground = landscape(this.scene, biome, seed);
@@ -150,6 +170,8 @@ export class Arena {
     this.dirty = true;
   }
   reset() {
+    this.reaction.reset();
+    this.lookout.visible = false;
     this.field?.reset();
     this.field = undefined;
     this.actors.forEach((a, id) => {
@@ -665,6 +687,8 @@ export class Arena {
         } else if (unit.forecast) unit.forecast.badge.visible = false;
       }
       if (!e && !unit.incoming && !unit.shots.length) {
+        if (unit.death === 0 && dt > 0 && this.hasObserver)
+          this.reaction.witness(unit.enemy ? 'enemy' : 'ally');
         unit.mark.visible = unit.cast.visible = unit.aura.visible = false;
         unit.death += dt * 3;
         unit.actor.root.rotation.x = -unit.death * 1.5;
@@ -707,6 +731,11 @@ export class Arena {
         unit.stride,
         unit.running,
       );
+    }
+    this.lookout.visible = this.hasObserver && !prep;
+    if (this.lookout.visible) {
+      const gesture = this.reaction.step(dt, this.reduced.matches);
+      this.watch(this.reduced.matches ? 0 : this.time, 0, gesture);
     }
     if (this.dirty) this.layout();
     this.ground.animate(ambient);

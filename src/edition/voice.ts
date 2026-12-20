@@ -4,7 +4,20 @@ import { voiceLines } from './voiceCatalog';
 const clips = voiceLines();
 let current: AbortController | undefined;
 
+let pending: string[] | undefined;
+
+export function deferSummary(notes: string[]) {
+  pending = notes;
+}
+
+export function playPendingSummary() {
+  const notes = pending;
+  pending = undefined;
+  if (notes) speakSummary(notes);
+}
+
 export function silence() {
+  pending = undefined;
   current?.abort();
   current = undefined;
 }

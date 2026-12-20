@@ -1,9 +1,11 @@
 import type { WebGLRenderer } from 'three';
 import { worldMap } from '../core/worldMap';
+import { conquered, wonNorth } from '../core/north';
 import {
   places,
   patrol,
   approach,
+  canPursue,
   tickPatrol,
   routeTo,
   distance,
@@ -14,10 +16,13 @@ import {
 } from '../core/kingdom';
 import { nearby, resumeJourney } from '../core/journey';
 import { discover, landmarks } from '../core/landmarks';
+import { gatherLoot, stashes } from '../core/roadsideLoot';
+import { getEquipmentItem } from '../core/equipment';
+import { itemIcon } from '../ui/itemArt';
 import { roster } from '../core/roster';
 import { oilReward } from '../core/commerce';
 import { clockLabel } from './daylight';
-import { speak, silence } from './voice';
+import { playPendingSummary, speak, silence } from './voice';
 import { chronicle, commissions, fieldLines, type StoryPage } from '../content/kingdomStory';
 import { sound } from './sound';
 import { createKingdomView } from './kingdomView';
@@ -48,7 +53,7 @@ export function createAtlas(renderer: WebGLRenderer) {
     <button data-world-map-action="workshop" aria-label="Мастерская">${icon('workshop')}<span>Мастерская</span></button>
     <button data-journal aria-label="Дневник" title="Дневник · J">${icon('book')}<span>Дневник</span></button></nav>
     <button class="chart-open" data-overview aria-label="Карта Ардена" title="Карта Ардена · Tab">${icon('map')} Карта</button>
-    <div class="trail-status" role="status"><span data-pursuit hidden>Погоня · Беги дальше, чтобы оторваться</span><span data-message hidden></span></div>
+    <div class="trail-status" role="status"><span data-pursuit hidden>Погоня · Беги дальше, чтобы оторваться</span><span data-message hidden></span><span data-loot hidden></span></div>
     <footer><button data-world-map-start><i>${icon('player')}</i><span><small></small><strong></strong></span><b></b></button>
     <span class="walk-guide">Нажми на землю или иди с помощью WASD · Колесо меняет масштаб</span></footer>
     <dialog aria-labelledby="travel-heading"></dialog>`;
@@ -58,12 +63,14 @@ export function createAtlas(renderer: WebGLRenderer) {
       const go = get<HTMLButtonElement>('[data-world-map-start]');
       const alarm = get('[data-pursuit]');
       const notice = get('[data-message]');
+      const loot = get('[data-loot]');
       const labels = new Map<string, HTMLButtonElement>();
       const bands = new Map<string, Patrol>();
       const keys = new Set<string>();
       const events = new AbortController();
       const { signal } = events;
       let messageUntil = 0,
+        lootUntil = 0,
         frame = 0,
         last = 0,
         elapsed = 0,
@@ -71,9 +78,7 @@ export function createAtlas(renderer: WebGLRenderer) {
         heading = 0.46,
         stride = 0,
         step = 0;
-      let goal: string | undefined,
-        focus: string | undefined,
-        grace = journey.contact ? 4 : 1.75;
+      let goal: string | undefined, focus: string | undefined;
       let path: Point[] = [],
         finished = false,
         transitioning = false;
@@ -119,7 +124,7 @@ export function createAtlas(renderer: WebGLRenderer) {
       function populate() {
         for (const id of info.markers()) {
           if (won(id) || labels.has(id)) continue;
-          if (!npc(id)) bands.set(id, patrol(id, !info.locked(id)));
+          if (!npc(id)) bands.set(id, patrol(id, !info.locked(id), pos, id === journey.contact));
           const b = document.createElement('button');
           b.dataset.visit = id;
           b.className = 'world-tag';
@@ -199,7 +204,13 @@ export function createAtlas(renderer: WebGLRenderer) {
             page(
               {
                 ...chronicle.king,
-                body: won('s16') ? fieldLines.pursuit : info.mission(info.story() ?? 'boss1'),
+                body: wonNorth(worldMap.north, 'dragon')
+                  ? fieldLines.peace
+                  : conquered(worldMap.north)
+                    ? fieldLines.castle
+                    : won('s16')
+                      ? fieldLines.pursuit
+                      : info.mission(info.story() ?? 'boss1'),
                 action: 'В путь',
               },
               () => {},
@@ -261,7 +272,7 @@ export function createAtlas(renderer: WebGLRenderer) {
         modal(map ? 'survey-book' : 'logbook', (map ? info.overview() : info.journal()) + x);
         if (map) {
           get('.chart').prepend(chartRelief());
-          select(site ?? info.destination() ?? 'farm1');
+          select(site ?? info.destination() ?? (info.canSail ? 's16' : 'farm1'));
         } else if (get('[data-journal]').classList.contains('unread')) {
           get('[data-journal]').classList.remove('unread');
           get('.diary').classList.add('recent');
@@ -298,7 +309,8 @@ export function createAtlas(renderer: WebGLRenderer) {
           const action = confirm;
           close();
           action?.();
-        } else if (d.dismiss !== undefined) close();
+        } else if (d.north !== undefined && info.canSail) finish('north');
+        else if (d.dismiss !== undefined) close();
         else if (d.place) select(d.place);
         else if (d.showSite) book(true, d.showSite);
         else if (d.revisit) {
@@ -333,7 +345,7 @@ export function createAtlas(renderer: WebGLRenderer) {
         }
         stop();
         goal = id;
-        path = routeTo(pos, places[id]);
+        path = routeTo(pos, bands.get(id)?.at ?? places[id]);
         root.classList.add('walking');
       }
       go.onclick = () => {
@@ -343,6 +355,7 @@ export function createAtlas(renderer: WebGLRenderer) {
         }
         const id = info.destination();
         if (id) travel(id);
+        else if (info.canSail) finish('north');
         else book(true);
       };
       get('[data-overview]').onclick = () => book(true);
@@ -365,6 +378,12 @@ export function createAtlas(renderer: WebGLRenderer) {
       }
       function walkTo(x: number, y: number) {
         const point = view.ground(x, y);
+        const stash = stashes.find((s) => !journey.looted.includes(s.id) && view.hitStash(s, x, y));
+        if (stash) {
+          stop();
+          path = routeTo(pos, stash);
+          return;
+        }
         const id = [...labels.keys()].find(
           (id) => distance(point, bands.get(id)?.at ?? places[id]) < (npc(id) ? 1.9 : 2.4),
         );
@@ -474,10 +493,9 @@ export function createAtlas(renderer: WebGLRenderer) {
             lastSave = elapsed;
           }
         }
-        grace = Math.max(0, grace - dt);
         let chased = false;
         for (const b of bands.values()) {
-          if (tickPatrol(b, pos, dt, grace <= 0 || goal === b.id)) {
+          if (tickPatrol(b, pos, dt, canPursue(b, pos, dt, goal === b.id))) {
             finish(b.id);
             return;
           }
@@ -492,6 +510,16 @@ export function createAtlas(renderer: WebGLRenderer) {
           message('Погоня закончилась');
         }
         alarm.hidden = !chased;
+        const found = gatherLoot(pos, journey.looted, roster);
+        if (found) {
+          save();
+          const item = getEquipmentItem(found.item);
+          loot.dataset.loot = found.stash.id;
+          loot.innerHTML = `${item ? itemIcon(item.id).outerHTML : icon('purse')}
+            <span><small>${found.stash.name}</small>${item ? item.name : '+' + found.essence + ' эсс.'}</span>`;
+          lootUntil = elapsed + 3.4;
+          sound.cue(item ? 'equip' : 'learn', 0.44);
+        }
         const site = discover(pos, journey.discoveries);
         if (site) {
           journey.discoveries.unshift(site.id);
@@ -505,7 +533,7 @@ export function createAtlas(renderer: WebGLRenderer) {
           talk(id);
         } else if (!path.length && goal) {
           const band = bands.get(goal);
-          if (band?.active && distance(pos, band.at) < 4) path = [{ ...band.at }];
+          if (band?.active) path = routeTo(pos, band.at);
           else goal = undefined;
         }
       }
@@ -513,6 +541,7 @@ export function createAtlas(renderer: WebGLRenderer) {
       let previous = '',
         previousNearby = '';
       function update() {
+        document.body.classList.toggle('workshop-news', roster.hasWorkshopNews());
         const district = region(pos);
         root.dataset.x = pos.x.toFixed(2);
         root.dataset.z = pos.z.toFixed(2);
@@ -552,25 +581,31 @@ export function createAtlas(renderer: WebGLRenderer) {
         if (previous !== status) {
           previous = status;
           root.classList.toggle('walking', walking);
-          go.dataset.goal = id ?? '';
-          go.title = walking ? 'Остановиться' : id ? 'Идти к цели' : 'Карта Ардена';
+          go.dataset.goal = id ?? (info.canSail ? 'north' : '');
+          go.title = walking ? 'Остановиться' : id ? 'Идти к цели' : 'Отплыть от Чёрного маяка';
           get('footer small').textContent = walking
             ? 'В пути · нажми, чтобы остановиться'
             : id
               ? info.name(id)
-              : 'Вейр ушёл на север';
+              : 'Корабль у Чёрного маяка';
           get('footer strong').textContent =
-            walking && !goal ? 'К отмеченному месту' : id ? info.mission(id) : 'Осмотреть карту';
-          get('footer i').innerHTML = icon(walking ? 'stop' : 'player');
+            walking && !goal ? 'К отмеченному месту' : id ? info.mission(id) : info.sailing;
+          get('footer i').innerHTML = icon(walking ? 'stop' : id ? 'player' : 'ship');
         }
-        const aim = goal ? places[goal] : (path[path.length - 1] ?? (id && places[id]));
+        const aim = goal
+          ? (bands.get(goal)?.at ?? places[goal])
+          : (path[path.length - 1] ?? (id && places[id]));
         if (aim) {
           get('footer b').textContent = Math.round(distance(pos, aim)) + ' м';
           get('footer i').style.transform = walking
             ? ''
             : `rotate(${Math.atan2(aim.x - pos.x, pos.z - aim.z)}rad)`;
-        } else get('footer b').textContent = '';
+        } else {
+          get('footer i').style.transform = '';
+          get('footer b').textContent = '';
+        }
         notice.hidden = messageUntil < elapsed || !alarm.hidden;
+        loot.hidden = lootUntil <= elapsed;
       }
       function draw(ms: number) {
         const step = last ? Math.min(0.22, (ms - last) / 1000) : 0;
@@ -581,7 +616,18 @@ export function createAtlas(renderer: WebGLRenderer) {
             advance(Math.min(0.035, left));
         }
         if (transitioning) return;
-        view.draw(pos, heading, stride, [...bands.values()], info.npcs, path, focus, step, ms * 0.001);
+        view.draw(
+          pos,
+          heading,
+          stride,
+          [...bands.values()],
+          info.npcs,
+          path,
+          focus,
+          step,
+          ms * 0.001,
+          journey.looted,
+        );
         update();
         frame = requestAnimationFrame(draw);
       }
@@ -616,6 +662,7 @@ export function createAtlas(renderer: WebGLRenderer) {
         if (id && !won(id) && id !== 'farm1') message('Можно отойти от противника');
         else if (id && won(id)) message(info.achievement(id) + ' · ' + info.merit(id));
       }
+      if (!dialog.open) playPendingSummary();
       save();
       draw(performance.now());
     });

@@ -1,3 +1,4 @@
+import { archetype, forgedLook } from './forging';
 import { StatusEffect } from './components';
 import { is3D } from '../editionMode';
 import { masteryEffect } from './artifacts';
@@ -392,7 +393,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'paladin_command_1',
             name: 'Боевой клич',
-            description: 'После «Провокации» союзники Эйтана наносят на 10% больше урона в течение 6 с.',
+            description: 'После «Провокации» союзники наносят на 10% больше урона в течение 6 с.',
             tier: 1,
             branch: 'command',
             bonus: { atk: 3 },
@@ -554,7 +555,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_rage_2',
             name: 'Кровавый разлом',
-            description: 'Часть урона от удара восстанавливает здоровье Кайоса.',
+            description: 'Часть урона от удара восстанавливает здоровье бойца.',
             tier: 2,
             branch: 'rage',
             bonus: {},
@@ -569,7 +570,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_rage_3',
             name: 'Берсерк',
-            description: 'Позволяет задать приказ, когда у Кайоса меньше половины здоровья.',
+            description: 'Позволяет задать приказ, когда у бойца меньше половины здоровья.',
             tier: 3,
             branch: 'rage',
             bonus: {},
@@ -594,7 +595,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_feral_3',
             name: 'Рёв ярости',
-            description: 'Рёв ярости усиливает удары Кайоса.',
+            description: 'Рёв ярости усиливает удары бойца.',
             tier: 3,
             branch: 'feral',
             bonus: {},
@@ -628,7 +629,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_stalwart_3',
             name: 'Железная выдержка',
-            description: 'Кайос получает щит на 8 с.',
+            description: 'Боец получает щит на 8 с.',
             tier: 3,
             branch: 'kaios_stalwart',
             bonus: {},
@@ -645,7 +646,7 @@ const TREES: CharacterSkillTree[] = withProgressionSchema([
           {
             id: 'kaios_stalwart_4',
             name: 'Держать строй',
-            description: 'Позволяет действовать, пока Кайоса защищает щит.',
+            description: 'Позволяет действовать, пока бойца защищает щит.',
             tier: 4,
             branch: 'kaios_stalwart',
             bonus: { def: 3 },
@@ -814,7 +815,9 @@ export interface NormalizedUnlockedNodes {
 }
 
 export function getTree(charId: string): CharacterSkillTree | undefined {
-  return TREES.find(t => t.charId === charId);
+  const model = archetype(charId);
+  const tree = TREES.find(t => t.charId === model);
+  return tree && model !== charId ? { ...tree, charId } : tree;
 }
 
 export function getNode(nodeId: string): SkillNode | undefined {
@@ -865,7 +868,7 @@ export function getBranchAscensionStatus(
 ): BranchAscensionStatus | null {
   const tree = getTree(charState.id);
   const branch = tree?.branches.find(candidate => candidate.id === branchId);
-  const effectDescription = BRANCH_ASCENSION_EFFECTS[charState.id]?.[branchId];
+  const effectDescription = BRANCH_ASCENSION_EFFECTS[archetype(charState.id)]?.[branchId];
   const capstone = getBranchCapstoneNode(charState.id, branchId);
   if (!tree || !branch || !effectDescription || !capstone) return null;
 
@@ -962,7 +965,7 @@ export function canUnlock(charState: CharacterState, nodeId: string): boolean {
 
   if (!node.prerequisiteId) return true;
 
-  const tree = TREES.find(t => t.charId === charState.id);
+  const tree = getTree(charState.id);
   if (!tree) return false;
   const branch = tree.branches.find(b => b.id === node.branch);
   if (!branch) return false;
@@ -991,7 +994,11 @@ export function isNodeUnlocked(charId: string, nodeId: string): boolean {
 export function getUnlockedSkills(charId: string): UnlockedSkillDef[] {
   const state = getState(charId);
   if (!state) return [];
-  return getCharacterUnlockedSkillsFromNodes(charId, state.unlockedNodes);
+  const skills = getCharacterUnlockedSkillsFromNodes(archetype(charId), state.unlockedNodes);
+  if (forgedLook(charId)?.heart === 'tungsten' && !skills.some(s => s.id === 'firestorm')) {
+    skills.push({id:'firestorm',name:'Огненная буря',icon:'✦',cooldown:10,description:'Поражает огнём группу врагов.'});
+  }
+  return skills;
 }
 
 export function getCharacterUnlockedSkillsFromNodes(

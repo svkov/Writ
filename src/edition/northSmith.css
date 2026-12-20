@@ -1,0 +1,83 @@
+dialog.north-smith {
+  --gold:#ffe0a2;--jade:#94f3db;--faint:#b7ced6;--line:#8bb6cc38;
+  --pad:clamp(14px,2.1vw,25px);
+  width:min(955px,95vw);max-width:96vw;max-height:94dvh;padding:0;
+  border:1px solid #e8cd90a6;border-radius:17px;
+  background:radial-gradient(ellipse at 100% 0,#294557aa,transparent 58%),linear-gradient(145deg,#102537,#0b1524);
+  box-shadow:inset 0 0 0 4px #081827,inset 0 0 0 5px #d5bd8433,0 16px 75px #01081799;
+  font:600 14px/1.4 var(--hud-face,system-ui);color:#eaf4fa;font-variant-numeric:tabular-nums;
+  overscroll-behavior:contain;scrollbar-color:#658192 transparent;
+}
+.north-smith::backdrop{background:#031019a6;backdrop-filter:blur(5px)}
+.north-smith *{box-sizing:border-box}
+.north-smith :is(h2,h3,p,dl,dd){margin:0}
+.north-smith :is(h2,h3){font:700 clamp(21px,2.3vw,30px)/1.16 var(--hud-title,Georgia);color:var(--gold)}
+.north-smith button{font:inherit;color:inherit;cursor:pointer;background:#0a1a2cca;border:1px solid #7092a659;border-radius:10px}
+.north-smith button:focus-visible{outline:2px solid #ffefbf;outline-offset:2px}
+.north-smith button:enabled:hover{border-color:var(--gold);filter:brightness(1.14)}
+.north-smith button[aria-pressed=true]{border-color:#8ce5ce;background:linear-gradient(155deg,#22514f,#122f3a);box-shadow:inset 0 0 0 1px #8ce5ce80;color:#d9fff6}
+.north-smith svg{display:block;width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.north-smith header{display:flex;align-items:center;gap:15px;padding:17px var(--pad) 14px;border-bottom:1px solid var(--line)}
+.north-smith .smith-wallet{display:flex;align-items:center;margin-left:auto;gap:5px;font-weight:800;font-size:17px;color:var(--jade)}
+.north-smith .smith-close{padding:7px;border-radius:50%}
+.north-smith .smith-bench{display:grid;grid-template-columns:1.55fr 1fr;gap:var(--pad);padding:var(--pad)}
+.north-smith .smith-panel{display:flex;flex-direction:column;justify-content:center;gap:clamp(9px,2vh,17px)}
+.north-smith .smith-panel h3{display:flex;align-items:baseline;gap:12px;font-size:20px}
+.north-smith .smith-slot h3 span{color:var(--faint);font:500 13px/1.4 var(--hud-face,system-ui)}
+.north-smith .smith-options{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;margin-top:8px}
+.north-smith .smith-item{position:relative;padding:11px 3px 8px;display:grid;justify-items:center;align-content:center;gap:5px;font-size:13px;min-height:clamp(85px,13vh,108px);text-wrap:balance;line-height:1.25}
+.north-smith .smith-item small{position:absolute;right:9px;top:7px;color:var(--faint);font-size:12px}
+.north-smith .smith-item .empty{color:#ffb798}
+.north-smith .smith-item[aria-pressed=true]::before{content:'';position:absolute;left:9px;top:11px;width:9px;height:5px;border:solid var(--jade);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.north-smith .smith-icon{display:inline-grid;width:42px;height:42px;place-items:center;flex:none;background:radial-gradient(circle,color-mix(in srgb,currentColor 28%,transparent),transparent 72%)}
+.north-smith .smith-icon svg{filter:brightness(1.35);width:35px;height:35px;fill:currentColor;fill-opacity:.16}
+.north-smith .smith-preview {
+  border-radius:12px;isolation:isolate;border:1px solid var(--line);padding:16px;
+  text-align:center;display:flex;align-items:stretch;flex-direction:column;justify-content:center;
+  background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--core) 22%,transparent),transparent 46%),#06132388;
+}
+.north-smith .smith-status{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:var(--jade);font-weight:800}
+.north-smith .smith-stage{position:relative;display:grid;place-items:center;flex:1;margin:4px auto;width:min(100%,32vh,275px)}
+.north-smith .smith-stage::before,.north-smith .smith-stage::after{
+  content:'';position:absolute;z-index:-1;aspect-ratio:1;width:80%;border:1px solid var(--core);opacity:.24;
+}
+.north-smith .smith-stage::before{border-radius:50%;outline:1px dashed var(--core);outline-offset:7px}
+.north-smith .smith-stage::after{width:56%;transform:rotate(45deg)}
+.north-smith .smith-role{color:var(--faint);margin:2px 0 13px;font-size:13px}
+.north-smith dl{display:grid;grid-template-columns:repeat(4,1fr);padding:11px 0;border-block:1px solid var(--line);gap:3px}
+.north-smith dl div{display:flex;flex-direction:column-reverse}
+.north-smith dt{font-size:11px;color:var(--faint)}
+.north-smith dd{display:flex;align-items:center;justify-content:center;gap:3px;font-size:15px;font-weight:800}
+.north-smith dd svg{color:var(--jade);width:16px;height:16px}
+.north-smith .smith-gold{padding:12px 5px;border:1px solid #ffeab1;background:linear-gradient(#ffedb7,#dfa954);color:#291c14;font-weight:850;font-size:15px;box-shadow:inset 0 0 0 3px #743a1b29}
+.north-smith .smith-gold:disabled{background:#233449;color:#bbcadc;border-color:var(--line);box-shadow:none;cursor:default}
+.north-smith :is(.smith-price,.smith-short){font-size:12px;margin:12px 0;color:var(--faint);white-space:pre-line}
+.north-smith .smith-short{color:#ffbf98}
+.north-smith .smith-known{display:flex;text-align:left;align-items:center;padding:11px 13px;gap:10px}
+.north-smith .smith-known div span,.north-smith .smith-summary{display:block;color:var(--faint);font-size:13px;line-height:1.6}
+.north-smith .smith-known .fg-icon{margin-left:auto;color:var(--jade)}
+.north-smith dl+.smith-gold{margin-top:16px}
+@media (max-width:880px),(max-height:660px){
+  dialog.north-smith{--pad:15px}
+  .north-smith header{padding-block:12px}
+  .north-smith .smith-bench{grid-template-columns:1.5fr minmax(265px,1fr)}
+  .north-smith .smith-preview{padding:11px}
+  .north-smith .smith-slot h3{font-size:18px}
+  .north-smith .smith-slot h3 span{font-size:12px}
+  .north-smith .smith-item{font-size:12px}
+  .north-smith .smith-item small{right:5px;top:4px}
+  .north-smith .smith-stage{width:min(100%,30vh,230px)}
+}
+@media (max-width:740px){
+  .north-smith .smith-bench{display:flex;flex-direction:column}
+  .north-smith header{gap:7px;position:sticky;top:0;z-index:5;background:#102537}
+  .north-smith h2{font-size:18px}
+  .north-smith .smith-wallet{font-size:14px}
+  .north-smith .smith-options{gap:4px;margin-top:6px}
+  .north-smith .smith-item{padding:12px 1px 5px;font-size:11px;gap:2px;min-height:72px;overflow-wrap:anywhere}
+  .north-smith .smith-item small{font-size:10px}
+  .north-smith .smith-item[aria-pressed=true]::before{top:8px;left:5px;width:7px;height:4px}
+  .north-smith .smith-item .smith-icon,.north-smith .smith-item svg{width:30px;height:30px}
+  .north-smith .smith-panel{gap:12px}
+  .north-smith .smith-stage{width:155px}
+}

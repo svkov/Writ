@@ -1,3 +1,4 @@
+import { archetype } from './forging';
 import { is3D } from '../editionMode';
 import { ActionTimers, castSeconds, meleeSeconds } from './actionTiming';
 // Система боя: расчет урона, кулдаунов и навыков
@@ -362,7 +363,18 @@ export class BattleSystem {
         this.field.displace(hero.id, unit, threat.displacement);
       }
     }
-    if (caught) this.logAreaDamage(actor, echoPower ? 'Разряд маяка по всему отряду' : threat.name, hits);
+    if (!echoPower && skill.windup) {
+      const { restorePerHit, staggerOnMiss } = skill.windup;
+      if (restorePerHit && hits.size) {
+        this.healEntity(caster, hits.size * restorePerHit, { source: 'skill', skillId: skill.id });
+      }
+      if (staggerOnMiss && !caught) {
+        this.applyStatus(caster, { type: 'stun', duration: staggerOnMiss });
+        combatLog.add('skill', `${actor} промахивается и теряет равновесие на ${staggerOnMiss} с`);
+      }
+    }
+    const echoLabel = threat.echo?.warning ? 'Удар по всему отряду' : 'Разряд маяка по всему отряду';
+    if (caught) this.logAreaDamage(actor, echoPower ? echoLabel : threat.name, hits);
     else combatLog.add('skill', `${actor} · «${threat.name}» · отряд уклонился`);
     for (const dead of defeated) this.onEntityDefeated(dead, caster);
   }
@@ -541,10 +553,10 @@ export class BattleSystem {
         unit.threat = {
           casterId: caster.id, name, x: pos.x, z: pos.z, radius,
           remaining: seconds, duration: seconds, displacement,
-          echo: partner && echo ? { allyId: partner.id, power: echo.power } : undefined,
+          echo: partner && echo ? { allyId: partner.id, power: echo.power, warning: echo.warning } : undefined,
         };
         combatLog.add('skill', `${casterName} готовит «${name}» · ${seconds.toLocaleString('ru-RU')} с`);
-        if (partner) combatLog.add('skill', 'Ветролов заряжает маяк · прерви «Око бури» или победи Ветролова');
+        if (partner) combatLog.add('skill', echo?.warning ?? 'Ветролов заряжает маяк · прерви «Око бури» или победи Ветролова');
         return;
       }
 
@@ -875,9 +887,11 @@ export class BattleSystem {
         ? ecs.getEntities().filter(e => ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'player')
         : [entity];
       for (const victim of victims) this.applyStatus(victim, { type: 'stun', duration: seconds });
+      const source = linked && ecs.getComponent<NameComponent>(linked, 'name')?.name;
+      const boss = ecs.getComponent<NameComponent>(entity, 'name')?.name;
       combatLog.add('skill', linked
-        ? `Оракул сковал отряд льдом на ${seconds} с`
-        : `Оракул повержен · лёд сковал королеву на ${seconds} с`);
+        ? `${source} сковывает отряд льдом на ${seconds} с`
+        : `Связь разорвана · ${boss} во льду на ${seconds} с`);
     }
 
     const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? 'Босс';
@@ -972,7 +986,7 @@ export class BattleSystem {
     if (damage <= 0) return;
     const casterHealth = ecs.getComponent<HealthComponent>(caster, 'health');
     const charId = ecs.getComponent<CharIdComponent>(caster, 'charId')?.charId;
-    if (charId === 'kaios' && casterHealth) {
+    if (charId && archetype(charId) === 'kaios' && casterHealth) {
       const hpRatio = casterHealth.current / casterHealth.max;
       if (skillId === 'frenzy_strike' || skillId === 'blood_cleave' || hpRatio <= 0.35) {
         this.healEntity(caster, Math.max(4, Math.floor(damage * 0.25)), {

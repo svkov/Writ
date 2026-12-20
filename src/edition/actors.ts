@@ -3,6 +3,8 @@ import { arrow, bowRig } from './bow';
 import { armourColours, armourDetail, frostCrown, pauldrons, relicClasp } from './kit';
 import type { EquipmentVisualComponent } from '../core/components';
 import { bake, box, glow, group, rock, rod, taper } from './geometry';
+import { arkat } from './dragon';
+import { forgedLook, parts } from '../core/forging';
 
 import { releasePhase as RELEASE } from '../core/actionTiming';
 export { arrow, RELEASE };
@@ -37,7 +39,77 @@ const costumes: Record<string, Costume> = {
   frost_oracle: ['staff', '#349d94', '#2d4463', '#5effb4'],
   frost_warden: ['sword', '#2153af', '#89cbea', '#a8ffff'],
   frost_queen: ['staff', '#783dbb', '#4b4c97', '#ed95ff'],
+  iron_guard: ['axe', '#8e2333', '#25354e', '#f09356'],
+  iron_archer: ['bow', '#8e2333', '#512e48', '#ffe165'],
+  powder_mage: ['staff', '#a9462f', '#342942', '#ff833a'],
+  banner_mage: ['staff', '#e9c485', '#913634', '#ffe963'],
+  skeleton: ['sword', '#215752', '#b6a784', '#6effcf'],
+  skeleton_archer: ['bow', '#39493b', '#a7b09e', '#73efd8'],
+  veir: ['sword', '#961b31', '#362f49', '#ff7749'],
+  sap_mage: ['staff', '#618641', '#442837', '#fed247'],
+  briar_archer: ['bow', '#523b51', '#7b4241', '#fb9a31'],
+  cinder_guard: ['axe', '#883433', '#3c2842', '#ff8e27'],
+  mirror: ['staff', '#a5dcf2', '#42519b', '#6df9ff'],
+  white_hunter: ['bow', '#bdd9fa', '#5a569a', '#76fcff'],
+  squall_mage: ['staff', '#206398', '#27285a', '#9fffed'],
+  storm_chime: ['staff', '#ce8337', '#20648a', '#56f5ff'],
+  amber_keeper: ['staff', '#3e6e32', '#512d36', '#ffcb47'],
+  sulfur_guard: ['axe', '#ad392c', '#362447', '#ff8333'],
+  pale_queen: ['staff', '#c4e7fc', '#4a61c0', '#6ff8ff'],
+  storm_voice: ['staff', '#3d469e', '#16305e', '#72faff'],
+  dragon: ['staff', '#9e2931', '#521e37', '#ff6a21'],
 };
+
+function skull(head: Group) {
+  const bone = '#ebd6ac';
+  rock(head, bone, 0, 3, 0, 20, 19, 19);
+  box(head, ink, 0, -11, 12, 21, 10, 7);
+  rock(head, bone, 0, -16, 10, 13, 5, 9);
+  for (const s of [-1, 1]) {
+    rock(head, ink, s * 8, 0, 15, 7, 7, 5);
+    rock(head, bone, s * 8, 6, 15, 10, 3, 4, true).rotation.z = 0.21 * s;
+    rock(head, bone, s * 14, -7, 10, 5, 5, 6);
+  }
+  rock(head, ink, 0, -6, 18, 2.4, 3.2, 1.8, true);
+  for (let i = -2; i <= 2; i++) box(head, bone, i * 4, -11, 18, 3, 6, 4);
+}
+
+function regalia(id: string, head: Group, jewel: string) {
+  if (id === 'veir') {
+    taper(head, gold, 0, 14, 0, 21, 22, 6, 10);
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.6;
+      rock(head, gold, Math.sin(a) * 21, 18, Math.cos(a) * 21, 5, i % 2 ? 9 : 15, 4, true);
+    }
+    rock(head, '!' + jewel, 0, 17, 24, 3, 7, 3, true);
+  }
+  if (id === 'pale_queen') frostCrown(head, 'frost_queen');
+  if (id === 'storm_voice') {
+    const halo = group(head, 0, 8, -9);
+    for (let i = 0; i < 12; i++) {
+      const ray = group(halo);
+      ray.rotation.z = (i * Math.PI) / 6;
+      box(ray, gold, 0, 28, 0, 16, 2, 2);
+      rock(ray, '!' + jewel, 0, 32, 0, 2, i % 2 ? 6 : 11, 2, true);
+    }
+  }
+  for (const s of [-1, 1]) {
+    if (id === 'amber_keeper') {
+      rod(head, leather, [15 * s, 9, 0], [32 * s, 26, -1], 4);
+      rod(head, leather, [32 * s, 26, -1], [29 * s, 36, 0], 3);
+      rod(head, leather, [20 * s, 15, 0], [18 * s, 30, 0], 2.7);
+      rock(head, '#95b138', 32 * s, 31, 0, 10, 5, 3).rotation.z = s * 0.47;
+      rock(head, '!' + jewel, 20 * s, 27, 1, 4, 7, 4, true);
+    } else if (id === 'sulfur_guard') {
+      rock(head, '#532443', 18 * s, 9, -1, 13, 21, 14).rotation.z = -s * 0.4;
+      rock(head, '!' + jewel, 23 * s, 15, 7, 5, 17, 5, true).rotation.z = -s * 0.35;
+    } else if (id === 'storm_chime') {
+      rod(head, gold, [10 * s, 15, 0], [22 * s, 24, 0], 2.7);
+      taper(head, gold, 24 * s, 16, 0, 8, 3, 14, 7);
+      rock(head, '!' + jewel, 24 * s, 8, 0, 3, 3, 3);
+    }
+  }
+}
 
 function hood(head: Group, cloth: string, trim: string) {
   rock(head, cloth, 0, 0, -3, 23, 24, 21);
@@ -178,6 +250,7 @@ export class Actor {
   readonly muzzle = new Group();
   readonly weapon: Weapon;
   private readonly bow?: ReturnType<typeof bowRig>;
+  private readonly dragon?: ReturnType<typeof arkat>;
   private readonly orientation = new Quaternion();
   private readonly direction = new Vector3();
   readonly tint: string;
@@ -188,9 +261,16 @@ export class Actor {
     enemy: boolean,
     readonly equipment?: EquipmentVisualComponent,
   ) {
-    const [weapon, baseCloth, basePlate, eyes] = costumes[id] ?? costumes[enemy ? 'thug' : 'archer'];
+    const forged = enemy ? undefined : forgedLook(id);
+    id = forged?.model ?? id;
+    const [weapon, baseCloth, basePlate, baseEyes] = costumes[id] ?? costumes[enemy ? 'thug' : 'archer'];
+    const eyes = forged?.glow ?? baseEyes;
     const kit = equipment?.loadout;
-    const { cloth, plate, trim: edging } = armourColours(kit?.armor, baseCloth, basePlate);
+    const {
+      cloth,
+      plate,
+      trim: edging,
+    } = armourColours(kit?.armor, forged?.color ?? baseCloth, forged?.color ?? basePlate);
     const jewel =
       kit?.weapon === 'trial_bow'
         ? '#9aebff'
@@ -203,13 +283,18 @@ export class Actor {
               : kit?.weapon === 'restoration_wand'
                 ? '#63ffcb'
                 : eyes;
-    const ice = id.startsWith('frost_');
+    const ice = id.startsWith('frost_') || id === 'pale_queen' || id === 'mirror' || id === 'white_hunter';
     this.phase = (id.charCodeAt(0) || 0) + id.length;
     this.weapon = weapon;
     this.tint = jewel;
+    if (id === 'dragon') {
+      this.dragon = arkat(this.body, this.muzzle);
+      this.animate(0, null, 0, false);
+      return;
+    }
     const knight = weapon === 'sword';
     const robed = weapon === 'staff' || weapon === 'vial';
-    const trim = edging ?? (ice ? '#b9efff' : enemy ? '#b37650' : gold);
+    const trim = forged ? parts[forged.seal][2] : (edging ?? (ice ? '#b9efff' : enemy ? '#b37650' : gold));
     const heavy = knight || equipment?.armorWeight === 'heavy' || equipment?.armorWeight === 'medium';
     const { head, body, torso, mantle } = this;
 
@@ -240,8 +325,18 @@ export class Actor {
     rock(torso, '!' + jewel, 0, 51, 23, 3, 4, 1, true);
 
     if (kit?.armor) armourDetail(torso, mantle, kit.armor);
-    if (knight) helmet(head, plate, id === 'paladin');
+    if (id.startsWith('skeleton')) skull(head);
+    else if (knight) helmet(head, plate, id === 'paladin');
     else hood(head, cloth, trim);
+    regalia(id, head, eyes);
+    if (forged) {
+      for (const s of [-1, 1]) {
+        rod(head, trim, [16 * s, 8, 2], [22 * s, 21, 0], 3);
+        rock(head, '!' + eyes, 22 * s, 21, 0, 3.3, 5.5, 3.3, true);
+      }
+      rock(torso, '!' + eyes, 0, 46, 22, 5, 8, 4, true);
+      glow(torso, eyes, 0, 46, 25, 30, 0.4);
+    }
     if (kit?.relic) relicClasp(head, torso, kit.relic);
     if (ice) frostCrown(head, id);
     if (['kaios', 'chapter2_boss', 'swamp_shaman', 'armor_breaker', 'warlock'].includes(id)) horns(head);
@@ -357,6 +452,10 @@ export class Actor {
       pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
     }
 
+    if (this.dragon) {
+      this.dragon(t, pose * yaw, pose * pitch, prepare, thrust, hit, stride, running);
+      return;
+    }
     this.body.rotation.set(hit && !this.bow ? -0.13 : 0, pose * yaw, 0, 'YXZ');
     this.body.position.z = hit ? -4 : 0;
     this.body.position.y = Math.abs(Math.sin(stride)) * running * 3;

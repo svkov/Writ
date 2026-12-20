@@ -6,7 +6,8 @@ import { groundHeight } from './kingdomHeight';
 import { drape } from './kingdomDecal';
 
 type Role = 'player' | 'king' | 'villager' | 'engineer' | 'soldier' | 'lady' | 'merchant' | 'commander';
-type Animate = (time: number, stride: number) => void;
+type Gesture = { cheer?: number; mourn?: number; hop?: number; reach?: number; gaze?: number };
+type Animate = (time: number, stride: number, gesture?: Gesture) => void;
 
 const gold = '#ffba42';
 const light = '#fff1aa';
@@ -229,7 +230,7 @@ function limb(root: Group, chest: Group, role: Role, side: number) {
   bake(elbow);
   bake(sleeve);
 
-  return (pose: number, lift: number, breath: number, run: number) => {
+  return (pose: number, lift: number, breath: number, run: number, gesture?: Gesture) => {
     const step = pose * side;
     const swing = Math.max(0, lift * side);
     const reach = 13 * step + side * (1 - run) * 2;
@@ -244,13 +245,22 @@ function limb(root: Group, chest: Group, role: Role, side: number) {
     sleeve.rotation.x = 0.12 + step * 0.91 + run * 0.25 + 0.04 * breath;
     sleeve.rotation.z = side * (satchel ? 0.29 : 0.095);
     elbow.rotation.x = -0.49 - run * 0.78 - 0.06 * breath;
+    if (gesture) {
+      const { cheer = 0, mourn = 0, reach = 0 } = gesture;
+      const point = side === 1 ? reach : 0;
+      sleeve.rotation.x -= cheer * 2.45 + mourn * 0.38 + point * 1.57;
+      sleeve.rotation.z += side * (0.53 * cheer - point * 0.16);
+      elbow.rotation.x += 0.36 * point - (side === 1 ? 1.37 : -0.28) * mourn;
+      elbow.rotation.z = side === 1 ? -0.95 * mourn : 0;
+    }
   };
 }
 
-export function traveler(parent: Group, role: Role): Animate {
+export function traveler(parent: Group, role: Role, setting: 'world' | 'stage' | 'spirit' = 'world'): Animate {
   const human = group(parent);
   human.scale.setScalar(role === 'player' ? 0.03 : 0.027);
   const shade = shadow(human, 26);
+  shade.visible = setting !== 'spirit';
   shade.position.y = 0.65;
   const hips = group(human);
   const body = group(hips);
@@ -260,24 +270,27 @@ export function traveler(parent: Group, role: Role): Animate {
   tunic(body, role);
   const limbs = sides.map((side) => limb(hips, body, role, side));
   const phase = 0.53 + Object.keys(clothes).indexOf(role) * 1.33;
-  const animate: Animate = (time, stride) => {
-    drape(shade);
+  const animate: Animate = (time, stride, gesture) => {
+    if (setting === 'world') drape(shade);
+    const { cheer = 0, mourn = 0, hop = 0, gaze = 0 } = gesture ?? {};
     const t = time + phase;
     const breath = Math.sin(t * 2.65);
     const step = Math.cos(t * 12) * stride;
     const lift = -Math.sin(t * 12) * stride;
-    hips.position.y = 35.6 - 3.3 * stride + 2.8 * lift * lift;
+    hips.position.y = 35.6 - 3.3 * stride + 2.8 * lift * lift - mourn * 4 + hop * 13;
     body.position.y = 0.6 * breath;
-    body.rotation.set(stride * 0.23, step * 0.19 + breath * 0.045, -0.06 * step);
+    body.rotation.set(stride * 0.23 + mourn * 0.39 - cheer * 0.12, step * 0.19 + breath * 0.045, -0.06 * step);
     head.rotation.set(
-      -0.2 - stride * 0.11 + 0.05 * breath,
+      -0.2 - stride * 0.11 + 0.05 * breath + mourn * 0.59 - cheer * 0.16 + gaze,
       0.19 * Math.sin(t * 1.38) - step * 0.15,
       0.03 * breath,
     );
     eyes.scale.y = Math.min(1, 0.12 + Math.abs((t % 4.7) - 0.09) * 11);
+    eyes.scale.y *= 1 - mourn * 0.87;
+    shade.material.opacity = 0.48 - hop * 0.24;
     if (cloak)
       cloak.rotation.set(0.33 + 0.37 * stride + 0.08 * Math.sin(4 * t), 0, 0.11 * step + 0.06 * breath);
-    for (const move of limbs) move(step, lift, breath, stride);
+    for (const move of limbs) move(step, lift, breath, stride, gesture);
   };
   animate(0, 0);
   return animate;

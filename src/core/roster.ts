@@ -1,3 +1,4 @@
+import { blueprint, forgeLimit, forgePrice, setDesigns, validPlan, type Blueprint } from './forging';
 import { AttackType, CharacterClass } from './components';
 import { oilReward, purchasePrice } from './commerce';
 import { is3D } from '../editionMode';
@@ -74,6 +75,8 @@ interface StorageLike {
 }
 
 interface RosterSaveData {
+  plans?: Blueprint[];
+  workshopNews?: boolean;
   oilDelivered?: boolean;
   states: CharacterState[];
   inventory: string[];
@@ -270,6 +273,34 @@ export const CHARACTER_DEFS: CharacterDef[] = [
 export class Roster {
   private states: Map<string, CharacterState> = new Map();
   private inventory: string[] = [];
+  private plans: Blueprint[] = [];
+  private workshopNews = false;
+
+  hasWorkshopNews() { return this.workshopNews; }
+  readWorkshopNews() {
+    if (!this.workshopNews) return;
+    this.workshopNews = false;
+    this.save();
+  }
+  getDefs() {
+    return this.plans.length ? [...CHARACTER_DEFS, ...this.plans.map((plan,i) => blueprint(plan,i+1).def)] : CHARACTER_DEFS;
+  }
+  getPlans(): readonly Blueprint[] { return this.plans; }
+
+  assemble(plan: Blueprint) {
+    if (!validPlan(plan) || this.plans.length >= forgeLimit || this.essence < forgePrice) return null;
+    this.plans.push({...plan});
+    this.essence -= forgePrice;
+    setDesigns(this.plans);
+    const {def} = blueprint(plan,this.plans.length);
+    this.states.set(def.id, {
+      id:def.id, level:8, xp:0, maxHp:def.baseHp, atk:def.baseAtk, def:def.baseDef, cd:def.baseCd,
+      unlocked:true, skillPoints:5, unlockedNodes:[],branchAscension:{},equipment:createEmptyLoadout(),
+    });
+    this.workshopNews = true;
+    this.save();
+    return def;
+  }
   private essence = 0;
   private oilDelivered = false;
   private automationUnlocked = false;
@@ -293,6 +324,9 @@ export class Roster {
 
   reset(skipSave = false) {
     this.states.clear();
+    this.plans = [];
+    if (is3D) setDesigns([]);
+    this.workshopNews = false;
     this.inventory = [];
     this.essence = 0;
     this.oilDelivered = false;
@@ -330,7 +364,7 @@ export class Roster {
   }
 
   getDef(id: string): CharacterDef | undefined {
-    return CHARACTER_DEFS.find(d => d.id === id);
+    return this.getDefs().find(d => d.id === id);
   }
 
   hasSavedProfile(): boolean {
@@ -356,6 +390,7 @@ export class Roster {
     const state = this.states.get(id);
     if (state) {
       state.unlocked = true;
+      this.workshopNews = true;
       this.save();
     }
   }
@@ -504,6 +539,7 @@ export class Roster {
     if (this.essence < price) return false;
     this.essence -= price;
     state.unlocked = true;
+    this.workshopNews = true;
     this.save();
     return true;
   }
@@ -525,12 +561,13 @@ export class Roster {
   // Повышает уровень, применяет базовые прибавки статов, начисляет 1 очко скиллов
   levelUp(id: string): { newLevel: number; hpGain: number; atkGain: number; defGain: number } | null {
     const state = this.states.get(id);
-    const def = CHARACTER_DEFS.find(d => d.id === id);
+    const def = this.getDef(id);
     if (!state || !def || state.xp < this.xpThreshold(state.level)) return null;
 
     state.xp -= this.xpThreshold(state.level);
     state.level++;
     state.skillPoints++;
+    this.workshopNews = true;
 
     const hpGain = def.hpPerLevel;
     const atkGain = def.atkPerLevel;
@@ -679,6 +716,7 @@ export class Roster {
   addItem(itemId: string): boolean {
     const item = getEquipmentItem(itemId);
     if (!item || this.inventory.includes(itemId)) return false;
+    this.workshopNews = true;
     this.inventory.push(itemId);
     this.save();
     return true;
@@ -914,8 +952,13 @@ export class Roster {
       const parsed = JSON.parse(raw) as Partial<RosterSaveData>;
       if (!Array.isArray(parsed.states) || !Array.isArray(parsed.inventory)) return;
 
+      this.workshopNews = parsed.workshopNews === true;
+      if (Array.isArray(parsed.plans)) {
+        this.plans = parsed.plans.filter(validPlan).slice(0,forgeLimit);
+        setDesigns(this.plans);
+      }
       const restoredStates = new Map<string, CharacterState>();
-      for (const def of CHARACTER_DEFS) {
+      for (const def of this.getDefs()) {
         const saved = parsed.states.find(state => state.id === def.id);
         const normalizedNodes = normalizeUnlockedNodes(def.id, saved?.unlockedNodes);
         restoredStates.set(def.id, {
@@ -1027,6 +1070,8 @@ export class Roster {
   private save() {
     this.storage?.setItem(STORAGE_KEY, JSON.stringify({
       states: Array.from(this.states.values()),
+      ...(this.plans.length ? { plans: this.plans } : {}),
+      ...(this.workshopNews ? { workshopNews:true } : {}),
       inventory: this.inventory,
       essence: this.essence,
       ...(this.oilDelivered ? { oilDelivered: true } : {}),

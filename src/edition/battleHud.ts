@@ -167,7 +167,7 @@ export function createBattleHud() {
     const linked = threat.echo && (health(threat.echo.allyId)?.current ?? 0) > 0;
     const dodge = members.length === 1 ? 'Выйди из круга' : 'Выведи бойцов из круга';
     const safe = members.length === 1 ? 'Ты вне круга' : 'Отряд вне круга';
-    setText(advice, linked ? 'Маяк ударит по всем' : next ? `Затем ${next.name} · ${seconds(next.remaining)}` :
+    setText(advice, linked ? (threat.echo?.warning ?? 'Маяк ударит по всем') : next ? `Затем ${next.name} · ${seconds(next.remaining)}` :
       inZone ? dodge : safe);
     setText(interruptLabel, cooldown > 0 ? 'Зарядка · ' + Math.ceil(cooldown) + ' с' : 'Прервать');
     if (interrupt.disabled !== (cooldown > 0)) interrupt.disabled = cooldown > 0;

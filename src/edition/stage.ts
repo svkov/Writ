@@ -1,3 +1,4 @@
+import { roster } from '../core/roster';
 import { sound } from './sound';
 import { installSoundControls } from './soundControls';
 import { installDaylight, resetDaylight } from './daylight';
@@ -42,6 +43,7 @@ export function createStage() {
     frame = requestAnimationFrame(drawCamp);
   }
   function setScreen(screen: UIScreenId) {
+    document.body.classList.toggle('workshop-news', roster.hasWorkshopNews());
     if (screen === current) return;
     if (current === 'battle') hud.end();
     document.body.dataset.scene = screen;
@@ -94,5 +96,6 @@ export function createStage() {
       return showMenu(saved, camp!);
     },
     map: createAtlas(renderer),
+    north: async () => (await import('./northAdventure')).northAdventure(renderer),
   };
 }

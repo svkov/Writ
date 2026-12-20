@@ -1,3 +1,4 @@
+import { archetype, forgedLook, forgeCooldownDelta } from './forging';
 import { ecs, Entity } from './ecs';
 import {
   TransformComponent, StatsComponent, HealthComponent, CooldownComponent,
@@ -46,6 +47,7 @@ import { scriptLibrary } from './scriptLibrary';
 import { FROST_CROWN } from './frostCrown';
 import { STORM_FRONT } from './stormFront';
 import { getHeroTrial, TRIAL_LEVELS } from './heroTrials';
+import { NORTH_LEVELS, northNode } from './northBattles';
 import { is3D } from '../editionMode';
 
 export interface EnemyAiCard {
@@ -660,7 +662,7 @@ const LEVELS: LevelDef[] = [
     victoryHint: text('level.victoryHint.l10'),
   },
   ...FROST_CROWN,
-  ...(is3D ? [...STORM_FRONT, ...TRIAL_LEVELS] : []),
+  ...(is3D ? [...STORM_FRONT, ...TRIAL_LEVELS, ...NORTH_LEVELS] : []),
 ];
 
 export type LevelEnemyCard = EnemyViewModel;
@@ -1094,6 +1096,8 @@ class LevelManager {
 
   private createHero(charState: CharacterState, x: number, y: number, row: BattleRow): string {
     const charDef = roster.getDef(charState.id);
+    const model = archetype(charState.id);
+    const forged = forgedLook(charState.id);
     const unlockedSkills = getUnlockedSkills(charState.id);
     const equippedItems = roster.getEquippedItems(charState.id);
     const effectiveStats = roster.getEffectiveStats(charState.id) ?? {
@@ -1102,7 +1106,7 @@ class LevelManager {
       maxHp: charState.maxHp,
       attackCooldown: charState.cd,
     };
-    const skillCooldownDelta = equippedItems.reduce((total, item) => total + (item.skillCooldownDelta ?? 0), 0);
+    const skillCooldownDelta = equippedItems.reduce((total, item) => total + (item.skillCooldownDelta ?? 0), forgeCooldownDelta(charState.id));
     const equipmentVisual = getEquipmentVisual(charState.equipment);
     const entity = ecs.createEntity();
     ecs.addComponent<TransformComponent>(entity, 'transform', {
@@ -1130,7 +1134,7 @@ class LevelManager {
       ecs.addComponent<EquipmentVisualComponent>(entity, 'equipmentVisual', equipmentVisual);
     }
 
-    if (charState.id === 'archer') {
+    if (model === 'archer') {
       ecs.addComponent<PassiveStateComponent>(entity, 'passiveState', {
         consecutiveHits: 0,
         lastTargetId: null,
@@ -1160,7 +1164,7 @@ class LevelManager {
       });
     }
 
-    if (charState.id === 'healer') {
+    if (model === 'healer') {
       ecs.addComponent<SkillComponent>(entity, 'skill', {
         id: 'ally_heal',
         type: 'heal',
@@ -1172,7 +1176,7 @@ class LevelManager {
       });
     }
 
-    if (charState.id === 'paladin') {
+    if (model === 'paladin') {
       ecs.addComponent<SkillComponent>(entity, 'skill', {
         id: 'taunt',
         type: 'taunt',
@@ -1183,7 +1187,7 @@ class LevelManager {
       });
     }
 
-    if (charState.id === 'zara') {
+    if (model === 'zara') {
       ecs.addComponent<SkillComponent>(entity, 'skill', {
         id: 'ember_bolt',
         type: 'attack',
@@ -1196,7 +1200,7 @@ class LevelManager {
       });
     }
 
-    if (charState.id === 'kaios') {
+    if (model === 'kaios') {
       ecs.addComponent<SkillComponent>(entity, 'skill', {
         id: 'frenzy_strike',
         type: 'attack',
@@ -1208,7 +1212,7 @@ class LevelManager {
       });
     }
 
-    if (charState.id === 'grim') {
+    if (model === 'grim') {
       ecs.addComponent<SkillComponent>(entity, 'skill', {
         id: 'bone_guard',
         type: 'summon',
@@ -1237,6 +1241,8 @@ class LevelManager {
     const startStatuses = equippedItems
       .map(item => item.startStatus)
       .filter((status): status is { target: 'self'; type: StatusEffect; duration: number; power?: number } => !!status);
+    if (forged?.heart === 'titanium') startStatuses.push({target:'self',type:'shield',duration:14,power:160});
+    if (forged?.heart === 'jade') startStatuses.push({target:'self',type:'regeneration',duration:15,power:12});
     if (startStatuses.length > 0) {
       ecs.addComponent<StatusEffectsComponent>(entity, 'statusEffects', {
         effects: startStatuses.map(status => ({
@@ -1291,7 +1297,8 @@ class LevelManager {
       return;
     }
 
-    const nodeType = this.currentNodeId ? worldMap.getNodeById(this.currentNodeId)?.type : undefined;
+    const northern = is3D && this.currentNodeId ? northNode(this.currentNodeId) : undefined;
+    const nodeType = northern?.type ?? (this.currentNodeId ? worldMap.getNodeById(this.currentNodeId)?.type : undefined);
     const trial = getHeroTrial(levelId);
     const hasTrophy = trial && roster.hasItem(trial.rewardItemId);
     const lootItems = trial
@@ -1343,13 +1350,12 @@ class LevelManager {
     const completedObjectives = rewardPlan.objectives.filter(objective => objective.status === 'completed').length;
     const workshopAttention = roster.getWorkshopAttentionState();
     const finishedCampaign = is3D && worldMap.isLastNode(this.currentNodeId);
-    const opensStorm = is3D && this.currentNodeId === 's12';
     const oilFound = is3D && this.currentNodeId === 'side1';
-    const hasWorkshopActions = !finishedCampaign && !opensStorm && !oilFound && workshopAttention.totalCount > 0;
+    const hasWorkshopActions = !is3D && workshopAttention.totalCount > 0;
     const comebackTargetNode = !is3D && this.currentNodeId
       ? worldMap.getComebackTargetFor(this.currentNodeId)
       : null;
-    const journey = is3D && worldMap.getJourney();
+    const journey = is3D && !northern && worldMap.getJourney();
     const destination = journey && campaignGoal(
       id => id === this.currentNodeId || worldMap.getState(id) === 'completed',
       journey.scenes.includes('king'),
@@ -1380,7 +1386,12 @@ class LevelManager {
         ...(routeMetadata ? [textf('level.sideRoute.rewardLink', { reward: routeMetadata.rewardLink.label })] : []),
         ...(comebackTargetNode ? [textf('level.sideRoute.returnHint', { name: comebackTargetNode.name })] : []),
       ],
-      nextStep: finishedCampaign
+      nextStep: northern
+        ? {
+          label: text(northern.id === 'dragon' ? 'level.north.ending' : 'level.resultLabel.victory'),
+          description: text(northern.id === 'dragon' ? 'level.north.castle' : 'level.north.continue'),
+        }
+        : finishedCampaign
         ? { label: text('level.storm.complete'), description: text('level.storm.return') }
         : oilFound
         ? { label: text('level.journey.oil'), description: text('level.journey.cart') }
@@ -1413,7 +1424,7 @@ class LevelManager {
         body: text('level.celebration.autoWin.body'),
       } : undefined,
     });
-    // The workshop can open directly from the results. Its prices include this victory.
+    // Persist the encounter before the result overlay so reloading cannot repeat its rewards.
     if (is3D && this.currentNodeId) worldMap.markCompleted(this.currentNodeId);
     const pickedItem = (await this.callbacks?.onShowPostBattle?.({
       arrivals: rewardResult.unlockedChars.map(hero => hero.id),
@@ -1480,7 +1491,7 @@ class LevelManager {
     const consecutiveLosses = roster.getConsecutiveLosses(this.currentLevel);
     const suggestWorkshopOnLossStreak = consecutiveLosses >= 2;
     const workshopAttention = roster.getWorkshopAttentionState();
-    const hasWorkshopActions = suggestWorkshopOnLossStreak && workshopAttention.totalCount > 0;
+    const hasWorkshopActions = !is3D && suggestWorkshopOnLossStreak && workshopAttention.totalCount > 0;
     const comebackCandidate = !is3D && this.currentNodeId
       ? worldMap.getComebackCandidatesFor(this.currentNodeId)[0] ?? null
       : null;

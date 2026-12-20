@@ -1,3 +1,5 @@
+import { archetype } from '../core/forging';
+import { buildHeroActionViewModel } from '../core/heroActionViewModel';
 import { is3D } from '../editionMode';
 import { inputSystem } from '../core/inputSystem';
 import { battleSystem } from '../core/battleSystem';
@@ -679,14 +681,16 @@ export class UIManager {
     if (charId === 'archer') {
       this.initArcherSkills();
     } else {
-      const basicObs = PASSIVE_BASIC_ATTACK[charId];
-      const passive = PASSIVE_SKILLS[charId];
+      const model = archetype(charId);
+      const actions = model !== charId ? buildHeroActionViewModel(charId).actions : undefined;
+      const basicObs = PASSIVE_BASIC_ATTACK[model];
+      const passive = PASSIVE_SKILLS[model];
       if (basicObs) {
-        this.initBasicAttackSlot(basicObs);
+        this.initBasicAttackSlot(actions ? { ...basicObs, desc: actions[0].description } : basicObs);
         this.basicAttackObsSlotKey = basicObs.id;
       }
       if (passive) {
-        this.initEntitySkillSlot(passive);
+        this.initEntitySkillSlot(actions?.[1] ? { ...passive, desc: actions[1].description } : passive);
         this.passiveSlotKey = passive.id;
       }
       const extraSkills = getCharacterSkillDefs(charId).filter(skill =>

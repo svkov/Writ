@@ -1,3 +1,4 @@
+import { forgedLook } from '../core/forging';
 import type { FieldOrder } from '../core/tacticalField';
 
 export const FIELD_ORDERS = {
@@ -22,7 +23,11 @@ export function isFieldOrder(key: string): key is FieldOrder {
 }
 
 export function fieldOrderLabel(key: FieldOrder, allyCharId?: string) {
-  if (key === 'guard' && allyCharId && guardNames[allyCharId]) return 'Прикрыть ' + guardNames[allyCharId];
+  if (key === 'guard' && allyCharId) {
+    if (guardNames[allyCharId]) return 'Прикрыть ' + guardNames[allyCharId];
+    const target = forgedLook(allyCharId);
+    if (target) return 'Прикрыть · ' + target.def.name;
+  }
   return FIELD_ORDERS[key]?.name ?? 'Манёвр';
 }
 

@@ -1,3 +1,4 @@
+import { zoneName } from '../core/northSites';
 import { speak, silence } from './voice';
 import { roster } from '../core/roster';
 import { campaignGoal, resumeJourney } from '../core/journey';
@@ -53,7 +54,12 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   const won = (id: string) => worldMap.getState(id) === 'completed';
   const next = campaignGoal(won, resumeJourney(worldMap.getJourney(),won).scenes.includes('king'));
   const chapter = won('s12') ? 4 : won('s8') ? 3 : won('boss1') ? 2 : 1;
-  const route = next === 'king' ? 'Найти лагерь Радана' : next ? worldMap.getNodeById(next)?.name ?? '' : 'Вейр ушёл на север';
+  const north = worldMap.north;
+  const route = next === 'king' ? 'Найти лагерь Радана'
+    : next ? worldMap.getNodeById(next)?.name ?? ''
+    : north.active ? zoneName(north.zone)
+    : north.wins.includes('veir') ? 'Вернуться в Кром'
+    : north.flags.includes('sailed') ? 'Продолжить погоню' : 'Вейр ушёл на север';
   const play = saved ? 'continue' : 'new';
   root.innerHTML = `
     <header>

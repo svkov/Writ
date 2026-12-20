@@ -1,3 +1,4 @@
+import { archetype, forgeCooldownDelta } from '../core/forging';
 import { text } from '../content/texts';
 import { applyEquipmentStats, effectiveSkillCooldown, getEquipmentItems } from '../core/equipment';
 import { masteryStats } from '../core/artifacts';
@@ -30,10 +31,10 @@ export function previewSkillPath(state: CharacterState, path: SkillNode[]) {
   ];
   const withGear = (skill: UnlockedSkillDef) => ({
     ...skill,
-    cooldown: effectiveSkillCooldown(skill.cooldown, items),
+    cooldown: effectiveSkillCooldown(skill.cooldown + forgeCooldownDelta(state.id), items),
   });
-  const current = getCharacterUnlockedSkillsFromNodes(state.id, state.unlockedNodes).map(withGear);
-  const learned = getCharacterUnlockedSkillsFromNodes(after.id, after.unlockedNodes).map(withGear);
+  const current = getCharacterUnlockedSkillsFromNodes(archetype(state.id), state.unlockedNodes).map(withGear);
+  const learned = getCharacterUnlockedSkillsFromNodes(archetype(after.id), after.unlockedNodes).map(withGear);
   for (const skill of current) {
     const next = learned.find((candidate) => candidate.id === skill.id);
     if (next && skill.cooldown !== next.cooldown) {

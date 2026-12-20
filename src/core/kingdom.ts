@@ -126,8 +126,8 @@ export function walkable(p: Point) {
   );
 }
 
-function clear(a: Point, b: Point) {
-  return distance(a, b) < 0.001 || !obstacles.some((o) => routeDistance(o, a, b) < o.r + 0.4);
+function clear(a: Point, b: Point, margin = 0.4) {
+  return distance(a, b) < 0.001 || !obstacles.some((o) => routeDistance(o, a, b) < o.r + margin);
 }
 
 function bound(p: Point) {
@@ -213,9 +213,13 @@ export type Patrol = {
   blind: number;
   back: Point[];
   active: boolean;
+  retreat?: { left: number; farthest: number };
 };
-export function patrol(id: string, active = true): Patrol {
+const aggroRadius = 8.5;
+
+export function patrol(id: string, active = true, arrival?: Point, withdrew = false): Patrol {
   const home = places[id];
+  const start = arrival ? distance(home, arrival) : Infinity;
   return {
     id,
     home,
@@ -227,6 +231,7 @@ export function patrol(id: string, active = true): Patrol {
     blind: 0,
     back: [],
     active,
+    retreat: start < aggroRadius ? { left: withdrew ? 4 : 1.75, farthest: start } : undefined,
   };
 }
 export function approach(p: Point, goal: Point, step: number) {
@@ -240,18 +245,40 @@ export function approach(p: Point, goal: Point, step: number) {
   return true;
 }
 
+// A retreat protects the player only from a patrol they spawn beside. Heading
+// back towards its camp, or choosing it as a target, ends that protection.
+export function canPursue(band: Patrol, hero: Point, dt: number, targeted: boolean) {
+  const pause = band.retreat;
+  if (!pause) return true;
+  pause.left -= dt;
+  const d = distance(band.home, hero);
+  if (targeted || pause.left <= 0 || d >= aggroRadius || d < pause.farthest - 0.18) {
+    band.retreat = undefined;
+    return true;
+  }
+  pause.farthest = Math.max(pause.farthest, d);
+  return false;
+}
+
 export function tickPatrol(band: Patrol, hero: Point, dt: number, canCatch: boolean) {
   const { home, at } = band;
   const d = distance(at, hero);
-  const sight = d < 10 && clear(hero, at);
-  band.blind = band.mode === 'chase' && !clear(hero, at) ? band.blind + dt : 0;
-  if (band.mode === 'chase' && (d > 12 || distance(home, hero) > 17 || !canCatch || band.blind > 1.3)) {
+  const hostile = band.active && canCatch;
+  // The navigation margin around a rock has no visual width.
+  const sight = d <= 12 && clear(hero, at, 0);
+  const outside = distance(home, hero) > 17;
+  band.blind = band.mode === 'chase' && !sight ? band.blind + dt : 0;
+  if (band.mode === 'chase' && (d > 12 || outside || !hostile || band.blind > 1.3)) {
     band.mode = 'return';
     band.back = routeTo(at, home);
   }
-  if (band.id !== 'farm1' && band.mode === 'watch' && band.active && canCatch && d < 8.5 && sight)
+  const trainer = band.id === 'farm1';
+  if (!trainer && band.mode !== 'chase' && hostile && !outside && d < aggroRadius && sight) {
     band.mode = 'chase';
-  if (band.active && canCatch && d < 1.85 && sight) return true;
+    band.back = [];
+  }
+  // Start combat as the rings meet, without making Yan walk through the front rank.
+  if (hostile && d < (trainer ? 1.85 : 2.85) && sight) return true;
   if (band.mode === 'return') {
     if (band.back[0] && distance(at, band.back[0]) < 0.01) band.back.shift();
     if (distance(at, home) < 0.2) band.mode = 'watch';

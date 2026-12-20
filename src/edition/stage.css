@@ -88,3 +88,20 @@ body:is([data-scene=preparation],[data-scene=battle]) #game-container::before {
   .writ-replay > div > div {flex:none;min-height:500px!important}
   #app #bottom-resize-handle {display:none}
 }
+
+body.workshop-news :is([data-camp-action="workshop"],[data-world-map-action="workshop"],[data-prep-workshop]) {
+  position:relative;
+  overflow:visible;
+}
+body.workshop-news :is([data-camp-action="workshop"],[data-world-map-action="workshop"],[data-prep-workshop])::after {
+  content:"";
+  position:absolute;
+  right:1px;
+  top:-3px;
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  box-shadow:0 0 0 2px #122436,0 0 9px #ff405984;
+  background:#ff415a;
+  pointer-events:none;
+}

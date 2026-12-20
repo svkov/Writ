@@ -1,6 +1,7 @@
 import { fieldLines } from '../content/kingdomStory';
 import { distance, places, roads, walkable, type Point } from './kingdom';
 import { landmarks, type LandmarkId } from './landmarks';
+import { stashes } from './roadsideLoot';
 import type { WorldNode } from './worldMapCatalog';
 
 export type Journey = {
@@ -8,6 +9,7 @@ export type Journey = {
   scenes: string[];
   quests: string[];
   discoveries?: LandmarkId[];
+  looted?: string[];
   track?: string;
   contact?: string;
 };
@@ -40,7 +42,10 @@ export function campaignGoal(won: Won, met: boolean) {
   return won('s1') ? 's2' : 's1';
 }
 
-export function resumeJourney(saved: Journey | undefined, won: Won): Journey & { discoveries: LandmarkId[] } {
+export function resumeJourney(
+  saved: Journey | undefined,
+  won: Won,
+): Journey & { discoveries: LandmarkId[]; looted: string[] } {
   const keys = Object.keys(places).filter((id) => id !== 'start');
   const old = keys.some(won);
   const seen = old ? ['intro', ...gates.filter(won)] : [];
@@ -67,6 +72,9 @@ export function resumeJourney(saved: Journey | undefined, won: Won): Journey & {
     discoveries: Array.isArray(saved?.discoveries)
       ? [...new Set(saved.discoveries.filter((id) => landmarks.some((site) => site.id === id)))]
       : [],
+    looted: stashes
+      .filter((s) => Array.isArray(saved?.looted) && saved.looted.includes(s.id))
+      .map((s) => s.id),
     track:
       saved?.track &&
       keys.includes(saved.track) &&

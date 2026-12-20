@@ -78,7 +78,9 @@ export interface SkillComponent {
     radius: number;
     displacement?: number;
     centeredOnCaster?: boolean;
-    echo?: { allyCharId: string; power: number };
+    echo?: { allyCharId: string; power: number; warning?: string };
+    restorePerHit?: number;
+    staggerOnMiss?: number;
   };
   targetType: 'enemy' | 'ally' | 'self' | 'lowest_hp_ally' | 'all_enemies' | 'all_allies';
   tags?: SkillTag[];

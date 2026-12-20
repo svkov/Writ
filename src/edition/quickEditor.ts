@@ -1,4 +1,5 @@
 import { getCharacterDisplayName, text } from '../content/texts';
+import { archetype } from '../core/forging';
 import { FIELD_ORDERS, fieldOrderLabel, isFieldOrder } from '../content/fieldOrders';
 import { levelManager } from '../core/levelManager';
 import { HERO_TRIALS } from '../core/heroTrials';
@@ -484,12 +485,14 @@ function board(params: EditorParams, history: OrderHistory) {
       || HERO_TRIALS.some(trial => worldMap.getState(trial.id) !== 'locked');
   const allies = (params.party?.map(hero => hero.charId) ?? roster.getUnlocked().map(hero => hero.id))
     .filter(id => id !== charId);
-  const guardDefault = allies.includes('healer') ? 'healer' : allies[0];
+  const guarded = allies.filter(id => archetype(id) !== 'paladin');
+  const guardDefault = guarded.find(id => archetype(id) === 'healer') ?? guarded[0];
   const orders: FieldOrder[] = [];
   if (field) {
+    const model = archetype(charId);
     orders.push('evade', 'interrupt');
-    if (charId === 'paladin' && guardDefault) orders.push('guard');
-    orders.push(charId === 'kaios' || charId === 'paladin' ? 'flank' : 'distance', 'retreat');
+    if (model === 'paladin' && guardDefault) orders.push('guard');
+    orders.push(model === 'kaios' || model === 'paladin' ? 'flank' : 'distance', 'retreat');
   }
   let maneuvers = field;
   root.dataset.quickHero = charId;
@@ -694,7 +697,7 @@ function board(params: EditorParams, history: OrderHistory) {
     if (rule.label && rule.label !== name && rule.label.replace(' -> ', ' → ') !== text('ruleTemplate.rule.firstOrderAttack'))
       label.append(el('small', '', rule.label));
     const choices = actions.flatMap(({ id, name }) => id === 'guard'
-      ? allies.map(ally => ({ value: 'guard:' + ally, label: fieldOrderLabel('guard', ally) }))
+      ? guarded.map(ally => ({ value: 'guard:' + ally, label: fieldOrderLabel('guard', ally) }))
       : [{ value: id, label: name }]);
     const selected = maneuver?.value === 'guard' ? 'guard:' + maneuver.allyCharId : key ?? name;
     if (maneuver && !choices.some(option => option.value === selected))

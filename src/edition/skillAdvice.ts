@@ -1,3 +1,4 @@
+import { archetype } from '../core/forging';
 import type { LevelObjective } from '../core/combatStats';
 import { BASE_CHAR_SKILL_DEFS, type CharacterScriptInput } from '../core/scriptEngine';
 import { addQuickRule } from './quickRules';
@@ -9,7 +10,7 @@ export function suggestOrder(
   objectives: LevelObjective[],
 ) {
   const rules = Array.isArray(input) ? input : input.rules;
-  const skills = BASE_CHAR_SKILL_DEFS[hero];
+  const skills = BASE_CHAR_SKILL_DEFS[archetype(hero)];
   if (!skills?.length || rules.some((rule) => rule.action.type === 'switch_target')) return null;
   const requested = objectives.find((o) => o.criterion.type === 'skill_uses')?.criterion;
   const wanted = requested?.type === 'skill_uses' ? requested.skillId : null;

@@ -1,5 +1,6 @@
 import { ecs, type Entity } from './ecs';
 import { approachSeconds } from './actionTiming';
+import { archetype } from './forging';
 import type {
   CharIdComponent,
   CharacterClassComponent,
@@ -20,7 +21,7 @@ export interface Threat extends Point {
   duration: number;
   remaining: number;
   displacement: number;
-  echo?: { allyId: string; power: number };
+  echo?: { allyId: string; power: number; warning?: string };
 }
 
 export const guardRadius = 155;
@@ -241,7 +242,7 @@ export class TacticalField {
       field: this,
       id: entity.id,
       player,
-      guard: player && ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId === 'paladin',
+      guard: player && archetype(ecs.getComponent<CharIdComponent>(entity, 'charId')?.charId ?? '') === 'paladin',
       retry: {},
       avoid: [],
       holding: 0,

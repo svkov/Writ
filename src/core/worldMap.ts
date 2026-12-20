@@ -1,3 +1,4 @@
+import { newNorth, northFightId, resumeNorth, victory, type North } from './north';
 import { WORLD_MAP_STORAGE_KEY } from './storageRegistry';
 import type { Journey } from './journey';
 import {
@@ -25,6 +26,7 @@ export const NODE_TYPE_LABELS = CATALOG_NODE_TYPE_LABELS;
 interface WorldMapSaveData {
   nodes: Record<string, NodeState>;
   journey?: Journey;
+  north?: North;
 }
 
 interface StorageLike {
@@ -38,6 +40,9 @@ export const WORLDMAP_STORAGE_KEY = WORLD_MAP_STORAGE_KEY;
 export class WorldMapManager {
   private nodeStates = new Map<string, NodeState>();
   private journey?: Journey;
+  north = newNorth();
+
+  saveNorth() { this.save(); }
 
   getJourney() { return this.journey; }
 
@@ -61,6 +66,7 @@ export class WorldMapManager {
 
   reset(skipSave = false) {
     this.journey = undefined;
+    this.north = newNorth();
     this.nodeStates.clear();
     for (const node of WORLD_NODES) {
       this.nodeStates.set(
@@ -118,6 +124,10 @@ export class WorldMapManager {
   }
 
   markCompleted(nodeId: string) {
+    if (northFightId(nodeId)) {
+      if (victory(this.north, nodeId)) this.save();
+      return;
+    }
     const node = this.getNodeById(nodeId);
     this.nodeStates.set(nodeId, node?.repeatable ? 'available' : 'completed');
     this._unlockChildren(nodeId);
@@ -125,6 +135,7 @@ export class WorldMapManager {
   }
 
   markFailed(nodeId: string) {
+    if (northFightId(nodeId)) return;
     const node = this.getNodeById(nodeId);
     const state = this.nodeStates.get(nodeId);
     if (state === 'completed') return;
@@ -176,6 +187,7 @@ export class WorldMapManager {
       const parsed = JSON.parse(raw) as Partial<WorldMapSaveData>;
       if (!parsed.nodes || typeof parsed.nodes !== 'object') return;
       this.journey = parsed.journey;
+      this.north = resumeNorth(parsed.north);
 
       const validStates = new Set<NodeState>(['locked', 'available', 'completed', 'failed']);
       for (const node of WORLD_NODES) {
@@ -199,7 +211,7 @@ export class WorldMapManager {
     for (const [nodeId, state] of this.nodeStates.entries()) {
       nodes[nodeId] = state;
     }
-    this.storage?.setItem(WORLDMAP_STORAGE_KEY, JSON.stringify({ nodes, journey: this.journey } satisfies WorldMapSaveData));
+    this.storage?.setItem(WORLDMAP_STORAGE_KEY, JSON.stringify({ nodes, journey: this.journey, ...(this.north.flags.length || this.north.active ? { north:this.north } : {}) } satisfies WorldMapSaveData));
   }
 }
 

@@ -1,7 +1,7 @@
 import { getCanvasPoint } from '../core/inputSystem';
 import { ecs } from '../core/ecs';
 import { CharIdComponent, FactionComponent, NameComponent, TransformComponent } from '../core/components';
-import { CHARACTER_DEFS, roster } from '../core/roster';
+import { roster } from '../core/roster';
 import type { EnemyViewModel } from '../core/enemyViewModel';
 import type { LevelObjective } from '../core/combatStats';
 import {
@@ -71,6 +71,7 @@ export interface QuickLessonParams {
 }
 
 interface ArenaPrepScreenOptions {
+  allowedCharIds?: string[];
   soloCharId?: 'archer' | 'paladin';
   planPanel?: (params: PlanPanelParams) => HTMLElement;
   quickLesson?: (params: QuickLessonParams) => HTMLElement;
@@ -156,7 +157,7 @@ export function showArenaPrepScreen(options: ArenaPrepScreenOptions): Promise<Ar
     const syncUnlocked = () => roster.getUnlocked();
     const buildCharacterSnapshots = (): PrepCharacterSnapshot[] => {
       const unlockedStates = syncUnlocked();
-      return CHARACTER_DEFS.map((def) => {
+      return roster.getDefs().filter(def => !options.allowedCharIds || options.allowedCharIds.includes(def.id)).map((def) => {
         const state = roster.getState(def.id);
         const isUnlocked = unlockedStates.some(char => char.id === def.id);
         const effectiveStats = isUnlocked ? roster.getEffectiveStats(def.id) : null;
