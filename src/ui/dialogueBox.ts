@@ -1,4 +1,5 @@
 import { text } from '../content/texts';
+import { is3D } from '../editionMode';
 
 type DialogueLine = {
   speaker: string;
@@ -12,7 +13,8 @@ const SPEAKER_NAMES: Record<string, string> = {
   paladin: text('dialogue.speaker.paladin'),
 };
 
-export function showDialogue(lines: DialogueLine[]): Promise<void> {
+export async function showDialogue(lines: DialogueLine[]): Promise<void> {
+  const voice = is3D ? await import('../edition/voice') : undefined;
   return new Promise(resolve => {
     const overlay = document.getElementById('dialogue-overlay')!;
     const speakerEl = document.getElementById('dialogue-speaker')!;
@@ -23,12 +25,14 @@ export function showDialogue(lines: DialogueLine[]): Promise<void> {
 
     function showLine() {
       if (index >= lines.length) {
+        voice?.silence();
         overlay.style.display = 'none';
         document.removeEventListener('keydown', onKey);
         resolve();
         return;
       }
       const line = lines[index];
+      voice?.speak(line.speaker, line.text);
       const isNarrator = line.speaker === 'narrator';
       const displayName = SPEAKER_NAMES[line.speaker] ?? line.speaker;
 

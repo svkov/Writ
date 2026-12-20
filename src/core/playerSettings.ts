@@ -18,15 +18,21 @@ const VALID_BATTLE_SPEEDS = new Set<BattleSpeed>([0, 1, 2, 4, 8]);
 export interface AudioSettings {
   music: number;
   effects: number;
+  voice: number;
   muted: boolean;
 }
 
-const defaultAudio: AudioSettings = { music: 42, effects: 62, muted: false };
+const defaultAudio: AudioSettings = { music: 42, effects: 62, voice: 85, muted: false };
 
 function audioSettings(raw: Partial<AudioSettings>): AudioSettings {
   const volume = (v: unknown, fallback: number) => typeof v === 'number' && Number.isFinite(v)
     ? Math.max(0, Math.min(100, Math.round(v))) : fallback;
-  return { music: volume(raw.music, defaultAudio.music), effects: volume(raw.effects, defaultAudio.effects), muted: raw.muted === true };
+  return {
+    music: volume(raw.music, defaultAudio.music),
+    effects: volume(raw.effects, defaultAudio.effects),
+    voice: volume(raw.voice, defaultAudio.voice),
+    muted: raw.muted === true,
+  };
 }
 
 interface PlayerSettingsData {

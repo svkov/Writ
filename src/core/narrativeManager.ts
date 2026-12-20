@@ -1,6 +1,6 @@
-import { text, type TextId } from '../content/texts';
-import { roadDialogue } from '../content/kingdomStory';
-import { is3D } from '../editionMode';
+import { text, type TextId } from '../content/texts.ts';
+import { roadDialogue } from '../content/kingdomStory.ts';
+import { is3D } from '../editionMode.ts';
 
 type Trigger = 'before_level' | 'after_win' | 'after_loss';
 
@@ -103,14 +103,24 @@ const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueToken[]>>> = {
   },
 };
 
+function eventLines(nodeId: string, trigger: Trigger, inKingdom: boolean): DialogueLine[] {
+  const lines = inKingdom && roadEvents[nodeId]?.[trigger];
+  if (lines) return [...lines];
+  return (NARRATIVES[nodeId]?.[trigger] ?? []).map(line => ({
+    speaker: line.speaker,
+    text: text(line.textId),
+  }));
+}
+
+export function kingdomDialogue() {
+  const nodes = new Set([...Object.keys(NARRATIVES), ...Object.keys(roadEvents)]);
+  const triggers: Trigger[] = ['before_level', 'after_win', 'after_loss'];
+  return [...nodes].flatMap(id => triggers.flatMap(trigger => eventLines(id, trigger, true)));
+}
+
 class NarrativeManager {
   getEventLines(nodeId: string, trigger: Trigger): DialogueLine[] {
-    const lines = is3D && roadEvents[nodeId]?.[trigger];
-    if (lines) return [...lines];
-    return (NARRATIVES[nodeId]?.[trigger] ?? []).map(line => ({
-      speaker: line.speaker,
-      text: text(line.textId),
-    }));
+    return eventLines(nodeId, trigger, is3D);
   }
 
   async playEvent(

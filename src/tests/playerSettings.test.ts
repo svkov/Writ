@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLAYER_SETTINGS_STORAGE_KEY } from '../core/storageRegistry';
 import {
   PlayerSettings,
   PREP_RIGHT_PANEL_WIDTH_DEFAULT,
@@ -85,7 +86,13 @@ describe('PlayerSettings', () => {
 it('keeps sound preferences when restarting a campaign and bounds imported volumes', () => {
   const storage = new MemoryStorage();
   const settings = new PlayerSettings(storage);
-  settings.setAudio({ music: -5, effects: 144, muted: true });
+  settings.setAudio({ music: -5, effects: 144, voice: 0, muted: true });
   settings.reset();
-  expect(new PlayerSettings(storage).getAudio()).toEqual({ music: 0, effects: 100, muted: true });
+  expect(new PlayerSettings(storage).getAudio()).toEqual({ music: 0, effects: 100, voice: 0, muted: true });
+});
+
+it('keeps existing channel levels when loading audio settings saved before voice-over', () => {
+  const storage = new MemoryStorage();
+  storage.setItem(PLAYER_SETTINGS_STORAGE_KEY, JSON.stringify({ audio: { music: 5, effects: 9, muted: true } }));
+  expect(new PlayerSettings(storage).getAudio()).toEqual({ music: 5, effects: 9, voice: 85, muted: true });
 });

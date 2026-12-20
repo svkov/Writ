@@ -19,12 +19,13 @@ export function installSoundControls() {
   panel.innerHTML = `<header>Звук <button type="button" aria-label="Закрыть звук" popovertarget="writ-volume" popovertargetaction="hide">×</button></header>
     <label>Музыка<output></output><input aria-label="Музыка" type="range" min="0" max="100" step="1"></label>
     <label>Эффекты<output></output><input aria-label="Эффекты" type="range" min="0" max="100" step="1"></label>
+    <label>Голоса<output></output><input aria-label="Голоса" type="range" min="0" max="100" step="1"></label>
     <button class="mute" type="button"></button>`;
   button.popoverTargetElement = panel;
   document.body.append(button, panel);
   const mute = panel.querySelector<HTMLButtonElement>('.mute')!;
   const sliders = [...panel.querySelectorAll('input')];
-  const channels = ['music', 'effects'] as const;
+  const channels = ['music', 'effects', 'voice'] as const;
 
   function refresh() {
     const prefs = playerSettings.getAudio();
@@ -50,7 +51,7 @@ export function installSoundControls() {
       });
       refresh();
     };
-    if (i === 1) range.onchange = () => sound.cue('learn');
+    if (channels[i] === 'effects') range.onchange = () => sound.cue('learn');
   });
   const unlock = () => {
     try {

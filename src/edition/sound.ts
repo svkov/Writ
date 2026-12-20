@@ -6,6 +6,8 @@ class Sound {
   private context?: AudioContext;
   private master?: GainNode;
   private effects?: GainNode;
+  private voices?: GainNode;
+  private activeVoice?: AudioBufferSourceNode;
   private music?: GainNode;
   private track?: GainNode;
   private buffers = new Map<Sample, AudioBuffer>();
@@ -21,12 +23,14 @@ class Sound {
       const ctx = (this.context = new AudioContext());
       this.music = ctx.createGain();
       this.effects = ctx.createGain();
+      this.voices = ctx.createGain();
       this.master = ctx.createGain();
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -13;
       limiter.ratio.value = 6;
       this.master.connect(limiter).connect(ctx.destination);
       this.effects.connect(this.master);
+      this.voices.connect(this.master);
       this.music.connect(this.master);
       // A filtered, quiet reflection gives the plucked strings a little space.
       const echo = ctx.createDelay();
@@ -53,9 +57,42 @@ class Sound {
     if (!this.context) return;
     const prefs = playerSettings.getAudio();
     const t = this.context.currentTime;
-    this.music!.gain.setTargetAtTime((prefs.music / 100) * (this.paused ? 0.36 : 0.91), t, 0.08);
+    const quiet = this.paused || (this.activeVoice && prefs.voice > 0);
+    this.music!.gain.setTargetAtTime((prefs.music / 100) * (quiet ? 0.36 : 0.91), t, 0.08);
     this.effects!.gain.setTargetAtTime(prefs.effects / 100, t, 0.023);
+    this.voices!.gain.setTargetAtTime(prefs.voice / 100, t, 0.023);
     this.master!.gain.setTargetAtTime(prefs.muted ? 0 : 0.75, t, 0.012);
+  }
+
+  async playVoice(file: string, signal: AbortSignal) {
+    const { muted, voice } = playerSettings.getAudio();
+    const ctx = this.context;
+    if (!ctx || !this.voices || muted || !voice || document.hidden) return;
+    const response = await fetch('/voice/' + file, { signal });
+    if (!response.ok) throw new Error(String(response.status));
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    // decodeAudioData cannot be cancelled if the player already skipped this line.
+    if (signal.aborted) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.voices);
+    const stop = () => source.stop();
+    try {
+      this.activeVoice = source;
+      this.volume();
+      await new Promise<void>((ended) => {
+        signal.addEventListener('abort', stop, { once: true });
+        source.onended = () => ended();
+        source.start();
+      });
+    } finally {
+      signal.removeEventListener('abort', stop);
+      source.disconnect();
+      if (this.activeVoice === source) {
+        this.activeVoice = undefined;
+        this.volume();
+      }
+    }
   }
 
   pause(paused: boolean) {

@@ -10,7 +10,7 @@
 .writ-audio[hidden],.writ-audio[data-muted=true] .waves,.writ-audio[data-muted=false] .silent {display:none}
 .writ-audio svg {width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .writ-audio:focus-visible,.writ-audio:hover {border-color:#ffe0a6;background:#254159}
-.writ-mixer {inset:auto 18px 78px auto; width:min(268px,85vw);padding:16px 18px;border-radius:14px;box-shadow:0 12px 40px #01081799}
+.writ-mixer {inset:auto 18px 78px auto; width:min(268px,85vw);max-height:calc(100dvh - 92px);box-sizing:border-box;overflow-y:auto;padding:16px 18px;border-radius:14px;box-shadow:0 12px 40px #01081799}
 .writ-mixer header,.writ-mixer label {display:flex;align-items:center;justify-content:space-between}
 .writ-mixer header {font:bold 20px Georgia,serif}
 .writ-mixer label {flex-wrap:wrap;gap:4px;color:#dfebf7;padding-top:14px}

@@ -1,6 +1,7 @@
 import { getPostBattleConfirmHintCopy } from '../core/hotkeys';
 import type { RewardSummaryViewModel } from '../core/postBattleRewards';
 import { text, textf } from '../content/texts';
+import { is3D } from '../editionMode';
 import { createCharacterPreview } from './characterPreview';
 import { renderGrantedLootItems, renderLootChoices } from './lootScreen';
 
@@ -20,7 +21,8 @@ type OverlayStage = 'celebration' | 'slides';
 const CARD_STYLE = 'padding:16px;border-radius:16px;background:#121822;border:1px solid #2e394b;display:flex;flex-direction:column;gap:10px;';
 const CARD_TITLE_STYLE = 'font-size:11px;font-weight:800;letter-spacing:.08em;color:#8fb2d9;';
 
-export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<PostBattleOverlayResult> {
+export async function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<PostBattleOverlayResult> {
+  const voice = is3D ? await import('../edition/voice') : undefined;
   return new Promise((resolve) => {
     const viewModel = args.viewModel;
     const overlay = document.getElementById('result-overlay');
@@ -41,6 +43,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
     }
 
     let activeDetail: DetailKey = 'summary';
+    let heardSummary = false;
     let stage: OverlayStage = viewModel.celebration ? 'celebration' : 'slides';
     let currentSlideIndex = 0;
     let lootChoice: string | null = viewModel.loot.selectedItemId;
@@ -64,6 +67,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       ];
 
     const cleanup = () => {
+      voice?.silence();
       window.removeEventListener('keydown', handleKeydown);
       overlayEl.style.display = 'none';
       boxEl.replaceWith(box);
@@ -375,6 +379,8 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       container.appendChild(meta);
 
       if (viewModel.summaryLines.length > 0) {
+        if (!heardSummary) voice?.speakSummary(viewModel.summaryLines);
+        heardSummary = true;
         const noteList = document.createElement('div');
         noteList.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:14px;';
         viewModel.summaryLines.forEach((line) => {
@@ -565,6 +571,7 @@ export function showPostBattleOverlay(args: PostBattleOverlayArgs): Promise<Post
       replayButton.disabled = !viewModel.replayAvailable || !args.onReplay;
       replayButton.addEventListener('click', async () => {
         if (!args.onReplay) return;
+        voice?.silence();
         overlayEl.style.display = 'none';
         await args.onReplay();
         overlayEl.style.display = 'flex';

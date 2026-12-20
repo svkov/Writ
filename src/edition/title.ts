@@ -1,3 +1,4 @@
+import { speak, silence } from './voice';
 import { roster } from '../core/roster';
 import { campaignGoal, resumeJourney } from '../core/journey';
 import { worldMap } from '../core/worldMap';
@@ -52,7 +53,7 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   const won = (id: string) => worldMap.getState(id) === 'completed';
   const next = campaignGoal(won, resumeJourney(worldMap.getJourney(),won).scenes.includes('king'));
   const chapter = won('s12') ? 4 : won('s8') ? 3 : won('boss1') ? 2 : 1;
-  const route = next === 'king' ? 'Найти лагерь Радана' : next ? worldMap.getNodeById(next)?.name ?? '' : 'Арден свободен';
+  const route = next === 'king' ? 'Найти лагерь Радана' : next ? worldMap.getNodeById(next)?.name ?? '' : 'Вейр ушёл на север';
   const play = saved ? 'continue' : 'new';
   root.innerHTML = `
     <header>
@@ -79,6 +80,7 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   const article = root.querySelector('article')!;
   button('.close').onclick = () => dialog.close();
   dialog.onclose = () => {
+    silence();
     root.classList.remove('in-talk');
     dialog.classList.remove('camp-conversation');
     camp.focus('');
@@ -91,7 +93,7 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   };
   button('[data-help]').onclick = () => {
     article.innerHTML = `<h2 id="camp-heading">Как играть</h2>
-      <p>Нажми на бойца у костра, чтобы поговорить. В мастерской можно сменить снаряжение и отдать приказы, у торговца — купить и продать вещи.</p>
+      <p>Нажми на бойца у костра, чтобы поговорить. В мастерской можно сменить снаряжение и отдать приказы, у торговца — купить и продать вещи. За новыми миньонами отправляйся к механику Левону на Зелёном тракте.</p>
       <p>Веди Яна по Ардену мышью, касанием или клавишами WASD. Дозор бросится в погоню, если подойти близко. Можешь убежать или принять бой.</p>
       <p>Ян не сражается. Он отдаёт приказы миньонам. Сделай первый выстрел за Лиру и нажми «Записать приказ».</p>
       <p>В испытаниях и четвёртой главе выводи героев из красных кругов. Клавиша F прерывает ближайший удар.</p>
@@ -103,6 +105,7 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   };
   return new Promise((resolve) => {
     function choose(action: Destination) {
+      silence();
       camp.bind();
       root.remove();
       resolve(action);
@@ -139,11 +142,13 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
           <button data-camp-leave>К костру</button>`;
         const line = article.querySelector('p')!;
         line.textContent = talk.greeting;
+        speak(id, talk.greeting);
         for (const [question, answer] of talk.topics) {
           const topic = document.createElement('button');
           topic.innerHTML = symbol('next') + question;
           topic.onclick = () => {
             line.textContent = answer;
+            speak(id, answer);
             for (const option of article.querySelectorAll('.camp-topics button'))
               option.setAttribute('aria-pressed', String(option === topic));
           };
