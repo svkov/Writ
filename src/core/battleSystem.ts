@@ -41,7 +41,7 @@ import type { EquipmentItem } from './equipment';
 import { replayRecorder } from './replayRecorder';
 import { text, textf } from '../content/texts';
 import { fieldOrderLabel } from '../content/fieldOrders';
-import { TacticalField, backstab, fieldCountdown, fieldUnit, fieldThreats, isGuarded, type Threat } from './tacticalField';
+import { TacticalField, backstab, fieldCountdown, fieldUnit, fieldThreats, isGuarded, parriesShot, type Threat } from './tacticalField';
 
 export interface DamageEvent {
   targetId: string;
@@ -305,6 +305,14 @@ export class BattleSystem {
     }
   }
 
+  private livingAlly(actor: Entity, charId: string) {
+    const side = ecs.getComponent<FactionComponent>(actor, 'faction')?.side;
+    return ecs.getEntities().find(e => e.id !== actor.id &&
+      ecs.getComponent<CharIdComponent>(e, 'charId')?.charId === charId &&
+      ecs.getComponent<FactionComponent>(e, 'faction')?.side === side &&
+      (ecs.getComponent<HealthComponent>(e, 'health')?.current ?? 0) > 0);
+  }
+
   private resolveCast(caster: Entity, threat: Threat) {
     const unit = fieldUnit(caster.id);
     const skill = ecs.getComponent<SkillComponent>(caster, 'skill');
@@ -315,6 +323,18 @@ export class BattleSystem {
     this.beginMotion(caster, 'spell');
     this.recordSkillEvent(caster, skill.id);
     combatStats.recordSkillUse(skill.id, 'enemy');
+    this.resolveWave(caster, skill, threat);
+    if (threat.echo && !this.resolvedOutcome) {
+      const partner = ecs.getEntity(threat.echo.allyId);
+      if (partner && (ecs.getComponent<HealthComponent>(partner, 'health')?.current ?? 0) > 0) {
+        this.resolveWave(partner, skill, threat, threat.echo.power);
+      }
+    }
+  }
+
+  private resolveWave(caster: Entity, skill: SkillComponent, threat: Threat, echoPower?: number) {
+    const unit = fieldUnit(caster.id);
+    if (!unit || !this.field) return;
     const actor = ecs.getComponent<NameComponent>(caster, 'name')?.name ?? text('battle.log.fallback.actor');
     const hits = new Map<Entity, number>();
     const defeated: Entity[] = [];
@@ -322,10 +342,11 @@ export class BattleSystem {
     for (const hero of ecs.getEntities()) {
       const pos = fieldUnit(hero.id);
       const hp = ecs.getComponent<HealthComponent>(hero, 'health');
-      if (!pos?.player || !hp || hp.current <= 0 || Math.hypot(pos.x - threat.x, pos.z - threat.z) > threat.radius) continue;
+      if (!pos?.player || !hp || hp.current <= 0) continue;
+      if (!echoPower && Math.hypot(pos.x - threat.x, pos.z - threat.z) > threat.radius) continue;
       caught = true;
       const trace = this.createDamageTrace(caster, hero, {
-        source: 'skill', skillId: skill.id, originalAmount: skill.value,
+        source: 'skill', skillId: skill.id, originalAmount: echoPower ?? skill.value,
         defense: ecs.getComponent<StatsComponent>(hero, 'stats')?.def,
       });
       const damage = trace.appliedAmount;
@@ -336,12 +357,12 @@ export class BattleSystem {
       combatStats.recordDamageDealt(caster.id, damage);
       combatStats.recordDamageReceived(hero.id, damage);
       if (!hp.current) defeated.push(hero);
-      else {
+      else if (!echoPower) {
         if (skill.appliesStatus) this.applyStatus(hero, skill.appliesStatus);
         this.field.displace(hero.id, unit, threat.displacement);
       }
     }
-    if (caught) this.logAreaDamage(actor, threat.name, hits);
+    if (caught) this.logAreaDamage(actor, echoPower ? 'Разряд маяка по всему отряду' : threat.name, hits);
     else combatLog.add('skill', `${actor} · «${threat.name}» · отряд уклонился`);
     for (const dead of defeated) this.onEntityDefeated(dead, caster);
   }
@@ -512,15 +533,18 @@ export class BattleSystem {
 
       if (this.field && skill.windup && faction?.side === 'enemy') {
         const unit = fieldUnit(caster.id);
-        const pos = fieldUnit(target.id);
+        const pos = skill.windup.centeredOnCaster ? unit : fieldUnit(target.id);
         if (!unit || !pos || unit.threat) return;
-        const { seconds, radius, displacement = 0 } = skill.windup;
+        const { seconds, radius, displacement = 0, echo } = skill.windup;
+        const partner = echo && this.livingAlly(caster, echo.allyCharId);
         const name = this.getEntitySkillDisplayName(caster, skill.id);
         unit.threat = {
           casterId: caster.id, name, x: pos.x, z: pos.z, radius,
           remaining: seconds, duration: seconds, displacement,
+          echo: partner && echo ? { allyId: partner.id, power: echo.power } : undefined,
         };
         combatLog.add('skill', `${casterName} готовит «${name}» · ${seconds.toLocaleString('ru-RU')} с`);
+        if (partner) combatLog.add('skill', 'Ветролов заряжает маяк · прерви «Око бури» или победи Ветролова');
         return;
       }
 
@@ -724,6 +748,9 @@ export class BattleSystem {
       shieldCapacity: input.includeShield === false ? undefined : this.getShieldCapacity(target),
     });
     this.applyShieldTrace(sourceEntity, target, trace);
+    if (trace.modifiers.some(m => m.reason === 'parry')) {
+      combatLog.add('attack', 'Дуэлянт отбил стрелу · отойди дальше');
+    }
     if (this.field && trace.appliedAmount > 0) {
       for (const modifier of trace.modifiers) {
         if (modifier.reason !== 'guard_aura' && modifier.reason !== 'backstab') continue;
@@ -841,6 +868,17 @@ export class BattleSystem {
     const classComp = ecs.getComponent<CharacterClassComponent>(entity, 'characterClass');
     if (classComp) classComp.attackType = nextPhase.attackType;
     nextPhase.grantStatuses?.forEach(status => this.applyStatus(entity, status));
+    if (nextPhase.freezeLink) {
+      const { allyCharId, seconds } = nextPhase.freezeLink;
+      const linked = this.livingAlly(entity, allyCharId);
+      const victims = linked
+        ? ecs.getEntities().filter(e => ecs.getComponent<FactionComponent>(e, 'faction')?.side === 'player')
+        : [entity];
+      for (const victim of victims) this.applyStatus(victim, { type: 'stun', duration: seconds });
+      combatLog.add('skill', linked
+        ? `Оракул сковал отряд льдом на ${seconds} с`
+        : `Оракул повержен · лёд сковал королеву на ${seconds} с`);
+    }
 
     const name = ecs.getComponent<NameComponent>(entity, 'name')?.name ?? 'Босс';
     combatLog.add('skill', textf('battle.log.phaseChange', {
@@ -1029,6 +1067,10 @@ export class BattleSystem {
     }
     if (this.field && backstab(attacker.id, target.id)) {
       modifiers.push({ reason: 'backstab', multiplier: 1.3 });
+    }
+    if (this.field && attackerAttackType === 'ranged' && ecs.hasComponent(target, 'parryCloseShots') &&
+        parriesShot(attacker.id, target.id)) {
+      modifiers.push({ reason: 'parry', multiplier: 0.1 });
     }
 
     if (

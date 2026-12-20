@@ -15,7 +15,7 @@ import { combatStats } from './combatStats';
 import type { EntityBattleStats, LevelObjective } from './combatStats';
 import type { BiomeId } from '../render/battleBackground';
 import { getUnlockedSkills } from './skillTree';
-import { getEquipmentVisual, rollLootItems } from './equipment';
+import { getEquipmentItems, getEquipmentVisual, rollLootItems } from './equipment';
 import { worldMap, type WorldNode } from './worldMap';
 import { replayRecorder, ReplayParticipant } from './replayRecorder';
 import type { ReplayData } from './replayRecorder';
@@ -44,6 +44,7 @@ import { text, textf } from '../content/texts';
 import { scriptLibrary } from './scriptLibrary';
 import { FROST_CROWN } from './frostCrown';
 import { STORM_FRONT } from './stormFront';
+import { getHeroTrial, TRIAL_LEVELS } from './heroTrials';
 import { is3D } from '../editionMode';
 
 export interface EnemyAiCard {
@@ -77,6 +78,7 @@ export interface EnemyConfig {
   skill?: Omit<SkillComponent, 'currentCd'> & { initialCooldown?: number };
   startStatuses?: Array<{ type: StatusEffect; duration: number; power?: number }>;
   damageAffinity?: DamageAffinityComponent;
+  parryCloseShots?: boolean;
   bossPhases?: BossPhaseDef[];
   aiCard?: EnemyAiCard;
   preview?: EnemyPreview;
@@ -657,7 +659,7 @@ const LEVELS: LevelDef[] = [
     victoryHint: text('level.victoryHint.l10'),
   },
   ...FROST_CROWN,
-  ...(is3D ? STORM_FRONT : []),
+  ...(is3D ? [...STORM_FRONT, ...TRIAL_LEVELS] : []),
 ];
 
 export type LevelEnemyCard = EnemyViewModel;
@@ -937,11 +939,13 @@ class LevelManager {
       return;
     }
     const { startBattle = true } = options;
+    const trial = getHeroTrial(levelId);
+    if (trial) selectedCharIds = [trial.soloCharId];
 
     this._battleEnded = false;
     this.currentLevel = levelId;
     this.currentNodeName = displayName ?? textf('level.label.number', { level: levelId });
-    this.currentNodeId = nodeId ?? '';
+    this.currentNodeId = trial?.id ?? nodeId ?? '';
     this.currentSelectedCharIds = selectedCharIds ?? [];
     this.startTime = startBattle ? performance.now() : 0;
     this.runMode = this.sandboxMode ? 'sandbox' : 'story';
@@ -1026,6 +1030,7 @@ class LevelManager {
       if (cfg.damageAffinity) {
         ecs.addComponent<DamageAffinityComponent>(entity, 'damageAffinity', { ...cfg.damageAffinity });
       }
+      if (cfg.parryCloseShots) ecs.addComponent(entity, 'parryCloseShots', true);
       if (cfg.bossPhases?.length) {
         ecs.addComponent<BossPhaseComponent>(entity, 'bossPhase', {
           currentPhaseIndex: 0,
@@ -1286,7 +1291,11 @@ class LevelManager {
     }
 
     const nodeType = this.currentNodeId ? worldMap.getNodeById(this.currentNodeId)?.type : undefined;
-    const lootItems = this.shouldShowLootInCurrentRun()
+    const trial = getHeroTrial(levelId);
+    const hasTrophy = trial && roster.hasItem(trial.rewardItemId);
+    const lootItems = trial
+      ? getEquipmentItems(hasTrophy ? [] : [trial.rewardItemId])
+      : this.shouldShowLootInCurrentRun()
       ? rollLootItems({
         nodeType,
         levelId,
@@ -1353,15 +1362,15 @@ class LevelManager {
         : hasWorkshopActions ? text('level.primary.workshop') : text('result.primary.nextBattle'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
-        textf('level.objectives.completed', {
+        ...(rewardPlan.objectives.length ? [textf('level.objectives.completed', {
           completed: completedObjectives,
           total: rewardPlan.objectives.length,
-        }),
+        })] : []),
         ...(summary.manualInputUsed && scriptEngine.isRunning()
           ? [text('level.summary.manualOverrideUsed')]
           : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
-        ...(def.victoryHint ? [def.victoryHint] : []),
+        ...(def.victoryHint && !hasTrophy ? [def.victoryHint] : []),
         ...(routeMetadata ? [textf('level.sideRoute.rewardLink', { reward: routeMetadata.rewardLink.label })] : []),
         ...(comebackTargetNode ? [textf('level.sideRoute.returnHint', { name: comebackTargetNode.name })] : []),
       ],

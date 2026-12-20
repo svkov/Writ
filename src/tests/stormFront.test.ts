@@ -9,7 +9,7 @@ import { getSkillDisplayName, scriptEngine, type CharacterScript } from '../core
 import { STORM_FRONT } from '../core/stormFront';
 import { WorldMapManager, worldMap } from '../core/worldMap';
 import { WORLD_NODES, chapterOf, isMainPathNode, type WorldNode } from '../core/worldMapCatalog';
-import { addQuickRule, setQuickTarget } from '../edition/quickRules';
+import { addQuickRule, editQuickCondition, setQuickTarget } from '../edition/quickRules';
 
 vi.mock('../editionMode', () => ({ is3D: true }));
 
@@ -69,7 +69,7 @@ async function prepareParty(withGrim: boolean) {
   }
 }
 
-function run(level: number, maneuvers: boolean) {
+function run(level: number, orders: 'basic' | 'routine' | 'reserve' | 'wind' | 'all') {
   const skills: Record<string, string[]> = {
     archer: ['mark', 'shrapnel', 'precise_shot', 'volley'],
     healer: ['ally_heal', 'faith_shield'],
@@ -87,11 +87,24 @@ function run(level: number, maneuvers: boolean) {
     const id = ecs.getComponent<CharIdComponent>(hero, 'charId')!.charId;
     let script: CharacterScript = { version: 3, rules: [], targetPriorities: [] };
     script = setQuickTarget(script, { type: 'target_priority', value: 'lowest_hp' });
-    script = setQuickTarget(script, { type: 'enemy_name', value: priority.enemyName });
-    if (maneuvers) {
-      if (id === 'archer') script = addQuickRule(script, 'interrupt');
+    script = setQuickTarget(script, {
+      type: 'enemy_name', value: orders === 'wind' ? 'Ветролов' : priority.enemyName,
+    });
+    if (orders !== 'basic') {
+      if (id === 'archer' || orders === 'all') {
+        script = addQuickRule(script, 'interrupt');
+        if (orders === 'reserve') {
+          script = editQuickCondition(script, script.rules[0].id, 0,
+            { subject: 'current_enemy', predicate: 'winding_up', param: null });
+        }
+      }
       script = addQuickRule(script, 'evade');
       if (id === 'kaios') script = addQuickRule(script, 'flank');
+      if (orders === 'all') {
+        if (id === 'paladin') script = addQuickRule(script, 'guard');
+        if (id !== 'paladin' && id !== 'kaios') script = addQuickRule(script, 'distance');
+        script = addQuickRule(script, 'retreat');
+      }
     }
     for (const action of [...skills[id], 'attack']) script = addQuickRule(script, action);
     scriptEngine.setEntityRules(hero.id, script);
@@ -144,8 +157,15 @@ describe('Грозовой рубеж в 3D', () => {
     expect(summary.nextStep.label).toContain('Громовой брод');
     for (const node of fourth) {
       expect(worldMap.getSuggestedMainPathNode()?.id).toBe(node.id);
-      if (node.type === 'boss') expect(run(node.levelId, false)).toBe('defeat');
-      expect(run(node.levelId, true), node.name).toBe('victory');
+      if (node.type === 'boss') {
+        expect(run(node.levelId, 'basic')).toBe('defeat');
+        expect(run(node.levelId, 'routine')).toBe('defeat');
+        expect(run(node.levelId, 'all')).toBe('defeat');
+        expect(run(node.levelId, 'reserve')).toBe('victory');
+        expect(run(node.levelId, 'wind')).toBe('victory');
+      } else {
+        expect(run(node.levelId, 'routine'), node.name).toBe('victory');
+      }
       await claimBaseRewards(node);
     }
     expect(summary.primaryLabel).toBe('На карту');

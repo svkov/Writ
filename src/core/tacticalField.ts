@@ -20,6 +20,7 @@ export interface Threat extends Point {
   duration: number;
   remaining: number;
   displacement: number;
+  echo?: { allyId: string; power: number };
 }
 
 export const guardRadius = 155;
@@ -107,7 +108,17 @@ const nearby = (unit: FieldUnit) =>
 export function enemyNear(id: string) {
   const unit = fieldUnit(id);
   const foe = unit && nearby(unit);
-  return !!unit && !!foe && distance(unit, foe) < 165;
+  return !!unit && !!foe && closeEnoughToParry(unit, foe);
+}
+
+function closeEnoughToParry(a: Point, b: Point) {
+  return distance(a, b) < 165;
+}
+
+export function parriesShot(shooterId: string, duelistId: string) {
+  const shooter = fieldUnit(shooterId);
+  const duelist = fieldUnit(duelistId);
+  return !!shooter && !!duelist && closeEnoughToParry(shooter, duelist);
 }
 
 function targetOf(unit: FieldUnit) {

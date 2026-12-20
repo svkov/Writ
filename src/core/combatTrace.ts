@@ -17,6 +17,7 @@ type DamageModifierReason =
   | 'target_weakened'
   | 'damage_affinity'
   | 'backstab'
+  | 'parry'
   | 'guard_aura'
   | 'equipment_bonus';
 

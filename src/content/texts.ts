@@ -847,6 +847,7 @@ export const TEXTS = {
   'level.enemyPreview.stormCaller.focus': 'Громовик уязвим для стрел. Его «Разряд» можно прервать.',
   'level.enemyPreview.stormGust.summary': '«Шквал» отбрасывает героев и разбивает строй.',
   'level.enemyPreview.stormGust.focus': 'Лира наносит Ветролову повышенный урон. Уведи её из круга до удара.',
+  'level.enemyPreview.circleGuard.summary': 'Готовит круговой удар 2,5 секунды. Во время замаха стоит на месте.',
   'level.enemyPreview.stormTide.summary': '«Омут» стягивает героев в одну точку. Следующий удар может накрыть всех сразу.',
   'level.enemyPreview.stormTide.focus': 'Ловец уязвим для магии. Прерви «Омут» или оглуши его.',
   'level.enemyPreview.stormAdmiral.summary': 'У «Ока бури» самый большой радиус. Прибереги «Прервать» для этого удара.',

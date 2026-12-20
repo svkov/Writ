@@ -350,7 +350,7 @@ async function init() {
     planningScripts = new Map(scripts);
     planningAutomationUnlocked = !isAutomationTutorialLocked(node.levelId, roster.isAutomationUnlocked());
     planningAutomationLockReason = getAutomationLockReason(node.levelId);
-    const initialSelectedCharIds = roster.getUnlocked().map(state => state.id);
+    const initialSelectedCharIds = node.soloCharId ? [node.soloCharId] : roster.getUnlocked().map(state => state.id);
     const resumeBattleSpeed = uiManager.timeScale === 0 ? 1 : uiManager.timeScale;
     planningPreviewActive = true;
     uiManager.setPlanningModeActive(true);

@@ -334,6 +334,7 @@ export const SKILL_DISPLAY_NAMES: Record<string, string> = {
   storm_gust: text('skill.storm_gust.name'),
   storm_pull: text('skill.storm_pull.name'),
   storm_eye: text('skill.storm_eye.name'),
+  trial_sweep: 'Круговой удар',
   boss_burn: text('skill.boss_burn.name'),
   boss_summon: text('skill.boss_summon.name'),
   boss_poison: text('skill.boss_poison.name'),

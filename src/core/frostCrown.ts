@@ -84,6 +84,7 @@ const phases: BossPhaseDef[] = [
   },
   {
     thresholdHpRatio: 0.65, label: text('level.bossPhase.hail'), attackType: 'ranged',
+    freezeLink: is3D ? { allyCharId: 'frost_oracle', seconds: 2 } : undefined,
     vulnerableTo: 'ranged', vulnerabilityMultiplier: 1.75, fallbackMultiplier: 0.68,
     skill: {
       id: 'queen_hail', type: 'buff', value: 0, cooldown: 7, targetType: 'all_allies',
@@ -92,6 +93,7 @@ const phases: BossPhaseDef[] = [
   },
   {
     thresholdHpRatio: 0.3, label: text('level.bossPhase.blizzard'), attackType: 'magic',
+    freezeLink: is3D ? { allyCharId: 'frost_oracle', seconds: 2 } : undefined,
     vulnerableTo: 'melee', vulnerabilityMultiplier: 2, fallbackMultiplier: 0.62,
     skill: {
       id: 'queen_blizzard', type: 'attack', value: 76, cooldown: 3.5, targetType: 'enemy',
@@ -100,6 +102,8 @@ const phases: BossPhaseDef[] = [
     grantStatuses: [{ type: 'rallied', duration: 12 }],
   },
 ];
+
+const iceBond = 'При 65% и 30% здоровья королевы Оракул замораживает отряд на 2 с. Если Оракул погиб, замерзает сама королева.';
 
 const queen: EnemyConfig = {
   name: text('level.enemy.frostQueen'), charKind: 'frost_queen', color: 0xa489ee,
@@ -113,12 +117,12 @@ const queen: EnemyConfig = {
   },
   preview: {
     roleLabel: text('level.enemyRole.phaseBoss'),
-    summary: text('level.enemyPreview.frostQueen.summary'),
+    summary: is3D ? iceBond : text('level.enemyPreview.frostQueen.summary'),
     focusHint: text('level.enemyPreview.frostQueen.focus'),
   },
   aiCard: {
     rank: 'boss',
-    tactics: [text('level.enemyPreview.frostQueen.summary')],
+    tactics: [text('level.enemyPreview.frostQueen.summary'), ...(is3D ? [iceBond] : [])],
     weaknesses: [text('level.enemyPreview.frostQueen.focus')],
   },
 };
@@ -174,7 +178,7 @@ export const FROST_CROWN: LevelDef[] = [
       { ...warden, y: 117 }, queen, { ...hunter, x: 610, y: 297 }, { ...oracle, x: 340 },
     ],
     objectives: opening(warden, text('level.objective.wardenFirst')),
-    defeatHint: text('level.defeatHint.l14'),
+    defeatHint: is3D ? 'Победи Оракула до первой смены фазы. Тогда лёд на 2 секунды скуёт королеву и даст время для атаки.' : text('level.defeatHint.l14'),
     victoryHint: is3D ? text('level.victoryHint.stormRoad') : text('level.victoryHint.l14'),
   },
 ];

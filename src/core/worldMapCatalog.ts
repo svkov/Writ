@@ -1,5 +1,6 @@
 import { text } from '../content/texts';
 import { is3D } from '../editionMode';
+import { HERO_TRIALS } from './heroTrials';
 
 export type Chapter = 1 | 2 | 3 | 4;
 
@@ -32,6 +33,7 @@ export interface WorldNode {
   unlockCondition: UnlockCondition;
   repeatable: boolean;
   route?: WorldRouteMetadata;
+  soloCharId?: 'archer' | 'paladin';
 }
 
 export const NODE_ICONS: Record<NodeType, string> = {
@@ -224,6 +226,12 @@ export const WORLD_NODES: WorldNode[] = [
     unlockCondition: { type: 'complete', nodeId: 's11' },
     repeatable: false,
   },
+  ...(is3D ? HERO_TRIALS.map((trial): WorldNode => ({
+    id: trial.id, type: 'side', name: trial.title, enemies: trial.enemies,
+    levelId: trial.levelId, soloCharId: trial.soloCharId,
+    col: 1, row: trial.row, repeatable: false,
+    unlockCondition: { type: 'complete', nodeId: trial.after },
+  })) : []),
   ...(is3D ? STORM_NODES : []),
 ];
 

@@ -2,6 +2,10 @@ import * as T from 'three';
 import { text, textf } from '../content/texts';
 import { worldMap, NODE_TYPE_LABELS, type WorldNode } from '../core/worldMap';
 import { chapterOf, type Chapter } from '../core/worldMapCatalog';
+import { getHeroTrial } from '../core/heroTrials';
+import { getEquipmentItem } from '../core/equipment';
+import { roster } from '../core/roster';
+import { itemIcon } from '../ui/itemArt';
 import { getLevelEncounterViewModel, getLevelEnemyNames, getLevelObjectives } from '../core/levelManager';
 import { bake, box, dispose, glow, group, lights, rock, rod, taper } from './geometry';
 import { randomSequence, spire, pine } from './scenery';
@@ -24,10 +28,12 @@ const sites: Record<string, Point> = {
   side3: [-106, -210],
   s7: [169, 208],
   s8: [270, -47],
+  trial_lyra: [147, -258],
   s9: [-286, 208],
   s10: [-170, -106],
   s11: [84, 146],
   s12: [252, -176],
+  trial_eitan: [-7, -305],
   s13: [-288, 180],
   s14: [-110, -132],
   s15: [93, 176],
@@ -39,11 +45,12 @@ const stormAdvice: Record<string, string> = {
   s13: text('worldmap.storm.s13'),
   s14: text('worldmap.storm.s14'),
   s15: text('worldmap.storm.s15'),
-  s16: text('worldmap.storm.s16'),
+  s12: 'Срази Оракула до того, как у королевы останется 65% здоровья. Тогда при смене фазы лёд скуёт её саму.',
+  s16: 'Ветролов питает маяк. Убей его или прерви «Око бури», иначе молния ударит по всем даже за пределами круга.',
 };
 
 const paths = {
-  menu: 'M8 4 1 11l7 7M1 11h20',
+  camp: 'M4 23l16-4M20 23 4 19M12 17C3 17 4 10 8 7c0 3 2 3 2 3-1-3 3-5 2-9 5 3 4 8 4 8l2-2c3 7 0 10-6 10Zm0 0c-3-1-2-4 0-5 2 2 3 4 0 5Z',
   workshop: 'm3 17 10-10 3 3L6 20l-4 1zm8-14 3-2 8 8-2 3zm2 11 7 7 2-2-7-7M8 9 2 3l1-2 5 3 2 3',
   battle: 'M19 3h3v3L7 21l-3-3zM3 14l7 7M3 3h3l4 4-3 3-4-4zm14 11 5 5-3 3-5-5m0 4 7-7',
   locked: 'M6 10V7a6 6 0 0 1 12 0v3M4 10h16v12H4zm8 4v4',
@@ -112,7 +119,29 @@ function landmark(parent: T.Group, node: WorldNode) {
   taper(p, lit ? '!#ffcd76' : '#b99b6f', 0, 4, 0, 47, 45, 2, 12);
   taper(p, '#334750', 0, 6, 0, 44, 43, 3, 12);
 
-  if (chapterOf(node) === 4) {
+  if (node.soloCharId) {
+    const color = node.soloCharId === 'archer' ? '#66edc9' : '#fbd279';
+    const metal = '!' + color;
+    p.rotation.y = -0.2;
+    taper(p, stone, 0, 12, 0, 33, 25, 10, 8);
+    box(p, '#314765', 0, 40, -8, 48, 53, 12);
+    if (node.soloCharId === 'archer') {
+      rod(p, metal, [-19, 20, 2], [19, 65, 2], 1.4);
+      rod(p, metal, [-19, 20, 2], [-14, 48, 2], 3.2);
+      rod(p, metal, [-14, 48, 2], [19, 65, 2], 3.2);
+      rod(p, '#db985b', [-22, 65, 5], [17, 26, 5], 2.2);
+      rock(p, metal, 16, 26, 5, 6, 8, 4, true).rotation.z = 0.79;
+    } else {
+      for (const [scale, c] of [[1, metal], [.82, '#284e8c']] as const) {
+        const face = group(p, 0, 42, scale === 1 ? 1 : 7);
+        face.scale.setScalar(scale);
+        box(face, c, 0, 7, 0, 42, 28, 8);
+        taper(face, c, 0, -17, 0, 0, 21, 21, 4).scale.z = 4;
+      }
+      rock(p, metal, 0, 42, 16, 9, 17, 5, true);
+    }
+    glow(p, color, 0, 46, 8, 112, 0.6);
+  } else if (chapterOf(node) === 4) {
     coast(p, node.id, lit);
   } else if (node.id === 's10') {
     for (let i = -2; i <= 2; i++) {
@@ -263,7 +292,10 @@ function briefing(node: WorldNode, suggestedId?: string) {
   const state = worldMap.getState(node.id);
   const encounter = getLevelEncounterViewModel(node.levelId);
   const objectives = getLevelObjectives(node.levelId);
-  const plan = planOpening(encounter, getLevelEnemyNames(node.levelId), objectives);
+  const trial = getHeroTrial(node.levelId);
+  const item = getEquipmentItem(trial?.rewardItemId);
+  const collected = item && roster.hasItem(item.id);
+  const plan = trial ? null : planOpening(encounter, getLevelEnemyNames(node.levelId), objectives);
   const condition = node.unlockCondition;
   const parent = condition.type === 'complete' ? worldMap.getNodeById(condition.nodeId) : undefined;
   const status = { locked: 'Закрыто', completed: 'Пройдено', available: 'Доступно', failed: 'Поражение' }[
@@ -273,9 +305,13 @@ function briefing(node: WorldNode, suggestedId?: string) {
     <div class="atlas-report">
       <small>${NODE_TYPE_LABELS[node.type]} · ${status}</small>
       <h2>${node.name}</h2>
+      ${trial ? `<strong data-trial-hero="${trial.soloCharId}">В одиночку · ${roster.getDef(trial.soloCharId)?.name}</strong>
+        <p>${trial.hint}</p>
+        ${item ? `<div data-trial-reward="${item.id}">${itemIcon(item.id).outerHTML}
+          <div><small>${collected ? 'Трофей получен' : 'За первую победу'}</small><br>${item.name}</div></div>` : ''}` : ''}
       ${suggestedId === node.id ? `<strong>${text('worldmap.nextMission')}</strong>` : ''}
       ${stormAdvice[node.id] ? `<p data-storm-advice>${stormAdvice[node.id]}</p>` : ''}
-      ${node.col ? `<p data-worldmap-optional="true">${node.repeatable ? 'Можно проходить повторно.' : 'Можно пропустить и продолжить путь по главе.'}</p>` : ''}
+      ${node.col && !trial ? `<p data-worldmap-optional="true">${node.repeatable ? 'Можно проходить повторно.' : 'Можно пропустить и продолжить путь по главе.'}</p>` : ''}
       ${node.route ? `<p data-world-map-route="${node.id}" ${routeData(node)}>Возможный трофей — ${node.route.rewardLink.label}.</p>` : ''}
       ${worldMap.hasComebackMarker(node.id) ? `<p data-world-map-comeback="${node.id}">${text('worldmap.comeback.marker')}</p>` : ''}
       <h3>${icon('battle')} Противники</h3>
@@ -302,6 +338,8 @@ function briefing(node: WorldNode, suggestedId?: string) {
     ${
       state === 'locked'
         ? `<footer>${icon('locked')} ${textf('worldmap.locked.complete', { missionName: parent?.name ?? '' })}</footer>`
+        : trial && !roster.getState(trial.soloCharId)?.unlocked
+        ? `<footer>${icon('locked')} Требуется герой · ${roster.getDef(trial.soloCharId)?.name}</footer>`
         : `<button data-world-map-start="true">К подготовке ${icon('start')}</button>`
     }`;
 }
@@ -313,10 +351,9 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
     overlay.dataset.worldMapScreen = 'true';
     overlay.innerHTML = `
       <header>
-        <button data-world-map-action="title" aria-label="Главное меню" title="Главное меню">${icon('menu')}</button>
+        <button data-world-map-action="title" aria-label="В лагерь" title="В лагерь">${icon('camp')} Лагерь</button>
         <h1></h1>
         <button data-world-map-action="workshop">${icon('workshop')} Мастерская</button>
-        <button data-world-map-action="sandbox">${icon('battle')} Свободный бой</button>
       </header>
       <main>
         <nav aria-label="Главы">${chapterNames.map((name, i) => `<button data-chapter="${i+1}">Глава ${name}</button>`).join('')}</nav>
@@ -389,7 +426,7 @@ export function showAtlas(renderer: T.WebGLRenderer): Promise<string> {
         .map((node) => {
           const state = worldMap.getState(node.id);
           const comeback = worldMap.hasComebackMarker(node.id);
-          return `<button data-world-map-node="${node.id}" data-world-map-node-state="${state}"
+          return `<button data-world-map-node="${node.id}" data-world-map-node-state="${state}" ${node.soloCharId ? 'data-solo' : ''}
           data-world-map-node-type="${node.type}" ${routeData(node)} ${comeback ? 'data-world-map-comeback="true"' : ''}>
           ${icon(state)} ${node.name}${comeback ? ' · возврат' : ''}</button>`;
         })

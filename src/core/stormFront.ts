@@ -76,6 +76,9 @@ const tide: EnemyConfig = {
   },
 };
 
+const stormLink = 'Пока жив Ветролов, после «Ока бури» маяк бьёт молнией по всему отряду. Выход из круга спасает только от первого удара.';
+const breakLink = 'Победи Ветролова или прерви «Око бури». Не расходуй прерывание на «Омут».';
+
 const admiral: EnemyConfig = {
   name: text('level.enemy.stormAdmiral'), charKind: 'chapter2_boss', color: 0xcf66ff,
   x: 310, y: 112, width: 100, height: 100,
@@ -83,18 +86,18 @@ const admiral: EnemyConfig = {
   skill: {
     id: 'storm_eye', type: 'attack', targetType: 'enemy', tags: ['aoe'],
     value: 270, cooldown: 5.8, initialCooldown: 2.7,
-    windup: { seconds: 3.3, radius: 185 },
+    windup: { seconds: 3.3, radius: 185, echo: { allyCharId: 'frost_oracle', power: 220 } },
   },
   damageAffinity: { vulnerableTo: 'melee', multiplier: 1.6 },
   preview: {
     roleLabel: text('level.enemyRole.stormAdmiral'),
-    summary: text('level.enemyPreview.stormAdmiral.summary'),
-    focusHint: text('level.enemyPreview.stormAdmiral.focus'),
+    summary: stormLink,
+    focusHint: breakLink,
   },
   aiCard: {
     rank: 'boss',
-    tactics: [text('level.enemyPreview.stormAdmiral.summary')],
-    weaknesses: [text('level.enemyPreview.stormAdmiral.focus')],
+    tactics: [stormLink],
+    weaknesses: [breakLink, text('level.enemyPreview.stormAdmiral.focus')],
   },
 };
 
@@ -136,10 +139,13 @@ export const STORM_FRONT: LevelDef[] = [
     id: 18, biome: 'fortress', xpReward: 1000, essenceReward: 125,
     enemies: [
       admiral, tide, { ...scout, y: 302 },
-      { ...gust, y: 290, skill: { ...gust.skill!, initialCooldown: 4.4 } },
+      {
+        ...gust, hp: 1230, y: 290, skill: { ...gust.skill!, initialCooldown: 4.4 },
+        preview: { ...gust.preview!, summary: 'Питает маяк и отбрасывает героев «Шквалом».', focusHint: breakLink },
+      },
     ],
     objectives: objectives(admiral, text('level.objective.stormAdmiralFirst')),
-    defeatHint: text('level.defeatHint.l18'),
+    defeatHint: breakLink,
     victoryHint: text('level.victoryHint.l18'),
   },
 ];

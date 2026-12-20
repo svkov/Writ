@@ -164,8 +164,11 @@ export function createBattleHud() {
     setText(spell, threat.name);
     const seconds = (value: number) => (Math.ceil(value * 10 - 1e-8) / 10).toFixed(1).replace('.', ',') + ' с';
     setText(timer, seconds(threat.remaining));
-    setText(advice, next ? `Затем ${next.name} · ${seconds(next.remaining)}` :
-      inZone ? 'Выведи бойцов из круга' : 'Отряд вне круга');
+    const linked = threat.echo && (health(threat.echo.allyId)?.current ?? 0) > 0;
+    const dodge = members.length === 1 ? 'Выйди из круга' : 'Выведи бойцов из круга';
+    const safe = members.length === 1 ? 'Ты вне круга' : 'Отряд вне круга';
+    setText(advice, linked ? 'Маяк ударит по всем' : next ? `Затем ${next.name} · ${seconds(next.remaining)}` :
+      inZone ? dodge : safe);
     setText(interruptLabel, cooldown > 0 ? 'Зарядка · ' + Math.ceil(cooldown) + ' с' : 'Прервать');
     if (interrupt.disabled !== (cooldown > 0)) interrupt.disabled = cooldown > 0;
     warning.style.setProperty('--until-impact', (100 * (1 - threat.remaining / threat.duration)).toFixed(1) + '%');
