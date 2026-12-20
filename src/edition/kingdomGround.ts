@@ -3,6 +3,7 @@ import { obstacles, roads, places, region, type Point } from '../core/kingdom';
 import { randomSequence } from './scenery';
 
 const { smoothstep } = T.MathUtils;
+export const seaLevel = -1.62;
 const color = (n: number) => new T.Color(n);
 const meadow = [0x143f38, 0x729542, 0xd29b5d].map(color);
 const fen = [0x2d4840, 0x858045, 0xb38868].map(color);
@@ -152,7 +153,10 @@ function scatter(
 
 function coastDistance(x: number, z: number) {
   const edge = Math.min(x, z, 200 - x, 160 - z);
-  return edge + 1.55 + 0.64 * Math.sin(0.61 * (x + z)) + 0.73 * Math.sin(0.32 * (x - z));
+  const shore = 1.55 + 0.64 * Math.sin(0.61 * (x + z)) + 0.73 * Math.sin(0.32 * (x - z));
+  // The cove starts beyond z=158 so the last walkable row stays above water.
+  const inlet = z < 140 ? 0 : 1 - smoothstep(Math.abs(x - places.npc_side2.x), 6, 16);
+  return edge + T.MathUtils.lerp(shore, -1.2 + 0.25 * Math.sin(x * 0.73), inlet);
 }
 
 export function drawGround(parent: T.Group) {
@@ -202,7 +206,7 @@ export function drawGround(parent: T.Group) {
     const x = 100 + positions.getX(i),
       z = 80 + positions.getZ(i);
     const edge = coastDistance(x, z);
-    positions.setXYZ(i, x, -1.62, z);
+    positions.setXYZ(i, x, seaLevel, z);
     deep
       .clone()
       .lerp(surf, smoothstep(edge, -18, -2.63))

@@ -2,8 +2,8 @@ import * as T from 'three';
 import { distance, obstacles, places, region, type Point } from '../core/kingdom';
 import { bake, box, glow, group, rock, rod, taper } from './geometry';
 import { randomSequence } from './scenery';
-import { drawGround } from './kingdomGround';
-import { fortress, homestead, pavilion, lighthouse, questSite } from './kingdomBuildings';
+import { drawGround, seaLevel } from './kingdomGround';
+import { fortress, homestead, pavilion, lighthouse, questSite, ferryLanding, mechanicStall } from './kingdomBuildings';
 
 type Animate = (time: number, liberated: boolean) => void;
 type Cover = (typeof obstacles)[number];
@@ -217,6 +217,10 @@ function wreck(shore: T.Group, r: number) {
 function feature(p: T.Group, o: Cover, random: Random, animations: Animate[]) {
   const district = region(o),
     r = o.r;
+  if (distance(places.broker, o) < 5.5) {
+    animations.push(mechanicStall(p));
+    return;
+  }
   if (distance(places.start, o) < 9 && o.x < places.start.x) {
     animations.push(homestead(p));
     return;
@@ -303,7 +307,7 @@ function floaters(parent: T.Group) {
       const r = winter ? 0.057 : 0.044;
       const w = air ? r : random() * 1.14 + 0.31,
         h = air ? r * 2.02 : 0.085;
-      const y = air ? 0.25 + random() * 4 : -1.56;
+      const y = air ? 0.25 + random() * 4 : seaLevel + 0.06;
       const tip = air ? y + h : y,
         far = air ? z : z - h;
       const tint = new T.Color(
@@ -359,7 +363,8 @@ function floaters(parent: T.Group) {
 export function kingdomLand(parent: T.Group) {
   drawGround(parent);
   const random = randomSequence(7463191);
-  const animations: Animate[] = [floaters(parent)];
+  const dock = group(parent, places.npc_side2.x, 0, places.npc_side2.z);
+  const animations: Animate[] = [floaters(parent), ferryLanding(dock, seaLevel)];
   const cover = obstacles.map((o) => {
     const p = group(parent, o.x, 0, o.z);
     feature(p, o, random, animations);

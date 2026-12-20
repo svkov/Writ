@@ -110,17 +110,116 @@ function wagon(p: Group, hue: string) {
   barrel(p, -1.77, 0.49);
 }
 
+export function mechanicStall(p: Group) {
+  const steel = '#61708a';
+  p.rotation.y = 0.18;
+  for (const x of [-1.24, 1.24]) {
+    box(p, timber, x, 1.54, -0.69, 0.15, 3.14, 0.15);
+    box(p, timber, x, 0.51, 0.75, 0.17, 1.1, 0.17);
+    rod(p, trim, [x, 2.03, -0.69], [x, 2.67, 0.04], 0.07);
+    rock(p, brass, x, 3.18, -0.69, 0.15, 0.23, 0.15, true);
+  }
+  for (let i = -3; i <= 3; i++) {
+    const cloth = i % 2 ? '#0d6e76' : '#23a59a';
+    box(p, cloth, i * 0.44, 2.91, -0.45, 0.44, 0.11, 1.54).rotation.x = 0.29;
+    taper(p, cloth, i * 0.44, 2.58, 0.28, 0.22, 0, 0.28, 4).rotation.z = Math.PI;
+  }
+  box(p, brass, 0, 2.69, 0.29, 3.1, 0.075, 0.11);
+  box(p, timber, 0, 0.72, 0.12, 2.58, 0.59, 1.26);
+  box(p, trim, 0, 1.04, 0.12, 2.91, 0.18, 1.61);
+  for (const x of [-0.71, 0, 0.71]) {
+    box(p, trim, x, 0.69, 0.77, 0.65, 0.36, 0.09);
+    box(p, brass, x, 0.72, 0.84, 0.25, 0.07, 0.11);
+  }
+  const hammer = group(p, -0.93, 1.24, 0.36);
+  hammer.rotation.y = -0.36;
+  rod(hammer, timber, [0, 0, -0.38], [0, 0, 0.46], 0.069);
+  box(hammer, steel, 0, 0, -0.32, 0.55, 0.26, 0.27);
+  for (const s of [-1, 1]) {
+    rod(p, steel, [1.01 + s * 0.14, 1.18, 0.77], [1.01 - s * 0.11, 1.18, -0.07], 0.047);
+    rod(p, steel, [1.01 - s * 0.11, 1.18, -0.07], [1.01, 1.18, -0.26], 0.047);
+  }
+  taper(p, iron, 0, 1.29, 0.31, 0.44, 0.29, 0.32);
+  const heart = group(p, 0, 1.85, 0.33);
+  heart.rotation.x = -0.57;
+  for (let i = 0; i < 6; i++) {
+    box(heart, steel, 0, 0, 0, 1.3, 0.17, 0.17).rotation.z = (Math.PI * i) / 6;
+  }
+  taper(heart, brass, 0, 0, 0.04, 0.54, 0.5, 0.23, 12).rotation.x = Math.PI / 2;
+  taper(heart, iron, 0, 0, 0.16, 0.42, 0.42, 0.06, 12).rotation.x = Math.PI / 2;
+  rock(heart, '!#16ebe8', 0, -0.025, 0.21, 0.31, 0.32, 0.12, true);
+  for (const x of [-0.14, 0.14]) rock(heart, '!#95fff4', x, 0.09, 0.23, 0.19, 0.18, 0.11);
+  const pulse = glow(heart, '#20fff5', 0, 0, 0.39, 2, 0.89);
+  return (time: number) => {
+    pulse.scale.setScalar(1.86 + 0.65 * Math.max(0, Math.sin(time * 4)) ** 4);
+  };
+}
+
+export function ferryLanding(p: Group, water: number) {
+  const rope = '#d9ac72';
+  const planks = ['#a35b36', '#bd7445', '#934e34', '#af693f'];
+  for (const x of [-0.9, 0.9]) box(p, timber, x, -0.26, 3.4, 0.24, 0.28, 6.8);
+  for (let i = 0; i < 17; i++) {
+    const wide = i >= 14;
+    box(p, planks[i % 4], wide ? -0.76 : 0, -0.07, 0.2 + i * 0.4, wide ? 4.15 : 2.64, 0.17, 0.38);
+  }
+  for (const z of [1.2, 3.8, 6.4]) {
+    box(p, timber, z === 6.4 ? -0.75 : 0, -0.5, z, z === 6.4 ? 4.1 : 2.5, 0.22, 0.21);
+    for (const x of [z === 6.4 ? -2.63 : -1.2, 1.2]) {
+      taper(p, timber, x, water / 2, z, 0.17, 0.15, 1.4 - water);
+      taper(p, trim, x, 0.71, z, 0.13, 0.13, 0.03);
+      for (const y of [0.42, 0.52]) taper(p, rope, x, y, z, 0.18, 0.18, 0.08);
+    }
+    if (z > 1.2) {
+      rod(p, rope, [1.2, 0.5, z - 2.6], [1.2, 0.27, z - 1.3], 0.034);
+      rod(p, rope, [1.2, 0.27, z - 1.3], [1.2, 0.5, z], 0.034);
+    }
+  }
+  light(p, 1.2, 2.08, 1.2);
+  light(p, 1.2, 1.56, 6.4);
+  barrel(p, 0.37, 5.86);
+  // The mooring lines end at the gunwale. The boat rolls under them with the tide.
+  rod(p, rope, [-1.2, 0.47, 3.8], [-1.83, water + 0.59, 4.25], 0.043);
+  rod(p, rope, [-2.63, 0.47, 6.4], [-3.03, water + 0.59, 5.09], 0.043);
+  const hull = group(p, -3.86, water, 4.25);
+  taper(hull, timber, 0, 0.14, 0, 1.67, 2.14, 0.88, 10).scale.z = 0.79;
+  taper(hull, '#226f77', 0, 0.33, 0, 1.98, 2.12, 0.24, 10).scale.z = 0.97;
+  taper(hull, trim, 0, 0.58, 0, 2.15, 2.19, 0.16, 10).scale.z = 1.04;
+  taper(hull, '#41232a', 0, 0.66, 0, 1.98, 1.98, 0.025, 10).scale.z = 0.86;
+  for (const x of [-0.77, 0.77]) box(hull, trim, x, 0.73, 0, 0.36, 0.11, 1.74);
+  for (const s of [-1, 1]) {
+    rod(hull, brass, [-1.55, 0.83, s * 0.21], [1.69, 0.83, s * 0.53], 0.048);
+    box(hull, trim, 1.46, 0.83, s * 0.51, 0.68, 0.07, 0.21).rotation.y = -s * 0.1;
+  }
+  light(hull, -1.51, 1.8, 0);
+  bake(hull);
+  bake(p);
+  return (time: number) => {
+    hull.position.y = water + 0.045 * Math.sin(time * 1.46);
+    hull.rotation.x = 0.044 * Math.sin(time * 1.08);
+    hull.rotation.z = 0.018 * Math.cos(time * 1.31);
+  };
+}
+
 export function questSite(p: Group, host: string) {
   switch (host) {
     case 'npc_side2': {
-      p.rotation.y = 0.28;
-      taper(p, '#1e7471', 0, 0, 0, 2, 2, 0.07, 9);
-      taper(p, timber, 0, 0.31, 0, 1.66, 1.98, 0.64, 8).scale.z = 0.93;
-      taper(p, trim, 0, 0.61, 0, 2, 2, 0.14, 8).scale.z = 0.98;
-      taper(p, '#522b28', 0, 0.68, 0, 1.86, 1.86, 0.05, 8).scale.z = 0.87;
-      for (const s of [-1, 1]) box(p, trim, s * 0.68, 0.74, 0, 0.32, 0.1, 1.64);
-      rod(p, timber, [-1.53, 0.86, 0.53], [1.61, 1.11, -0.51], 0.057);
-      light(p, -1.34, 1.34, 0.18);
+      p.rotation.y = -0.24;
+      for (const x of [-1.2, 1.2]) taper(p, timber, x, 1.33, -0.5, 0.11, 0.08, 2.74);
+      for (let i = 0; i <= 8; i++) {
+        const x = -1.2 + i * 0.3;
+        const y = 2.54 - 0.34 * Math.sin((i / 8) * Math.PI);
+        rod(p, '#a38459', [x, y, -0.5], [x, y - 1.5, -0.5], 0.023);
+        if (i === 8) continue;
+        const next = 2.54 - 0.34 * Math.sin(((i + 1) / 8) * Math.PI);
+        for (let j = 0; j <= 5; j++) {
+          rod(p, '#a38459', [x, y - j * 0.3, -0.5], [x + 0.3, next - j * 0.3, -0.5], 0.022);
+        }
+        rock(p, i % 2 ? '#f27739' : linen, x, y, -0.5, 0.11, 0.14, 0.11);
+      }
+      barrel(p, -0.89, 0.35);
+      barrel(p, 0.07, 0.66);
+      barrel(p, 0.83, 0.04);
       break;
     }
     case 'npc_side3': {
