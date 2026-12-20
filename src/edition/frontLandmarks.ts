@@ -1,4 +1,4 @@
-import { homestead } from './kingdomBuildings';
+import { homestead, ferryLanding } from './kingdomBuildings';
 import type { Group } from 'three';
 import type { Point } from '../core/kingdom';
 import { fronts, landing, regionNumber, type North } from '../core/north';
@@ -79,12 +79,25 @@ export function frontLandmarks(
   }
   const village = points[5],
     parcel = points[6];
+  if (index === 4) {
+    const landing = place(entry, -5.7, 2);
+    landing.position.y = 0.23;
+    landing.rotation.y = -PI / 2;
+    moving.push(ferryLanding(landing, -0.32));
+    const pier = place(points[7], 0.9, -4.75);
+    pier.position.y = 0.24;
+    pier.rotation.y = PI;
+    moving.push(ferryLanding(pier, -0.28));
+  }
   homestead(place(village, -4, -5));
-  homestead(place(points[7], -4, -5));
+  homestead(place(points[7], -4, index === 4 ? -2.4 : -5));
   const here = place(village, 4.6, -2.1);
   const missing = n.flags.includes(n.zone + '-help') && !n.flags.includes(n.zone + '-help-got');
   const cargo = place(parcel, 0, 0);
   if (index === 1) {
+    for (const x of [-1, 1])
+      for (const z of [0.1, 2.23]) taper(here, timber, x * 1.31, -0.42, z, 0.14, 0.14, 1.5);
+    here.position.y += 0.36;
     for (let i = 0; i < 6; i++)
       rod(
         here,

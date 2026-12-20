@@ -12,7 +12,7 @@ export const fronts = [
     request: 'Корни проломили крышу пасеки. Найди ульи у старой сосны, пока пчёлы не замёрзли.',
     cargo: 'Ульи',
     victim: 'Пчеловод',
-    threat: 'Лозы душат деревья. Спаси пчеловода из плена.',
+    threat: 'Меня прижало повозкой. Разбей дозор у корней, пока они не растащили груз.',
     heart: 'tungsten',
     body: 'silk',
   },
@@ -40,7 +40,7 @@ export const fronts = [
     request: 'Метель засыпала караванный путь. Верни мне линзу из обсерватории. Я зажгу путеводную звезду.',
     cargo: 'Линза',
     victim: 'Проводник',
-    threat: 'Ледяные стражи догнали караван. Отбей у них проводника.',
+    threat: 'Стражи отрезали меня от каравана. Расчисти дорогу, я выведу людей из пурги.',
     heart: 'jade',
     body: 'ore',
   },
@@ -54,7 +54,7 @@ export const fronts = [
     request: 'Шторм сорвал сигнальный флаг. Я видела его на скалах. Вернёшь флаг, и мы сможем вызвать паром.',
     cargo: 'Сигнальный флаг',
     victim: 'Паромщик',
-    threat: 'У причала засада. Помоги паромщику выбраться.',
+    threat: 'Видишь тех, у причала? Они перерубят трос, если я попробую отчалить. Прогони их.',
     heart: 'titanium',
     body: 'ore',
   },
@@ -74,6 +74,8 @@ export type North = {
   active: boolean;
   zone: Zone;
   position: Point;
+  returnPoints?: Partial<Record<Zone, Point>>;
+  tracking?: Partial<Record<Zone, 'cargo' | 'captive' | 'main'>>;
   wins: string[];
   flags: string[];
   group: string[];
@@ -117,6 +119,19 @@ export function newNorth(): North {
     raids: 0,
   };
 }
+function savedPoint(zone: Zone, p?: Point) {
+  const { width, depth } = bounds(zone);
+  if (
+    p &&
+    Number.isFinite(p.x) &&
+    Number.isFinite(p.z) &&
+    p.x >= 2 &&
+    p.x <= width - 2 &&
+    p.z >= 2 &&
+    p.z <= depth - 2
+  )
+    return { x: p.x, z: p.z };
+}
 export function resumeNorth(value?: Partial<North>): North {
   const state = newNorth();
   if (
@@ -137,12 +152,13 @@ export function resumeNorth(value?: Partial<North>): North {
     return state;
   state.zone = value.zone!;
   state.active = value.active === true;
-  const { width, depth } = bounds(state.zone);
-  const p = value.position;
-  state.position =
-    p && Number.isFinite(p.x) && Number.isFinite(p.z) && p.x >= 0 && p.x <= width && p.z >= 0 && p.z <= depth
-      ? { ...p }
-      : landing(state.zone);
+  for (const zone of ['front1', 'front2', 'front3', 'front4'] as const) {
+    const t = value.tracking?.[zone];
+    if (t === 'cargo' || t === 'captive' || t === 'main') (state.tracking ??= {})[zone] = t;
+    const saved = savedPoint(zone, value.returnPoints?.[zone]);
+    if (saved) (state.returnPoints ??= {})[zone] = saved;
+  }
+  state.position = savedPoint(state.zone, value.position) ?? landing(state.zone);
   for (const key of ['wins', 'flags', 'group', 'rear'] as const) {
     const a = value[key];
     if (Array.isArray(a)) state[key] = [...new Set(a.filter((v) => typeof v === 'string'))];
@@ -163,8 +179,9 @@ export function flag(n: North, id: string) {
   return true;
 }
 export function moveZone(n: North, zone: Zone) {
+  if (regionNumber(n.zone)) (n.returnPoints ??= {})[n.zone] = { ...n.position };
   n.zone = zone;
-  n.position = landing(zone);
+  n.position = regionNumber(zone) && n.returnPoints?.[zone] ? { ...n.returnPoints[zone]! } : landing(zone);
 }
 export const wonNorth = (n: North, id: string) => n.wins.includes(id);
 export const conquered = (n: North) => wonNorth(n, 'veir');

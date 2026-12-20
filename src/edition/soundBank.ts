@@ -1,6 +1,12 @@
 import type { Instrument } from './score';
 
 export type Cue =
+  | 'surf'
+  | 'embers'
+  | 'gust'
+  | 'bird'
+  | 'page'
+  | 'chime'
   | 'draw'
   | 'arrow'
   | 'blade'
@@ -24,6 +30,12 @@ const length: Record<Sample, number> = {
   drum: 0.56,
   snare: 0.31,
   shaker: 0.14,
+  surf: 4.82,
+  embers: 3.64,
+  gust: 4.7,
+  bird: 0.98,
+  page: 0.34,
+  chime: 1.98,
   draw: 0.22,
   arrow: 0.36,
   blade: 0.23,
@@ -48,7 +60,9 @@ export function synthesize(sound: Sample) {
   const pcm = new Float32Array(Math.round(sampleRate * duration));
   let seed = 113,
     low = 0,
-    mid = 0;
+    mid = 0,
+    rumble = 0,
+    snap = 0;
   for (let i = 0; i < pcm.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const t = i / sampleRate,
@@ -60,6 +74,39 @@ export function synthesize(sound: Sample) {
     const f = 261.6256 * t;
     let v: number;
     switch (sound) {
+      case 'surf':
+      case 'embers':
+      case 'gust': {
+        rumble += 0.019 * (low - rumble);
+        const swell = Math.sin(Math.PI * x) ** 2;
+        if (sound === 'surf') {
+          const wash = Math.sin(Math.PI * x ** 0.62) ** 2;
+          v = wash * (1.55 * rumble + 0.4 * low + 0.13 * air * wash) * (0.92 + 0.08 * wave(0.73 * t));
+        } else if (sound === 'embers') {
+          snap = n > 0.99945 ? 0.84 : snap * 0.989;
+          v = swell * (rumble * 1.6 + low * 0.28 + air * snap);
+        } else
+          v =
+            swell *
+            (rumble * 1.31 + low * 0.24 + 0.026 * wave(t * 195 + 7 * wave(0.42 * t))) *
+            (0.76 + 0.22 * wave(0.8 * t));
+        break;
+      }
+      case 'bird': {
+        const strophe = t < 0.24 ? 0 : t < 0.48 ? 1 : 2;
+        const u = (t - strophe * 0.24) / 0.185;
+        const hz = [1850, 2360, 1990][strophe];
+        v = u > 1 ? 0 : 0.18 * wave(hz * t + 12 * wave(0.68 * u)) * Math.sin(Math.PI * u) ** 2;
+        break;
+      }
+      case 'page':
+        v = (0.72 * air + 0.06 * n) * Math.sin(Math.PI * x) ** 2 * (0.64 + 0.35 * wave(6 * t));
+        break;
+      case 'chime':
+        v =
+          (0.28 * wave(784 * t) + 0.12 * wave(1175 * t) + 0.055 * wave(2113 * t) * Math.exp(-5 * t)) *
+          Math.exp(-4.9 * x);
+        break;
       case 'harp':
         v =
           (0.54 * wave(f) +

@@ -1,4 +1,7 @@
-import { parts } from '../core/forging';
+import { channelBed } from './northChannels';
+import { discoveries } from '../core/northDiscoveries';
+import { northernFind, supply } from './northFinds';
+import { northSettlements } from './northSettlements';
 import { frontLandmarks } from './frontLandmarks';
 import { frontLayout } from '../core/northSites';
 import { longboat } from './northVoyage';
@@ -19,6 +22,7 @@ import { kromFortress, siegeEngine } from './kromFortress';
 import { catapultImpact } from './catapultMotion';
 
 const tilt = 0.76;
+let zoom = 1;
 const { sin, cos, tan } = Math;
 type Animation = (t: number, speed: number) => void;
 function pawn(parent: T.Group, id: string, enemy: boolean): Animation {
@@ -46,12 +50,35 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
   const scene = new T.Scene();
   scene.background = new T.Color('#23566c');
   const terrain = group(scene);
-  paintNorth(terrain, zone, sites);
+  const terrainTick = paintNorth(terrain, zone, sites);
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 330);
   const focus = new T.Vector3(),
     v = new T.Vector3();
-  const animations: Animation[] = [];
-  if (regionNumber(zone)) animations.push(frontLandmarks(terrain, n, frontLayout(regionNumber(zone)), height));
+  const animations: Animation[] = [northSettlements(scene, n, height)];
+  const finds = discoveries(zone);
+  const localTerrain = (p: T.Group, x: number, z: number, angle: number) => {
+    const y = height(x, z);
+    for (const child of p.children) {
+      if (child instanceof T.Group) {
+        const { x: ox, z: oz } = child.position;
+        child.position.y =
+          height(x + ox * cos(angle) + oz * sin(angle), z + oz * cos(angle) - ox * sin(angle)) - y;
+      } else if (child instanceof T.Mesh && child.geometry.type === 'RingGeometry') {
+        const points = child.geometry.attributes.position;
+        for (let i = 0; i < points.count; i++) {
+          const ox = points.getX(i),
+            oz = -points.getY(i);
+          points.setZ(
+            i,
+            height(x + ox * cos(angle) + oz * sin(angle), z + oz * cos(angle) - ox * sin(angle)) - y,
+          );
+        }
+        points.needsUpdate = true;
+      }
+    }
+  };
+  if (regionNumber(zone))
+    animations.push(frontLandmarks(terrain, n, frontLayout(regionNumber(zone)), height));
   if (zone === 'pursuit') {
     const boat = group(scene, 15, -0.82, 149.5);
     boat.scale.setScalar(0.68);
@@ -66,7 +93,7 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
   const leader = group(scene);
   const party = siege(n)
     ? n.group
-    : n.zone === 'crypt' || (n.zone === 'pursuit' && n.wins.includes('crypt'))
+    : n.zone === 'crypt' || (n.zone === 'pursuit' && n.wins.includes('crypt') && !n.wins.includes('veir'))
       ? n.rear
       : [];
   if (!siege(n)) animations.push(traveler(leader, 'player', 'stage'));
@@ -104,7 +131,8 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
   const objects = sites.map((site) => {
     const p = group(scene);
     const poses: Animation[] = [];
-    const home = { x: site.x, z: site.z };
+    const last = { x: site.x, z: site.z };
+    p.rotation.y = -0.28;
     if (site.kind === 'battle') {
       const foes = northEnemies(site.id);
       for (const [i, id] of foes.slice(0, 3).entries()) {
@@ -118,11 +146,17 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
           p,
           site.id === 'vision'
             ? 'king'
-            : site.id === 'mage'
-              ? 'lady'
-              : site.id === 'engineer'
-                ? 'engineer'
-                : 'villager',
+            : site.id === 'engineer'
+              ? 'soldier'
+              : site.id === 'mage'
+                ? 'commander'
+                : site.id === 'village'
+                  ? regionNumber(zone) === 2
+                    ? 'engineer'
+                    : 'lady'
+                  : site.id === 'prisoner' && regionNumber(zone) === 2
+                    ? 'engineer'
+                    : 'villager',
           site.id === 'vision' ? 'spirit' : 'stage',
         ),
       );
@@ -130,23 +164,17 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
     } else if (site.id === 'parcel') {
       ring(p, 1.15, '#ffdb69');
       glow(p, '#ffb434', 0, 1, 0, 3.4, 0.5);
-    } else if (site.kind === 'cache') {
-      for (const i of [-1, 0, 1]) {
-        const crystal = rock(
-          p,
-          site.material ? parts[site.material][2] : '#ffce61',
-          i * 0.43,
-          0.56,
-          0,
-          0.39,
-          i ? 0.68 : 1.16,
-          0.41,
-          true,
-        );
-        crystal.rotation.z = -i * 0.5;
-      }
-      glow(p, site.material ? parts[site.material][2] : '#ffaf33', 0, 0.86, 0, 3, 0.6);
-      bake(p);
+    } else if (site.kind === 'discovery') {
+      const find = finds.find((f) => f.id === site.id)!;
+      p.rotation.y = 0;
+      const model = group(p, 0, height(site.x, site.z - 3.1) - height(site.x, site.z), -3.1);
+      model.rotation.y = -0.19;
+      const tick = northernFind(model, find.model);
+      if (tick) poses.push(tick);
+      const light = glow(p, '#ffb434', 0, 0.6, 0, 2.4, 0.4);
+      poses.push((t) => (light.material.opacity = n.flags.includes(site.id) ? 0 : 0.38 + 0.18 * sin(3 * t)));
+    } else if (site.material) {
+      supply(p, site.material);
     } else if (site.kind !== 'engine') {
       taper(p, '#40354e', 0, 0.29, 0, 1.19, 0.9, 0.57, 9);
       taper(p, '#ecad57', 0, 0.61, 0, 1.05, 1.04, 0.16, 9);
@@ -161,14 +189,21 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
         jewel.rotation.y = t;
       });
     }
-    return { p, site, poses, home };
+    return { p, site, poses, last };
   });
   const lighting = daylight(scene, { terrain });
+  const current = channelBed(zone);
+  const wake =
+    zone === 'front4' || zone === 'mage' ? [ring(scene, 1, '#c7fcff'), ring(scene, 1, '#c7fcff')] : [];
+  for (const wave of wake) {
+    wave.material.transparent = true;
+    wave.material.depthWrite = false;
+    wave.userData.phase = 1;
+  }
   const cursor = group(scene);
   ring(cursor, 0.67, '#ffff94');
   const dots = Array.from({ length: 18 }, () => ring(scene, 0.14, '#ffe68e'));
-  let span = 26,
-    zoom = 1;
+  let span = 26;
   function ground(x: number, y: number): Point {
     const wx = focus.x + ((x - innerWidth / 2) * span) / innerHeight;
     const flat = focus.z + ((y - innerHeight / 2) * span) / (innerHeight * sin(tilt)) - focus.y / tan(tilt);
@@ -182,12 +217,21 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
   }
   const front = regionNumber(zone);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function draw(time: number, heading: number, speed: number, goal?: Point) {
+  let previous = 0;
+  let inspecting: Point | undefined;
+  function draw(time: number, heading: number, speed: number, route: Point[]) {
+    const dt = time - previous;
+    const turn = (object: T.Group, yaw: number) => {
+      const d = yaw - object.rotation.y;
+      object.rotation.y +=
+        Math.atan2(sin(d), cos(d)) * (reduced.matches || !previous ? 1 : 1 - Math.exp(-dt * 13));
+    };
     const t = reduced.matches ? 0 : time;
     const { x, z } = n.position,
       y = height(x, z);
     leader.position.set(x, y, z);
-    leader.rotation.y = heading;
+    turn(leader, heading);
+    localTerrain(leader, x, z, leader.rotation.y);
     focus.set(x, y + 1.38, z);
     span = T.MathUtils.clamp((innerHeight / innerWidth) * 36, 25, 40) * zoom;
     if (zone === 'castle') {
@@ -216,6 +260,15 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
         shot = undefined;
       }
     }
+    if (inspecting) {
+      const narrow = matchMedia('(max-width:740px) and (orientation:portrait)').matches;
+      span = Math.min(span, narrow ? 31 : 23);
+      focus.set(
+        inspecting.x + (narrow ? 0 : ((span * innerWidth) / innerHeight) * 0.213),
+        height(inspecting.x, inspecting.z) + 1.4,
+        inspecting.z + (narrow ? span * 0.23 : -1.6),
+      );
+    }
     camera.top = span / 2;
     camera.bottom = -span / 2;
     camera.right = (camera.top * innerWidth) / innerHeight;
@@ -225,23 +278,60 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     for (const move of animations) move(t, speed);
-    for (const { p, site, poses, home } of objects) {
+    terrainTick(t, focus);
+    for (const [i, wave] of wake.entries()) {
+      const phase = (t * 1.66 + 0.5 * i) % 1;
+      if (phase < wave.userData.phase) {
+        wave.visible = !!speed && current(x, z) < 0;
+        wave.position.set(x, y + 0.046, z);
+      }
+      wave.userData.phase = phase;
+      wave.scale.setScalar(0.32 + phase * 0.9);
+      wave.material.opacity = 0.53 * (1 - phase);
+    }
+    for (const { p, site, poses, last } of objects) {
+      p.visible =
+        !(site.material && n.flags.includes(site.id)) &&
+        Math.abs(site.x - focus.x) < camera.right + 10 &&
+        Math.abs(site.z - focus.z) < span + 12;
+      if (!p.visible) continue;
       p.position.set(site.x, height(site.x, site.z), site.z);
-      const run = site.kind === 'battle' && (site.x !== home.x || site.z !== home.z);
-      p.rotation.y = run ? Math.atan2(x - site.x, z - site.z) : -0.28;
+      const run = site.kind === 'battle' && (site.x !== last.x || site.z !== last.z);
+      if (site.kind === 'battle') {
+        if (run) turn(p, Math.atan2(site.x - last.x, site.z - last.z));
+        else if (Math.hypot(site.x - x, site.z - z) < 9) turn(p, Math.atan2(x - site.x, z - site.z));
+        last.x = site.x;
+        last.z = site.z;
+        localTerrain(p, site.x, site.z, p.rotation.y);
+      }
       for (const move of poses) move(t, run ? 1 : 0);
     }
+    previous = time;
+    const goal = route[route.length - 1];
     cursor.visible = !!goal;
     if (goal) cursor.position.set(goal.x, height(goal.x, goal.z) + 0.18, goal.z);
-    const len = goal ? Math.hypot(goal.x - x, goal.z - z) : 0;
-    dots.forEach((dot, i) => {
-      const step = (i + 1) * 1.2;
-      dot.visible = step < len - 0.65;
-      if (!dot.visible || !goal) return;
-      const px = x + ((goal.x - x) * step) / len,
-        pz = z + ((goal.z - z) * step) / len;
-      dot.position.set(px, height(px, pz) + 0.12, pz);
-    });
+    let from: Point = n.position,
+      segment = 0,
+      step = 1.2;
+    for (const dot of dots) {
+      dot.visible = false;
+      while (segment < route.length) {
+        const to = route[segment];
+        const d = Math.hypot(to.x - from.x, to.z - from.z);
+        if (step >= d) {
+          step -= d;
+          segment++;
+          from = to;
+          continue;
+        }
+        const px = from.x + ((to.x - from.x) * step) / d,
+          pz = from.z + ((to.z - from.z) * step) / d;
+        dot.visible = segment < route.length - 1 || step < d - 0.65;
+        dot.position.set(px, height(px, pz) + 0.12, pz);
+        step += 1.2;
+        break;
+      }
+    }
     localLight.position.set(x - 1, y + 3, z + 1);
     localLight.intensity = (front === 2 ? 10 : 21) * lighting(renderer.domElement, false, focus);
     const old = renderer.shadowMap.enabled;
@@ -260,7 +350,9 @@ export function northView(renderer: T.WebGLRenderer, n: North, sites: Site[]) {
     zoom: (change: number) => {
       zoom = T.MathUtils.clamp(zoom + change, 0.63, 1.7);
     },
+    inspect: (point?: Point) => (inspecting = point),
     remove: () => {
+      terrainTick.release();
       scene.traverse((o) => {
         if (o instanceof T.InstancedMesh) o.dispose();
         if (o instanceof T.DirectionalLight) o.shadow.dispose();

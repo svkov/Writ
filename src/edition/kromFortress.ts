@@ -37,6 +37,11 @@ function turret(p: T.Group, cloth: string, high: boolean) {
   for (let i = 0; i < 10; i++) {
     const post = group(p);
     post.rotation.y = (i * PI) / 5;
+    box(post, basalt, 0, 1.08, 2.45, 0.24, 2, 0.31).rotation.x = -0.21;
+    if (i % 2) {
+      box(post, '#667490', 0, 3.14, 2.23, 1.34, 0.19, 0.15);
+      box(post, basalt, 0, h + 0.49, 2.48, 0.34, 0.07, 0.91);
+    }
     box(post, basalt, 0, h * 0.61, 2.21, 0.42, 1.43, 0.16);
     box(post, '!#ffb457', 0, h * 0.61, 2.32, 0.17, 1.1, 0.1);
     box(post, slate, 0, h + 0.88, 2.49, 0.98, 1.12, 0.68);
@@ -72,6 +77,13 @@ function hall(p: T.Group, cloth: string) {
     turret(group(p, s * 10, 0, 0), cloth, true);
     turret(group(p, s * 24, 0, 0), cloth, false);
     box(p, basalt, s * 16.8, 2.68, 0, 12, 5.4, 2.41);
+    for (const y of [0.55, 4.77]) box(p, slate, s * 17, y, 0, 12, 0.38, 2.89);
+    for (let j = 0; j < 5; j++) {
+      const x = s * (12.57 + j * 2.12);
+      box(p, iron, x, 3.14, 1.27, 0.61, 1.56, 0.23);
+      box(p, '!#ffbc63', x, 3.14, 1.39, 0.25, 1.36, 0.08);
+      box(p, grey, x, 2.28, 1.39, 0.84, 0.19, 0.48);
+    }
     for (let i = 0; i < 8; i++) box(p, slate, s * (11.4 + i * 1.45), 5.72, 0, 0.74, 0.81, 2.46);
   }
   box(p, slate, 0, 4.93, 0, 17.8, 9.91, 6);
@@ -103,6 +115,11 @@ function hall(p: T.Group, cloth: string) {
   for (let i = 0; i < 5; i++)
     box(p, i % 2 ? slate : grey, 0, 0.1 + 0.18 * i, 4.72 - i * 0.32, 7.33 - i * 0.24, 0.21, 0.42);
   box(p, iron, 0, 3.64, 3.17, 5.5, 6.58, 0.34);
+  for (let i = -5; i <= 5; i++) {
+    const stone = group(p, 0, 4.36, 3.44);
+    stone.rotation.z = (i * PI) / 11;
+    box(stone, i % 2 ? basalt : grey, 0, 2.77, 0, 0.75, 0.66, 0.61);
+  }
   for (let i = -4; i <= 4; i++)
     box(p, i % 2 ? beam : oak, i * 0.5, 3.19, 3.46, 0.47, 4.47 + 0.54 * cos((i * PI) / 8), 0.25);
   for (const y of [1.76, 4.56]) box(p, iron, 0, y, 3.61, 4.4, 0.26, 0.12);
@@ -149,7 +166,7 @@ function court(parent: T.Group, cloth: string) {
   bake(floor);
 }
 
-function reveal(piece: T.Group) {
+export function reveal(piece: T.Group) {
   bake(piece);
   const materials: T.Material[] = [];
   piece.traverse((node) => {

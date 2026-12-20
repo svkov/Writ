@@ -1,0 +1,152 @@
+.atlas.north .world-tag[data-kind='discovery'] {
+  background: #183439ed;
+  border-color: #ffe8b7b0;
+  color: #fff1c8;
+}
+.atlas.north .world-tag[data-kind='discovery'] svg,
+.atlas.north .n-imprint {
+  color: var(--gold);
+}
+.atlas.north .world-tag[data-visited='true'] {
+  padding: 6px;
+  color: var(--jade);
+}
+.atlas.north .world-tag[data-visited='true'] span {
+  display: none;
+}
+.atlas.north .world-tag[data-visited='true']:is(:focus, :hover) span {
+  display: inline;
+}
+.atlas.north dialog.n-letter {
+  width: min(450px, 44vw);
+  margin-right: 5vw;
+}
+.atlas.north dialog.n-letter small {
+  padding-right: 24px;
+}
+.atlas.north dialog.n-log {
+  width: min(860px, 95vw);
+}
+.atlas.north .n-pages {
+  display: grid;
+  grid-template-columns: 0.93fr 1.07fr;
+  gap: 26px;
+  margin-top: 22px;
+}
+.atlas.north .n-pages button {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  background: #0615218c;
+  border: 1px solid #739da550;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  box-shadow: none;
+}
+.atlas.north .n-pages button span {
+  flex: 1;
+}
+.atlas.north .n-pages button[aria-pressed='true'] {
+  border-color: #d6ae6f;
+  background: #c3965221;
+}
+.atlas.north .n-pages button:hover {
+  border-color: var(--jade);
+}
+.atlas.north .n-pages b {
+  display: block;
+  color: var(--gold);
+  font-size: 14px;
+}
+.n-pages section {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #8cc7c636;
+  border-radius: 12px;
+  background: #102732;
+}
+.atlas.north .n-pages h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20px;
+  margin: 0 0 5px;
+}
+.atlas.north .n-pages h3 b {
+  font: 700 13px sans-serif;
+}
+.atlas.north .n-pages .n-prize {
+  color: var(--jade);
+  font-size: 12px;
+  margin: 4px 0 10px;
+}
+.atlas.north .n-pages p,
+.atlas.north .n-pages summary {
+  font-size: 14px;
+  margin: 10px 0 0;
+  line-height: 1.46;
+}
+.atlas.north .n-pages summary {
+  color: #ffdc96;
+  cursor: pointer;
+  list-style: none;
+}
+.atlas.north .n-pages summary:hover {
+  color: white;
+}
+.atlas.north .n-pages .n-clue,
+.atlas.north .n-pages summary,
+.atlas.north .n-seals div,
+.atlas.north .n-imprint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.atlas.north .n-pages .n-clue {
+  color: #c1d5e0;
+  font-style: italic;
+  font-size: 13px;
+}
+.n-pages svg {
+  color: var(--gold);
+}
+.n-pages .n-clue svg,
+.n-pages .n-seals svg {
+  color: var(--jade);
+}
+.n-seals {
+  margin-top: 25px;
+}
+.n-seals div {
+  margin-top: 10px;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .atlas.north dialog.n-letter {
+    width: 94vw;
+    margin: auto auto 3vh;
+  }
+  .atlas.north .n-pages {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .atlas.north .n-pages .n-seals {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .atlas.north.atlas .location {
+    max-width: calc(100vw - 189px);
+  }
+  .atlas.north .trail-status {
+    top: 23%;
+  }
+}
+
+@media (pointer: coarse) {
+  .atlas.north .proximity::before {
+    content: attr(data-verb);
+  }
+}

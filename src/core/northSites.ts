@@ -1,3 +1,4 @@
+import { discoveries } from './northDiscoveries';
 import {
   fronts,
   wonNorth,
@@ -15,7 +16,7 @@ import { distance, type Point } from './kingdom';
 export type Site = Point & {
   id: string;
   name: string;
-  kind: 'battle' | 'talk' | 'engine' | 'cache' | 'portal' | 'build';
+  kind: 'battle' | 'talk' | 'engine' | 'cache' | 'portal' | 'build' | 'discovery';
   material?: Material;
 };
 export const zoneName = (zone: Zone) =>
@@ -78,7 +79,7 @@ export function frontLayout(index: number) {
   ][index - 1];
   return anchors.map(([x, z]) => ({ x, z }));
 }
-export function roadsFor(z: Zone): Point[][] {
+function principalRoads(z: Zone): Point[][] {
   const index = regionNumber(z);
   if (index) {
     const [a, b, c, d, e, town, goods, prison] = frontLayout(index);
@@ -125,6 +126,63 @@ export function roadsFor(z: Zone): Point[][] {
     ],
   ];
 }
+function windRoad(road: Point[], zone: Zone) {
+  const shape = [road[0]];
+  for (let i = 1; i < road.length; i++) {
+    const a = road[i - 1],
+      b = road[i];
+    const d = distance(a, b);
+    // Keep approaches through the three breaches exactly aligned with the towers.
+    if (d < 16 || zone === 'castle' || zone === 'crypt' || (zone === 'pursuit' && Math.min(a.z, b.z) < 80)) {
+      shape.push(b);
+      continue;
+    }
+    const sign = Math.cos(a.x * 3 + b.z) > 0 ? 1 : -1;
+    const steps = Math.ceil(d / 6);
+    for (let j = 1; j < steps; j++) {
+      const u = j / steps;
+      const offset =
+        sign *
+        Math.min(7, d * 0.105) *
+        Math.sin(Math.PI * u) *
+        (d > 53 ? Math.sin(Math.PI * (u * 2 + 0.14)) : 1);
+      shape.push({
+        x: a.x + (b.x - a.x) * u - ((b.z - a.z) * offset) / d,
+        z: a.z + (b.z - a.z) * u + ((b.x - a.x) * offset) / d,
+      });
+    }
+    shape.push(b);
+  }
+  return shape;
+}
+
+export function roadsFor(zone: Zone) {
+  return principalRoads(zone).map((road) => windRoad(road, zone));
+}
+
+function deposits(pts: Point[]) {
+  return Array.from({ length: 12 }, (_, j) => {
+    const p = pts[j % 8];
+    return { x: p.x + 22 * Math.cos(j * 2.7), z: p.z + 18 * Math.sin(j * 2.7) };
+  });
+}
+
+// Independent of progression so collecting a resource never moves nearby trees.
+export function northGroundClearings(zone: Zone): Point[] {
+  const index = regionNumber(zone);
+  const pts = principalRoads(zone).flat();
+  pts.push(...discoveries(zone));
+  if (index) {
+    const anchors = frontLayout(index);
+    pts.push(...deposits(anchors));
+    for (const p of anchors) pts.push({ x: p.x - 4, z: p.z - 4 });
+    pts.push({ x: anchors[5].x + 4.6, z: anchors[5].z - 2.1 });
+  } else if (zone === 'pursuit') pts.push({ x: 64, z: 144 }, { x: 132, z: 113 });
+  else if (zone === 'crypt') pts.push({ x: 125, z: 57 });
+  else pts.push({ x: 110, z: 52 }, { x: 88, z: 69 });
+  return pts;
+}
+
 export function northSites(n: North): Site[] {
   const list: Site[] = [];
   const place = (id: string, name: string, x: number, z: number, kind: Site['kind'] = 'talk') =>
@@ -181,11 +239,10 @@ export function northSites(n: North): Site[] {
       place('parcel', f.cargo, pts[6].x, pts[6].z, 'cache');
     if (!n.flags.includes(q + '-freed')) place('prisoner', f.victim, pts[7].x, pts[7].z);
     const materials = [f.heart, f.body, f.seal] as const;
-    for (let j = 0; j < 12; j++) {
-      const p = pts[j % 8];
-      cache('vein' + j, materials[j % 3], p.x + 22 * Math.cos(j * 2.7), p.z + 18 * Math.sin(j * 2.7));
-    }
+    deposits(pts).forEach(({ x, z }, j) => cache('vein' + j, materials[j % 3], x, z));
   }
+  if (n.zone !== 'pursuit' || (!siege(n) && !wonNorth(n, 'crypt')) || wonNorth(n, 'veir'))
+    list.push(...discoveries(n.zone));
   return list;
 }
 export function objective(n: North, sites: Site[]) {

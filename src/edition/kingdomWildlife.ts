@@ -3,6 +3,7 @@ import { distance, obstacles, type Point } from '../core/kingdom';
 import { groundHeight } from './kingdomHeight';
 
 type Species = 'butterfly' | 'dragonfly' | 'gull' | 'raven';
+type Habitat = Point & { kind: Species; bird: boolean; seed: number; radius: number; height: number };
 const { sin, cos, abs, min, max } = Math;
 const sides = [-1, 1];
 
@@ -63,6 +64,10 @@ export function kingdomWildlife(parent: T.Group): (time: number, focus: Point) =
       [77, 39],
     ]),
   ];
+  return wildlife(parent, sites, groundHeight);
+}
+
+export function wildlife(parent: T.Group, sites: Habitat[], altitude: (x: number, z: number) => number) {
   // All bodies and articulated wings share one dynamic instance buffer.
   const flock = new T.InstancedMesh(
     new T.OctahedronGeometry(1),
@@ -115,7 +120,7 @@ export function kingdomWildlife(parent: T.Group): (time: number, focus: Point) =
       piece(hind, x * 0.15, y * 0.15, -0.093, dragon ? 0.27 : 0.17, 0.04, dragon ? 0.065 : 0.14, s * flap);
     }
   }
-  return (time, focus) => {
+  return (time: number, focus: Point) => {
     count = 0;
     for (const site of sites) {
       if (abs(focus.x - site.x) > 48 || abs(focus.z - site.z) > 48) continue;
@@ -127,7 +132,7 @@ export function kingdomWildlife(parent: T.Group): (time: number, focus: Point) =
         const r = radius * (1 - 0.13 * i);
         const x = site.x + r * sin(a),
           z = site.z + r * 0.72 * cos(a);
-        const y = soaring ? site.height + sin(t) * 0.56 : groundHeight(x, z) + 0.91 + 0.23 * sin(3 * t);
+        const y = soaring ? site.height + sin(t) * 0.56 : altitude(x, z) + 0.91 + 0.23 * sin(3 * t);
         body.position.set(x, y, z);
         body.rotation.set(0, Math.atan2(cos(a), -0.72 * sin(a)), soaring ? -0.24 : sin(t) * 0.27, 'YXZ');
         body.updateMatrix();
