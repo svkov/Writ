@@ -169,7 +169,7 @@ describe('Грозовой рубеж в 3D', () => {
       await claimBaseRewards(node);
     }
     expect(summary.primaryLabel).toBe('В путь');
-    expect(summary.nextStep.label).toBe('Кампания пройдена');
+    expect(summary.nextStep.label).toBe('Гавань взята');
     expect(worldMap.getSuggestedMainPathNode()).toBeNull();
   });
 });

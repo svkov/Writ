@@ -1,5 +1,6 @@
 import type { CharacterClass, EquipmentVisualComponent, StatusEffect } from './components';
-import { text, textList } from '../content/texts';
+import { text, textf, textList } from '../content/texts';
+import { is3D } from '../editionMode';
 import { artifacts } from './artifacts';
 
 export type EquipmentSlot = 'weapon' | 'armor' | 'relic';
@@ -90,6 +91,7 @@ interface LootRollParams {
 
 const LIGHT_CLASSES: CharacterClass[] = ['archer', 'support', 'mage'];
 const ALL_CLASSES: CharacterClass[] = ['archer', 'support', 'mage', 'warrior'];
+const wastelandBarrier = is3D ? { power: 24, duration: 5 } : { power: 9999, duration: 30 };
 
 const EQUIPMENT_ITEMS: EquipmentItem[] = [
   ...artifacts,
@@ -141,11 +143,13 @@ const EQUIPMENT_ITEMS: EquipmentItem[] = [
     slot: 'weapon',
     rarity: 'rare',
     allowedClasses: ['warrior'],
-    stats: { atk: 4, def: 15 },
+    stats: is3D ? { atk: 3, def: 4 } : { atk: 4, def: 15 },
     weaponVisual: 'shield_blade',
-    startStatus: { target: 'self', type: 'shield', duration: 30, power: 9999 },
+    startStatus: { target: 'self', type: 'shield', ...wastelandBarrier },
     conditionUnlocks: [{ key: 'condition:shielded_ally', scope: 'party' }],
-    description: textList(['equipment.desc.atk4', 'equipment.desc.def15', 'equipment.desc.startShield']),
+    description: is3D
+      ? [...textList(['equipment.desc.atk3', 'equipment.desc.def4']), textf('equipment.desc.startBarrier', wastelandBarrier)]
+      : textList(['equipment.desc.atk4', 'equipment.desc.def15', 'equipment.desc.startShield']),
   },
   {
     id: 'leather_jerkin',
