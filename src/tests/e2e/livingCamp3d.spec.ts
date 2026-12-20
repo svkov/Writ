@@ -56,6 +56,7 @@ test('Лагерь · разговоры доступны только откр�
   await expect(page.locator('.camp-conversation p')).toContainText('древки');
   await page.keyboard.press('Escape');
   await page.locator('[data-title-action=new]').click();
+  await page.locator('[data-page-action]').click();
   await expect(page.locator('[data-world-map-start]')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-world-map-action=sandbox]')).toHaveCount(0);
   await page.locator('[data-world-map-action=title]').click();

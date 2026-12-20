@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { expect, test, type Page } from 'playwright/test';
 import { e2eStorageKeys, unlockedProfileSave } from './helpers';
+import { encounter, onRoad, speakTo } from './roam';
 
 async function shot(page: Page, name: string) {
   if (!process.env.WRIT_SHOTS) return;
@@ -13,7 +14,7 @@ async function setup(page: Page, completed: number) {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.addInitScript(
-    ({ keys, save, completed }) => {
+    ({ keys, save, completed, journey }) => {
       localStorage.setItem(keys.analyticsNoTrack, '1');
       localStorage.setItem(
         'writ3d:' + keys.roster,
@@ -30,9 +31,10 @@ async function setup(page: Page, completed: number) {
       if (completed >= 4) finished.push('boss1', 's4b');
       const nodes = Object.fromEntries(finished.map((id) => [id, 'completed']));
       nodes['s' + (completed + 1)] = 'available';
-      localStorage.setItem('writ3d:' + keys.worldMap, JSON.stringify({ nodes }));
+      localStorage.setItem('writ3d:' + keys.worldMap, JSON.stringify({ nodes, journey }));
     },
-    { keys: e2eStorageKeys, save: unlockedProfileSave, completed },
+    { keys: e2eStorageKeys, save: unlockedProfileSave, completed,
+      journey: onRoad(completed === 6 ? 'npc_trial_lyra' : 's2') },
   );
   await page.goto('/3d/');
   await page.locator('[data-title-action=continue]').click();
@@ -42,7 +44,7 @@ async function setup(page: Page, completed: number) {
 test('Сбор отряда · выбор героя и резерва, разведка, цель и приказы на телефоне', async ({ page }) => {
   test.setTimeout(155000);
   const errors = await setup(page, 1);
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   const members = page.locator('[data-prep-char][data-selected=true]');
   const start = page.locator('[data-start-battle]');
   const scout = page.locator('[data-plan-target]');
@@ -94,9 +96,9 @@ test('Сбор отряда · выбор героя и резерва, разв
 test('Испытание Лиры · одна участница, награда и ранние манёвры', async ({ page }) => {
   test.setTimeout(95000);
   const errors = await setup(page, 6);
-  await page.locator('[data-world-map-node=trial_lyra]').click();
-  await page.locator('[data-world-map-start]').click();
-  await expect(page.locator('[data-prep-solo=archer]')).toContainText('За первую победу');
+  await speakTo(page, 'trial_lyra');
+  await page.locator('[data-page-action]').click();
+  await expect(page.locator('[data-prep-solo=archer]')).toContainText('За первую победу', { timeout: 20000 });
   await expect(page.locator('[data-prep-char]')).toHaveCount(1);
   await expect(page.locator('[data-prep-toggle]')).toHaveCount(0);
   await expect(page.locator('[data-prep-focus=archer]')).toBeVisible();

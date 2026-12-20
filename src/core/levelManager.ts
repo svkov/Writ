@@ -10,6 +10,7 @@ import { battleSystem } from './battleSystem';
 import { scriptEngine } from './scriptEngine';
 import { inputSystem } from './inputSystem';
 import { roster, CharacterState, CHARACTER_DEFS } from './roster';
+import { campaignGoal } from './journey';
 import { narrativeManager } from './narrativeManager';
 import { combatStats } from './combatStats';
 import type { EntityBattleStats, LevelObjective } from './combatStats';
@@ -1348,7 +1349,12 @@ class LevelManager {
     const comebackTargetNode = this.currentNodeId
       ? worldMap.getComebackTargetFor(this.currentNodeId)
       : null;
-    const nextMainPathNode = comebackTargetNode ?? (this.currentNodeId
+    const journey = is3D && worldMap.getJourney();
+    const destination = journey && campaignGoal(
+      id => id === this.currentNodeId || worldMap.getState(id) === 'completed',
+      journey.scenes.includes('king'),
+    );
+    const nextMainPathNode = journey ? worldMap.getNodeById(destination || '') : comebackTargetNode ?? (this.currentNodeId
       ? worldMap.getSuggestedMainPathNode(this.currentNodeId)
       : worldMap.getSuggestedMainPathNode());
     const routeMetadata = this.currentNodeId
@@ -1359,7 +1365,7 @@ class LevelManager {
       : text('level.nextBattle.noUpgrade');
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
       primaryLabel: finishedCampaign ? text('level.storm.map')
-        : hasWorkshopActions ? text('level.primary.workshop') : text('result.primary.nextBattle'),
+        : hasWorkshopActions ? text('level.primary.workshop') : is3D ? text('level.storm.map') : text('result.primary.nextBattle'),
       summaryLines: [
         ...this.consumePendingResultNotes(),
         ...(rewardPlan.objectives.length ? [textf('level.objectives.completed', {
@@ -1376,6 +1382,8 @@ class LevelManager {
       ],
       nextStep: finishedCampaign
         ? { label: text('level.storm.complete'), description: text('level.storm.return') }
+        : destination === 'king'
+        ? { label: text('level.journey.king'), description: text('level.journey.station') }
         : hasWorkshopActions
         ? {
           label: text('level.summary.fastUpgrade'),

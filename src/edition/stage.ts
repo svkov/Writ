@@ -7,7 +7,7 @@ import { Arena } from './arena';
 import { Camp } from './camp';
 import { playArrival } from './arrival';
 import { feedbackIcon, showMenu } from './title';
-import { showAtlas } from './atlas';
+import { createAtlas } from './atlas';
 import { createBattleHud } from './battleHud';
 import { installHud } from './hud';
 import { planPanel } from './planPanel';
@@ -88,6 +88,6 @@ export function createStage() {
       feedbackIcon();
       return showMenu(saved, camp!);
     },
-    map: () => showAtlas(renderer),
+    map: createAtlas(renderer),
   };
 }

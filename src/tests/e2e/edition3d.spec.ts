@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { approachSeconds, castSeconds, releasePhase, swingSeconds } from '../../core/actionTiming';
 import { test, expect, type Page } from 'playwright/test';
 import { dismissDialogs, e2eStorageKeys, unlockedProfileSave } from './helpers';
+import { encounter, encounters, loadBattleSave, onRoad } from './roam';
 
 async function open(page: Page) {
   const errors: string[] = [];
@@ -36,12 +37,14 @@ test('3D · separate profile, campaign and first order', async ({ page }) => {
   await expect(page.locator('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('[data-title-action=new]').click();
-  await expect(page.locator('[data-world-map-node]')).toHaveCount(8);
+  await page.locator('[data-page-action]').click();
+  await expect(page.locator('[data-world-map-chapter="1"]')).toBeVisible();
+  await page.locator('[data-overview]').click();
+  await expect(page.locator('[data-place=s1]')).toHaveAttribute('data-place-state', 'available');
+  await expect(page.locator('[data-place=s5]')).toHaveAttribute('data-place-state', 'locked');
   await capture(page, 'map');
-  await page.locator('[data-chapter="2"]').click();
-  await expect(page.locator('[data-world-map-start]')).toHaveCount(0);
-  await page.locator('[data-chapter="1"]').click();
-  await page.locator('[data-world-map-start]').click();
+  await page.keyboard.press('Escape');
+  await encounter(page);
   await expect(page.locator('[data-plan-locked]')).toBeVisible();
   await capture(page, 'prep');
   await page.locator('[data-start-battle]').click();
@@ -98,7 +101,7 @@ test('3D · workshop, camp and preparation shortcuts', async ({ page }) => {
   await expect(page.locator('[data-character-preview-ready]').first()).toBeVisible();
   await capture(page, 'workshop');
   await page.locator('[data-workshop-close]').click();
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await expect(page.locator('[data-plan-target]')).toBeVisible();
   await page.locator('[data-plan-mode=manual]').click();
   await expect(page.locator('[data-plan-mode=manual]')).toHaveAttribute('aria-pressed', 'true');
@@ -134,12 +137,12 @@ test('3D · workshop, camp and preparation shortcuts', async ({ page }) => {
   await capture(page, 'compact-title');
   await page.locator('[data-title-action=new]').click();
   await page.locator('dialog .gold').click();
-  await expect(page.locator('[data-world-map-node="s2"]')).toHaveAttribute(
-    'data-world-map-node-state',
-    'locked',
-  );
+  await page.locator('[data-page-action]').click();
+  await page.locator('[data-overview]').click();
+  await expect(page.locator('[data-place="s2"]')).toHaveAttribute('data-place-state', 'locked');
   await capture(page, 'compact-map');
-  await page.locator('[data-world-map-start]').click();
+  await page.keyboard.press('Escape');
+  await encounter(page);
   await expect(page.locator('[data-plan-locked]')).toBeVisible();
   await capture(page, 'compact-prep');
   expect(await page.evaluate((k) => localStorage.getItem(k), e2eStorageKeys.roster)).toEqual(
@@ -151,10 +154,11 @@ test('3D · workshop, camp and preparation shortcuts', async ({ page }) => {
 async function chapterTwoProfile(
   page: Page,
   party?: string[],
-  progress: 'second' | 'legacy' | 'finished' = 'second',
+  progress: 'second' | 'legacy' = 'second',
 ) {
   await page.addInitScript(
-    ({ keys, save, party, progress }) => {
+    ({ keys, save, party, progress, journey }) => {
+      if (localStorage.getItem('writ3d:' + keys.worldMap)) return;
       localStorage.setItem(
         'writ3d:' + keys.roster,
         JSON.stringify({
@@ -178,15 +182,15 @@ async function chapterTwoProfile(
             boss1: 'completed',
             s5: 'completed',
             s6: 'completed',
-            s7: 'completed',
-            s8: progress === 'second' ? 'available' : 'completed',
-            ...(progress === 'legacy' ? { endless1: 'available' } : {}),
-            ...(progress === 'finished' ? { s9: 'completed', s10: 'completed', s11: 'completed' } : {}),
+            s7: progress === 'second' ? 'available' : 'completed',
+            ...(progress === 'legacy' ? { s8: 'completed', endless1: 'available' } : {}),
           },
+          journey,
         }),
       );
     },
-    { keys: e2eStorageKeys, save: unlockedProfileSave, party, progress },
+    { keys: e2eStorageKeys, save: unlockedProfileSave, party, progress,
+      journey: progress === 'legacy' ? undefined : onRoad('s7') },
   );
 }
 
@@ -196,8 +200,7 @@ test('3D · Вулканический пролом с четырьмя геро
   await chapterTwoProfile(page, ['archer', 'healer', 'paladin', 'zara']);
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
-  await page.locator('[data-world-map-node=s7]').click();
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await expect(page.locator('[data-prep-char][data-selected=true]')).toHaveCount(4);
   await expect(page.locator('[data-prep-actions-panel] h1')).toHaveText('Вулканический пролом');
   await expect(page.locator('canvas.writ-view')).toHaveCSS('opacity', '1');
@@ -233,23 +236,12 @@ test('3D · Вулканический пролом с четырьмя геро
 
 test('3D · обзор всех арен кампании и побочных заданий', async ({ page }) => {
   test.skip(!process.env.WRIT_SHOTS, 'Visual review with WRIT_SHOTS');
-  test.setTimeout(400000);
-  await chapterTwoProfile(page, undefined, 'finished');
+  test.setTimeout(900000);
+  await chapterTwoProfile(page);
   const errors = await open(page);
-  await page.locator('[data-title-action=continue]').click();
-  for (const [chapter, ids] of [
-    [1, ['s1', 's2', 'side1', 's3', 'farm1', 's4', 's4b', 'boss1']],
-    [2, ['s5', 'side2', 's6', 'trial_lyra', 'side3', 's7', 's8']],
-    [3, ['s9', 's10', 'trial_eitan', 's11', 's12']],
-  ] as const) {
-    for (const id of ids) {
-      await page.locator(`[data-chapter="${chapter}"]`).click();
-      await page.locator(`[data-world-map-node="${id}"]`).click();
-      await page.locator('[data-world-map-start]').click();
-      await expect(page.locator('[data-start-battle]')).toBeVisible();
-      await capture(page, 'review-' + id);
-      await page.locator('[data-prep-back]').click();
-    }
+  for (const id of encounters) {
+    await loadBattleSave(page, id);
+    await capture(page, 'review-' + id);
   }
   expect(errors).toEqual([]);
 });
@@ -259,17 +251,17 @@ test('3D · Ледяной венец открывается в старом п�
   await chapterTwoProfile(page, undefined, 'legacy');
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
-  await expect(page.locator('[data-world-map-chapter="3"]')).toBeVisible();
-  await expect(page.locator('.atlas h1')).toContainText('Ледяной венец');
-  await expect(page.locator('[data-world-map-node]')).toHaveCount(5);
-  await expect(page.locator('[data-world-map-node=s9]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-atlas-advice]')).toContainText('Ловчий');
+  await expect(page.locator('[data-world-map-chapter="3"]')).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-overview]').click();
+  await expect(page.locator('[data-place=s8]')).toHaveAttribute('data-place-state', 'completed');
+  await expect(page.locator('[data-place=s9]')).toHaveAttribute('data-place-state', 'available');
+  await page.locator('[data-place=s9]').click();
+  await expect(page.locator('.site-detail')).toContainText('Ледяной венец');
+  await expect(page.locator('.site-detail')).toContainText('Ловчий');
+  await expect(page.locator('[data-place=s16]')).toHaveAttribute('data-place-state', 'locked');
   await capture(page, 'chapter3');
-  await page.locator('[data-world-map-node=s12]').click();
-  await expect(page.locator('[data-world-map-start]')).toHaveCount(0);
-  await page.locator('[data-world-map-node=s9]').click();
-  await page.locator('[data-world-map-start]').click();
-  await expect(page.locator('[data-start-battle]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await encounter(page);
   await capture(page, 'frost-prep');
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);
@@ -280,21 +272,20 @@ test('3D · Ледяной венец открывается в старом п�
 });
 
 test('3D · second chapter, biomes and exit from battle', async ({ page }) => {
-  test.setTimeout(160000);
+  test.setTimeout(300000);
   await chapterTwoProfile(page);
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
-  await expect(page.locator('[data-world-map-chapter="2"]')).toBeVisible();
+  await expect(page.locator('[data-world-map-chapter="2"]')).toBeVisible({ timeout: 20000 });
   await capture(page, 'chapter2');
-  await expect(page.locator('[data-world-map-node=endless1]')).toHaveCount(0);
+  await page.locator('[data-overview]').click();
+  await expect(page.locator('[data-place=endless1]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-world-map-action=title]').click();
   for (const id of ['s3', 's5', 's6', 's7', 's8']) {
-    if (id === 's3') await page.locator('[data-chapter="1"]').click();
-    await page.locator('[data-world-map-node="' + id + '"]').click();
-    await page.locator('[data-world-map-start]').click();
-    await expect(page.locator('[data-start-battle]')).toBeVisible();
+    await loadBattleSave(page, id);
     await expect(page.locator('canvas.writ-view')).toBeVisible();
     await capture(page, id);
-    if (id !== 's8') await page.locator('[data-prep-back]').click();
   }
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);
@@ -313,8 +304,7 @@ test('3D · Лира выпускает стрелу с тетивы, остал
   await chapterTwoProfile(page);
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
-  await page.locator('[data-world-map-node=s7]').click();
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await page.locator('[data-plan-mode=manual]').click();
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);
@@ -444,8 +434,7 @@ test('3D · свободное поле, переключение отряда �
   await chapterTwoProfile(page);
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
-  await page.locator('[data-world-map-node=s7]').click();
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await page.locator('[data-plan-mode=manual]').click();
   await page.locator('[data-start-battle]').click();
   await dismissDialogs(page);

@@ -1,4 +1,5 @@
 import { roster } from '../core/roster';
+import { campaignGoal, resumeJourney } from '../core/journey';
 import { worldMap } from '../core/worldMap';
 import { conversation } from '../content/campTalk';
 import type { Camp } from './camp';
@@ -48,9 +49,10 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   const root = document.createElement('main');
   root.className = 'writ-title';
   root.dataset.titleScreen = 'true';
-  const next = worldMap.getSuggestedMainPathNode();
-  const chapter = worldMap.currentChapter;
-  const route = next ? next.name : 'Кампания пройдена';
+  const won = (id: string) => worldMap.getState(id) === 'completed';
+  const next = campaignGoal(won, resumeJourney(worldMap.getJourney(),won).scenes.includes('king'));
+  const chapter = won('s12') ? 4 : won('s8') ? 3 : won('boss1') ? 2 : 1;
+  const route = next === 'king' ? 'Найти лагерь Радана' : next ? worldMap.getNodeById(next)?.name ?? '' : 'Арден свободен';
   const play = saved ? 'continue' : 'new';
   root.innerHTML = `
     <header>
@@ -66,7 +68,7 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
     <nav aria-label="Лагерь">
       <button data-camp-action="workshop">${symbol('workshop')}Мастерская</button>
       <button data-title-action="${play}" class="gold">${symbol(play)}
-        <span>${saved ? 'Карта похода' : 'Новая игра'}<small></small></span>${symbol('next')}
+        <span>${saved ? 'Продолжить путь' : 'Новая игра'}<small></small></span>${symbol('next')}
       </button>
       <button data-camp-action="merchant">${symbol('merchant')}Торговец</button>
     </nav>
@@ -90,7 +92,8 @@ export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   button('[data-help]').onclick = () => {
     article.innerHTML = `<h2 id="camp-heading">Как играть</h2>
       <p>Нажми на бойца у костра, чтобы поговорить. В мастерской можно сменить снаряжение и отдать приказы, у торговца — купить и продать вещи.</p>
-      <p>Выбери бой на карте. На подготовке нажми на врага, чтобы узнать его тактику. Сделай первый выстрел за Лиру и нажми «Записать приказ».</p>
+      <p>Веди Яна по Ардену мышью, касанием или клавишами WASD. Дозор бросится в погоню, если подойти близко. Можешь убежать или принять бой.</p>
+      <p>Ян не сражается. Он отдаёт приказы миньонам. Сделай первый выстрел за Лиру и нажми «Записать приказ».</p>
       <p>В испытаниях и четвёртой главе выводи героев из красных кругов. Клавиша F прерывает ближайший удар.</p>
       <div class="camp-keys">${getBattleHotkeyHintCopy()
         .split(' | ')

@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import { e2eStorageKeys, unlockedProfileSave } from './helpers';
+import { encounter, loadBattleSave } from './roam';
 
 test('3D · Лира выбирает лекаря и добавляет точный выстрел, Фрея лечит раненого союзника', async ({
   page,
@@ -10,6 +11,7 @@ test('3D · Лира выбирает лекаря и добавляет точ�
   await page.addInitScript(
     ({ keys, save }) => {
       localStorage.setItem(keys.analyticsNoTrack, '1');
+      if (localStorage.getItem('writ3d:' + keys.roster)) return;
       localStorage.setItem(
         'writ3d:' + keys.roster,
         JSON.stringify({
@@ -24,7 +26,7 @@ test('3D · Лира выбирает лекаря и добавляет точ�
       localStorage.setItem(
         'writ3d:' + keys.worldMap,
         JSON.stringify({
-          nodes: { s1: 'completed', s2: 'completed', s3: 'available' },
+          nodes: { s1: 'completed', s2: 'available' },
         }),
       );
     },
@@ -41,8 +43,7 @@ test('3D · Лира выбирает лекаря и добавляет точ�
   await page.goto('/3d/');
   await expect(page.locator('[data-title-action=continue]')).toBeVisible({ timeout: 20000 });
   await page.locator('[data-title-action=continue]').click();
-  await page.locator('[data-world-map-node=s2]').click();
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await expect(
     flow.locator('[data-prep-actions-panel] + [data-quick-lesson-kind=priority] + .writ-plan'),
   ).toBeVisible();
@@ -61,8 +62,8 @@ test('3D · Лира выбирает лекаря и добавляет точ�
   expect(await profile()).toMatchObject({ skillAutomationLessonSeen: true, reactiveHealLessonSeen: false });
 
   await flow.locator('[data-prep-back]').click();
-  await page.locator('[data-world-map-node=s3]').click();
-  await page.locator('[data-world-map-start]').click();
+  await page.locator('[data-world-map-action=title]').click();
+  await loadBattleSave(page, 's3');
   await flow.locator('[data-quick-lesson=heal]').click();
   await expect(healer).toBeVisible();
   const healRule = healer.locator('[data-quick-rule][data-quick-skill=ally_heal]');

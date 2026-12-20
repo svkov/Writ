@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { test, expect, type Page } from 'playwright/test';
 import { e2eStorageKeys, unlockedProfileSave } from './helpers';
+import { encounter, onRoad } from './roam';
 
 async function shot(page: Page, name: string) {
   if (process.env.WRIT_SHOTS) {
@@ -13,7 +14,7 @@ async function reachChapter(page: Page, completed = 12) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(
-    ({ keys, save, completed }) => {
+    ({ keys, save, completed, journey }) => {
       localStorage.setItem(keys.analyticsNoTrack, '1');
       localStorage.setItem(
         'writ3d:' + keys.roster,
@@ -32,22 +33,18 @@ async function reachChapter(page: Page, completed = 12) {
           'completed',
         ]),
       );
-      localStorage.setItem('writ3d:' + keys.worldMap, JSON.stringify({ nodes }));
+      localStorage.setItem('writ3d:' + keys.worldMap, JSON.stringify({ nodes, journey }));
     },
-    { keys: e2eStorageKeys, save: unlockedProfileSave, completed },
+    { keys: e2eStorageKeys, save: unlockedProfileSave, completed, journey: onRoad('s' + (completed + 1)) },
   );
   await page.goto('/3d/');
   await page.locator('[data-title-action=continue]').click();
   await expect(page.locator('[data-world-map-chapter="4"]')).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('[data-world-map-node=s' + (completed + 1) + ']')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(page.locator('[data-world-map-node]')).toHaveCount(4);
-  await expect(page.locator('[data-world-map-node=s16]')).toHaveAttribute(
-    'data-world-map-node-state',
-    completed < 15 ? 'locked' : 'available',
-  );
+  await page.locator('[data-overview]').click();
+  await expect(page.locator('[data-place=s' + (completed + 1) + ']')).toHaveAttribute('data-place-state', 'available');
+  await expect(page.locator('[data-place=s12]')).toHaveAttribute('data-place-state', 'completed');
+  await expect(page.locator('[data-place=s16]')).toHaveAttribute('data-place-state', 'available');
+  await page.keyboard.press('Escape');
   return errors;
 }
 
@@ -55,7 +52,7 @@ test('Грозовой рубеж · замах, пауза, прерывани�
   test.setTimeout(155000);
   const errors = await reachChapter(page);
   await shot(page, 'map');
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await page.locator('[data-plan-mode=manual]').click();
   await shot(page, 'plan');
   await page.locator('[data-start-battle]').click();
@@ -97,7 +94,7 @@ test('Грозовой рубеж · замах, пауза, прерывани�
 test('Грозовой рубеж · быстрые манёвры, смена союзника и сохранение', async ({ page }) => {
   test.setTimeout(150000);
   const errors = await reachChapter(page);
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await page.locator('[data-plan-mode=auto]').click();
   await page.locator('[data-plan-edit]').click();
   const board = page.locator('#tab-script .orders-board');
@@ -117,7 +114,7 @@ test('Грозовой рубеж · быстрые манёвры, смена �
   await shot(page, 'guard');
   await page.reload();
   await page.locator('[data-title-action=continue]').click();
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await page.locator('[data-plan-edit]').click();
   await board.locator('[data-quick-select=paladin]').click();
   await expect(guard).toHaveValue('guard:archer');
@@ -148,7 +145,7 @@ test('Грозовой рубеж · быстрые манёвры, смена �
 test('Чёрный маяк · из двух замахов прерывается ближайший, второй приходится обходить', async ({ page }) => {
   test.setTimeout(110000);
   const errors = await reachChapter(page, 15);
-  await page.locator('[data-world-map-start]').click();
+  await encounter(page);
   await page.locator('[data-plan-mode=manual]').click();
   await page.locator('[data-start-battle]').click();
   const warning = page.locator('[data-field-warning]');

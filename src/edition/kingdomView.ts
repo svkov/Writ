@@ -1,0 +1,169 @@
+import { worldMap } from '../core/worldMap';
+import * as T from 'three';
+import { places, type Point, type Patrol } from '../core/kingdom';
+import { led } from '../core/journey';
+import { commissions } from '../content/kingdomStory';
+import { group, lights } from './geometry';
+import { kingdomLand } from './kingdomLand';
+import { traveler, wanderers } from './kingdomPeople';
+
+function ring(parent: T.Group, r: number, color: number, width = 0.06) {
+  const mesh = new T.Mesh(
+    new T.RingGeometry(r - width, r, 56),
+    new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.88 }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.045;
+  parent.add(mesh);
+  return mesh;
+}
+function turn(object: T.Group, angle: number, step: number) {
+  const delta = angle - object.rotation.y;
+  object.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, step * 15);
+}
+
+export function createKingdomView(renderer: T.WebGLRenderer) {
+  const scene = new T.Scene();
+  scene.background = new T.Color('#1c637a');
+  lights(scene);
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 350);
+  const land = kingdomLand(group(scene));
+  const hero = group(scene);
+  const pose = traveler(hero, 'player');
+  const foot = ring(hero, 1.16, 0xffe399, 0.085);
+  const marker = group(scene);
+  ring(marker, 0.63, 0xffdf8a, 0.095);
+  ring(marker, 0.25, 0xfff0a3, 0.24);
+  const dots = Array.from({ length: 18 }, () => ring(group(scene), 0.1, 0xffe4a8, 0.1));
+  const create = (id: string) => {
+    const actor = group(scene);
+    const npc = id === 'king' || id.startsWith('npc_');
+    const animate = npc
+      ? traveler(actor, id === 'king' ? 'king' : commissions[id.slice(4)].role)
+      : wanderers(actor, id, led.has(id));
+    const base = ring(actor, npc ? 0.97 : 1.75, npc ? 0x87f6d5 : 0xff835c);
+    const alarm = npc ? null : ring(actor, 2.1, 0xff5142, 0.12);
+    return { actor, animate, base, alarm };
+  };
+  const figures = new Map<string, ReturnType<typeof create>>();
+  const cameraTarget = new T.Vector3();
+  const projection = new T.Vector3();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let closeUp = 0,
+    zoom = 1,
+    span = 25,
+    tilt = 0.84;
+  function project(p: Point, h: number) {
+    projection.set(p.x, h, p.z).project(camera);
+    return { x: ((1 + projection.x) * innerWidth) / 2, y: ((1 - projection.y) * innerHeight) / 2 };
+  }
+  function ground(x: number, y: number) {
+    return {
+      x: cameraTarget.x + ((x - innerWidth / 2) * span) / innerHeight,
+      z: cameraTarget.z + ((y - innerHeight / 2) * span) / (innerHeight * Math.sin(tilt)),
+    };
+  }
+  function draw(
+    position: Point,
+    heading: number,
+    stride: number,
+    bands: Patrol[],
+    people: string[],
+    path: Point[],
+    focus: string | undefined,
+    dt: number,
+    t: number,
+  ) {
+    const target = focus && focus !== 'player' ? places[focus] : position;
+    const portrait = innerWidth < 740 && innerHeight > innerWidth;
+    const aspect = innerWidth / innerHeight;
+    const ease = dt === 0 || reduce.matches ? 1 : 1 - Math.exp(-dt * 9);
+    closeUp += ((focus ? 1 : 0) - closeUp) * ease;
+    const openSpan = Math.max(21, Math.min(38, 42 / aspect, Math.max(26, 21 / aspect))) * zoom;
+    span = T.MathUtils.lerp(openSpan, portrait ? 11 : 8, closeUp);
+    tilt = T.MathUtils.lerp(0.84, 0.43, closeUp);
+    const half = span / 2;
+    camera.top = half;
+    camera.bottom = -half;
+    camera.left = -half * aspect;
+    camera.right = half * aspect;
+    camera.updateProjectionMatrix();
+    cameraTarget.set(
+      T.MathUtils.lerp(position.x, target.x, closeUp) + (portrait ? 0 : span * aspect * 0.19 * closeUp),
+      1.08 + closeUp * 0.35,
+      T.MathUtils.lerp(position.z, target.z, closeUp) + (portrait ? 6 * closeUp : 0),
+    );
+    camera.position.set(
+      cameraTarget.x,
+      cameraTarget.y + 100 * Math.sin(tilt),
+      cameraTarget.z + 100 * Math.cos(tilt),
+    );
+    camera.lookAt(cameraTarget);
+    camera.updateMatrixWorld();
+    hero.position.set(position.x, 0, position.z);
+    hero.visible = !focus || focus === 'player';
+    turn(hero, focus === 'player' ? 0.52 : heading, dt || 1);
+    foot.visible = !focus;
+    const time = reduce.matches ? 0 : t;
+    pose(time, stride);
+    land(time, target, worldMap.getState('s16') === 'completed');
+    for (const f of figures.values()) f.actor.visible = false;
+    function figure(id: string, p: Point, band?: Patrol) {
+      if (focus && focus !== id) return;
+      if (
+        Math.abs(p.x - cameraTarget.x) > half * aspect + 4 ||
+        Math.abs(p.z - cameraTarget.z) > half / Math.sin(tilt) + 6
+      )
+        return;
+      let model = figures.get(id);
+      if (!model) {
+        model = create(id);
+        figures.set(id, model);
+      }
+      const { actor, animate, base, alarm } = model;
+      actor.visible = true;
+      actor.position.set(p.x, 0, p.z);
+      turn(actor, band ? band.heading : focus ? 0.43 : -0.38, dt || 1);
+      const running = band?.mode === 'chase';
+      base.visible = !focus;
+      base.material.opacity = band && !band.active ? 0.28 : 0.9;
+      if (alarm) {
+        alarm.visible = running;
+        alarm.scale.setScalar(1 + 0.15 * Math.sin(time * 8));
+      }
+      animate(time, band?.walking ? (running ? 1 : 0.42) : 0);
+    }
+    for (const id of people) figure(id, places[id]);
+    for (const b of bands) figure(b.id, b.at, b);
+    marker.visible = !!path.length && !focus;
+    const end = path[path.length - 1];
+    if (end) {
+      marker.position.set(end.x, 0, end.z);
+      marker.scale.setScalar(1 + 0.12 * Math.sin(time * 6));
+    }
+    for (const dot of dots) dot.visible = false;
+    let n = 0,
+      start = position;
+    for (const dest of path) {
+      const dx = dest.x - start.x,
+        dz = dest.z - start.z,
+        d = Math.hypot(dx, dz);
+      for (let step = 1.6; step < d - 0.55 && n < dots.length; step += 1.1) {
+        const dot = dots[n++];
+        dot.position.set(start.x + (dx * step) / d, 0.05, start.z + (dz * step) / d);
+        dot.visible = !focus;
+      }
+      start = dest;
+      if (n === dots.length) break;
+    }
+    renderer.render(scene, camera);
+  }
+  return {
+    draw,
+    project,
+    ground,
+    zoom: (amount: number) => {
+      zoom = T.MathUtils.clamp(zoom + amount, 0.67, 1.55);
+    },
+  };
+}

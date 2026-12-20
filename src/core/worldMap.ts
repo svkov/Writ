@@ -1,4 +1,5 @@
 import { WORLD_MAP_STORAGE_KEY } from './storageRegistry';
+import type { Journey } from './journey';
 import {
   NODE_ICONS as CATALOG_NODE_ICONS,
   NODE_TYPE_LABELS as CATALOG_NODE_TYPE_LABELS,
@@ -23,6 +24,7 @@ export const NODE_TYPE_LABELS = CATALOG_NODE_TYPE_LABELS;
 
 interface WorldMapSaveData {
   nodes: Record<string, NodeState>;
+  journey?: Journey;
 }
 
 interface StorageLike {
@@ -35,6 +37,14 @@ export const WORLDMAP_STORAGE_KEY = WORLD_MAP_STORAGE_KEY;
 
 export class WorldMapManager {
   private nodeStates = new Map<string, NodeState>();
+  private journey?: Journey;
+
+  getJourney() { return this.journey; }
+
+  saveJourney(journey: Journey) {
+    this.journey = journey;
+    this.save();
+  }
 
   constructor(private storage?: StorageLike) {
     this.reset(true);
@@ -50,6 +60,7 @@ export class WorldMapManager {
   }
 
   reset(skipSave = false) {
+    this.journey = undefined;
     this.nodeStates.clear();
     for (const node of WORLD_NODES) {
       this.nodeStates.set(
@@ -164,6 +175,7 @@ export class WorldMapManager {
     try {
       const parsed = JSON.parse(raw) as Partial<WorldMapSaveData>;
       if (!parsed.nodes || typeof parsed.nodes !== 'object') return;
+      this.journey = parsed.journey;
 
       const validStates = new Set<NodeState>(['locked', 'available', 'completed', 'failed']);
       for (const node of WORLD_NODES) {
@@ -187,7 +199,7 @@ export class WorldMapManager {
     for (const [nodeId, state] of this.nodeStates.entries()) {
       nodes[nodeId] = state;
     }
-    this.storage?.setItem(WORLDMAP_STORAGE_KEY, JSON.stringify({ nodes } satisfies WorldMapSaveData));
+    this.storage?.setItem(WORLDMAP_STORAGE_KEY, JSON.stringify({ nodes, journey: this.journey } satisfies WorldMapSaveData));
   }
 }
 

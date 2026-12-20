@@ -1,4 +1,6 @@
 import { text, type TextId } from '../content/texts';
+import { roadDialogue } from '../content/kingdomStory';
+import { is3D } from '../editionMode';
 
 type Trigger = 'before_level' | 'after_win' | 'after_loss';
 
@@ -8,6 +10,7 @@ type DialogueLine = {
 };
 
 type DialogueToken = Omit<DialogueLine, 'text'> & { textId: TextId };
+const roadEvents: Record<string, Partial<Record<Trigger, readonly DialogueLine[]>>> = roadDialogue;
 
 const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueToken[]>>> = {
   s1: {
@@ -102,6 +105,8 @@ const NARRATIVES: Record<string, Partial<Record<Trigger, DialogueToken[]>>> = {
 
 class NarrativeManager {
   getEventLines(nodeId: string, trigger: Trigger): DialogueLine[] {
+    const lines = is3D && roadEvents[nodeId]?.[trigger];
+    if (lines) return [...lines];
     return (NARRATIVES[nodeId]?.[trigger] ?? []).map(line => ({
       speaker: line.speaker,
       text: text(line.textId),
