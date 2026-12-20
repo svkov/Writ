@@ -441,9 +441,12 @@ async function init() {
 
   async function handleWorldMapSelection(selection: string | 'sandbox' | 'workshop') {
     if (edition && selection === 'title') return goToTitle();
-    if (selection === 'workshop') {
+    const vendor = edition && (selection === 'tikhon' || selection === 'broker') ? selection : undefined;
+    if (selection === 'workshop' || vendor) {
       uiManager.setScreen('workshop', null);
-      await showWorkshopScreen({ onArrival: edition?.arrival, quickEditor: edition?.quickEditor });
+      await showWorkshopScreen({
+        onArrival: edition?.arrival, quickEditor: edition?.quickEditor, vendor,
+      });
       await goToWorldMap();
       return;
     }
@@ -621,7 +624,7 @@ async function init() {
       }
     },
     onNextLevel: (_levelId) => {
-      if (currentNodeId) {
+      if (!edition && currentNodeId) {
         worldMap.markCompleted(currentNodeId);
       }
       goToWorldMap().catch(console.error);

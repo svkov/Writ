@@ -1343,10 +1343,10 @@ class LevelManager {
     const completedObjectives = rewardPlan.objectives.filter(objective => objective.status === 'completed').length;
     const workshopAttention = roster.getWorkshopAttentionState();
     const finishedCampaign = is3D && worldMap.isLastNode(this.currentNodeId);
-    // The map unlocks field orders in onNextLevel, after the results screen closes.
-    const opensStorm = is3D && this.currentNodeId === 's12' && worldMap.getState('s13') === 'locked';
-    const hasWorkshopActions = !finishedCampaign && !opensStorm && workshopAttention.totalCount > 0;
-    const comebackTargetNode = this.currentNodeId
+    const opensStorm = is3D && this.currentNodeId === 's12';
+    const oilFound = is3D && this.currentNodeId === 'side1';
+    const hasWorkshopActions = !finishedCampaign && !opensStorm && !oilFound && workshopAttention.totalCount > 0;
+    const comebackTargetNode = !is3D && this.currentNodeId
       ? worldMap.getComebackTargetFor(this.currentNodeId)
       : null;
     const journey = is3D && worldMap.getJourney();
@@ -1357,7 +1357,7 @@ class LevelManager {
     const nextMainPathNode = journey ? worldMap.getNodeById(destination || '') : comebackTargetNode ?? (this.currentNodeId
       ? worldMap.getSuggestedMainPathNode(this.currentNodeId)
       : worldMap.getSuggestedMainPathNode());
-    const routeMetadata = this.currentNodeId
+    const routeMetadata = !is3D && this.currentNodeId
       ? worldMap.getNodeById(this.currentNodeId)?.route
       : undefined;
     const nextBattleDescription = nextMainPathNode
@@ -1376,12 +1376,14 @@ class LevelManager {
           ? [text('level.summary.manualOverrideUsed')]
           : []),
         ...narrativeManager.getEventLines(this.currentNodeId, 'after_win').map((line) => line.text),
-        ...(def.victoryHint && !hasTrophy ? [def.victoryHint] : []),
+        ...(def.victoryHint && !hasTrophy && !oilFound ? [def.victoryHint] : []),
         ...(routeMetadata ? [textf('level.sideRoute.rewardLink', { reward: routeMetadata.rewardLink.label })] : []),
         ...(comebackTargetNode ? [textf('level.sideRoute.returnHint', { name: comebackTargetNode.name })] : []),
       ],
       nextStep: finishedCampaign
         ? { label: text('level.storm.complete'), description: text('level.storm.return') }
+        : oilFound
+        ? { label: text('level.journey.oil'), description: text('level.journey.cart') }
         : destination === 'king'
         ? { label: text('level.journey.king'), description: text('level.journey.station') }
         : hasWorkshopActions
@@ -1411,6 +1413,8 @@ class LevelManager {
         body: text('level.celebration.autoWin.body'),
       } : undefined,
     });
+    // The workshop can open directly from the results. Its prices include this victory.
+    if (is3D && this.currentNodeId) worldMap.markCompleted(this.currentNodeId);
     const pickedItem = (await this.callbacks?.onShowPostBattle?.({
       arrivals: rewardResult.unlockedChars.map(hero => hero.id),
       viewModel: rewardViewModel,
@@ -1477,7 +1481,7 @@ class LevelManager {
     const suggestWorkshopOnLossStreak = consecutiveLosses >= 2;
     const workshopAttention = roster.getWorkshopAttentionState();
     const hasWorkshopActions = suggestWorkshopOnLossStreak && workshopAttention.totalCount > 0;
-    const comebackCandidate = this.currentNodeId
+    const comebackCandidate = !is3D && this.currentNodeId
       ? worldMap.getComebackCandidatesFor(this.currentNodeId)[0] ?? null
       : null;
     const rewardViewModel = buildRewardSummaryViewModel(rewardPlan, rewardResult, {
@@ -1579,7 +1583,7 @@ class LevelManager {
         };
       },
       unlockAutomation: () => roster.unlockAutomation(),
-      getToUnlock: (levelId) => roster.getToUnlock(levelId),
+      getToUnlock: (levelId) => is3D && this.currentNodeId === 'farm1' ? [] : roster.getToUnlock(levelId),
       unlockCharacter: (charId) => { roster.unlock(charId); },
       addItem: (itemId) => roster.addItem(itemId),
     };

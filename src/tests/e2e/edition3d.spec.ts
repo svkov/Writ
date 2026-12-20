@@ -41,7 +41,7 @@ test('3D · separate profile, campaign and first order', async ({ page }) => {
   await expect(page.locator('[data-world-map-chapter="1"]')).toBeVisible();
   await page.locator('[data-overview]').click();
   await expect(page.locator('[data-place=s1]')).toHaveAttribute('data-place-state', 'available');
-  await expect(page.locator('[data-place=s5]')).toHaveAttribute('data-place-state', 'locked');
+  await expect(page.locator('[data-place=s5]')).toHaveAttribute('data-place-state', 'available');
   await capture(page, 'map');
   await page.keyboard.press('Escape');
   await encounter(page);
@@ -139,7 +139,7 @@ test('3D · workshop, camp and preparation shortcuts', async ({ page }) => {
   await page.locator('dialog .gold').click();
   await page.locator('[data-page-action]').click();
   await page.locator('[data-overview]').click();
-  await expect(page.locator('[data-place="s2"]')).toHaveAttribute('data-place-state', 'locked');
+  await expect(page.locator('[data-place="s2"]')).toHaveCount(0);
   await capture(page, 'compact-map');
   await page.keyboard.press('Escape');
   await encounter(page);
@@ -258,7 +258,7 @@ test('3D · Ледяной венец открывается в старом п�
   await page.locator('[data-place=s9]').click();
   await expect(page.locator('.site-detail')).toContainText('Ледяной венец');
   await expect(page.locator('.site-detail')).toContainText('Ловчий');
-  await expect(page.locator('[data-place=s16]')).toHaveAttribute('data-place-state', 'locked');
+  await expect(page.locator('[data-place=s16]')).toHaveCount(0);
   await capture(page, 'chapter3');
   await page.keyboard.press('Escape');
   await encounter(page);
@@ -508,7 +508,7 @@ test('3D · знакомство при найме и повтор встреч�
       ...save, essence:300, firstOrderConfirmed:true,
       states: save.states.map(hero => ({...hero,unlocked:['archer','healer','paladin'].includes(hero.id)}))
     }));
-    localStorage.setItem('writ3d:' + keys.worldMap,JSON.stringify({nodes:{s1:'completed',s2:'available'}}));
+    localStorage.setItem('writ3d:' + keys.worldMap,JSON.stringify({nodes:{s1:'completed',s2:'available'},journey:{position:{x:18,z:133},scenes:['intro'],quests:[]}}));
   },{keys:e2eStorageKeys,save:unlockedProfileSave});
   const errors = await open(page);
   await page.locator('[data-title-action=continue]').click();
@@ -518,7 +518,15 @@ test('3D · знакомство при найме и повтор встреч�
       await page.locator('[data-workshop-roster="'+id+'"]').click();
       await page.locator('[data-hero-memory="'+id+'"]').click();
     } else {
-      await page.locator('[data-workshop-add-recruit]').click();
+      if (id === 'zara') {
+        await expect(page.locator('[data-workshop-add-recruit]')).toHaveCount(0);
+        await page.locator('[data-workshop-close]').click();
+        await capture(page, 'levon-stall');
+        await page.locator('[data-visit=broker]').click();
+        await expect(page.locator('dialog.letter')).toContainText('Механик Левон');
+        await page.locator('[data-page-action]').click();
+        await capture(page, 'recruit-merchant');
+      }
       await page.locator('[data-recruit-hire="'+id+'"]').click();
     }
     const scene=page.locator('dialog[data-arrival="'+id+'"]');
@@ -530,7 +538,9 @@ test('3D · знакомство при найме и повтор встреч�
     if(id==='grim') await page.keyboard.press('Escape');
     else await scene.locator('button').click();
     await expect(scene).toHaveCount(0);
-    await expect(page.locator('[data-workshop-roster="'+id+'"]')).toBeVisible();
+    if (['healer','paladin'].includes(id))
+      await expect(page.locator('[data-workshop-roster="'+id+'"]')).toBeVisible();
+    else await expect(page.locator('[data-recruit-card="'+id+'"]')).toHaveCount(0);
     await expect(page.locator('body > .writ-view')).toHaveCount(1);
   }
   expect(await page.evaluate(k=>JSON.parse(localStorage.getItem('writ3d:'+k)!).essence,e2eStorageKeys.roster)).toBe(30);

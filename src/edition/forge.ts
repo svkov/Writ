@@ -1,3 +1,5 @@
+import { currentFame, discountNote } from './reputation';
+import { purchasePrice } from '../core/commerce';
 import { text } from '../content/texts';
 import { getEquipmentItem, getEquipmentVisual } from '../core/equipment';
 import { masteryEffect } from '../core/artifacts';
@@ -188,6 +190,7 @@ function heroPage(
 
 function recruits(options: WorkshopScreenOptions, onHire: (id: string) => void) {
   const grid = el('div', 'fg-recruits');
+  const fame = currentFame();
   for (const hero of roster.getRecruitable()) {
     if (roster.getState(hero.id)?.unlocked) continue;
     const card = el('article', 'fg-panel');
@@ -205,9 +208,9 @@ function recruits(options: WorkshopScreenOptions, onHire: (id: string) => void) 
     for (const action of buildHeroStartingActions(hero.id).filter((a) => a.kind === 'skill')) {
       card.append(el('strong', '', action.name), el('p', 'fg-mute', action.description));
     }
-    const price = hero.recruitCost!;
+    const price = purchasePrice(hero.recruitCost!, fame);
     const recruit = button('fg-primary', 'Нанять за ' + price + ' эсс.', () => {
-      if (!roster.recruit(hero.id)) return;
+      if (!roster.recruit(hero.id, fame)) return;
       onHire(hero.id);
       void options.onArrival?.(hero.id);
     });
@@ -219,6 +222,7 @@ function recruits(options: WorkshopScreenOptions, onHire: (id: string) => void) 
     grid.append(card);
   }
   if (!grid.childElementCount) grid.append(el('p', 'fg-empty', 'Все наёмники уже в отряде.'));
+  grid.prepend(el('p', 'fg-discount', discountNote(fame)));
   return grid;
 }
 
@@ -235,23 +239,39 @@ export function showForge(
   });
   const quickEditor = options.quickEditor ?? createQuickEditor().quickEditor;
   return new Promise<void>((resolve) => {
-    let page: Page = options.initialSection ?? 'characters';
+    const { vendor } = options;
+    let page: Page =
+      vendor === 'broker'
+        ? 'recruits'
+        : vendor === 'tikhon'
+          ? 'merchant'
+          : options.initialSection === 'recruits'
+            ? 'characters'
+            : (options.initialSection ?? 'characters');
     let selected =
       roster.getUnlocked().find((s) => s.id === options.initialCharId) ?? roster.getUnlocked()[0];
     let filter: InventoryFilter = 'all';
     let node: string | null = null;
     const overlay = el('div', 'writ-workshop fg');
     const header = el('header', 'fg-header');
-    const close = button('fg-back', options.closeLabel ?? text('workshop.close.map'), () => {
-      overlay.remove();
-      resolve();
-    });
+    const close = button(
+      'fg-back',
+      vendor ? 'В Арден' : (options.closeLabel ?? text('workshop.close.map')),
+      () => {
+        if (vendor === 'tikhon' && page === 'equipment') return open('merchant');
+        overlay.remove();
+        resolve();
+      },
+    );
     close.dataset.workshopClose = 'true';
     const wallet = el('div', 'fg-wallet');
     wallet.dataset.workshopEssence = 'true';
     wallet.title = 'Запас эссенций';
     const title = el('h1', '', 'Мастерская');
-    title.dataset.textId = 'workshop.title';
+    if (vendor) {
+      overlay.dataset.vendor = vendor;
+      title.textContent = vendor === 'broker' ? 'Миньоны Левона' : 'Лавка Тихона';
+    } else title.dataset.textId = 'workshop.title';
     header.append(close, title, wallet);
     const body = el('div', 'fg-body');
     const rail = el('aside', 'fg-party');
@@ -259,8 +279,12 @@ export function showForge(
     const nav = el('nav', 'fg-nav');
     nav.dataset.workshopTabs = 'true';
     const content = el('div', 'fg-content');
-    workspace.append(nav, content);
-    body.append(rail, workspace);
+    if (!vendor) {
+      workspace.append(nav);
+      body.append(rail);
+    }
+    workspace.append(content);
+    body.append(workspace);
     overlay.append(header, body);
     document.body.append(overlay);
     const portraits = new Map<string, HTMLElement>();
@@ -272,6 +296,7 @@ export function showForge(
     }
     function refresh() {
       wallet.replaceChildren(sign('gem'), String(roster.getEssence()), el('small', '', 'эсс.'));
+      if (vendor) return;
       const actionables = roster.getWorkshopActionables();
       const upgrades = new Set(actionables.filter((a) => a.kind === 'equipment').map((a) => a.charId));
       rail.replaceChildren(el('p', 'fg-label', 'Отряд'));
@@ -303,12 +328,7 @@ export function showForge(
         }
       }
       if (roster.getRecruitable().some((h) => !roster.getState(h.id)?.unlocked)) {
-        const hire = button('fg-hire', 'Нанять', () => open('recruits'));
-        hire.prepend(sign('recruits'));
-        hire.dataset.workshopAddRecruit = 'true';
-        hire.dataset.workshopTab = 'recruits';
-        hire.setAttribute('aria-pressed', String(page === 'recruits'));
-        rail.append(hire);
+        rail.append(el('small', 'fg-hire', 'Наём у Левона · Зелёный тракт'));
       }
       nav.replaceChildren();
       for (const [name, label] of tabs) {
@@ -323,14 +343,17 @@ export function showForge(
           tab.dataset.workshopAttentionSection = 'equipment';
         nav.append(tab);
       }
-      const active =
-        page === 'recruits' ? rail.querySelector('.fg-hire') : rail.querySelector('[aria-pressed=true]');
+      const active = rail.querySelector('[aria-pressed=true]');
       active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
     function open(tab: Page, focus?: string) {
       if (focus) node = focus;
+      if (vendor === 'tikhon') {
+        title.textContent = tab === 'equipment' ? 'Снаряжение' : 'Лавка Тихона';
+        close.textContent = tab === 'equipment' ? 'В лавку' : 'В Арден';
+      }
       page = tab;
       overlay.dataset.forgePage = tab;
       content.replaceChildren();
@@ -344,8 +367,9 @@ export function showForge(
             open('equipment');
           }),
         );
-      if (tab === 'merchant') content.append(merchant(id, refresh, (hero) => select(hero, 'equipment')));
-      if (tab === 'recruits') content.append(recruits(options, (hero) => select(hero, 'characters')));
+      if (tab === 'merchant')
+        content.append(merchant(id, refresh, (hero) => select(hero, 'equipment'), vendor === 'tikhon'));
+      if (tab === 'recruits') content.append(recruits(options, () => open('recruits')));
       if (tab === 'equipment') {
         content.append(
           createEquipmentPanel({

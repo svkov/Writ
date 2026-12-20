@@ -43,7 +43,6 @@ afterEach(() => {
 async function claimBaseRewards(node: WorldNode) {
   levelManager.loadLevel(node.levelId, undefined, node.name, node.id, { startBattle: false });
   await battleSystem.onVictory?.();
-  worldMap.markCompleted(node.id);
 }
 
 async function prepareParty(withGrim: boolean) {
@@ -114,6 +113,24 @@ function run(level: number, orders: 'basic' | 'routine' | 'reserve' | 'wind' | '
   simulation.beginBattle();
   return simulation.simulateToEnd().outcome;
 }
+
+describe('Награды на свободных маршрутах Ардена', () => {
+  it('тренировка не освобождает Эйтана до победы в логове', async () => {
+    await claimBaseRewards(worldMap.getNodeById('farm1')!);
+    expect(roster.getState('paladin')?.unlocked).toBe(false);
+    expect(worldMap.getState('farm1')).toBe('available');
+    await claimBaseRewards(worldMap.getNodeById('s3')!);
+    expect(roster.getState('paladin')?.unlocked).toBe(true);
+    expect(worldMap.getState('s3')).toBe('completed');
+  });
+
+  it('победа в тайнике ведёт к купцу и не выдаёт награду за сдачу заранее', async () => {
+    await claimBaseRewards(worldMap.getNodeById('side1')!);
+    expect(worldMap.getState('side1')).toBe('completed');
+    expect(summary.nextStep.label).toContain('Тихону');
+    expect(roster.hasDeliveredOil()).toBe(false);
+  });
+});
 
 describe('Грозовой рубеж в 3D', () => {
   it('открывает главу в старом профиле, в том числе с неполной историей', () => {

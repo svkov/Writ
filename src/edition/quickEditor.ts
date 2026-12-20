@@ -476,9 +476,12 @@ function availableActions(charId: string, version: CharacterScript['version'], o
 function board(params: EditorParams, history: OrderHistory) {
   const root = el('section', 'orders-board');
   const { charId } = params;
+  const contact = worldMap.getJourney()?.contact;
   const field = params.party
     ? levelManager.currentLevel >= 15
-    : worldMap.getState('s13') !== 'locked' || HERO_TRIALS.some(trial => worldMap.getState(trial.id) !== 'locked');
+    : (worldMap.getNodeById(contact ?? '')?.levelId ?? 0) >= 15
+      || worldMap.getState('s13') !== 'locked'
+      || HERO_TRIALS.some(trial => worldMap.getState(trial.id) !== 'locked');
   const allies = (params.party?.map(hero => hero.charId) ?? roster.getUnlocked().map(hero => hero.id))
     .filter(id => id !== charId);
   const guardDefault = allies.includes('healer') ? 'healer' : allies[0];

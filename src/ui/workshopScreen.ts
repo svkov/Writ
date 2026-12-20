@@ -39,6 +39,7 @@ type WorkshopSection = 'characters' | 'skills' | 'equipment' | 'script' | 'recru
 type VisibleWorkshopSection = Exclude<WorkshopSection, 'recruits'>;
 
 export interface WorkshopScreenOptions {
+  vendor?: 'tikhon' | 'broker';
   onArrival?: (charId: string) => Promise<void>;
   quickEditor?: QuickEditorFactory;
   closeLabel?: string;

@@ -13,13 +13,17 @@ import {
   type Patrol,
 } from '../core/kingdom';
 import { nearby, resumeJourney } from '../core/journey';
-import { chronicle, commissions, type StoryPage } from '../content/kingdomStory';
+import { roster } from '../core/roster';
+import { oilReward } from '../core/commerce';
+import { clockLabel } from './daylight';
+import { speak, silence } from './voice';
+import { chronicle, commissions, fieldLines, type StoryPage } from '../content/kingdomStory';
 import { sound } from './sound';
 import { createKingdomView } from './kingdomView';
 import { guide, icon } from './expeditionGuide';
 import './atlas.css';
 
-const npc = (id: string) => id.startsWith('npc_') || id === 'king';
+const npc = (id: string) => id.startsWith('npc_') || id === 'king' || id === 'broker';
 const won = (id: string) => worldMap.getState(id) === 'completed';
 const directions = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
@@ -45,7 +49,6 @@ export function createAtlas(renderer: WebGLRenderer) {
     <div class="trail-status" role="status"><span data-pursuit hidden>Погоня · Беги дальше, чтобы оторваться</span><span data-message hidden></span></div>
     <footer><button data-world-map-start><i>${icon('player')}</i><span><small></small><strong></strong></span><b></b></button>
     <span class="walk-guide">Нажми на землю или иди с помощью WASD · Колесо меняет масштаб</span></footer>
-    <button class="proximity" hidden></button>
     <dialog aria-labelledby="travel-heading"></dialog>`;
       document.body.appendChild(root);
       const get = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -53,7 +56,6 @@ export function createAtlas(renderer: WebGLRenderer) {
       const go = get<HTMLButtonElement>('[data-world-map-start]');
       const alarm = get('[data-pursuit]');
       const notice = get('[data-message]');
-      const prompt = get<HTMLButtonElement>('.proximity');
       const labels = new Map<string, HTMLButtonElement>();
       const bands = new Map<string, Patrol>();
       const keys = new Set<string>();
@@ -89,6 +91,7 @@ export function createAtlas(renderer: WebGLRenderer) {
       }
       function finish(id: string) {
         if (finished || transitioning) return;
+        silence();
         const battle = !!worldMap.getNodeById(id);
         if (battle) journey.contact = id;
         save();
@@ -118,14 +121,15 @@ export function createAtlas(renderer: WebGLRenderer) {
           const b = document.createElement('button');
           b.dataset.visit = id;
           b.className = 'world-tag';
-          b.dataset.kind = info.kind(id);
-          b.innerHTML = `${icon(info.kind(id))}<span>${info.name(id)}</span>`;
-          b.title = info.activity(id);
           b.onclick = () => travel(id);
           get('.world-labels').append(b);
           labels.set(id, b);
         }
         for (const [id, b] of labels) {
+          if (b.dataset.kind !== info.kind(id)) {
+            b.dataset.kind = info.kind(id);
+            b.innerHTML = `${icon(info.kind(id))}<span>${info.name(id)}</span>`;
+          }
           const reason = info.locked(id);
           b.dataset.locked = String(!!reason);
           b.title = reason || info.activity(id);
@@ -144,6 +148,7 @@ export function createAtlas(renderer: WebGLRenderer) {
         root.classList.add('reading');
       }
       function close() {
+        silence();
         confirm = undefined;
         focus = undefined;
         dialog.close();
@@ -153,6 +158,7 @@ export function createAtlas(renderer: WebGLRenderer) {
       function page(data: StoryPage, action: () => void, portrait: string, extra = '', optional = false) {
         focus = portrait;
         confirm = action;
+        void speak(data.speaker, data.body);
         modal(
           'letter',
           `<small>${icon('feather')}${data.speaker}</small><h2>${data.title}</h2><p>${data.body}</p>${extra}
@@ -179,6 +185,10 @@ export function createAtlas(renderer: WebGLRenderer) {
           populate();
           save();
         }
+        if (id === 'broker') {
+          page(fieldLines.broker, () => finish('broker'), id, '', true);
+          return;
+        }
         const quest = id.slice(4);
         const job = commissions[quest];
         if (id === 'king') {
@@ -187,14 +197,29 @@ export function createAtlas(renderer: WebGLRenderer) {
             page(
               {
                 ...chronicle.king,
-                body: won('s16')
-                  ? 'Без тебя три фонаря так и не зажглись бы, Ян. Если в деревнях остались дикие миньоны, люди всё ещё ждут твоей помощи.'
-                  : info.mission(info.story() ?? 'boss1'),
+                body: won('s16') ? fieldLines.pursuit : info.mission(info.story() ?? 'boss1'),
                 action: 'В путь',
               },
               () => {},
               id,
             );
+          return;
+        }
+        if (quest === 'side1' && won(quest)) {
+          const delivered = roster.deliverOil(info.oilDue());
+          if (delivered) {
+            populate();
+            save();
+          }
+          page(
+            delivered ? { ...fieldLines.oilShop, title: job.task, body: job.done } : fieldLines.oilShop,
+            () => finish('tikhon'),
+            id,
+            delivered
+              ? `<small class="honour" data-oil-reward>${icon('trade')}+${oilReward} эсс. · Лавка открыта · Скидка 10%</small>`
+              : '',
+            true,
+          );
           return;
         }
         const reason = info.locked(id);
@@ -281,7 +306,7 @@ export function createAtlas(renderer: WebGLRenderer) {
         }
       };
       function travel(id: string) {
-        if (!places[id]) return;
+        if (!places[id] || !info.markers().includes(id)) return;
         if (!npc(id) && info.locked(id)) {
           message(info.locked(id));
           return;
@@ -314,7 +339,6 @@ export function createAtlas(renderer: WebGLRenderer) {
         const id = nearby(pos, info.npcs);
         if (id) talk(id);
       }
-      prompt.onclick = interact;
       const hit = get('[data-ground]');
       function interrupted() {
         return !!(
@@ -463,6 +487,7 @@ export function createAtlas(renderer: WebGLRenderer) {
           else goal = undefined;
         }
       }
+      let clock = '';
       let previous = '',
         previousNearby = '';
       function update() {
@@ -471,10 +496,25 @@ export function createAtlas(renderer: WebGLRenderer) {
         root.dataset.z = pos.z.toFixed(2);
         if (root.dataset.worldMapChapter !== String(district)) {
           root.dataset.worldMapChapter = String(district);
-          get('.location small').textContent = 'Арден  ·  Слава ' + info.fame;
           get('h1').textContent = regions[district - 1];
         }
+        const time = clockLabel();
+        if (clock !== time) {
+          clock = time;
+          get('.location small').textContent = clock + '  ·  Слава ' + info.fame;
+        }
+        const closeNpc = nearby(pos, info.npcs) ?? '';
+        if (closeNpc !== previousNearby) {
+          labels.get(previousNearby)?.classList.remove('proximity');
+          labels.get(closeNpc)?.classList.add('proximity');
+          previousNearby = closeNpc;
+        }
         for (const [id, label] of labels) {
+          if (id === closeNpc) {
+            label.hidden = !!focus;
+            label.style.transform = '';
+            continue;
+          }
           const band = bands.get(id);
           const point = view.project(band?.at ?? places[id], band ? 3.5 : 3.85);
           label.hidden =
@@ -496,7 +536,7 @@ export function createAtlas(renderer: WebGLRenderer) {
             ? 'В пути · нажми, чтобы остановиться'
             : id
               ? info.name(id)
-              : 'Арден свободен';
+              : 'Вейр ушёл на север';
           get('footer strong').textContent =
             walking && !goal ? 'К отмеченному месту' : id ? info.mission(id) : 'Осмотреть карту';
           get('footer i').innerHTML = icon(walking ? 'stop' : 'player');
@@ -508,12 +548,6 @@ export function createAtlas(renderer: WebGLRenderer) {
             ? ''
             : `rotate(${Math.atan2(aim.x - pos.x, pos.z - aim.z)}rad)`;
         } else get('footer b').textContent = '';
-        const closeNpc = nearby(pos, info.npcs) ?? '';
-        if (closeNpc !== previousNearby) {
-          previousNearby = closeNpc;
-          prompt.hidden = !closeNpc;
-          prompt.textContent = closeNpc ? 'E · ' + info.name(closeNpc) : '';
-        }
         notice.hidden = messageUntil < elapsed || !alarm.hidden;
       }
       function draw(ms: number) {
@@ -533,7 +567,18 @@ export function createAtlas(renderer: WebGLRenderer) {
       const id = journey.contact;
       if (!journey.scenes.includes('intro')) tell('intro');
       else if (id && won(id) && chronicle[id] && !journey.scenes.includes(id)) tell(id);
-      else if (id && won(id) && commissions[id]) {
+      else if (id === 'side1' && info.oilDue()) {
+        journey.track = 'npc_side1';
+        journey.contact = undefined;
+        populate();
+        page(
+          fieldLines.oilFound,
+          () => travel('npc_side1'),
+          'player',
+          `<small class="honour">${icon('quest')}${info.merit(id)}</small>`,
+          true,
+        );
+      } else if (id && won(id) && commissions[id]) {
         const job = commissions[id];
         page(
           { title: job.task, speaker: 'Весточка · ' + job.person, body: job.done, action: 'Дальше' },

@@ -221,3 +221,10 @@
   .fg .fg-slot :is(.gear-icon,i) {width:33px;height:33px}
   .fg .fg-stats {margin-top:5px}
 }
+
+.fg .fg-discount {grid-column:1/-1;color:var(--fg-teal);font-weight:700}
+.fg[data-vendor] .fg-content {width:100%;max-width:1280px;margin:0 auto}
+.fg .fg-party small.fg-hire {white-space:normal;text-align:center;font-size:12px}
+.fg[data-vendor=broker] .fg-recruits {display:flex;flex-wrap:wrap;justify-content:center;max-width:1120px;margin:0 auto}
+.fg[data-vendor=broker] .fg-recruits article {flex:1 1 270px;min-width:0}
+.fg[data-vendor=broker] .fg-discount {width:100%;text-align:center}

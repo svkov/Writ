@@ -51,7 +51,9 @@
 .atlas footer i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #e5bf74ad;flex:none}
 .atlas footer b{color:var(--gold);white-space:nowrap;font-size:13px}
 .atlas .walk-guide{display:block;text-align:center;margin:5px auto -6px;font-size:12px;text-shadow:0 1px 3px #03121b,0 1px 5px #03121b}
-.atlas .proximity{bottom:calc(100% - 65%);left:50%;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+.atlas .world-tag.proximity{top:auto;bottom:27%;left:50%;transform:translateX(-50%);font-size:13px;padding:10px 15px;z-index:1}
+.atlas .proximity::before{content:'E';padding:1px 6px;border:1px solid #e6c58088;border-radius:4px;color:var(--gold)}
+@media (pointer:coarse){.atlas .proximity::before{content:'Говорить';padding:0 6px 0 0;border:none}}
 .atlas .trail-status{top:14%;left:50%;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:92%}
 .atlas .trail-status span{display:block;text-align:center;background:#062238ed;color:var(--gold);border:var(--edge);padding:9px 16px;border-radius:9px;box-shadow:var(--shadow)}
 .atlas .trail-status [data-pursuit]{background:#83271fe8;color:#fff4d7}
@@ -73,7 +75,7 @@
 .atlas dialog p{margin:12px 0;font-size:15px;line-height:1.58;color:#e3edf3;font-weight:500}
 .atlas .letter p{font-size:clamp(15px,1.26vw,18px)}
 .atlas .answers{display:flex;gap:8px;margin-top:22px}
-.atlas .gold,.atlas .gold:enabled:hover{background:linear-gradient(#ffedb7,#dfa954);border:1px solid #ffeab1;color:#291c14;font-weight:850;box-shadow:inset 0 0 0 3px #743a1b29;flex:1}
+.atlas button.gold,.atlas button.gold:is(:enabled:hover,:focus-visible,:active){background:linear-gradient(#ffedb7,#dfa954);border:1px solid #ffeab1;color:#291c14;font-weight:850;box-shadow:inset 0 0 0 3px #743a1b29;flex:1}
 .atlas .trial-loot{display:flex;align-items:center;gap:10px;padding:8px;background:#1f405175;border-radius:8px;font-size:12px;color:var(--faint)}
 .atlas .trial-loot>:first-child{width:50px;height:50px}
 .atlas .trial-loot strong{display:block;color:var(--gold);font-size:15px}
@@ -144,13 +146,13 @@
   .atlas dialog header{display:block;font-size:12px;margin-bottom:14px}
   .atlas [data-place],.atlas .here{width:6.25%;font-size:10px}
   .atlas .diary{display:flex;flex-direction:column}
-  .atlas .proximity{bottom:39%}
+  .atlas .world-tag.proximity{bottom:max(24%,145px)}
 }
 @media(max-height:500px){
   .atlas .chart-open{padding:7px 10px;font-size:12px}
   .atlas footer{width:auto;bottom:10px;max-width:calc(100% - 205px)}
   .atlas .location h1{font-size:16px}
-  .atlas .proximity{bottom:26%;padding:6px 9px}
+  .atlas .world-tag.proximity{bottom:26%;padding:6px 9px}
   .atlas .letter{padding:16px}
   .atlas .answers{margin-top:12px}
   .atlas .survey{display:flex}
@@ -162,3 +164,12 @@
 .atlas .deeds div{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:13px}
 .atlas .deeds svg{color:var(--gold)}
 .atlas .deeds b{margin-left:auto;color:var(--jade)}
+
+.atlas .world-tag[data-kind=trade]{background:#102e32ed;border-color:#e4c185}
+.atlas .world-tag[data-kind=trade] svg,.atlas [data-place][data-kind=trade][aria-pressed=false]{color:var(--gold)}
+.atlas button[data-place][aria-pressed=true]:is(:focus-visible,:enabled:hover){color:#322215}
+@media (max-width:380px) {
+  .atlas .location{max-width:calc(100vw - 165px)}
+  .atlas .location small{font-size:9px;letter-spacing:0}
+}
+.atlas .diary .fame{color:var(--jade);margin:14px 0}

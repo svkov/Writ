@@ -1,7 +1,9 @@
+import { currentFame, discountNote } from './reputation';
+import { oilReward } from '../core/commerce';
 import { text } from '../content/texts';
 import { chronicle, commissions, missions } from '../content/kingdomStory';
 import { places, roads, obstacles, region, regions, type Point } from '../core/kingdom';
-import { barrier, campaignGoal, glory, jobs, led, renown, type Journey } from '../core/journey';
+import { barrier, campaignGoal, glory, jobs, led, type Journey } from '../core/journey';
 import { worldMap } from '../core/worldMap';
 import { roster } from '../core/roster';
 import { getHeroTrial } from '../core/heroTrials';
@@ -16,6 +18,7 @@ const stormAdvice: Record<string, string> = {
 };
 
 const paths = {
+  trade: 'M3 9h18l-3-6H6L3 9zm1 0v11h16V9M9 20v-6h6v6M7 9l2-6m8 6-2-6M3 9q2 5 6 0 3 5 6 0 4 5 6 0',
   crown: 'M3 17 2 6l6 5 4-8 4 8 6-5-1 11H3Zm1 3h16',
   map: 'M3 19V5l6-2 6 2 6-2v14l-6 2-6-2zM9 3v14m6-12v14M5 8l2 3m-2 0 2-3',
   book: 'M12 6C8 3 6 4 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4 0-6-1-10 2v14M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1',
@@ -40,7 +43,7 @@ export function icon(id: keyof typeof paths) {
 }
 
 const won = (id: string) => worldMap.getState(id) === 'completed';
-const at = (p: Point) => `left:${p.x / 2}%;top:${p.z / 1.6}%`;
+const at = (p: Point) => `left:${p.x / 2}%;top:clamp(14px, ${p.z / 1.6}%, calc(100% - 14px))`;
 const jobsFor = (id: string) => id.replace(/^npc_/, '');
 const terrain = `<svg class="parchment" viewBox="0 0 200 160" aria-hidden="true">
   <rect width="200" height="160" fill="#795541"/>
@@ -61,48 +64,72 @@ const terrain = `<svg class="parchment" viewBox="0 0 200 160" aria-hidden="true"
 
 export function guide(journey: Journey) {
   const nodes = worldMap.getNodes();
-  const fame = renown(nodes, won);
+  const fame = currentFame();
   const met = () => journey.scenes.includes('king');
   const story = () => campaignGoal(won, met());
   const locked = (id: string) => barrier(jobsFor(id), won, met(), !!roster.getState('paladin')?.unlocked);
-  const npcs = jobs.map((id) => 'npc_' + id);
+  const npcs = ['broker', ...jobs.map((id) => 'npc_' + id)];
+  const oilDue = () => won('side1') && !roster.hasDeliveredOil();
+  const shop = (id: string) => id === 'npc_side1' && roster.hasDeliveredOil();
+  const finished = (id: string) => (id === 'side1' ? roster.hasDeliveredOil() : won(id));
   if (won('boss1')) npcs.push('king');
   const active = (id: string) => journey.quests.includes(id);
   const objective = (id: string) =>
     jobs.includes(id) && (!active(id) || id === 'trial_lyra') ? 'npc_' + id : id;
   const name = (id: string) =>
-    id === 'king'
-      ? 'Тайный лагерь Радана'
-      : id.startsWith('npc_')
-        ? commissions[jobsFor(id)].person
-        : (worldMap.getNodeById(id)?.name ?? 'Арден');
-  const main = () => journey.track ?? story() ?? jobs.find((id) => !won(id) && !locked(id));
+    id === 'broker'
+      ? 'Механик Левон'
+      : id === 'king'
+        ? 'Тайный лагерь Радана'
+        : id.startsWith('npc_')
+          ? commissions[jobsFor(id)].person
+          : (worldMap.getNodeById(id)?.name ?? 'Арден');
+  const main = () =>
+    journey.track ?? (oilDue() ? 'npc_side1' : story()) ?? jobs.find((id) => !finished(id) && !locked(id));
   const destination = () => {
     const id = main();
     return id ? objective(id) : undefined;
   };
   const activity = (id: string) =>
-    id === 'farm1'
-      ? 'Учебный поединок'
-      : id === 'king'
-        ? 'Тайная станция'
-        : (commissions[jobsFor(id)]?.task ?? (led.has(id) ? 'Отряд регента' : 'Дикие миньоны'));
+    id === 'broker'
+      ? 'Наём миньонов'
+      : shop(id)
+        ? 'Торговля · скидка 10%'
+        : id === 'npc_side1' && oilDue()
+          ? 'Верни маслёнку Тихону'
+          : id === 'farm1'
+            ? 'Учебный поединок'
+            : id === 'king'
+              ? 'Тайная станция'
+              : (commissions[jobsFor(id)]?.task ?? (led.has(id) ? 'Отряд регента' : 'Дикие миньоны'));
   const kind = (id: string) =>
-    id === 'king'
-      ? 'crown'
-      : id.startsWith('npc_')
-        ? 'quest'
-        : worldMap.getNodeById(id)?.type === 'boss'
-          ? 'crown'
-          : 'battle';
-  const completed = (id: string) => (id === 'king' ? met() : won(jobsFor(id)));
+    id === 'broker' || shop(id)
+      ? 'trade'
+      : id === 'king'
+        ? 'crown'
+        : id.startsWith('npc_')
+          ? 'quest'
+          : worldMap.getNodeById(id)?.type === 'boss'
+            ? 'crown'
+            : 'battle';
+  const completed = (id: string) => (id === 'king' ? met() : id !== 'npc_side1' && won(jobsFor(id)));
   const statuses = (id: string) => (completed(id) ? 'completed' : locked(id) ? 'locked' : 'available');
   const markers = () =>
     nodes
-      .filter((n) => !jobs.includes(n.id) || (active(n.id) && n.id !== 'trial_lyra'))
+      .filter(
+        (n) =>
+          (won(n.id) || !locked(n.id)) && (!jobs.includes(n.id) || (active(n.id) && n.id !== 'trial_lyra')),
+      )
       .map((n) => n.id)
       .concat(npcs);
-  const mission = (id: string) => (id.startsWith('npc_') ? activity(id) : (missions[id] ?? name(id)));
+  const mission = (id: string) =>
+    id === 'broker'
+      ? 'У Левона можно нанять Зару, Кайоса и Грима.'
+      : shop(id)
+        ? 'Купи снаряжение со скидкой или продай лишнее.'
+        : id.startsWith('npc_')
+          ? activity(id)
+          : (missions[id] ?? name(id));
   function overview() {
     return `<header><h2>Королевство Арден</h2><span>Выбери место на карте</span></header>
     <div class="survey"><div class="chart">${terrain}
@@ -143,15 +170,18 @@ export function guide(journey: Journey) {
     const goal = story();
     return `<header><h2>Дневник гонца</h2><span>Слава ${fame} · Победы ${nodes.filter((n) => won(n.id)).length}</span></header>
     <div class="diary"><section><small>${met() ? 'Глас Железных Сердец' : 'Ян Вель · королевская почта'}</small>
-    <h3>${won('s16') ? 'Радан на престоле' : met() ? 'За короля' : 'Письмо от покойника'}</h3>
+    <h3>${won('s16') ? 'Вейр ушёл на север' : met() ? 'За короля' : 'Письмо от покойника'}</h3>
     ${goal ? `<button class="errand" data-track="${goal}">${icon('crown')}<span>${missions[goal] ?? name(goal)}<small>${name(goal)}</small></span>${icon('start')}</button>` : ''}
+    <p class="fame" data-fame>${discountNote(fame)}</p>
+    <button class="errand" data-track="broker">${icon('trade')}<span>Нанять миньонов<small>Механик Левон · Зелёный тракт</small></span>${icon('start')}</button>
+    ${roster.hasDeliveredOil() ? `<button class="errand" data-track="npc_side1">${icon('trade')}<span>Лавка Тихона<small>Зелёный тракт · скидка 10%</small></span>${icon('start')}</button>` : ''}
     <h4>Просьбы жителей</h4>
     ${jobs
       .map(
         (
           id,
-        ) => `<button class="errand" data-track="${objective(id)}" ${won(id) ? 'disabled' : ''}>${icon(won(id) ? 'completed' : locked(id) ? 'locked' : 'quest')}
-    <span>${commissions[id].task}<small>${won(id) ? 'Выполнено' : active(id) ? missions[id] : name('npc_' + id) + ' · ' + regions[region(places['npc_' + id]) - 1]}</small></span>${won(id) ? '' : icon('start')}</button>`,
+        ) => `<button class="errand" data-track="${objective(id)}" ${finished(id) ? 'disabled' : ''}>${icon(finished(id) ? 'completed' : locked(id) ? 'locked' : 'quest')}
+    <span>${commissions[id].task}<small>${finished(id) ? 'Выполнено' : id === 'side1' && oilDue() ? activity('npc_side1') : active(id) ? missions[id] : name('npc_' + id) + ' · ' + regions[region(places['npc_' + id]) - 1]}</small></span>${finished(id) ? '' : icon('start')}</button>`,
       )
       .join('')}
     </section><section><small>Письма и записи</small>
@@ -174,6 +204,8 @@ export function guide(journey: Journey) {
     </section></div>`;
   }
   function reward(id: string) {
+    if (id === 'side1')
+      return `<small class="honour">${icon('trade')}За возврат · ${oilReward} эсс. и скидка 10% у Тихона</small>`;
     const trial = getHeroTrial(worldMap.getNodeById(id)?.levelId ?? 0);
     const item = getEquipmentItem(trial?.rewardItemId);
     return trial && item
@@ -182,6 +214,7 @@ export function guide(journey: Journey) {
   }
   return {
     fame,
+    oilDue,
     merit,
     achievement,
     locked,

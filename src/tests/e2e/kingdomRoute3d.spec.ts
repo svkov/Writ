@@ -87,7 +87,7 @@ test('Арден · свободный путь от пролома до лед�
   await expect(page.locator('[data-start-battle]')).toHaveCount(0);
 });
 
-test('Арден · победа у маяка возвращает Яна на побережье и завершает историю', async ({ page }) => {
+test('Арден · победа у маяка возвращает Яна на побережье и открывает след Вейра', async ({ page }) => {
   test.setTimeout(135000);
   await enter(page, 's16');
   await shot(page, 'lighthouse');
@@ -98,7 +98,9 @@ test('Арден · победа у маяка возвращает Яна на 
   await expect(next).toBeVisible({ timeout: 30000 });
   for (let n = 0; n < 6 && (await next.isVisible()); n++) await next.click();
   const ending = page.locator('dialog.letter[open]');
-  await expect(ending).toContainText('Доставлено лично', { timeout: 15000 });
+  await expect(ending).toContainText('След на север', { timeout: 15000 });
+  await expect(ending).toContainText('увёл основную армию');
+  await expect(ending).toContainText('Догоняй');
   await shot(page, 'conclusion');
   await ending.locator('[data-page-action]').click();
   await expect(page.locator('[data-visit=s16]')).toHaveCount(0);
@@ -108,6 +110,6 @@ test('Арден · победа у маяка возвращает Яна на 
   await expect(ending).toHaveCount(0);
   await shot(page, 'beacons');
   await page.locator('[data-journal]').click();
-  await expect(page.locator('.diary')).toContainText('Радан на престоле');
-  await expect(page.locator('.diary')).toContainText('Доставлено лично');
+  await expect(page.locator('.diary')).toContainText('Вейр ушёл на север');
+  await expect(page.locator('.diary')).toContainText('След на север');
 });

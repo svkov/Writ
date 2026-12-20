@@ -10,20 +10,20 @@ describe('дороги Ардена', () => {
     expect(approach(p, { x: 101, z: 90 }, 0.2)).toBe(true);
     expect(region(p)).toBe(2);
   });
-  it('к каждому месту можно пройти от старта вокруг скал', () => {
-    for (const [id, p] of Object.entries(places)) {
-      expect(walkable(p), id).toBe(true);
-      const start = { ...places.start };
-      const route = routeTo(start, p);
-      for (const q of route) {
-        for (let i = 0; i < 1000 && distance(start, q) > 0.01; i++) {
-          approach(start, q, 0.21);
-          expect(walkable(start)).toBe(true);
-        }
-        expect(distance(start, q), id).toBeLessThan(0.02);
+  it.each(Object.entries(places))('до %s можно пройти от старта вокруг скал', (id, p) => {
+    expect(walkable(p), id).toBe(true);
+    const start = { ...places.start };
+    const route = routeTo(start, p);
+    for (const q of route) {
+      for (let i = 0; i < 1000 && distance(start, q) > 0.01; i++) {
+        approach(start, q, 0.21);
+        expect(walkable(start)).toBe(true);
       }
-      expect(distance(start, p), id).toBeLessThan(0.02);
+      expect(distance(start, q), id).toBeLessThan(0.02);
     }
+    expect(distance(start, p), id).toBeLessThan(0.02);
+  });
+  it('точки жителей и отрядов присутствуют на карте', () => {
     expect(nearby(places.king, ['npc_side2', 'king'])).toBe('king');
     expect(jobs.every((id) => places[id] && places['npc_' + id])).toBe(true);
     expect([...led].every((id) => places[id])).toBe(true);
@@ -49,17 +49,52 @@ describe('дороги Ардена', () => {
 });
 
 describe('поход Яна', () => {
+  it('обычные отряды и просьбы открыты сразу, сюжетные появляются по очереди', () => {
+    const won = () => false;
+    for (const id of [
+      's3',
+      'farm1',
+      's4',
+      's4b',
+      's5',
+      's6',
+      's7',
+      's9',
+      's10',
+      's11',
+      's13',
+      's14',
+      's15',
+      'side1',
+      'side2',
+      'side3',
+      'trial_lyra',
+    ]) {
+      expect(barrier(id, won, false, false), id).toBe('');
+    }
+    const route = ['s1', 's2', 'boss1', 'king', 's8', 's12', 's16'];
+    for (const [i, next] of route.entries()) {
+      const completed = route.slice(0, i);
+      const has = (id: string) => completed.includes(id);
+      expect(campaignGoal(has, has('king'))).toBe(next);
+      expect(barrier(next, has, has('king'), true)).toBe('');
+      for (const id of route.slice(i + 1)) expect(barrier(id, has, has('king'), true), id).not.toBe('');
+    }
+    const invalid = { position: places.start, track: 's16', scenes: ['intro'], quests: [] };
+    expect(resumeJourney(invalid, won).track).toBeUndefined();
+  });
+
   it('обходные пути доступны без зачистки, сюжетные вехи нельзя пропустить', () => {
     const victories = new Set(['s1', 's2']);
     const won = (id: string) => victories.has(id);
     expect(barrier('s4b', won, false, false)).toBe('');
-    expect(barrier('farm1', won, false, false)).toContain('Эйтана');
+    expect(barrier('farm1', won, false, false)).toBe('');
     expect(barrier('s8', won, false, false)).not.toBe('');
     expect(barrier('s16', won, true, true)).not.toBe('');
     victories.add('boss1');
     expect(campaignGoal(won, false)).toBe('king');
     expect(barrier('s8', won, true, false)).toBe('');
-    expect(campaignGoal(won, true)).toBe('s5');
+    expect(campaignGoal(won, true)).toBe('s8');
     expect(renown(WORLD_NODES, won)).toBe(70);
     expect(barrier('trial_eitan', won, true, false)).toContain('Эйтан');
     victories.add('s10');
