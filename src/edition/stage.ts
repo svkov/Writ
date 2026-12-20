@@ -1,5 +1,6 @@
 import { sound } from './sound';
 import { installSoundControls } from './soundControls';
+import { installDaylight, resetDaylight } from './daylight';
 import { WebGLRenderer } from 'three';
 import type { UIScreenId } from '../ui/uiManager';
 import { navigation, confirmBattle, acceptsBattleKeys } from './navigation';
@@ -18,6 +19,7 @@ import '@fontsource/cinzel/600.css';
 import './stage.css';
 
 export function createStage() {
+  installDaylight();
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
   const view = renderer.domElement;
   view.className = 'writ-view';
@@ -79,7 +81,10 @@ export function createStage() {
     setScreen,
     planPanel,
     quickEditor,
-    clearHistory,
+    clearHistory() {
+      clearHistory();
+      resetDaylight();
+    },
     rememberOrder,
     quickLesson,
     confirmBattle,

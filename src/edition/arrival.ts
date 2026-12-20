@@ -3,9 +3,11 @@ import { arrivalStory } from '../content/arrivals';
 import { getCharacterDisplayName } from '../content/texts';
 import { Actor } from './actors';
 import { plateau, valley } from './camp';
-import { bake, box, dispose, glow, group, lights, rock, rod, taper } from './geometry';
+import { bake, box, dispose, glow, group, rock, rod, taper } from './geometry';
+import { daylight } from './daylight';
 import { camera, dust, fire, shadow } from './scenery';
 import { sound } from './sound';
+import { speak, silence } from './voice';
 import './arrival.css';
 
 function setPiece(scene: T.Scene, id: string) {
@@ -50,10 +52,12 @@ function setPiece(scene: T.Scene, id: string) {
 
 function build(id: string) {
   const scene = new T.Scene();
-  lights(scene);
   const tilt = 0.21;
   const eye = camera(680, 430, tilt);
-  valley(scene);
+  const range = valley(scene);
+  const stars = dust(scene, 1600, 490, 180, '#fff6d8');
+  stars.position.set(0, -235, -1850);
+  const lighting = daylight(scene, { range, stars });
   plateau(scene);
   const flame = fire(scene, 0, 0, -170, 1.12);
   const embers = dust(scene, 650, 310, 52, '#ffb483');
@@ -135,6 +139,7 @@ function build(id: string) {
     spark.scale.setScalar(Math.sin(Math.PI * progress) * (weapon ? 0.48 : 1.16));
     embers.position.set(0, Math.sin(t) * 14, 108);
     flame(t);
+    lighting(renderer.domElement);
     renderer.render(scene, eye);
   }
   return { draw, destroy: () => dispose(scene) };
@@ -163,21 +168,26 @@ export async function playArrival(renderer: T.WebGLRenderer, id: string, reduced
   dialog.showModal();
   let frame = 0;
   let elapsed = 0;
+  let spoken = false;
+  const subtitleAt = 2600;
+  const duration = Math.max(8500, subtitleAt + line.length * 90);
   let last = performance.now();
   function draw(now: number) {
     if (!document.hidden) elapsed += Math.max(0, Math.min(150, now - last));
     last = now;
-    if (elapsed >= 2600 && !dialog.dataset.spoken) {
+    if (elapsed >= subtitleAt && !dialog.dataset.spoken) {
       dialog.dataset.spoken = 'true';
       dialog.querySelector('strong')!.textContent = getCharacterDisplayName(id);
       caption.textContent = line;
+      void speak(id, line).then(() => { spoken = true; });
       button.textContent = 'Продолжить';
     }
-    if (elapsed >= 8500) {
+    // Let long lines finish, but never block the game on a stalled audio stream.
+    if (elapsed >= duration && (spoken || elapsed >= 14000)) {
       dialog.close();
       return;
     }
-    bar.style.transform = 'scaleX(' + elapsed / 8500 + ')';
+    bar.style.transform = 'scaleX(' + Math.min(1, elapsed / duration) + ')';
     stage.draw(renderer, reduced ? 5 : elapsed / 1000);
     frame = requestAnimationFrame(draw);
   }
@@ -194,6 +204,7 @@ export async function playArrival(renderer: T.WebGLRenderer, id: string, reduced
       draw(last);
     });
   } finally {
+    silence();
     cancelAnimationFrame(frame);
     parent.append(canvas);
     dialog.remove();

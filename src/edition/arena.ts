@@ -16,7 +16,8 @@ import { Actor, arrow, RELEASE } from './actors';
 import { castSeconds, meleeSeconds } from '../core/actionTiming';
 import { contactPoint, contactTime, followThrough, freePoint, meleePose, route, sampleRoute } from './melee';
 import { flightPath, shotRise } from './flight';
-import { bake, box, dispose, glow, group, lights, rock, rod } from './geometry';
+import { bake, box, dispose, glow, group, rock, rod } from './geometry';
+import { daylight } from './daylight';
 import { camera, shadow } from './scenery';
 import { landscape } from './terrain';
 import { tilt, placement, framing } from './projection';
@@ -107,6 +108,8 @@ type Flight = {
 
 export class Arena {
   private scene = new T.Scene();
+  private lighting = daylight(this.scene);
+  private indoors = false;
   private view = camera(1, 1, tilt);
   private ground?: ReturnType<typeof landscape>;
   private actors = new Map<string, Fighter>();
@@ -132,7 +135,6 @@ export class Arena {
   private guideMatrix = new T.Matrix4();
 
   constructor(private renderer: T.WebGLRenderer) {
-    lights(this.scene);
     this.guide.visible = false;
     this.guide.frustumCulled = false;
     this.scene.add(this.guide);
@@ -144,6 +146,7 @@ export class Arena {
   setBackground(biome: BiomeId, seed: number) {
     if (this.ground) dispose(this.ground.land);
     this.ground = landscape(this.scene, biome, seed);
+    this.indoors = biome === 'cave';
     this.dirty = true;
   }
   reset() {
@@ -707,6 +710,7 @@ export class Arena {
     }
     if (this.dirty) this.layout();
     this.ground.animate(ambient);
+    this.lighting(this.renderer.domElement, this.indoors);
     this.renderer.render(this.scene, this.view);
     return this.numbers;
   }

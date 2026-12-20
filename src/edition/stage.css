@@ -10,12 +10,12 @@ body:not([data-scene="battle"],[data-scene="preparation"]) #app {visibility:hidd
   position:fixed; inset:0; z-index:0; pointer-events:none; width:100%;height:100%;
   animation: arrive .48s ease-out;
 }
-:is([data-scene=title],[data-scene=workshop],[data-scene=sandbox]) .writ-view {
+:is([data-scene=title],[data-scene=workshop],[data-scene=sandbox],.writ-arrival) .writ-view {
+  --disc-radius: min(7vw, 10vh);
   background:
-    radial-gradient(circle at 68.3% 26%, transparent min(10vw,16.7vh), #ffdaa280 calc(min(10vw,16.7vh) + 1px),transparent calc(min(10vw,16.7vh) + 2px)),
-    radial-gradient(circle at 68.3% 26%, #ffebac, #ffd78c min(9vw,15vh), transparent calc(min(9vw,15vh) + 1px)),
-    radial-gradient(ellipse at 68.3% 32%,#ffb272 0,#ee857799 18%,transparent 42%),
-    linear-gradient(#102342,#605584 22%,#df817e 46%,#57354f 80%);
+    radial-gradient(circle at var(--sky-orbit), #fffffff2, var(--sky-disc) var(--disc-radius), transparent calc(var(--disc-radius) + 1px)),
+    radial-gradient(ellipse at var(--sky-orbit), var(--sky-halo) 2%, transparent 47%),
+    linear-gradient(var(--sky-top), var(--sky-horizon) 43%, #19283a 78%);
 }
 [data-feedback-button] {
   position:fixed!important; right:24px!important; padding:0!important;

@@ -148,10 +148,11 @@ export function glow(
 }
 
 export function lights(scene: T.Scene) {
-  scene.add(new T.HemisphereLight(0xfff3fd, 0x8976ae, 1.65));
+  const sky = new T.HemisphereLight(0xfff3fd, 0x8976ae, 1.65);
   const key = new T.DirectionalLight(0xffd69a, 2.25);
   key.position.set(-5, 8, 4);
   const rim = new T.DirectionalLight(0x84cdff, 3);
   rim.position.set(3, 3, -4);
-  scene.add(key, rim);
+  scene.add(sky, key, rim);
+  return { sky, key, rim };
 }

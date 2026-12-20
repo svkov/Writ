@@ -20,6 +20,7 @@ export const ROSTER_STORAGE_KEY = profilePrefix + 'automate_rpg_roster_v1';
 export const WORLD_MAP_STORAGE_KEY = profilePrefix + 'automate_rpg_worldmap_v1';
 export const SCRIPT_LIBRARY_STORAGE_KEY = profilePrefix + 'automate_rpg_script_library_v1';
 export const PLAYER_SETTINGS_STORAGE_KEY = profilePrefix + 'automate_rpg_player_settings_v1';
+export const CLOCK_STORAGE_KEY = 'writ3d:clock_v1';
 export const ENDLESS_RECORDS_STORAGE_KEY = profilePrefix + 'automate_rpg_endless_records_v1';
 export const ANALYTICS_ANON_ID_STORAGE_KEY = 'automate_rpg_anon_id_v1';
 export const ANALYTICS_TRACK_BUFFER_STORAGE_KEY = 'automate_rpg_track_buffer_v1';
@@ -63,6 +64,15 @@ export const STORAGE_REGISTRY = [
     resetPolicy: 'New Game currently resets settings; preserve current behavior.',
     migrationPolicy: 'Owner module validates fields and falls back.',
     scope: 'presentation',
+  },
+  {
+    kind: 'exact',
+    key: CLOCK_STORAGE_KEY,
+    ownerDomain: '3D world time',
+    version: 'v1',
+    resetPolicy: 'New Game starts at 09:00.',
+    migrationPolicy: 'Missing or invalid times start in the morning.',
+    scope: 'profile',
   },
   {
     kind: 'exact',

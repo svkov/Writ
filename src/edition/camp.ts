@@ -2,7 +2,8 @@ import * as T from 'three';
 import { Actor } from './actors';
 import { getEquipmentVisual } from '../core/equipment';
 import { roster } from '../core/roster';
-import { bake, box, dispose, group, lights, rock, rod, taper } from './geometry';
+import { bake, box, dispose, group, rock, rod, taper } from './geometry';
+import { daylight, clockLabel } from './daylight';
 import { camera, dust, fire, pine, randomSequence, shadow, spire } from './scenery';
 
 import { furnishings, trader } from './campObjects';
@@ -11,7 +12,7 @@ export function valley(parent: T.Scene, camp = false) {
   const rng = randomSequence(4812);
   const range = group(parent);
   // Distant ridges have their own aerial perspective, independent of the camp lights.
-  const layers = ['#b07d96', '#855f8a', '#554e79', '#30395d', '#162942'];
+  const layers = ['#c5c6db', '#9199bb', '#687ba1', '#435782', '#2c3b5f'];
   layers.forEach((shade, i) => {
     const base = group(range, 0, -170 - i * 70 - (camp ? 156 : 0), -1770 + i * 245);
     for (let x = -2300; x < 2300; x += 110) {
@@ -81,7 +82,7 @@ export function plateau(parent: T.Scene, camp = false) {
       r = rand() ** 0.5;
     const slab = taper(
       floor,
-      ['#535363', '#4f4f59', '#48495a', '#535059'][i % 4],
+      ['#787885', '#76737c', '#65697c', '#807679'][i % 4],
       Math.cos(a) * 394 * r,
       -10 + rand() * 4,
       Math.sin(a) * 242 * r,
@@ -153,6 +154,7 @@ export class Camp {
   private flame = fire(this.scene, 0, 5, 35, 1.33);
   private motes = dust(this.scene, 1190, 460, 110, '#ffc460');
   private stars = dust(this.scene, 2800, 940, 326, '#fff6d8');
+  private lighting = daylight(this.scene, { range: this.range, stars: this.stars });
   private party = roster.getUnlocked().map(({ id, equipment }) => {
     const actor = new Actor(id, false, getEquipmentVisual(equipment));
     const base = group(this.scene);
@@ -173,7 +175,6 @@ export class Camp {
     this.pan = event.clientX / innerWidth - 0.5;
   };
   constructor() {
-    lights(this.scene);
     this.stars.position.set(0, -235, -1850);
     window.addEventListener('pointermove', this.pointer);
   }
@@ -205,7 +206,7 @@ export class Camp {
 
   draw(renderer: T.WebGLRenderer, time: number) {
     if (!time) {
-      const key = innerWidth + '/' + innerHeight + '/' + this.target;
+      const key = innerWidth + '/' + innerHeight + '/' + this.target + '/' + clockLabel();
       if (this.rendered === key) return;
       this.rendered = key;
     } else this.rendered = '';
@@ -272,6 +273,7 @@ export class Camp {
       this.target === 'merchant' ? 0.06 * Math.sin(time * 5) : 0.03 * Math.sin(time * 2);
     this.placeLabel('merchant', this.merchant.base, 115);
     this.flame(time);
+    this.lighting(renderer.domElement);
     renderer.render(this.scene, this.eye);
   }
 

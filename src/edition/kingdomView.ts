@@ -3,7 +3,8 @@ import * as T from 'three';
 import { places, type Point, type Patrol } from '../core/kingdom';
 import { led } from '../core/journey';
 import { commissions } from '../content/kingdomStory';
-import { group, lights } from './geometry';
+import { group } from './geometry';
+import { daylight } from './daylight';
 import { kingdomLand } from './kingdomLand';
 import { traveler, wanderers } from './kingdomPeople';
 
@@ -25,9 +26,12 @@ function turn(object: T.Group, angle: number, step: number) {
 export function createKingdomView(renderer: T.WebGLRenderer) {
   const scene = new T.Scene();
   scene.background = new T.Color('#1c637a');
-  lights(scene);
+  const lantern = new T.PointLight(0xffc478, 0, 7);
+  scene.add(lantern);
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 350);
-  const land = kingdomLand(group(scene));
+  const terrain = group(scene);
+  const land = kingdomLand(terrain);
+  const lighting = daylight(scene, { terrain });
   const hero = group(scene);
   const pose = traveler(hero, 'player');
   const foot = ring(hero, 1.16, 0xffe399, 0.085);
@@ -37,9 +41,9 @@ export function createKingdomView(renderer: T.WebGLRenderer) {
   const dots = Array.from({ length: 18 }, () => ring(group(scene), 0.1, 0xffe4a8, 0.1));
   const create = (id: string) => {
     const actor = group(scene);
-    const npc = id === 'king' || id.startsWith('npc_');
+    const npc = id === 'king' || id === 'broker' || id.startsWith('npc_');
     const animate = npc
-      ? traveler(actor, id === 'king' ? 'king' : commissions[id.slice(4)].role)
+      ? traveler(actor, id === 'king' ? 'king' : id === 'broker' ? 'engineer' : commissions[id.slice(4)].role)
       : wanderers(actor, id, led.has(id));
     const base = ring(actor, npc ? 0.97 : 1.75, npc ? 0x87f6d5 : 0xff835c);
     const alarm = npc ? null : ring(actor, 2.1, 0xff5142, 0.12);
@@ -156,6 +160,8 @@ export function createKingdomView(renderer: T.WebGLRenderer) {
       start = dest;
       if (n === dots.length) break;
     }
+    lantern.position.set(target.x - 1.1, 3.3, target.z + 1.7);
+    lantern.intensity = 17 * lighting(renderer.domElement);
     renderer.render(scene, camera);
   }
   return {
