@@ -20,8 +20,6 @@
 .writ-mixer header button {font:21px/1 system-ui;padding:3px 7px}
 .writ-mixer button:hover {border-color:currentColor}
 .writ-mixer .mute {margin-top:14px;width:100%;font-size:13px}
-body[data-scene=title] .writ-audio {inset:24px 76px auto auto}
-body[data-scene=title] .writ-mixer {inset:78px 24px auto auto}
 body:is([data-scene=preparation],[data-scene=battle],[data-scene=world_map]) .writ-audio {
   inset:auto 42px 4px auto; width:27px;height:27px
 }

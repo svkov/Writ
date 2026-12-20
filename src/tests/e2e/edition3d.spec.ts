@@ -67,11 +67,7 @@ test('3D · separate profile, campaign and first order', async ({ page }) => {
   }
   await expect(page.locator('.writ-workshop,[data-world-map-screen]')).toBeVisible();
   if (await page.locator('.writ-workshop').isVisible()) await page.keyboard.press('Escape');
-  await page.locator('[data-world-map-action=sandbox]').click();
-  await page.locator('#sandbox-restart').uncheck();
-  await page.locator('#sandbox-speed').selectOption('8');
-  await page.locator('[data-text-id="sandbox.action.start"]').click();
-  await expect(page.locator('#result-hint')).toBeVisible({ timeout: 35000 });
+  await expect(page.locator('[data-world-map-action=sandbox]')).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), e2eStorageKeys.roster)).toEqual(
     '{"original":true}',
   );
@@ -80,7 +76,7 @@ test('3D · separate profile, campaign and first order', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('3D · workshop, sandbox and preparation shortcuts', async ({ page }) => {
+test('3D · workshop, camp and preparation shortcuts', async ({ page }) => {
   test.setTimeout(100000);
   await page.addInitScript(
     ({ keys, save }) => {
@@ -99,10 +95,7 @@ test('3D · workshop, sandbox and preparation shortcuts', async ({ page }) => {
   await page.locator('[data-world-map-action=workshop]').click();
   await expect(page.locator('[data-character-preview-ready]').first()).toBeVisible();
   await capture(page, 'workshop');
-  await page.locator('.writ-workshop > :first-child > button').click();
-  await page.locator('[data-world-map-action=sandbox]').click();
-  await capture(page, 'sandbox');
-  await page.locator('[data-text-id="sandbox.action.back"]').click();
+  await page.locator('[data-workshop-close]').click();
   await page.locator('[data-world-map-start]').click();
   await expect(page.locator('[data-plan-target]')).toBeVisible();
   await page.locator('[data-plan-mode=manual]').click();
@@ -204,7 +197,7 @@ test('3D · Вулканический пролом с четырьмя геро
   await page.locator('[data-world-map-node=s7]').click();
   await page.locator('[data-world-map-start]').click();
   await expect(page.locator('[data-prep-char][data-selected=true]')).toHaveCount(4);
-  await expect(page.locator('.writ-plan')).toContainText('Вулканический пролом');
+  await expect(page.locator('[data-prep-actions-panel] h1')).toHaveText('Вулканический пролом');
   await expect(page.locator('canvas.writ-view')).toHaveCSS('opacity', '1');
   // Sample the empty foreground below the enemies in arena coordinates.
   const clip = await page.locator('#game-container canvas').evaluate((plane: HTMLCanvasElement) => {
@@ -244,8 +237,8 @@ test('3D · обзор всех арен кампании и побочных з
   await page.locator('[data-title-action=continue]').click();
   for (const [chapter, ids] of [
     [1, ['s1', 's2', 'side1', 's3', 'farm1', 's4', 's4b', 'boss1']],
-    [2, ['s5', 'side2', 's6', 'side3', 's7', 's8']],
-    [3, ['s9', 's10', 's11', 's12']],
+    [2, ['s5', 'side2', 's6', 'trial_lyra', 'side3', 's7', 's8']],
+    [3, ['s9', 's10', 'trial_eitan', 's11', 's12']],
   ] as const) {
     for (const id of ids) {
       await page.locator(`[data-chapter="${chapter}"]`).click();
@@ -266,7 +259,7 @@ test('3D · Ледяной венец открывается в старом п�
   await page.locator('[data-title-action=continue]').click();
   await expect(page.locator('[data-world-map-chapter="3"]')).toBeVisible();
   await expect(page.locator('.atlas h1')).toContainText('Ледяной венец');
-  await expect(page.locator('[data-world-map-node]')).toHaveCount(4);
+  await expect(page.locator('[data-world-map-node]')).toHaveCount(5);
   await expect(page.locator('[data-world-map-node=s9]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-atlas-advice]')).toContainText('Ловчий');
   await capture(page, 'chapter3');

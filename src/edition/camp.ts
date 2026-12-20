@@ -5,15 +5,15 @@ import { roster } from '../core/roster';
 import { bake, box, dispose, group, lights, rock, rod, taper } from './geometry';
 import { camera, dust, fire, pine, randomSequence, shadow, spire } from './scenery';
 
-const angle = 0.25;
+import { furnishings, trader } from './campObjects';
 
-export function valley(parent: T.Scene) {
+export function valley(parent: T.Scene, camp = false) {
   const rng = randomSequence(4812);
   const range = group(parent);
   // Distant ridges have their own aerial perspective, independent of the camp lights.
   const layers = ['#b07d96', '#855f8a', '#554e79', '#30395d', '#162942'];
   layers.forEach((shade, i) => {
-    const base = group(range, 0, -170 - i * 70, -1770 + i * 245);
+    const base = group(range, 0, -170 - i * 70 - (camp ? 156 : 0), -1770 + i * 245);
     for (let x = -2300; x < 2300; x += 110) {
       const h = 140 + 160 * rng() + Math.min(260, Math.abs(x) * 0.28);
       const peak = rock(base, '!' + shade, x, -145, 0, 185, h * 1.3, 136, true);
@@ -58,7 +58,7 @@ export function valley(parent: T.Scene) {
   return range;
 }
 
-export function plateau(parent: T.Scene) {
+export function plateau(parent: T.Scene, camp = false) {
   const floor = group(parent);
   const rand = randomSequence(1227);
   for (let i = 0; i < 38; i++) {
@@ -112,9 +112,13 @@ export function plateau(parent: T.Scene) {
     }
   }
   for (const side of [-1, 1]) {
-    const x = side * 338;
+    const x = side * (camp ? 416 : 338);
     const post = group(floor, x, 0, -45);
     post.rotation.z = -side * 0.12;
+    if (camp) {
+      post.position.z = -100;
+      post.scale.setScalar(0.7);
+    }
     rod(post, '#50362f', [0, 0, 0], [0, 310, 0], 4);
     rock(post, '#eba04d', 0, 321, 0, 8, 19, 8, true);
     rod(post, '#b67d42', [-50, 290, 0], [50, 290, 0], 3);
@@ -128,61 +132,153 @@ export function plateau(parent: T.Scene) {
     rock(post, '#ffd583', 0, 221, 4, 7, 17, 3, true);
   }
   bake(floor);
+  return floor;
 }
+
+const seats = [
+  [-106, -110, 0.45],
+  [104, -110, -0.46],
+  [-241, 130, 0.8],
+  [241, 130, -0.75],
+  [-114, 220, 0.65],
+  [114, 220, -0.52],
+];
 
 export class Camp {
   private scene = new T.Scene();
-  private range = valley(this.scene);
-  private flame = fire(this.scene, 17, 4, 198, 1.16);
-  private motes = dust(this.scene, 1090, 466, 102, '#ffc460');
-  private stars = dust(this.scene, 2800, 600, 245, '#fff6d8');
-  private actors = ['healer', 'archer', 'paladin'].map((id, i) => {
-    const actor = new Actor(id, false, getEquipmentVisual(roster.getState(id)?.equipment));
-    const base = group(this.scene, (i - 1) * 191, 3, i === 1 ? 52 : -53);
-    shadow(base, 82);
-    actor.root.scale.setScalar([2.12, 2.52, 2.22][i]);
+  private range = valley(this.scene, true);
+  private floor = plateau(this.scene, true);
+  private props = furnishings(this.scene);
+  private merchant = trader(this.scene);
+  private flame = fire(this.scene, 0, 5, 35, 1.33);
+  private motes = dust(this.scene, 1190, 460, 110, '#ffc460');
+  private stars = dust(this.scene, 2800, 940, 326, '#fff6d8');
+  private party = roster.getUnlocked().map(({ id, equipment }) => {
+    const actor = new Actor(id, false, getEquipmentVisual(equipment));
+    const base = group(this.scene);
+    shadow(base, 42);
     base.add(actor.root);
-    return actor;
+    return { id, base, actor };
   });
-  private eye = camera(1400, 850, angle);
-  private offset = 0;
+  private eye = camera(1100, 650, 0.4);
+  private labels = new Map<string, HTMLElement>();
+  private target = '';
+  private rendered = '';
+  private zoom = 0;
   private pan = 0;
+  private previous = 0;
+  private offset = 0;
+  private anchor = new T.Vector3();
   private pointer = (event: PointerEvent) => {
     this.pan = event.clientX / innerWidth - 0.5;
   };
   constructor() {
     lights(this.scene);
-    plateau(this.scene);
-    this.stars.position.set(0, -95, -1830);
+    this.stars.position.set(0, -235, -1850);
     window.addEventListener('pointermove', this.pointer);
   }
+
+  bind(root?: HTMLElement) {
+    this.rendered = '';
+    this.labels.clear();
+    root
+      ?.querySelectorAll<HTMLElement>('[data-camp-person]')
+      .forEach((label) => this.labels.set(label.dataset.campPerson!, label));
+    this.focus('');
+  }
+
+  focus(id: string) {
+    this.target = id;
+  }
+
+  private placeLabel(id: string, base: T.Group, height: number) {
+    const label = this.labels.get(id);
+    if (!label || this.target || this.zoom > 0.12) return;
+    this.anchor.copy(base.position).project(this.eye);
+    const x = Math.round(((this.anchor.x + 1) * innerWidth) / 2);
+    const y = Math.round(((1 - this.anchor.y) * innerHeight) / 2);
+    const size = Math.round((height * innerHeight) / (this.eye.top - this.eye.bottom));
+    label.style.setProperty('--reach', size + 'px');
+    label.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,2px)';
+    label.style.visibility = 'visible';
+  }
+
   draw(renderer: T.WebGLRenderer, time: number) {
-    const narrow = innerWidth / innerHeight < 1.07;
-    const worldHeight = Math.max(840, (innerHeight / innerWidth) * (narrow ? 970 : 1480));
-    const width = (worldHeight * innerWidth) / innerHeight;
+    if (!time) {
+      const key = innerWidth + '/' + innerHeight + '/' + this.target;
+      if (this.rendered === key) return;
+      this.rendered = key;
+    } else this.rendered = '';
+    const aspect = innerWidth / innerHeight;
+    const narrow = aspect < 1;
+    const scaleX = narrow ? 0.78 : 1;
+    const scaleZ = narrow ? 1.33 : 1;
+    const angle = narrow ? 0.62 : 0.405;
+    const h = Math.max(narrow ? 855 : 630, (narrow ? 714 : 1000) / aspect);
+    const aim =
+      this.target === 'merchant' ? this.merchant.base : this.party.find((p) => p.id === this.target)?.base;
+    const rate = time === 0 || !this.previous ? 1 : 1 - Math.exp(-Math.max(0, time - this.previous) * 8);
+    this.previous = time;
+    this.zoom += ((aim ? 1 : 0) - this.zoom) * rate;
+    if (!aim && this.zoom < 0.003) this.zoom = 0;
+    if (aim) this.focusPosition.copy(aim.position);
+    const close = this.zoom;
+    const height = T.MathUtils.lerp(h, narrow ? 232 / aspect : 303, close);
+    const width = height * aspect;
     const eye = this.eye;
     eye.left = -width / 2;
     eye.right = width / 2;
-    eye.top = worldHeight / 2;
-    eye.bottom = -worldHeight / 2;
+    eye.top = height / 2;
+    eye.bottom = -height / 2;
     eye.updateProjectionMatrix();
-    this.offset += (this.pan * 22 - this.offset) * 0.045;
-    this.range.position.x = this.offset;
+    this.offset += (this.pan * (time ? 18 : 0) - this.offset) * rate * 0.48;
+    this.range.position.set(this.offset, narrow ? -362 : -257, 0);
+    this.floor.scale.set(scaleX, 1, scaleZ);
+    this.props.scale.copy(this.floor.scale);
     this.motes.position.set(15 * Math.sin(0.53 * time), -72 + Math.sin(time * 0.6) * 20, 320);
-    eye.position.x = narrow ? 0 : -width * 0.183 + this.offset * 0.3;
-    const vertical = worldHeight * (narrow ? -0.025 : 0.21) + Math.sin(0.6 * time) * 3;
+    eye.rotation.x = -angle;
+    const dy = this.focusPosition.y * Math.cos(angle) - this.focusPosition.z * Math.sin(angle);
+    const vertical = T.MathUtils.lerp(
+      h * (narrow ? 0.065 : 0.105),
+      dy + 49 - (narrow ? height * 0.2 : 0),
+      close,
+    );
+    eye.position.x = T.MathUtils.lerp(0, this.focusPosition.x + (narrow ? 0 : width * 0.213), close);
     eye.position.y = 4500 * Math.sin(angle) + vertical * Math.cos(angle);
     eye.position.z = 4500 * Math.cos(angle) - vertical * Math.sin(angle);
-    this.actors.forEach((actor, i) => {
-      actor.root.rotation.y =
-        [0.48, -0.17, -0.55][i] + Math.sin(time * 0.94 + i) * 0.055 + this.offset * 0.012;
-      actor.animate(time + i * 2, null, 0, false);
+    eye.updateMatrixWorld();
+    this.party.forEach(({ actor, id, base }, i) => {
+      const [x, z, yaw] = seats[i];
+      const active = this.target === id;
+      const t = time + i * 2.58;
+      const stride = Math.sin(t * 0.46);
+      const walking = time ? T.MathUtils.smoothstep(Math.abs(Math.cos(t * 0.46)), 0.79, 1) * (1 - close) : 0;
+      const pacing = 9 * Math.max(-1, Math.min(1, stride * 1.6));
+      base.position.set(x * scaleX, 3, z * scaleZ);
+      actor.root.position.x = time ? pacing * (1 - close) : 0;
+      base.rotation.y = T.MathUtils.lerp(
+        yaw + Math.sin(t * 0.82) * 0.15 + this.offset * 0.012,
+        0.25,
+        active ? close : 0,
+      );
+      actor.animate(t, null, 0, false, undefined, t * 6, walking * 0.5);
+      this.placeLabel(id, base, 103);
     });
+    this.merchant.base.position.set(331 * scaleX, 3, -116 * scaleZ);
+    this.merchant.base.rotation.y = -0.38 + Math.sin(time * 0.7) * 0.09;
+    this.merchant.body.position.y = Math.sin(time * 2.35) * 1.5;
+    this.merchant.head.rotation.y = 0.3 * Math.sin(time * 0.97);
+    this.merchant.head.rotation.x =
+      this.target === 'merchant' ? 0.06 * Math.sin(time * 5) : 0.03 * Math.sin(time * 2);
+    this.placeLabel('merchant', this.merchant.base, 115);
     this.flame(time);
     renderer.render(this.scene, this.eye);
   }
+
+  private focusPosition = new T.Vector3();
   destroy() {
     window.removeEventListener('pointermove', this.pointer);
+    this.labels.clear();
     dispose(this.scene);
   }
 }

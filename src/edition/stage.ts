@@ -44,15 +44,15 @@ export function createStage() {
     if (current === 'battle') hud.end();
     document.body.dataset.scene = screen;
     sound.scene(screen === 'battle' ? 'battle' : 'camp');
-    const atCamp = ['title', 'workshop', 'sandbox'].includes(screen);
-    if (atCamp && !camp) {
+    if (screen === 'title') {
       camp = new Camp();
       drawCamp(performance.now());
-    } else if (!atCamp && camp) {
+    } else if (camp) {
       cancelAnimationFrame(frame);
       camp.destroy();
       camp = undefined;
     }
+    if (screen === 'workshop') renderer.clear();
     if (screen === 'world_map') arena.reset();
     if (!(screen === 'battle' && current === 'preparation') && !reduced.matches)
       view.animate([{ opacity: 0.36 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
@@ -86,7 +86,7 @@ export function createStage() {
     acceptsBattleKeys,
     title: (saved: boolean) => {
       feedbackIcon();
-      return showMenu(saved);
+      return showMenu(saved, camp!);
     },
     map: () => showAtlas(renderer),
   };

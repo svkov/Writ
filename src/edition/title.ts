@@ -1,10 +1,18 @@
-import { getTitleMenuActions, type TitleAction } from '../core/titleFlow';
+import { roster } from '../core/roster';
+import { worldMap } from '../core/worldMap';
+import { conversation } from '../content/campTalk';
+import type { Camp } from './camp';
+import './campMenu.css';
 import { getBattleHotkeyHintCopy } from '../core/hotkeys';
 
 const symbols = {
   new: 'M12 2l2 5v9h-4V7zM6 14l2 2h8l2-2m-6 2v6m-2-1h4',
   continue: 'M3 19V5l6-2 6 2 6-2v14l-6 2-6-2zM9 3v14m6-12v14M5 8l2 3m-2 0 2-3',
-  sandbox: 'M3 3l4 1 11 11-3 3L4 7zM13 20l7-7m0 7-3-3M21 3l-4 1-4 4 3 3 4-4zM4 13l7 7m-7 0 5-5',
+  workshop: 'M3 6h13l5 4-5 2H9l-2 5h5l3 3H3l3-4v-4L3 9zM3 6V3h10v3',
+  merchant:
+    'M3 10v10h18V10M8 20v-6h5v6M4 4h16l2 5c0 3-4 4-5 1-1 3-4 3-5 0-1 3-4 3-5 0-1 3-5 2-5-1zM8 4 7 9m5-5v5m4-5 1 5',
+  talk: 'M3 4h18v13H11l-6 4v-4H3zM7 10h.3m4.5 0h.3m4.5 0h.3',
+  coin: 'M12 2l8 9-8 11-8-11zM4 11h16M12 2l-3 9 3 11 3-11z',
   guide:
     'M12 6C8 3 6 4 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4 0-6-1-10 2v14M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1',
   fullscreen: 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6',
@@ -34,65 +42,117 @@ export function feedbackIcon() {
   button.innerHTML = symbol('feedback');
 }
 
-export function showMenu(saved: boolean): Promise<TitleAction> {
+type Destination = 'new' | 'continue' | { section: 'characters' | 'merchant' | 'equipment'; hero?: string };
+
+export function showMenu(saved: boolean, camp: Camp): Promise<Destination> {
   const root = document.createElement('main');
   root.className = 'writ-title';
   root.dataset.titleScreen = 'true';
+  const next = worldMap.getSuggestedMainPathNode();
+  const chapter = worldMap.currentChapter;
+  const route = next ? next.name : 'Кампания пройдена';
+  const play = saved ? 'continue' : 'new';
   root.innerHTML = `
-    <div class="writ-brand">
-      ${crest}
-      <h1 data-title-logo>WRIT</h1>
-      <div class="writ-kicker">Тактическая RPG</div>
-      <nav aria-label="Главное меню"></nav>
-    </div>
-    <button class="full" aria-label="Полноэкранный режим" title="Полноэкранный режим">${symbol('fullscreen')}</button>
-    <footer><span>WRIT</span> &nbsp; / &nbsp; 3D &nbsp; · &nbsp; v${__APP_VERSION__}</footer>
-    <dialog><button class="close" aria-label="Закрыть">${symbol('close')}</button><article></article></dialog>`;
+    <header>
+      <div class="camp-brand">${crest}<h1 data-title-logo>WRIT</h1></div>
+      <div class="camp-tools">
+        <span class="camp-balance" title="Эссенция">${symbol('coin')}${roster.getEssence()}</span>
+        ${saved ? '<button data-title-action="new">Новая игра</button>' : ''}
+        <button data-help aria-label="Как играть">${symbol('guide')}<span>Как играть</span></button>
+        <button data-full aria-label="Полноэкранный режим" title="Полноэкранный режим">${symbol('fullscreen')}</button>
+      </div>
+    </header>
+    <div class="camp-people"></div>
+    <nav aria-label="Лагерь">
+      <button data-camp-action="workshop">${symbol('workshop')}Мастерская</button>
+      <button data-title-action="${play}" class="gold">${symbol(play)}
+        <span>${saved ? 'Карта похода' : 'Новая игра'}<small></small></span>${symbol('next')}
+      </button>
+      <button data-camp-action="merchant">${symbol('merchant')}Торговец</button>
+    </nav>
+    <dialog aria-labelledby="camp-heading"><button class="close" aria-label="Закрыть">${symbol('close')}</button><article></article></dialog>`;
+  const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector)!;
+  root.querySelector('nav small')!.textContent = saved ? route : 'Начать поход';
   const dialog = root.querySelector('dialog')!;
   const article = root.querySelector('article')!;
-  const nav = root.querySelector('nav')!;
-  root.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close();
-  const full = root.querySelector<HTMLButtonElement>('.full')!;
+  button('.close').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    root.classList.remove('in-talk');
+    dialog.classList.remove('camp-conversation');
+    camp.focus('');
+  };
+  const full = button('[data-full]');
   full.hidden = !document.fullscreenEnabled;
   full.onclick = async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
   };
-  function row(id: TitleAction | 'guide', label: string, primary = false) {
-    const button = document.createElement('button');
-    if (id !== 'guide') button.dataset.titleAction = id;
-    button.className = primary ? 'gold' : '';
-    button.innerHTML = symbol(id) + '<span>' + label + '</span>' + symbol('next');
-    nav.appendChild(button);
-    return button;
-  }
+  button('[data-help]').onclick = () => {
+    article.innerHTML = `<h2 id="camp-heading">Как играть</h2>
+      <p>Нажми на бойца у костра, чтобы поговорить. В мастерской можно сменить снаряжение и отдать приказы, у торговца — купить и продать вещи.</p>
+      <p>Выбери бой на карте. На подготовке нажми на врага, чтобы узнать его тактику. Сделай первый выстрел за Лиру и нажми «Записать приказ».</p>
+      <p>В испытаниях и четвёртой главе выводи героев из красных кругов. Клавиша F прерывает ближайший удар.</p>
+      <div class="camp-keys">${getBattleHotkeyHintCopy()
+        .split(' | ')
+        .map((s) => '<span>' + s + '</span>')
+        .join('')}</div>`;
+    dialog.showModal();
+  };
   return new Promise((resolve) => {
-    function choose(action: TitleAction) {
+    function choose(action: Destination) {
+      camp.bind();
       root.remove();
       resolve(action);
     }
-    for (const action of getTitleMenuActions(saved)) {
-      row(action.id, action.label, action.primary).onclick = () => {
-        if (action.id !== 'new' || !saved) return choose(action.id);
-        article.innerHTML = `<h2>Начать заново?</h2>
-          <p>Ты потеряешь прогресс 3D-кампании, героев, предметы и приказы. Отменить это нельзя.</p>
-          <button class="gold">Начать новую игру</button><button>Отмена</button>`;
-        article.querySelector('button')!.onclick = () => choose('new');
-        article.querySelectorAll('button')[1].onclick = () => dialog.close();
+    button('nav .gold').onclick = () => choose(play);
+    button('[data-camp-action=workshop]').onclick = () => choose({ section: 'characters' });
+    button('[data-camp-action=merchant]').onclick = () => choose({ section: 'merchant' });
+    if (saved)
+      button('[data-title-action=new]').onclick = () => {
+        article.innerHTML = `<h2 id="camp-heading">Начать заново?</h2>
+        <p>Ты потеряешь прогресс 3D-кампании, героев, предметы и приказы. Отменить это нельзя.</p>
+        <button class="gold">Начать новую игру</button><button autofocus>Отмена</button>`;
+        button('article .gold').onclick = () => choose('new');
+        button('article [autofocus]').onclick = () => dialog.close();
+        dialog.showModal();
+      };
+    for (const id of [...roster.getUnlocked().map((s) => s.id), 'merchant']) {
+      const shop = id === 'merchant';
+      const talk = conversation(id, chapter);
+      if (!talk) continue;
+      const name = shop ? 'Мирон' : roster.getDef(id)!.name;
+      const label = document.createElement('button');
+      label.dataset.campPerson = id;
+      label.setAttribute('aria-label', 'Поговорить · ' + name);
+      label.innerHTML = symbol('talk') + name;
+      root.querySelector('.camp-people')!.append(label);
+      label.onclick = () => {
+        camp.focus(id);
+        root.classList.add('in-talk');
+        dialog.classList.add('camp-conversation');
+        article.innerHTML = `<small>${talk.role}</small><h2 id="camp-heading">${name}</h2>
+          <p aria-live="polite"></p><div class="camp-topics"></div>
+          <button class="gold" data-camp-open>${symbol(shop ? 'merchant' : 'workshop')} ${shop ? 'Посмотреть товары' : 'Снаряжение'}</button>
+          <button data-camp-leave>К костру</button>`;
+        const line = article.querySelector('p')!;
+        line.textContent = talk.greeting;
+        for (const [question, answer] of talk.topics) {
+          const topic = document.createElement('button');
+          topic.innerHTML = symbol('next') + question;
+          topic.onclick = () => {
+            line.textContent = answer;
+            for (const option of article.querySelectorAll('.camp-topics button'))
+              option.setAttribute('aria-pressed', String(option === topic));
+          };
+          article.querySelector('.camp-topics')!.append(topic);
+        }
+        button('[data-camp-leave]').onclick = () => dialog.close();
+        button('[data-camp-open]').onclick = () =>
+          choose(shop ? { section: 'merchant' } : { section: 'equipment', hero: id });
         dialog.showModal();
       };
     }
-    row('guide', 'Как играть').onclick = () => {
-      article.innerHTML = `<h2>Командование отрядом</h2>
-        <p><b>Кампания</b> · Выбери бой на карте. На подготовке нажми на врага, чтобы узнать его тактику. Состав меняется во вкладке «Отряд».</p>
-        <p><b>Первый приказ</b> · Сделай первый выстрел за Лиру и нажми «Записать приказ». Дальше задай героям цели и условия во вкладке «Скрипт».</p>
-        <p><b>Свободный бой</b> · Испытай отряд без наград и продвижения по карте.</p>
-        <div>${getBattleHotkeyHintCopy()
-          .split(' | ')
-          .map((s) => '<span>' + s + '</span>')
-          .join('')}</div>`;
-      dialog.showModal();
-    };
     document.body.appendChild(root);
+    camp.bind(root);
   });
 }

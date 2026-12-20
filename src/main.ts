@@ -679,8 +679,27 @@ async function init() {
 
   async function goToTitle(): Promise<void> {
     uiManager.setScreen('title', null);
-    const hasSavedProfile = roster.hasSavedProfile();
-    const titleAction = await (edition ? edition.title(hasSavedProfile) : showTitleScreen(app, { hasSavedProfile }));
+    let titleAction;
+    if (edition) {
+      for (;;) {
+        const choice = await edition.title(roster.hasSavedProfile());
+        if (typeof choice === 'string') {
+          titleAction = choice;
+          break;
+        }
+        uiManager.setScreen('workshop', null);
+        await showWorkshopScreen({
+          onArrival: edition.arrival,
+          quickEditor: edition.quickEditor,
+          closeLabel: text('workshop.close.camp'),
+          initialSection: choice.section, initialCharId: choice.hero,
+          automationUnlocked: roster.isAutomationUnlocked(),
+        });
+        uiManager.setScreen('title', null);
+      }
+    } else {
+      titleAction = await showTitleScreen(app, { hasSavedProfile: roster.hasSavedProfile() });
+    }
 
     if (isProfileResetAction(titleAction)) {
       if (edition) {
