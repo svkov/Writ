@@ -1,33 +1,32 @@
-WRIT 3D · Русская озвучка
+WRIT 3D · Голоса Ардена
 
-Реплики озвучены локально с помощью Piper. Для каждой роли подобраны
-высота голоса, темп и ударения. Дорожки сведены по громкости и сжаты в MP3.
-В составе игры только готовые записи. Модели синтеза и движок не требуются.
+Речь всех персонажей синтезирована локально. Голоса созданы по описаниям
+с помощью Qwen3-TTS VoiceDesign. Для остальных реплик каждой роли использованы
+её собственные синтетические записи и Qwen3-TTS Base. Ян также ведёт рассказ.
+Музыка и эффекты проигрываются отдельно. Для игры достаточно готовых MP3.
 
-ru_RU-natasha-medium — Лира, Фрея, Зара, Марта, Нела и Рута.
-Набор записей Natasha проекта SOVA TTS, CC BY 4.0
-http://dataset.sova.ai/SOVA-TTS/natasha
-https://creativecommons.org/licenses/by/4.0/
-https://huggingface.co/rhasspy/piper-voices/blob/c6f97394e50f7b497d4c739188a49a0f1b532767/ru/ru_RU/natasha/medium/MODEL_CARD
+Модели Qwen и сборки MLX
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit
+https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit
+https://github.com/Blaizzy/mlx-audio
 
-ru_RU-denis-medium — Ян, рассказчик, Эйтан, Грим, Левон и Финн.
-ru_RU-dmitri-medium — Радан, Кайос, Мирон, Тихон и Орс.
-Наборы записей Open Home Foundation Voice, CC0
-https://github.com/OHF-Voice/voice-datasets
-https://creativecommons.org/publicdomain/zero/1.0/
-https://huggingface.co/rhasspy/piper-voices/blob/c6f97394e50f7b497d4c739188a49a0f1b532767/ru/ru_RU/denis/medium/MODEL_CARD
-https://huggingface.co/rhasspy/piper-voices/blob/c6f97394e50f7b497d4c739188a49a0f1b532767/ru/ru_RU/dmitri/medium/MODEL_CARD
+Как записать новые реплики на Mac с Apple Silicon
 
-Для разработчиков
+Из корня проекта с Node.js 22.6+, Python 3.14 и FFmpeg с libmp3lame
 
-Из корня проекта с Node.js 22.6+, Python 3, curl и FFmpeg с libmp3lame
+    python3.14 -m venv ~/.cache/writ-voices/env
+    ~/.cache/writ-voices/env/bin/python -m pip install mlx-audio==0.6.12 soundfile
+    ~/.cache/writ-voices/env/bin/python scripts/render-voices.py ~/.cache/writ-voices/base --download
 
-    python3 -m venv ~/.cache/writ-voices/env
-    ~/.cache/writ-voices/env/bin/python -m pip install piper-tts==1.9.2
-    ~/.cache/writ-voices/env/bin/python scripts/render-voices.py ~/.cache/writ-voices --download
+После первой загрузки уберите --download. Скрипт создаёт только недостающие
+записи. В scripts/voice-cast.json хранятся имена утверждённых эталонных MP3.
+При смене текста эталона сначала назначьте другую запись той же роли.
+Для новой роли нужен собственный эталон.
 
-После первой загрузки моделей флаг --download можно убрать. При изменении
-реплики в src/content повторите последнюю команду. Если добавилась новая
-роль, укажите её в src/edition/voiceCatalog.ts и в CAST скрипта. Если изменили
-темп, высоту или ударения, добавьте --force. Удалите лишние записи, указанные
-в сообщениях Unused clip, и запустите npm test -- src/tests/voice.test.ts.
+Для повторного дубля добавьте --clip имя-файла.mp3 --seed 418. Эта команда
+заменяет одну запись. Параметр --pronunciation принимает полный текст для
+дикции и пауз, субтитры остаются прежними. Прослушайте дубль и сверьте
+имена, ударения и конец фразы. Удалите устаревшие MP3 из списка Unused clip.
+Запустите npm test -- src/tests/voice.test.ts.

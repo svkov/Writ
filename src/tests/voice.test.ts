@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { arrivalStory } from '../content/arrivals';
 import { conversation } from '../content/campTalk';
@@ -8,6 +8,16 @@ import { voiceLines } from '../edition/voiceCatalog';
 
 describe('WRIT 3D voice-over', () => {
   const clips = voiceLines();
+
+  it('keeps a playable reference for each voice and uses Yan for narration', () => {
+    const cast: Record<string, string> = JSON.parse(readFileSync('scripts/voice-cast.json', 'utf8'));
+    const actors = new Map([...clips.values()].map(({ actor, file }) => [file, actor]));
+    expect(new Set(Object.keys(cast))).toEqual(new Set(actors.values()));
+    expect(cast.yan).toBe(cast.narrator);
+    for (const [actor, file] of Object.entries(cast)) {
+      expect(actors.get(file)).toBe(actor === 'yan' ? 'narrator' : actor);
+    }
+  });
 
   it('keeps actors consistent between camp, encounters, letters and return visits', () => {
     const lyra = [

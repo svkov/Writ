@@ -68,7 +68,7 @@ class Sound {
     const { muted, voice } = playerSettings.getAudio();
     const ctx = this.context;
     if (!ctx || !this.voices || muted || !voice || document.hidden) return;
-    const response = await fetch('/voice/' + file, { signal });
+    const response = await fetch(`/voice/${file}?v=2`, { signal });
     if (!response.ok) throw new Error(String(response.status));
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
     // decodeAudioData cannot be cancelled if the player already skipped this line.

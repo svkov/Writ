@@ -2,7 +2,9 @@
 import { join } from 'node:path';
 import { test, expect, type Page } from 'playwright/test';
 import { e2eStorageKeys, unlockedProfileSave } from './helpers';
+import { commissions } from '../../content/kingdomStory';
 import { places } from '../../core/kingdom';
+import { voiceLines } from '../../edition/voiceCatalog';
 
 async function shot(page: Page, name: string) {
   if (process.env.WRIT_SHOTS) {
@@ -58,8 +60,15 @@ test('Арден · маслёнка в руках, сдача Тихону, п�
   await page.locator('[data-journal]').click();
   await expect(page.locator('.diary')).toContainText('Верни маслёнку Тихону');
   await expect(page.locator('[data-fame]')).toContainText('Слава 50');
-  await page.locator('[data-track=npc_side1]').click();
-  await expect(letter.locator('[data-oil-reward]')).toContainText('+30 эсс.', { timeout: 35000 });
+  const clip = voiceLines().get(commissions.side1.done)!;
+  const [voice] = await Promise.all([
+    page.waitForResponse((r) => new URL(r.url()).pathname === '/voice/' + clip.file, { timeout: 35000 }),
+    page.locator('[data-track=npc_side1]').click(),
+  ]);
+  expect(voice.ok()).toBe(true);
+  expect(voice.headers()['content-type']).toMatch(/^audio\//);
+  await expect(letter).toContainText('Держи награду, Ян.');
+  await expect(letter.locator('[data-oil-reward]')).toContainText('+30 эсс.');
   expect(await money(page)).toBe(130);
   await shot(page, 'receipt');
   await page.locator('[data-page-action]').click();
